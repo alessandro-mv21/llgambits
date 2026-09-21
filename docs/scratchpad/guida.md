@@ -42,28 +42,24 @@ Un file per concetto, niente `models.py`: è un nome che attira tutto e diventa 
 
 ```python
 @dataclass(frozen=True)
-class BattleUnit:
-    id: str
-    position: BoardPosition
-
-    # general stats
-    team: int
+class UnitStats:        # definizione ("il guerriero"), immutabile, condivisibile
+    max_hp: int
+    movement_range: int
+    attack: int
     speed: int          # iniziativa
 
-    # health stats
-    max_hp: int
+@dataclass(frozen=True)
+class BattleUnit:       # istanza in battaglia
+    id: str
+    position: BoardPosition
+    team: str
+    stats: UnitStats
     current_hp: int
-
-    # movement stats
-    movement_range: int
-
-    # attack stats
-    attack: int
 
 @dataclass
 class BattleState:
     board: Board
-    units: dict[str, Unit]
+    units: dict[str, BattleUnit]
     turn_order: list[str]
     current: int
     round: int
@@ -72,14 +68,17 @@ class BattleState:
 
 Niente abilità/status/oggetti finché non servono davvero.
 
-**Stat piatte per ora, i commenti sono i segnaposto.** I gruppi (`Health`, `Attack`, ...) diventano value object quando hanno comportamento proprio o si passano interi a una funzione. Segnale per farlo: il gruppo arriva a 2-3 campi e compare la prima funzione che li usa tutti.
+**Definizione vs istanza.** `UnitStats` è com'è fatto "il guerriero" e un giorno si caricherà da JSON; `BattleUnit` è quel guerriero qui, con 12 HP. Le stat non cambiano quasi mai in battaglia, `position` e `current_hp` a ogni turno.
 
-**Definizione vs istanza.** Più avanti, quando le unità si caricheranno da JSON, conviene separare `UnitStats` (com'è fatto "il guerriero": immutabile, condiviso) da `BattleUnit` (quel guerriero qui, con 12 HP). Le stat non cambiano quasi mai in battaglia, `position` e `current_hp` a ogni turno.
+**Stat piatte dentro `UnitStats` per ora.** Sottogruppi (`Health`, `Attack`, ...) diventano value object quando hanno comportamento proprio o si passano interi a una funzione. Segnale per farlo: il gruppo arriva a 2-3 campi e compare la prima funzione che li usa tutti.
+
+**`team`: `str` per ora, `StrEnum` poi.** Le squadre sono un insieme chiuso e noto (`"player"` / `"enemy"`), quindi il tipo giusto è un `StrEnum`: si continua a leggere come stringa e a serializzare in JSON, ma i valori sbagliati saltano fuori subito. Da fare quando serve, non ora.
 
 ### 3. Azioni
 
-- Dataclass piccole: `Move(unit_id, dest)`, `Attack(unit_id, target_id)`, `Wait(unit_id)`.
-- Due funzioni separate: `is_legal(state, action) -> bool` e `apply(state, action) -> list[Event]`. Separarle serve perché sia la UI manuale sia i gambit chiedono "è possibile?" senza eseguire.
+- Dataclass piccole e **senza metodi**: `Move(unit_id, dest)`, `Attack(unit_id, target_id)`, `Wait(unit_id)`. Sono la registrazione di una scelta, e devono restare serializzabili: il replay è `seed + lista di azioni` e la webapp le manda in JSON.
+- Due funzioni separate: `is_legal(state, action) -> bool` e `resolve(state, action) -> list[Effect]`. Separarle serve perché sia la UI manuale sia i gambit chiedono "è possibile?" senza eseguire.
+- Lo stato lo tocca solo l'handler dell'effetto: `apply(state, effect) -> (state, list[Event])`. Vedi *Azioni, effetti, eventi*.
 - Utile anche `legal_actions(state, unit)`: la UI manuale la usa per mostrare le opzioni, i gambit per filtrare.
 - Movimento: **BFS** delle caselle raggiungibili entro `movement_range`, evitando ostacoli e unità.
 - Turno stile FFT: **un movimento + un'azione**. PA più avanti.
@@ -90,6 +89,51 @@ Niente abilità/status/oggetti finché non servono davvero.
 - sull'unità solo le chiavi: `actions: tuple[str, ...]`.
 
 `legal_actions(state, unit)` = chiavi dell'unità → registro → tieni le legali. Da aggiungere quando esiste la prima unità con un set di azioni diverso dalle altre; finché sono tutte uguali il campo non dice niente.
+
+### 3b. Azioni, effetti, eventi
+
+Il taglio da fare **subito**, perché spostarlo dopo è caro. Il resto (registri, targeting come dati, status) si aggiunge quando serve.
+
+- **Azione** = la scelta: chi fa cosa a chi. Dato puro, serializzabile.
+- **Effetto** = cosa succede allo stato: 5 danni, +2 veleno. Handler piccoli e stupidi, **un bersaglio alla volta**.
+- **Evento** = resoconto di quello che è successo. Lo consumano UI, log e un giorno i dialoghi.
+
+Non è uno a uno: un'azione può produrre N effetti (più bersagli, danno + status), e un effetto può non venire da nessuna azione (veleno a inizio turno). Se il danno lo applicasse `Attack`, il danno da veleno sarebbe codice diverso che deve restare d'accordo su difese, resistenze, scudi ed eventi.
+
+**Coda, non `for`.** Risolvi gli effetti con un `deque` consumato finché non è vuoto: costa 3 righe oggi e il giorno delle reazioni ("quando vengo colpito contrattacco") un handler accoda senza che il loop sappia niente.
+
+**Da fare ora:** `Move` e `Attack` concretissimi, `Damage` come unico effetto, la coda. Zero registri, zero classi base, zero `ActionDef`.
+
+#### Banco di prova
+
+Un'abilità inventata, apposta complicata: *danni alti da fulmine a tutti i nemici, veleno solo agli umanoidi; al turno dopo solo l'attacco base.* In un motore maturo è **una riga di dati**:
+
+```json
+{
+  "id": "thunderstorm",
+  "cost": { "ap": 2 },
+  "targeting": { "shape": "all", "side": "enemy" },
+  "effects": [
+    { "type": "damage", "power": 40, "element": "lightning" },
+    { "type": "apply_status", "status": "poison", "duration": 3,
+      "filter": { "has_tag": "humanoid" } }
+  ],
+  "self_effects": [
+    { "type": "apply_status", "status": "exhausted", "duration": 1 }
+  ]
+}
+```
+
+Pipeline: valida (costo, cooldown, status) → risolvi il `targeting` in una lista di unità → espandi effetti × bersagli nella coda → consuma la coda (ogni handler muta lo stato ed emette eventi) → eventi alla UI.
+
+Punti che contano:
+
+- **Targeting e filtri sono separati.** I bersagli dell'abilità sono tutti i nemici; `has_tag: humanoid` si applica **in fase di espansione**, non dentro l'handler del veleno, che resta idiota.
+- **`damage` è l'handler con più logica del gioco** (potenza, difesa, resistenze, scudi, crit). Averne uno solo è il motivo per cui veleno, attacco base e fulmine ereditano gratis le stesse regole.
+- **"Al turno dopo solo l'attacco base" è uno status, non un flag.** Come status ha durata, si vede in UI, una cura lo toglie, un'immunità lo previene, e la regola sta in un posto solo: `is_legal` («hai `exhausted` → solo azioni con tag `basic`»). UI e gambit non ne sanno niente perché chiedono `legal_actions`. In generale: **gli status sono il meccanismo con cui il passato limita il futuro**.
+- **I tag** (`humanoid`, `basic`, `spell`, `fire`) sono il modo standard per far dialogare contenuti scritti in momenti diversi. Costo: sono stringhe, un refuso non dà errore — prima o poi serve un validatore al caricamento.
+
+Costo reale dell'esempio, partendo da un motore con danno e status: `element` + resistenze = codice nell'handler `damage`; `humanoid` = un campo + un filtro; `exhausted` = una riga in `is_legal` + il tag `basic`; tutto il resto = zero codice. Ma *"danno dimezzato per ogni nemico oltre il primo"* è un handler nuovo, perché è logica: **niente `if` dentro i dati**.
 
 ### 4. Eventi
 
