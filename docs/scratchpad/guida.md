@@ -12,38 +12,53 @@
 ```
 src/
   config.py
-  sim/        # motore: board, unità, azioni, loop, eventi
+  sim/        # motore
+    board.py    # Board, BoardPosition, distance
+    unit.py     # BattleUnit
+    actions.py  # registro azioni (dopo)
+    events.py   # (dopo)
+    battle.py   # BattleState + loop (dopo)
   gambits/    # regole + controller che le esegue (dopo)
   web/        # backend web (dopo)
 scripts/      # entry point da terminale (battaglia CLI, runner headless)
 tests/
 ```
 
+Un file per concetto, niente `models.py`: è un nome che attira tutto e diventa un file enorme. `BoardPosition` sta in `board.py`, perché board e posizione si usano sempre insieme.
+
 ## Step
 
 ### 1. Board
 
-- Griglia `width × height` + caselle bloccate (`set[Pos]`), niente matrice di oggetti.
-- `Pos`: dataclass frozen `(x, y)` (o tupla) → usabile come chiave e nei set.
+- `Board` frozen: `width`, `height`. Niente matrice di oggetti.
+- `BoardPosition`: dataclass frozen con slots `(x, y)` → usabile come chiave e nei set.
 - La board **non contiene le unità**: ogni unità sa dov'è, l'occupazione si ricava dalla lista unità (una sola fonte di verità).
-- Funzioni: `in_bounds`, `is_walkable`, `neighbors(pos)`, `distance(a, b)`.
-- Da decidere: 4 direzioni + Manhattan (consigliato) vs 8 + Chebyshev.
+- Scelto: **4 direzioni ortogonali + distanza di Manhattan** (`distance` è funzione libera, non dipende dalla board).
+- Ostacoli: **non** un `blocked` sulla board, ma entità nello stato, come le unità (vedi *Ostacoli ed entità*). La board resta solo geometria; un eventuale tipo di terreno (erba/acqua) invece sarà una proprietà della casella.
+- Funzioni: `in_bounds`, `neighbors(pos)` (filtrate da `in_bounds`), `distance(a, b)`.
 - Test CLI: stampa ASCII della griglia.
 
 ### 2. Unità e stato
 
 ```python
-@dataclass
-class Unit:
+@dataclass(frozen=True)
+class BattleUnit:
     id: str
+    position: BoardPosition
+
+    # general stats
     team: int
-    pos: Pos
-    hp: int
+    speed: int          # iniziativa
+
+    # health stats
     max_hp: int
-    move: int      # caselle per turno
+    current_hp: int
+
+    # movement stats
+    movement_range: int
+
+    # attack stats
     attack: int
-    range: int
-    speed: int     # iniziativa
 
 @dataclass
 class BattleState:
@@ -57,13 +72,24 @@ class BattleState:
 
 Niente abilità/status/oggetti finché non servono davvero.
 
+**Stat piatte per ora, i commenti sono i segnaposto.** I gruppi (`Health`, `Attack`, ...) diventano value object quando hanno comportamento proprio o si passano interi a una funzione. Segnale per farlo: il gruppo arriva a 2-3 campi e compare la prima funzione che li usa tutti.
+
+**Definizione vs istanza.** Più avanti, quando le unità si caricheranno da JSON, conviene separare `UnitStats` (com'è fatto "il guerriero": immutabile, condiviso) da `BattleUnit` (quel guerriero qui, con 12 HP). Le stat non cambiano quasi mai in battaglia, `position` e `current_hp` a ogni turno.
+
 ### 3. Azioni
 
 - Dataclass piccole: `Move(unit_id, dest)`, `Attack(unit_id, target_id)`, `Wait(unit_id)`.
 - Due funzioni separate: `is_legal(state, action) -> bool` e `apply(state, action) -> list[Event]`. Separarle serve perché sia la UI manuale sia i gambit chiedono "è possibile?" senza eseguire.
 - Utile anche `legal_actions(state, unit)`: la UI manuale la usa per mostrare le opzioni, i gambit per filtrare.
-- Movimento: **BFS** delle caselle raggiungibili entro `move`, evitando ostacoli e unità.
+- Movimento: **BFS** delle caselle raggiungibili entro `movement_range`, evitando ostacoli e unità.
 - Turno stile FFT: **un movimento + un'azione**. PA più avanti.
+
+**Le azioni non stanno nell'unità.** L'unità dichiara *quali* azioni conosce, il motore sa *come* funzionano:
+
+- registro globale `dict[str, ActionDef]` in `actions.py` — chiave `"attack"` / `"move"` / `"wait"`, e l'`ActionDef` porta i dati (costo, portata, bersagli ammessi) più `is_legal` e `apply`;
+- sull'unità solo le chiavi: `actions: tuple[str, ...]`.
+
+`legal_actions(state, unit)` = chiavi dell'unità → registro → tieni le legali. Da aggiungere quando esiste la prima unità con un set di azioni diverso dalle altre; finché sono tutte uguali il campo non dice niente.
 
 ### 4. Eventi
 
@@ -130,6 +156,17 @@ class TargetSpec:
 ### 8. Runner headless (facoltativo)
 
 `run_battle(setup, seed) -> list[Event]` senza input. 100 battaglie → chi vince, quali regole non scattano mai.
+
+## Ostacoli ed entità
+
+Criterio: **la cosa occupa la casella o è la casella?**
+
+- Roccia, barile, torretta → **occupano** la casella (un'unità non ci sta), possono avere HP, essere distrutti o spinti: sono **entità**, allo stesso livello delle unità.
+- Erba, acqua, fango → **sono** la casella (un'unità ci sta sopra), nessun HP, non bersagliabili: proprietà della **board**.
+
+Conseguenze: la board è solo geometria; l'occupazione si ricava da tutte le entità allo stesso modo (una roccia blocca come un nemico); una roccia distruttibile viene quasi gratis.
+
+Da evitare: una `Entity` generica con venti campi opzionali (`team=None`, `speed=0`). Meglio tipi separati nello stesso stato — `units` e `obstacles`, con al massimo una base comune `id` / `position` / `blocks_movement` — e passare a entità con componenti (ECS) solo se rocce e unità finiscono per condividere davvero il comportamento.
 
 ## Fuori per ora
 
