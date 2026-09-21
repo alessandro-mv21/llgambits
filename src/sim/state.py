@@ -1,3 +1,4 @@
+import string
 from dataclasses import dataclass
 
 from src.sim.board import Board, BoardPosition
@@ -9,7 +10,9 @@ class BattleState:
     board: Board
     units: dict[str, BattleUnit]  # Mapping from unit ID to BattleUnit
 
-    next_action_time: dict[str, int]  # Mapping from unit ID to the next time they can act
+    # Mapping from unit ID to the next time they can act
+    next_action_time: dict[str, int]
+    current_unit_id: str
     has_moved: bool
 
     def get_unit_from_id(self, unit_id: str) -> BattleUnit:
@@ -20,6 +23,39 @@ class BattleState:
             if unit.position == position:
                 return unit
         return None
+
+    def __str__(self) -> str:
+        # One letter per unit on the grid, explained in the legend below it
+        symbols = {
+            unit_id: string.ascii_letters[i] if i < len(string.ascii_letters) else "?"
+            for i, unit_id in enumerate(self.units)
+        }
+        cell = len(str(max(self.board.width, self.board.height) - 1))
+
+        header = " " * (cell + 1) + " ".join(
+            f"{x:>{cell}}" for x in range(self.board.width)
+        )
+        rows = [header]
+        for y in range(self.board.height):
+            cells = []
+            for x in range(self.board.width):
+                unit = self.get_unit_at_position(BoardPosition(x, y))
+                symbol = symbols[unit.id] if unit is not None else "."
+                cells.append(f"{symbol:>{cell}}")
+            rows.append(f"{y:>{cell}} " + " ".join(cells))
+
+        moved = "yes" if self.has_moved else "no"
+        rows.append("")
+        rows.append(f"Turn: {self.current_unit_id} (moved: {moved})")
+        for unit_id, unit in self.units.items():
+            marker = "  <" if unit_id == self.current_unit_id else ""
+            rows.append(
+                f"  {symbols[unit_id]} {unit_id}  team {unit.team}"
+                f"  hp {unit.current_hp}/{unit.stats.max_hp}"
+                f"  pos ({unit.position.x},{unit.position.y})"
+                f"  next {self.next_action_time[unit_id]}{marker}"
+            )
+        return "\n".join(rows)
 
 
 if __name__ == "__main__":

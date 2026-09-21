@@ -20,7 +20,7 @@ src/
     effects.py  # Damage, ...
     events.py   # Damaged, Died, ...
     timeline.py # chi agisce ora, ritardo dopo un turno, anteprima dei prossimi turni
-    battle.py   # coda degli effetti + orchestratore (step / run)
+    battle.py   # new_battle_state, coda degli effetti, orchestratore (step / run)
   gambits/    # regole + controller che le esegue (dopo)
   web/        # backend web (dopo)
 scripts/      # entry point da terminale (battaglia CLI, runner headless)
@@ -64,7 +64,8 @@ class BattleState:
     board: Board
     units: dict[str, BattleUnit]
     next_action_time: dict[str, int]  # timeline: quando toccherà a ciascuna unità
-    has_moved: bool                   # stato dell'attivazione in corso
+    current_unit_id: str              # di chi è il turno in corso (salvato, non ricavato)
+    has_moved: bool                   # stato del turno in corso
     rng: random.Random
 ```
 
@@ -85,8 +86,12 @@ Niente abilità/status/oggetti finché non servono davvero.
 class Action(ABC):
     actor_id: str
 
+    @final
+    def is_legal(self, state: BattleState) -> bool:
+        return self.actor_id == state.current_unit_id and self._is_legal(state)
+
     @abstractmethod
-    def is_legal(self, state: BattleState) -> bool: ...
+    def _is_legal(self, state: BattleState) -> bool: ...
 
     @abstractmethod
     def resolve(self, state: BattleState) -> list[Effect]: ...
@@ -98,7 +103,8 @@ class MoveAction(Action):
     ...
 ```
 
-- `ABC` + `@abstractmethod`: una sottoclasse che non implementa entrambi i metodi non si può istanziare.
+- `ABC` + `@abstractmethod`: una sottoclasse che non implementa `_is_legal` e `resolve` non si può istanziare.
+- **Template method**: `is_legal` sta nella base e fa i controlli comuni a tutte le azioni ("è il tuo turno?"), poi delega a `_is_legal` per quelli specifici (`has_moved` e destinazione per il movimento). Così un'azione nuova non può dimenticare il controllo del turno. `@final` fa segnalare a pyright chi prova a sovrascrivere `is_legal`. Da rivedere solo se nascerà un'azione eseguibile fuori turno (le reazioni no: sono effetti, non azioni).
 - `kw_only=True`: evita il problema dei default nei campi ereditati, e `MoveAction(actor_id=..., destination=...)` si legge meglio.
 - Ogni sottoclasse vuole il **suo** `@dataclass(frozen=True, kw_only=True)`, altrimenti i campi nuovi non entrano nel costruttore.
 - Sono serializzabili lo stesso (i metodi non finiscono nel JSON): il replay è `seed + lista di azioni` e la webapp le manda in JSON.
@@ -119,7 +125,7 @@ Due regole che valgono comunque:
 
 - **`BattleState` e `BattleUnit` mutabili.** Gli effetti modificano i campi direttamente (`unit.position = ...`, `unit.current_hp -= ...`), niente `replace`. Frozen restano le cose che non cambiano in battaglia (`UnitStats`, `Board`, `BoardPosition`) e i messaggi (azioni, effetti, eventi). Resta la regola: **lo stato lo mutano solo gli effetti**. Il determinismo viene dal seed, non dall'immutabilità.
 - Helper di sola lettura su `BattleState`: `unit_at(pos)`, `occupied()`, `living(team)`.
-- **Il controller decide un'azione alla volta**: `decide(state, unit) -> Action`, e il loop richiama finché il turno non è finito. Serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare); i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Lo stato dell'attivazione in corso (`has_moved`, poi `has_acted`) sta in `BattleState`.
+- **Il controller decide un'azione alla volta**: `decide(state, unit) -> Action`, e il loop richiama finché il turno non è finito. Serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare); i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Lo stato del turno in corso (`current_unit_id`, `has_moved`, poi `has_acted`) sta in `BattleState`, come campi piatti; si raggruppano in un oggetto `Turn` quando arriva `has_acted`.
 - Un turno (attivazione) = **un movimento + un'azione**. PA più avanti. Chi agisce e quando lo decide la timeline, vedi *Timeline*.
 - La formula del danno sta in `resolve` dell'attacco (`amount = attacker.stats.attack` per ora); l'effetto `Damage` fa sottrazione, clamp a zero ed emette `Damaged` / `Died`. Difese e resistenze andranno nell'effetto, perché valgono per ogni sorgente di danno.
 
@@ -248,7 +254,9 @@ class TargetSpec:
 
 **Scelto: timeline stile FFX, non round.** La velocità decide *quanto spesso* agisci, non solo l'ordine: un'unità veloce può agire due volte di fila. Il round non esiste; l'unità atomica è l'**attivazione** (il turno di un'unità).
 
-- Stato: `next_action_time: dict[str, int]`. Agisce l'unità col tempo minimo; parità risolte in modo deterministico (speed più alta, poi `id`).
+- Stato: `next_action_time: dict[str, int]`. Il prossimo turno va all'unità col tempo minimo; parità risolte in modo deterministico (speed più alta, poi `id`).
+- **L'unità di turno si salva (`current_unit_id`), non si ricava dal minimo.** Con Haste/Slow/Delay un'altra unità può diventare il minimo *durante* il turno di qualcuno: se fosse ricavata, il turno cambierebbe mano a metà. La timeline decide chi *inizia* il prossimo turno; lo fa solo `EndTurnEffect` (e `new_battle_state` per il primo).
+- `new_battle_state(board, units)`: tempi iniziali = `turn_delay` di ciascuno (come se avessero appena finito un turno), poi il primo di turno dalla timeline. Nessuno costruisce lo stato a mano.
 - Dopo l'attivazione il suo tempo avanza di `turn_delay(unit) = BASE_DELAY // speed`. **Interi, non float**: con i float due arrivi "simultanei" differiscono per arrotondamento e l'ordine diventa un caso. `BASE_DELAY` grande (es. 10000).
 - L'avanzamento lo fa un effetto (`EndTurnEffect`): anche qui solo gli effetti mutano lo stato.
 - **Anteprima dei prossimi N turni** (la barra di FFX): si simula in avanti su una *copia* dei tempi. Anteprima e battaglia vera devono usare le **stesse** funzioni (chi è il prossimo, quanto avanza), altrimenti la UI mente.
