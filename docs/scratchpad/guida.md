@@ -19,7 +19,8 @@ src/
     actions.py  # Action (ABC) e sottoclassi
     effects.py  # Damage, ...
     events.py   # Damaged, Died, ...
-    battle.py   # coda degli effetti + loop dei turni
+    timeline.py # chi agisce ora, ritardo dopo un turno, anteprima dei prossimi turni
+    battle.py   # coda degli effetti + orchestratore (step / run)
   gambits/    # regole + controller che le esegue (dopo)
   web/        # backend web (dopo)
 scripts/      # entry point da terminale (battaglia CLI, runner headless)
@@ -48,7 +49,7 @@ class UnitStats:        # definizione ("il guerriero"), immutabile, condivisibil
     max_hp: int
     movement_range: int
     attack: int
-    speed: int          # iniziativa
+    speed: int          # frequenza dei turni (timeline), > 0
 
 @dataclass
 class BattleUnit:       # istanza in battaglia, mutabile
@@ -62,9 +63,8 @@ class BattleUnit:       # istanza in battaglia, mutabile
 class BattleState:
     board: Board
     units: dict[str, BattleUnit]
-    turn_order: list[str]
-    current: int
-    round: int
+    next_action_time: dict[str, int]  # timeline: quando toccherà a ciascuna unità
+    has_moved: bool                   # stato dell'attivazione in corso
     rng: random.Random
 ```
 
@@ -119,11 +119,11 @@ Due regole che valgono comunque:
 
 - **`BattleState` e `BattleUnit` mutabili.** Gli effetti modificano i campi direttamente (`unit.position = ...`, `unit.current_hp -= ...`), niente `replace`. Frozen restano le cose che non cambiano in battaglia (`UnitStats`, `Board`, `BoardPosition`) e i messaggi (azioni, effetti, eventi). Resta la regola: **lo stato lo mutano solo gli effetti**. Il determinismo viene dal seed, non dall'immutabilità.
 - Helper di sola lettura su `BattleState`: `unit_at(pos)`, `occupied()`, `living(team)`.
-- **Il controller decide un'azione alla volta**: `decide(state, unit) -> Action`, e il loop richiama finché il turno non è finito. Serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare); i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Lo stato del turno (`has_moved`, `has_acted`) sta in `BattleState`.
-- Turno stile FFT: **un movimento + un'azione**. PA più avanti.
+- **Il controller decide un'azione alla volta**: `decide(state, unit) -> Action`, e il loop richiama finché il turno non è finito. Serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare); i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Lo stato dell'attivazione in corso (`has_moved`, poi `has_acted`) sta in `BattleState`.
+- Un turno (attivazione) = **un movimento + un'azione**. PA più avanti. Chi agisce e quando lo decide la timeline, vedi *Timeline*.
 - La formula del danno sta in `resolve` dell'attacco (`amount = attacker.stats.attack` per ora); l'effetto `Damage` fa sottrazione, clamp a zero ed emette `Damaged` / `Died`. Difese e resistenze andranno nell'effetto, perché valgono per ogni sorgente di danno.
 
-Ordine: `BattleState` + helper → `Damage` → BFS `legal_moves` → azioni → `battle.py` (coda, loop, fine battaglia) → `RandomController`.
+Ordine: `BattleState` + helper → BFS `legal_destinations` → `MoveAction` → timeline + `EndTurn` → `battle.py` (coda, `step`, `run`) → `RandomController` + render ASCII → poi attacco, `Damage`, morte.
 
 ### 3b. Azioni, effetti, eventi
 
@@ -199,7 +199,7 @@ class Controller(Protocol):
     def decide(self, state: BattleState, unit: BattleUnit) -> Action: ...
 ```
 
-Loop: unità di turno → controller decide → valida e applica → eventi → fine battaglia? (una squadra eliminata) → prossima. Il loop non sa chi decide.
+Loop: `step()` = unità di turno (dalla timeline) → controller decide **un'azione** → `is_legal` (se no: eccezione, un controller che propone mosse illegali è un bug) → `resolve` → effetti in coda → eventi. `run()` chiama `step()` finché la battaglia non è finita: una squadra eliminata, oppure un limite di attivazioni (pareggio; garantisce che ogni battaglia termini, serve al runner headless). `step()` separato perché CLI e web manuale vogliono fermarsi dopo ogni passo. Il loop non sa chi decide.
 
 Primi controller: `RandomController` (per vedere girare il loop) e `HumanController` (input da terminale).
 
@@ -243,6 +243,18 @@ class TargetSpec:
 ### 8. Runner headless (facoltativo)
 
 `run_battle(setup, seed) -> list[Event]` senza input. 100 battaglie → chi vince, quali regole non scattano mai.
+
+## Timeline
+
+**Scelto: timeline stile FFX, non round.** La velocità decide *quanto spesso* agisci, non solo l'ordine: un'unità veloce può agire due volte di fila. Il round non esiste; l'unità atomica è l'**attivazione** (il turno di un'unità).
+
+- Stato: `next_action_time: dict[str, int]`. Agisce l'unità col tempo minimo; parità risolte in modo deterministico (speed più alta, poi `id`).
+- Dopo l'attivazione il suo tempo avanza di `turn_delay(unit) = BASE_DELAY // speed`. **Interi, non float**: con i float due arrivi "simultanei" differiscono per arrotondamento e l'ordine diventa un caso. `BASE_DELAY` grande (es. 10000).
+- L'avanzamento lo fa un effetto (`EndTurnEffect`): anche qui solo gli effetti mutano lo stato.
+- **Anteprima dei prossimi N turni** (la barra di FFX): si simula in avanti su una *copia* dei tempi. Anteprima e battaglia vera devono usare le **stesse** funzioni (chi è il prossimo, quanto avanza), altrimenti la UI mente.
+- Il round-based è un caso particolare: stesso avanzamento per tutti, velocità solo come ordine di partenza.
+- Conseguenze: durate degli status in attivazioni di chi le subisce; fine battaglia per limite di attivazioni, non di round.
+- Dopo: costo diverso per azione (attacco pesante = più attesa) → `turn_delay` prende anche l'azione. Da fare con le abilità.
 
 ## Ostacoli ed entità
 
