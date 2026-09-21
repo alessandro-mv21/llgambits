@@ -1,0 +1,1 @@
+Cominciamo con la board. Griglia 2d 
