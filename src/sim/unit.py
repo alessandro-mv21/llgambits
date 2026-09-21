@@ -11,7 +11,7 @@ class UnitStats:
 
     speed: int # initiative
 
-@dataclass(frozen=True)
+@dataclass
 class BattleUnit:
     id: str
     position: BoardPosition

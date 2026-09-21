@@ -11,13 +11,15 @@
 
 ```
 src/
-  config.py
   sim/        # motore
+    config.py   # costanti (BOARD_SIZE, ...)
     board.py    # Board, BoardPosition, distance
-    unit.py     # BattleUnit
-    actions.py  # registro azioni (dopo)
-    events.py   # (dopo)
-    battle.py   # BattleState + loop (dopo)
+    unit.py     # UnitStats, BattleUnit
+    state.py    # BattleState + helper di lettura
+    actions.py  # Action (ABC) e sottoclassi
+    effects.py  # Damage, ...
+    events.py   # Damaged, Died, ...
+    battle.py   # coda degli effetti + loop dei turni
   gambits/    # regole + controller che le esegue (dopo)
   web/        # backend web (dopo)
 scripts/      # entry point da terminale (battaglia CLI, runner headless)
@@ -76,33 +78,74 @@ Niente abilità/status/oggetti finché non servono davvero.
 
 ### 3. Azioni
 
-- Dataclass piccole e **senza metodi**: `Move(unit_id, dest)`, `Attack(unit_id, target_id)`, `Wait(unit_id)`. Sono la registrazione di una scelta, e devono restare serializzabili: il replay è `seed + lista di azioni` e la webapp le manda in JSON.
-- Due funzioni separate: `is_legal(state, action) -> bool` e `resolve(state, action) -> list[Effect]`. Separarle serve perché sia la UI manuale sia i gambit chiedono "è possibile?" senza eseguire.
-- Lo stato lo tocca solo l'handler dell'effetto: `apply(state, effect) -> (state, list[Event])`. Vedi *Azioni, effetti, eventi*.
-- Utile anche `legal_actions(state, unit)`: la UI manuale la usa per mostrare le opzioni, i gambit per filtrare.
-- Movimento: **BFS** delle caselle raggiungibili entro `movement_range`, evitando ostacoli e unità.
+**Scelto: Command pattern.** Ogni azione è una classe che porta i propri dati e sa validarsi e risolversi. Insieme **aperto**: niente union da allungare, aggiungere un'azione = una classe nuova.
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class Action(ABC):
+    actor_id: str
+
+    @abstractmethod
+    def is_legal(self, state: BattleState) -> bool: ...
+
+    @abstractmethod
+    def resolve(self, state: BattleState) -> list[Effect]: ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class MoveAction(Action):
+    destination: BoardPosition
+    ...
+```
+
+- `ABC` + `@abstractmethod`: una sottoclasse che non implementa entrambi i metodi non si può istanziare.
+- `kw_only=True`: evita il problema dei default nei campi ereditati, e `MoveAction(actor_id=..., destination=...)` si legge meglio.
+- Ogni sottoclasse vuole il **suo** `@dataclass(frozen=True, kw_only=True)`, altrimenti i campi nuovi non entrano nel costruttore.
+- Sono serializzabili lo stesso (i metodi non finiscono nel JSON): il replay è `seed + lista di azioni` e la webapp le manda in JSON.
+- `is_legal` e `resolve` separati perché UI e gambit chiedono "è possibile?" senza eseguire.
+- Utile anche `legal_actions(state, unit)`: la UI manuale la usa per mostrare le opzioni, i gambit per filtrare. `is_legal` va implementato interrogando le stesse funzioni (`legal_moves`, `legal_targets`), così UI e motore non possono divergere.
+- Movimento: **BFS** delle caselle raggiungibili entro `movement_range`, evitando le caselle in `state.occupied()`.
+
+Due regole che valgono comunque:
+
+- **`resolve` non muta lo stato**: legge e restituisce effetti. A mutare sono solo gli effetti (vedi *Azioni, effetti, eventi*).
+- **L'azione non muta sé stessa**: resta frozen, è la registrazione di una scelta.
+
+**Metodi vs registro.** Metodi sulla classe per *cosa fa* una cosa; registro (`dict[str, type[...]]`) solo per *trovare la classe da un nome*, quando il tipo arriva da una stringa nei dati (`{"type": "damage"}` nel JSON delle abilità, condizioni dei gambit). Le azioni oggi le costruisce il codice, quindi niente registro per ora.
+
+**Le azioni non stanno nell'unità.** Quando esisterà la prima unità con un set di azioni diverso dalle altre, sull'unità andranno solo i nomi di quelle che conosce; finché sono tutte uguali non serve.
+
+#### Stato e turno
+
+- **`BattleState` mutabile, `BattleUnit` frozen.** Gli effetti fanno `state.units[uid] = replace(unit, current_hp=...)`. Tutto immutabile sarebbe elegante ma in Python costa (copie, riassegnazioni dimenticate); il determinismo viene dal seed, non dall'immutabilità.
+- Helper di sola lettura su `BattleState`: `unit_at(pos)`, `occupied()`, `living(team)`.
+- **Il controller decide un'azione alla volta**: `decide(state, unit) -> Action`, e il loop richiama finché il turno non è finito. Serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare); i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Lo stato del turno (`has_moved`, `has_acted`) sta in `BattleState`.
 - Turno stile FFT: **un movimento + un'azione**. PA più avanti.
+- La formula del danno sta in `resolve` dell'attacco (`amount = attacker.stats.attack` per ora); l'effetto `Damage` fa sottrazione, clamp a zero ed emette `Damaged` / `Died`. Difese e resistenze andranno nell'effetto, perché valgono per ogni sorgente di danno.
 
-**Le azioni non stanno nell'unità.** L'unità dichiara *quali* azioni conosce, il motore sa *come* funzionano:
-
-- registro globale `dict[str, ActionDef]` in `actions.py` — chiave `"attack"` / `"move"` / `"wait"`, e l'`ActionDef` porta i dati (costo, portata, bersagli ammessi) più `is_legal` e `apply`;
-- sull'unità solo le chiavi: `actions: tuple[str, ...]`.
-
-`legal_actions(state, unit)` = chiavi dell'unità → registro → tieni le legali. Da aggiungere quando esiste la prima unità con un set di azioni diverso dalle altre; finché sono tutte uguali il campo non dice niente.
+Ordine: `BattleState` + helper → `Damage` → BFS `legal_moves` → azioni → `battle.py` (coda, loop, fine battaglia) → `RandomController`.
 
 ### 3b. Azioni, effetti, eventi
 
 Il taglio da fare **subito**, perché spostarlo dopo è caro. Il resto (registri, targeting come dati, status) si aggiunge quando serve.
 
-- **Azione** = la scelta: chi fa cosa a chi. Dato puro, serializzabile.
-- **Effetto** = cosa succede allo stato: 5 danni, +2 veleno. Handler piccoli e stupidi, **un bersaglio alla volta**.
-- **Evento** = resoconto di quello che è successo. Lo consumano UI, log e un giorno i dialoghi.
+| | Tempo | Movimento | Attacco |
+|---|---|---|---|
+| **Azione** | intenzione | "u1 vuole andare in (3,1)" | "u1 vuole attaccare u2" |
+| **Effetto** | ordine | "sposta u1 in (3,1)" | "togli 5 HP a u2" |
+| **Evento** | passato | "u1 si è mosso da (1,1) a (3,1)" | "u2 ha perso 5 HP, ne ha 3" |
+
+- **Azione** = la scelta. Frozen e serializzabile. `resolve` **decide** cosa succede (bersagli, quantità, quali effetti): qui stanno le regole di gioco, ma non muta niente.
+- **Effetto** = l'ordine da eseguire. `apply` è **l'unico punto che muta lo stato**, in modo meccanico e senza validare (la legalità l'ha già controllata l'azione). Piccolo e stupido, **un bersaglio alla volta**, riusabile da sorgenti diverse (un `MoveEffect` lo producono il movimento, uno spintone, un teletrasporto).
+- **Evento** = resoconto di quello che è successo. Lo consumano UI, log e un giorno i dialoghi; nessuno lo legge per cambiare lo stato (niente event sourcing).
+
+Nomi: `MoveAction` → `MoveEffect` → `Moved`.
 
 Non è uno a uno: un'azione può produrre N effetti (più bersagli, danno + status), e un effetto può non venire da nessuna azione (veleno a inizio turno). Se il danno lo applicasse `Attack`, il danno da veleno sarebbe codice diverso che deve restare d'accordo su difese, resistenze, scudi ed eventi.
 
 **Coda, non `for`.** Risolvi gli effetti con un `deque` consumato finché non è vuoto: costa 3 righe oggi e il giorno delle reazioni ("quando vengo colpito contrattacco") un handler accoda senza che il loop sappia niente.
 
-**Da fare ora:** `Move` e `Attack` concretissimi, `Damage` come unico effetto, la coda. Zero registri, zero classi base, zero `ActionDef`.
+**Da fare ora:** `MoveAction`, `AttackAction`, `WaitAction` concretissime, `Damage` come unico effetto, la coda. Nessun registro.
 
 #### Banco di prova
 
@@ -139,7 +182,7 @@ Costo reale dell'esempio, partendo da un motore con danno e status: `element` + 
 
 ```python
 @dataclass
-class Moved:   unit_id: str; path: list[Pos]
+class Moved:   unit_id: str; path: list[BoardPosition]
 @dataclass
 class Damaged: unit_id: str; amount: int; hp_left: int
 @dataclass
@@ -153,7 +196,7 @@ Gli eventi sono un resoconto: lo stato cambia solo in `apply`. La CLI stampa eve
 
 ```python
 class Controller(Protocol):
-    def decide(self, state: BattleState, unit: Unit) -> list[Action]: ...
+    def decide(self, state: BattleState, unit: BattleUnit) -> Action: ...
 ```
 
 Loop: unità di turno → controller decide → valida e applica → eventi → fine battaglia? (una squadra eliminata) → prossima. Il loop non sa chi decide.
@@ -191,7 +234,7 @@ class TargetSpec:
 - `GambitController` implementa `Controller`: scorre la lista, **vince la prima regola applicabile** (condizioni vere, almeno un bersaglio valido, azione legale). L'ultima è un fallback.
 - Condizioni, filtri e `pick` in **registri** `dict[str, funzione]`: un filtro nuovo = una funzione nuova.
 - I gambit sono **dati** (dict/JSON) parsati in dataclass: un giorno l'LLM produrrà quel JSON, quindi il formato è il contratto.
-- Movimento: se il bersaglio è fuori portata, avvicinati e attacca se ci arrivi (`decide` restituisce `[Move, Attack]`).
+- Movimento: se il bersaglio è fuori portata, avvicinati e attacca se ci arrivi: alla prima chiamata `decide` restituisce il movimento, alla seconda rivaluta le regole e restituisce l'attacco.
 - **Traccia di valutazione:** quale regola è scattata e perché le precedenti no. Serve per il debug e in UI.
 - Unità a gambit e unità manuali si possono mescolare: cambia solo il controller.
 
