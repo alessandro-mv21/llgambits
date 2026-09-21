@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from src.sim.board import BoardPosition
 from src.sim.state import BattleState
@@ -17,5 +17,4 @@ class MoveEffect(Effect):
     destination: BoardPosition
 
     def apply(self, state: BattleState) -> None:
-        unit = state.get_unit_from_id(self.unit_id)
-        state.units[self.unit_id] = replace(unit, position=self.destination)
+        state.get_unit_from_id(self.unit_id).position = self.destination

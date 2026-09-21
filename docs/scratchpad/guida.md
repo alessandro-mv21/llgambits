@@ -50,8 +50,8 @@ class UnitStats:        # definizione ("il guerriero"), immutabile, condivisibil
     attack: int
     speed: int          # iniziativa
 
-@dataclass(frozen=True)
-class BattleUnit:       # istanza in battaglia
+@dataclass
+class BattleUnit:       # istanza in battaglia, mutabile
     id: str
     position: BoardPosition
     team: str
@@ -94,7 +94,7 @@ class Action(ABC):
 
 @dataclass(frozen=True, kw_only=True)
 class MoveAction(Action):
-    destination: BoardPosition
+    target_position: BoardPosition
     ...
 ```
 
@@ -117,7 +117,7 @@ Due regole che valgono comunque:
 
 #### Stato e turno
 
-- **`BattleState` mutabile, `BattleUnit` frozen.** Gli effetti fanno `state.units[uid] = replace(unit, current_hp=...)`. Tutto immutabile sarebbe elegante ma in Python costa (copie, riassegnazioni dimenticate); il determinismo viene dal seed, non dall'immutabilità.
+- **`BattleState` e `BattleUnit` mutabili.** Gli effetti modificano i campi direttamente (`unit.position = ...`, `unit.current_hp -= ...`), niente `replace`. Frozen restano le cose che non cambiano in battaglia (`UnitStats`, `Board`, `BoardPosition`) e i messaggi (azioni, effetti, eventi). Resta la regola: **lo stato lo mutano solo gli effetti**. Il determinismo viene dal seed, non dall'immutabilità.
 - Helper di sola lettura su `BattleState`: `unit_at(pos)`, `occupied()`, `living(team)`.
 - **Il controller decide un'azione alla volta**: `decide(state, unit) -> Action`, e il loop richiama finché il turno non è finito. Serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare); i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Lo stato del turno (`has_moved`, `has_acted`) sta in `BattleState`.
 - Turno stile FFT: **un movimento + un'azione**. PA più avanti.
