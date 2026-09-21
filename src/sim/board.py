@@ -7,8 +7,8 @@ class BoardPosition:
     y: int
 
 
-# su, giù, sinistra, destra
-ORTHOGONAL_OFFSETS = ((0, -1), (0, 1), (-1, 0), (1, 0))
+# left, right, up, down
+_ORTHOGONAL_OFFSETS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class Board:
 
     def neighbours(self, p: BoardPosition) -> list[BoardPosition]:
         candidates = [
-            BoardPosition(p.x + dx, p.y + dy) for dx, dy in ORTHOGONAL_OFFSETS
+            BoardPosition(p.x + dx, p.y + dy) for dx, dy in _ORTHOGONAL_OFFSETS
         ]
         return [c for c in candidates if self.in_bounds(c)]
 
