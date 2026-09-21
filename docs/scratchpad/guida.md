@@ -2,32 +2,54 @@
 
 > Traccia di lavoro, non spec. Da aggiornare man mano.
 
+## Dove siamo
+
+**Fatto:** board e BFS, `MoveAction` con `legal_destinations`, `EndTurnAction` / `EndTurnEffect`, timeline (`next_unit_id`, `preview_turns`), regole del turno nella classe base, `new_battle_state`, stampa di debug dello stato.
+
+**Prossimi passi — una battaglia che gira da sola:**
+
+1. `turn_delay` vero (`BASE_DELAY // speed`) + `UnitStats.__post_init__` che rifiuta `speed <= 0`. Oggi vale 1 → round-robin.
+2. Orchestratore in `battle.py`: `Controller` (Protocol), `Battle` con un controller per squadra, `step()` e `run(max_turns)`.
+3. `RandomController` con `random.Random(seed)`.
+4. Script in `scripts/`: 3-4 unità a velocità diverse, dopo ogni `step()` stampa stato + barra dei prossimi turni.
+5. Primi test `pytest` (da aggiungere come dipendenza di sviluppo).
+
+**Dopo — combattimento vero:**
+
+6. Attacco: `AttackAction`, `legal_targets`, effetto `Damage`. Arriva `has_acted` → i campi del turno si raggruppano in un `Turn`.
+7. Morte: via da `units` **e** da `next_action_time`. Fine battaglia quando una squadra non ha più unità vive; il limite di turni resta come pareggio.
+8. Eventi: `apply` restituisce `list[Event]`, la CLI stampa quelli.
+9. `HumanController` da terminale → **Traguardo 1**.
+
 ## Principi
 
-- **Il motore non sa niente di CLI, web o LLM.** Riceve stato + azione, restituisce stato nuovo + lista di eventi. Tutto il resto (stampa CLI, pagina web, un giorno Godot) consuma quegli eventi.
-- **Niente random non controllato.** Un solo `random.Random(seed)` passato nello stato. Stesso seed + stessi input → stessa battaglia (test, debug, replay).
+- **Il motore non sa niente di CLI, web o LLM.** Riceve un'azione, muta lo stato (solo tramite effetti) ed emette eventi. Tutto il resto (stampa CLI, pagina web, un giorno Godot) consuma quegli eventi.
+- **Niente random non controllato.** Ogni fonte di casualità ha un seed: i controller random hanno il proprio `random.Random(seed)`, e quando il motore avrà casualità sua (crit, mancati) avrà un rng nello stato. Stesso seed + stessi input → stessa battaglia (test, debug, replay).
 
 ## Struttura
 
 ```
 src/
-  sim/        # motore
-    config.py   # costanti (BOARD_SIZE, ...)
-    board.py    # Board, BoardPosition, distance
-    unit.py     # UnitStats, BattleUnit
-    state.py    # BattleState + helper di lettura
-    actions.py  # Action (ABC) e sottoclassi
-    effects.py  # Damage, ...
-    events.py   # Damaged, Died, ...
-    timeline.py # chi agisce ora, ritardo dopo un turno, anteprima dei prossimi turni
-    battle.py   # new_battle_state, coda degli effetti, orchestratore (step / run)
-  gambits/    # regole + controller che le esegue (dopo)
-  web/        # backend web (dopo)
-scripts/      # entry point da terminale (battaglia CLI, runner headless)
+  sim/          # motore
+    config.py     # costanti (BOARD_SIZE, ...)
+    board.py      # Board, BoardPosition, distance, reachable_positions (BFS)
+    unit.py       # UnitStats, BattleUnit
+    state.py      # BattleState + interrogazioni semplici + __str__ di debug
+    actions.py    # Action (ABC) e sottoclassi, legal_destinations
+    effects.py    # Effect (ABC), MoveEffect, EndTurnEffect, ...
+    timeline.py   # chi agisce, ritardo dopo un turno, anteprima dei prossimi turni
+    battle.py     # new_battle_state, coda degli effetti, orchestratore (step / run)
+    events.py     # Moved, Damaged, Died, ... (dopo)
+  cli/          # presentazione da terminale
+  gambits/      # regole + controller che le esegue (dopo)
+  web/          # backend web (dopo)
+scripts/        # entry point da terminale (battaglia CLI, runner headless)
 tests/
 ```
 
-Un file per concetto, niente `models.py`: è un nome che attira tutto e diventa un file enorme. `BoardPosition` sta in `board.py`, perché board e posizione si usano sempre insieme.
+- Un file per concetto, niente `models.py`: è un nome che attira tutto e diventa un file enorme. `BoardPosition` sta in `board.py`, perché board e posizione si usano sempre insieme.
+- Import sempre con il prefisso `src.` (`from src.sim.board import ...`), e si lancia con `python -m src.sim.battle`. Un `sim.` senza prefisso passa in pyright (aggiunge `src/` da solo) ma fallisce a runtime. Facoltativo: sistemare il packaging per importare `sim.` ovunque.
+- Direzione delle dipendenze: `board` ← `unit` ← `state` ← `timeline` ← `effects` ← `actions` ← `battle`. Lo stato non importa la timeline (import circolare): per questo `new_battle_state` sta in `battle.py`.
 
 ## Step
 
@@ -36,10 +58,17 @@ Un file per concetto, niente `models.py`: è un nome che attira tutto e diventa 
 - `Board` frozen: `width`, `height`. Niente matrice di oggetti.
 - `BoardPosition`: dataclass frozen con slots `(x, y)` → usabile come chiave e nei set.
 - La board **non contiene le unità**: ogni unità sa dov'è, l'occupazione si ricava dalla lista unità (una sola fonte di verità).
-- Scelto: **4 direzioni ortogonali + distanza di Manhattan** (`distance` è funzione libera, non dipende dalla board).
-- Ostacoli: **non** un `blocked` sulla board, ma entità nello stato, come le unità (vedi *Ostacoli ed entità*). La board resta solo geometria; un eventuale tipo di terreno (erba/acqua) invece sarà una proprietà della casella.
-- Funzioni: `in_bounds`, `neighbors(pos)` (filtrate da `in_bounds`), `distance(a, b)`.
-- Test CLI: stampa ASCII della griglia.
+- **4 direzioni ortogonali + distanza di Manhattan.** `distance` è funzione libera, non dipende dalla board.
+- Ostacoli: **non** un `blocked` sulla board, ma entità nello stato, come le unità (vedi *Ostacoli ed entità*). La board resta solo geometria; un eventuale tipo di terreno (erba/acqua) sarà una proprietà della casella.
+- Funzioni: `in_bounds`, `neighbours(pos)` (già filtrate da `in_bounds`), `distance(a, b)`.
+
+**`reachable_positions(board, start, max_steps, blocked) -> dict[BoardPosition, int]`** — BFS, casella → passi per arrivarci.
+
+- Coda FIFO con `collections.deque` (`popleft` è O(1), `list.pop(0)` è O(n)). Esplorando a strati, la prima volta che raggiungi una casella è anche la strada più corta.
+- Si segna come visitato **quando si mette in coda**, non quando si toglie.
+- La partenza è nel risultato a distanza 0; è chi chiama a decidere se restare fermi conta.
+- `blocked: AbstractSet[BoardPosition] = frozenset()`: accetta sia `set` sia `frozenset`, e il default immutabile evita la trappola dell'argomento mutabile.
+- Pura geometria: non sa cosa sia un'unità, i blocchi li calcola chi chiama.
 
 ### 2. Unità e stato
 
@@ -66,20 +95,27 @@ class BattleState:
     next_action_time: dict[str, int]  # timeline: quando toccherà a ciascuna unità
     current_unit_id: str              # di chi è il turno in corso (salvato, non ricavato)
     has_moved: bool                   # stato del turno in corso
-    rng: random.Random
 ```
 
 Niente abilità/status/oggetti finché non servono davvero.
 
 **Definizione vs istanza.** `UnitStats` è com'è fatto "il guerriero" e un giorno si caricherà da JSON; `BattleUnit` è quel guerriero qui, con 12 HP. Le stat non cambiano quasi mai in battaglia, `position` e `current_hp` a ogni turno.
 
-**Stat piatte dentro `UnitStats` per ora.** Sottogruppi (`Health`, `Attack`, ...) diventano value object quando hanno comportamento proprio o si passano interi a una funzione. Segnale per farlo: il gruppo arriva a 2-3 campi e compare la prima funzione che li usa tutti.
+**Mutabile / immutabile.** `BattleState` e `BattleUnit` sono mutabili: gli effetti modificano i campi direttamente (`unit.position = ...`, `unit.current_hp -= ...`), niente `replace`. Frozen restano le cose che non cambiano in battaglia (`UnitStats`, `Board`, `BoardPosition`) e i messaggi (azioni, effetti, eventi). La regola che conta è un'altra: **lo stato lo mutano solo gli effetti**. Il determinismo viene dal seed, non dall'immutabilità.
 
-**`team`: `str` per ora, `StrEnum` poi.** Le squadre sono un insieme chiuso e noto (`"player"` / `"enemy"`), quindi il tipo giusto è un `StrEnum`: si continua a leggere come stringa e a serializzare in JSON, ma i valori sbagliati saltano fuori subito. Da fare quando serve, non ora.
+**Cosa sta nello stato: criterio della durata di vita.** Posizione e HP vivono per tutta la battaglia, per unità → `BattleUnit`. I tempi della timeline pure, ma stanno in un dict a parte perché l'anteprima ne copia solo quello. `has_moved` vive per **un solo turno** e non è di un'unità ma del turno in corso → un campo dello stato, non N flag sulle unità. I campi del turno restano piatti finché non arriva `has_acted`; lì si raggruppano in un `Turn`, così un turno nuovo parte pulito da solo (`state.turn = Turn(...)`).
+
+**Lo stato contiene dati e interrogazioni semplici** (`get_unit_from_id`, `get_unit_at_position`; poi `occupied_positions`, `living(team)`), non le regole di gioco: quelle stanno in azioni, effetti e timeline.
+
+**Stat piatte dentro `UnitStats` per ora.** Sottogruppi (`Health`, `Attack`, ...) diventano value object quando hanno comportamento proprio o si passano interi a una funzione. Segnale: il gruppo arriva a 2-3 campi e compare la prima funzione che li usa tutti.
+
+**`team`: `str` per ora, `StrEnum` poi.** Le squadre sono un insieme chiuso, quindi il tipo giusto è uno `StrEnum`: si legge e si serializza come stringa, ma i valori sbagliati saltano fuori subito.
+
+**`__str__` di debug.** `print(state)` mostra la griglia (una lettera per unità) e sotto la legenda con squadra, HP, posizione, prossimo tempo e chi è di turno. È una vista di debug: la render per il giocatore sta in `src/cli/`. Il `__repr__` resta quello della dataclass.
 
 ### 3. Azioni
 
-**Scelto: Command pattern.** Ogni azione è una classe che porta i propri dati e sa validarsi e risolversi. Insieme **aperto**: niente union da allungare, aggiungere un'azione = una classe nuova.
+**Command pattern.** Ogni azione è una classe che porta i propri dati e sa validarsi e dire quali effetti produce. Insieme **aperto**: niente union da allungare, aggiungere un'azione = una classe nuova.
 
 ```python
 @dataclass(frozen=True, kw_only=True)
@@ -103,33 +139,28 @@ class MoveAction(Action):
     ...
 ```
 
-- `ABC` + `@abstractmethod`: una sottoclasse che non implementa `_is_legal` e `resolve` non si può istanziare.
-- **Template method**: `is_legal` sta nella base e fa i controlli comuni a tutte le azioni ("è il tuo turno?"), poi delega a `_is_legal` per quelli specifici (`has_moved` e destinazione per il movimento). Così un'azione nuova non può dimenticare il controllo del turno. `@final` fa segnalare a pyright chi prova a sovrascrivere `is_legal`. Da rivedere solo se nascerà un'azione eseguibile fuori turno (le reazioni no: sono effetti, non azioni).
-- `kw_only=True`: evita il problema dei default nei campi ereditati, e `MoveAction(actor_id=..., destination=...)` si legge meglio.
-- Ogni sottoclasse vuole il **suo** `@dataclass(frozen=True, kw_only=True)`, altrimenti i campi nuovi non entrano nel costruttore.
-- Sono serializzabili lo stesso (i metodi non finiscono nel JSON): il replay è `seed + lista di azioni` e la webapp le manda in JSON.
+- `ABC` + `@abstractmethod`: una sottoclasse che non implementa `_is_legal` e `resolve` non si può istanziare. Serve `ABC`: senza, `@abstractmethod` a runtime non fa niente. Il controllo scatta all'istanziazione e non guarda la firma (quella la controlla pyright).
+- **Template method**: `is_legal` sta nella base e fa i controlli comuni a tutte le azioni ("è il tuo turno?"), poi delega a `_is_legal` quelli specifici (`has_moved` e destinazione per il movimento). Un'azione nuova non può dimenticare il controllo del turno. `@final` fa segnalare a pyright chi sovrascrive `is_legal`. Da rivedere solo se nascerà un'azione eseguibile fuori turno (le reazioni no: sono effetti, non azioni).
+- `kw_only=True`: evita il problema dei default nei campi ereditati, e `MoveAction(actor_id=..., target_position=...)` si legge meglio. Ogni sottoclasse vuole il **suo** decoratore `@dataclass(frozen=True, kw_only=True)`.
+- Serializzabili lo stesso (i metodi non finiscono nel JSON): il replay è `seed + lista di azioni` e la webapp le manda in JSON.
 - `is_legal` e `resolve` separati perché UI e gambit chiedono "è possibile?" senza eseguire.
-- Utile anche `legal_actions(state, unit)`: la UI manuale la usa per mostrare le opzioni, i gambit per filtrare. `is_legal` va implementato interrogando le stesse funzioni (`legal_moves`, `legal_targets`), così UI e motore non possono divergere.
-- Movimento: **BFS** delle caselle raggiungibili entro `movement_range`, evitando le caselle in `state.occupied()`.
 
-Due regole che valgono comunque:
+Azioni attuali: `MoveAction` (legale se non ti sei ancora mosso e la destinazione è raggiungibile) ed `EndTurnAction` (sempre legale nel tuo turno, chiude il turno; è anche il "resto fermo").
 
-- **`resolve` non muta lo stato**: legge e restituisce effetti. A mutare sono solo gli effetti (vedi *Azioni, effetti, eventi*).
+**Due regole:**
+
+- **`resolve` non muta lo stato**: legge e restituisce effetti. A mutare sono solo gli effetti.
 - **L'azione non muta sé stessa**: resta frozen, è la registrazione di una scelta.
 
-**Metodi vs registro.** Metodi sulla classe per *cosa fa* una cosa; registro (`dict[str, type[...]]`) solo per *trovare la classe da un nome*, quando il tipo arriva da una stringa nei dati (`{"type": "damage"}` nel JSON delle abilità, condizioni dei gambit). Le azioni oggi le costruisce il codice, quindi niente registro per ora.
+**Le regole riusabili sono funzioni libere, accanto all'azione.** `legal_destinations(state, unit_id) -> dict[BoardPosition, int]` mette insieme geometria (`reachable_positions`) e fatti (dove stanno le unità), toglie la casella di partenza, e la usano `MoveAction.is_legal`, la UI (caselle da colorare) e i gambit ("avvicinati"). Una sola funzione → UI e motore non possono divergere. Stesso schema per l'attacco con `legal_targets`. Non come metodi di `BattleState`, che diventerebbe il posto di tutte le regole. Il calcolo dei blocchi oggi è dentro `legal_destinations`; va in `state.occupied_positions()` quando servirà altrove (rocce, piazzamento iniziale).
+
+**Metodi vs registro.** Metodi sulla classe per *cosa fa* una cosa; registro (`dict[str, type[...]]`) solo per *trovare la classe da un nome*, quando il tipo arriva da una stringa nei dati (`{"type": "damage"}` nel JSON delle abilità, condizioni dei gambit). Le azioni oggi le costruisce il codice, quindi niente registro.
 
 **Le azioni non stanno nell'unità.** Quando esisterà la prima unità con un set di azioni diverso dalle altre, sull'unità andranno solo i nomi di quelle che conosce; finché sono tutte uguali non serve.
 
-#### Stato e turno
+**Il turno.** Un turno = **un movimento + un'azione**. PA più avanti. Il controller decide **un'azione alla volta** e l'orchestratore richiama finché il turno non è chiuso: serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare), e i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Chi agisce e quando lo decide la timeline.
 
-- **`BattleState` e `BattleUnit` mutabili.** Gli effetti modificano i campi direttamente (`unit.position = ...`, `unit.current_hp -= ...`), niente `replace`. Frozen restano le cose che non cambiano in battaglia (`UnitStats`, `Board`, `BoardPosition`) e i messaggi (azioni, effetti, eventi). Resta la regola: **lo stato lo mutano solo gli effetti**. Il determinismo viene dal seed, non dall'immutabilità.
-- Helper di sola lettura su `BattleState`: `unit_at(pos)`, `occupied()`, `living(team)`.
-- **Il controller decide un'azione alla volta**: `decide(state, unit) -> Action`, e il loop richiama finché il turno non è finito. Serve alla UI manuale (muoviti, guarda, poi scegli chi attaccare); i gambit rivalutano le regole sullo stato nuovo, il che è anche più corretto. Lo stato del turno in corso (`current_unit_id`, `has_moved`, poi `has_acted`) sta in `BattleState`, come campi piatti; si raggruppano in un oggetto `Turn` quando arriva `has_acted`.
-- Un turno (attivazione) = **un movimento + un'azione**. PA più avanti. Chi agisce e quando lo decide la timeline, vedi *Timeline*.
-- La formula del danno sta in `resolve` dell'attacco (`amount = attacker.stats.attack` per ora); l'effetto `Damage` fa sottrazione, clamp a zero ed emette `Damaged` / `Died`. Difese e resistenze andranno nell'effetto, perché valgono per ogni sorgente di danno.
-
-Ordine: `BattleState` + helper → BFS `legal_destinations` → `MoveAction` → timeline + `EndTurn` → `battle.py` (coda, `step`, `run`) → `RandomController` + render ASCII → poi attacco, `Damage`, morte.
+**Il danno (prossimo).** La formula sta in `resolve` dell'attacco (`amount = attacker.stats.attack` per ora); l'effetto `Damage` fa sottrazione, clamp a zero, morte. Difese e resistenze andranno nell'effetto, perché valgono per ogni sorgente di danno.
 
 ### 3b. Azioni, effetti, eventi
 
@@ -142,16 +173,16 @@ Il taglio da fare **subito**, perché spostarlo dopo è caro. Il resto (registri
 | **Evento** | passato | "u1 si è mosso da (1,1) a (3,1)" | "u2 ha perso 5 HP, ne ha 3" |
 
 - **Azione** = la scelta. Frozen e serializzabile. `resolve` **decide** cosa succede (bersagli, quantità, quali effetti): qui stanno le regole di gioco, ma non muta niente.
-- **Effetto** = l'ordine da eseguire. `apply` è **l'unico punto che muta lo stato**, in modo meccanico e senza validare (la legalità l'ha già controllata l'azione). Piccolo e stupido, **un bersaglio alla volta**, riusabile da sorgenti diverse (un `MoveEffect` lo producono il movimento, uno spintone, un teletrasporto).
+- **Effetto** = l'ordine da eseguire. `apply(state)` è **l'unico punto che muta lo stato**, in modo meccanico e senza validare (la legalità l'ha già controllata l'azione). Porta esplicitamente il suo bersaglio (`unit_id`), non lo deduce dallo stato. Riceve lo stato in `apply`, non alla costruzione. Piccolo e stupido, **un bersaglio alla volta**, riusabile da sorgenti diverse (un `MoveEffect` lo producono il movimento, uno spintone, un teletrasporto).
 - **Evento** = resoconto di quello che è successo. Lo consumano UI, log e un giorno i dialoghi; nessuno lo legge per cambiare lo stato (niente event sourcing).
 
 Nomi: `MoveAction` → `MoveEffect` → `Moved`.
 
-Non è uno a uno: un'azione può produrre N effetti (più bersagli, danno + status), e un effetto può non venire da nessuna azione (veleno a inizio turno). Se il danno lo applicasse `Attack`, il danno da veleno sarebbe codice diverso che deve restare d'accordo su difese, resistenze, scudi ed eventi.
+Effetti attuali: `MoveEffect` (sposta, `has_moved = True`) ed `EndTurnEffect` (avanza il tempo di chi ha finito, sceglie il prossimo dalla timeline, azzera `has_moved`). Per ora `apply` restituisce `None`; diventerà `list[Event]` con gli eventi.
 
-**Coda, non `for`.** Risolvi gli effetti con un `deque` consumato finché non è vuoto: costa 3 righe oggi e il giorno delle reazioni ("quando vengo colpito contrattacco") un handler accoda senza che il loop sappia niente.
+Non è uno a uno: un'azione può produrre N effetti (più bersagli, danno + status), e un effetto può non venire da nessuna azione (veleno a inizio turno). Se il danno lo applicasse l'attacco, il danno da veleno sarebbe codice diverso che deve restare d'accordo su difese, resistenze, scudi ed eventi.
 
-**Da fare ora:** `MoveAction`, `AttackAction`, `WaitAction` concretissime, `Damage` come unico effetto, la coda. Nessun registro.
+**Coda, non `for`.** Risolvi gli effetti con un `deque` consumato finché non è vuoto: costa 3 righe e il giorno delle reazioni ("quando vengo colpito contrattacco") un effetto accoda senza che il loop sappia niente.
 
 #### Banco di prova
 
@@ -173,50 +204,64 @@ Un'abilità inventata, apposta complicata: *danni alti da fulmine a tutti i nemi
 }
 ```
 
-Pipeline: valida (costo, cooldown, status) → risolvi il `targeting` in una lista di unità → espandi effetti × bersagli nella coda → consuma la coda (ogni handler muta lo stato ed emette eventi) → eventi alla UI.
+Pipeline: valida (costo, cooldown, status) → risolvi il `targeting` in una lista di unità → espandi effetti × bersagli nella coda → consuma la coda (ogni effetto muta lo stato ed emette eventi) → eventi alla UI.
 
 Punti che contano:
 
-- **Targeting e filtri sono separati.** I bersagli dell'abilità sono tutti i nemici; `has_tag: humanoid` si applica **in fase di espansione**, non dentro l'handler del veleno, che resta idiota.
-- **`damage` è l'handler con più logica del gioco** (potenza, difesa, resistenze, scudi, crit). Averne uno solo è il motivo per cui veleno, attacco base e fulmine ereditano gratis le stesse regole.
-- **"Al turno dopo solo l'attacco base" è uno status, non un flag.** Come status ha durata, si vede in UI, una cura lo toglie, un'immunità lo previene, e la regola sta in un posto solo: `is_legal` («hai `exhausted` → solo azioni con tag `basic`»). UI e gambit non ne sanno niente perché chiedono `legal_actions`. In generale: **gli status sono il meccanismo con cui il passato limita il futuro**.
+- **Targeting e filtri sono separati.** I bersagli dell'abilità sono tutti i nemici; `has_tag: humanoid` si applica **in fase di espansione**, non dentro l'effetto del veleno, che resta stupido.
+- **`damage` è l'effetto con più logica del gioco** (potenza, difesa, resistenze, scudi, crit). Averne uno solo è il motivo per cui veleno, attacco base e fulmine ereditano gratis le stesse regole.
+- **"Al turno dopo solo l'attacco base" è uno status, non un flag.** Come status ha durata, si vede in UI, una cura lo toglie, un'immunità lo previene, e la regola sta in un posto solo: `is_legal` («hai `exhausted` → solo azioni con tag `basic`»). UI e gambit non ne sanno niente perché chiedono `is_legal`. In generale: **gli status sono il meccanismo con cui il passato limita il futuro**.
 - **I tag** (`humanoid`, `basic`, `spell`, `fire`) sono il modo standard per far dialogare contenuti scritti in momenti diversi. Costo: sono stringhe, un refuso non dà errore — prima o poi serve un validatore al caricamento.
+- **La varietà vive nei dati, non nelle classi**: le azioni restano poche (muoviti, usa un'abilità, usa un oggetto, fine turno) e l'attacco base finirà probabilmente per essere un'abilità.
 
-Costo reale dell'esempio, partendo da un motore con danno e status: `element` + resistenze = codice nell'handler `damage`; `humanoid` = un campo + un filtro; `exhausted` = una riga in `is_legal` + il tag `basic`; tutto il resto = zero codice. Ma *"danno dimezzato per ogni nemico oltre il primo"* è un handler nuovo, perché è logica: **niente `if` dentro i dati**.
+Costo reale dell'esempio, partendo da un motore con danno e status: `element` + resistenze = codice nell'effetto `damage`; `humanoid` = un campo + un filtro; `exhausted` = una riga in `is_legal` + il tag `basic`; tutto il resto = zero codice. Ma *"danno dimezzato per ogni nemico oltre il primo"* è un effetto nuovo, perché è logica: **niente `if` dentro i dati**.
+
+**Pydantic: ai confini, non nel motore.** Serve dove entrano o escono dati (JSON delle unità, gambit, API web, output dell'LLM). Nel motore costerebbe validazione inutile a ogni oggetto creato (la BFS ne crea centinaia) e una dipendenza esterna nel cuore del gioco. Le dataclass si validano e serializzano lo stesso con `pydantic.TypeAdapter`, senza duplicare le classi. Per le azioni in JSON servirà un campo `kind: Literal["move"]` per distinguerle.
 
 ### 4. Eventi
 
 ```python
-@dataclass
+@dataclass(frozen=True)
 class Moved:   unit_id: str; path: list[BoardPosition]
-@dataclass
+@dataclass(frozen=True)
 class Damaged: unit_id: str; amount: int; hp_left: int
-@dataclass
+@dataclass(frozen=True)
 class Died:    unit_id: str
 # TurnStarted, BattleEnded, ...
 ```
 
-Gli eventi sono un resoconto: lo stato cambia solo in `apply`. La CLI stampa eventi, non ispeziona lo stato.
+Gli eventi sono un resoconto: lo stato cambia solo in `apply`. La CLI stampa eventi, non ispeziona lo stato. Il percorso per `Moved` si ottiene facendo tenere alla BFS anche "da quale casella sono arrivato qui".
 
-### 5. Loop e controller
+### 5. Orchestratore e controller
 
 ```python
 class Controller(Protocol):
-    def decide(self, state: BattleState, unit: BattleUnit) -> Action: ...
+    def decide(self, state: BattleState, unit_id: str) -> Action: ...
+
+class Battle:
+    def __init__(self, state: BattleState, controllers: dict[str, Controller]): ...  # per squadra
+    def step(self) -> None: ...
+    def run(self, max_turns: int) -> None: ...
 ```
 
-Loop: `step()` = unità di turno (dalla timeline) → controller decide **un'azione** → `is_legal` (se no: eccezione, un controller che propone mosse illegali è un bug) → `resolve` → effetti in coda → eventi. `run()` chiama `step()` finché la battaglia non è finita: una squadra eliminata, oppure un limite di attivazioni (pareggio; garantisce che ogni battaglia termini, serve al runner headless). `step()` separato perché CLI e web manuale vogliono fermarsi dopo ogni passo. Il loop non sa chi decide.
+- **`step()`** esegue **una** azione: unità di turno (`state.current_unit_id`) → il controller della sua squadra decide → `is_legal` (se no: eccezione, un controller automatico che propone mosse illegali è un bug) → `resolve` → effetti in coda → (poi) eventi.
+- **`run()`** chiama `step()` finché la battaglia non è finita: una squadra eliminata, oppure un limite di turni (pareggio; garantisce che ogni battaglia termini, serve al runner headless).
+- `step()` separato perché CLI e web manuale vogliono fermarsi dopo ogni passo. Il loop non sa chi decide.
 
-Primi controller: `RandomController` (per vedere girare il loop) e `HumanController` (input da terminale).
+Primi controller:
+
+- `RandomController`: il proprio `random.Random(seed)`; se non si è mosso e ha destinazioni ne sceglie una (dalle chiavi **ordinate**, per non dipendere dall'ordine di inserimento), altrimenti `EndTurnAction`.
+- `HumanController`: input da terminale; è lui a richiedere finché l'input non è legale.
 
 → **Traguardo 1:** battaglia manuale giocabile da CLI.
 
 ### 6. Battaglia manuale in webapp
 
-Prima dei gambit, la stessa battaglia manuale giocabile dal browser (vedi nota sotto).
+Prima dei gambit, la stessa battaglia manuale giocabile dal browser (vedi nota in fondo).
 
 - Backend **FastAPI**, frontend HTML + JS puro.
-- Stato lato server senza sessioni: il client manda `setup + seed + lista di azioni finora`, il server rigioca tutto, applica la nuova azione e restituisce eventi + `legal_actions` per il turno successivo. Funziona perché il sim è deterministico, ed è la stessa cosa che serve per il replay.
+- Stato lato server senza sessioni: il client manda `setup + seed + lista di azioni finora`, il server rigioca tutto, applica la nuova azione e restituisce eventi + azioni legali per il passo successivo. Funziona perché il sim è deterministico, ed è la stessa cosa che serve per il replay.
+- La barra dei prossimi turni (stile FFX) da `preview_turns`.
 - Ordine: griglia statica → click su unità mostra caselle raggiungibili → movimento/attacco → animazione degli eventi.
 
 → **Traguardo 2:** battaglia manuale giocabile dal browser.
@@ -228,7 +273,7 @@ Prima dei gambit, la stessa battaglia manuale giocabile dal browser (vedi nota s
 class Gambit:
     conditions: list[Condition]   # quando (su sé / campo)
     target: TargetSpec            # su chi
-    action: str                   # "attack", "wait", ...
+    action: str                   # "attack", "end_turn", ...
 
 @dataclass
 class TargetSpec:
@@ -238,7 +283,7 @@ class TargetSpec:
 ```
 
 - `GambitController` implementa `Controller`: scorre la lista, **vince la prima regola applicabile** (condizioni vere, almeno un bersaglio valido, azione legale). L'ultima è un fallback.
-- Condizioni, filtri e `pick` in **registri** `dict[str, funzione]`: un filtro nuovo = una funzione nuova.
+- Condizioni, filtri e `pick` in **registri** `dict[str, funzione]`: arrivano da dati per nome, quindi qui il registro serve.
 - I gambit sono **dati** (dict/JSON) parsati in dataclass: un giorno l'LLM produrrà quel JSON, quindi il formato è il contratto.
 - Movimento: se il bersaglio è fuori portata, avvicinati e attacca se ci arrivi: alla prima chiamata `decide` restituisce il movimento, alla seconda rivaluta le regole e restituisce l'attacco.
 - **Traccia di valutazione:** quale regola è scattata e perché le precedenti no. Serve per il debug e in UI.
@@ -252,16 +297,15 @@ class TargetSpec:
 
 ## Timeline
 
-**Scelto: timeline stile FFX, non round.** La velocità decide *quanto spesso* agisci, non solo l'ordine: un'unità veloce può agire due volte di fila. Il round non esiste; l'unità atomica è l'**attivazione** (il turno di un'unità).
+**Timeline stile FFX, non round.** La velocità decide *quanto spesso* agisci, non solo l'ordine: un'unità veloce può agire due volte di fila. Il round non esiste; l'unità atomica è il **turno di un'unità**.
 
-- Stato: `next_action_time: dict[str, int]`. Il prossimo turno va all'unità col tempo minimo; parità risolte in modo deterministico (speed più alta, poi `id`).
+- Stato: `next_action_time: dict[str, int]`. Il prossimo turno va all'unità col tempo minimo; parità risolte in modo deterministico con la chiave `(tempo, -speed, id)` (Python confronta le tuple elemento per elemento).
 - **L'unità di turno si salva (`current_unit_id`), non si ricava dal minimo.** Con Haste/Slow/Delay un'altra unità può diventare il minimo *durante* il turno di qualcuno: se fosse ricavata, il turno cambierebbe mano a metà. La timeline decide chi *inizia* il prossimo turno; lo fa solo `EndTurnEffect` (e `new_battle_state` per il primo).
 - `new_battle_state(board, units)`: tempi iniziali = `turn_delay` di ciascuno (come se avessero appena finito un turno), poi il primo di turno dalla timeline. Nessuno costruisce lo stato a mano.
-- Dopo l'attivazione il suo tempo avanza di `turn_delay(unit) = BASE_DELAY // speed`. **Interi, non float**: con i float due arrivi "simultanei" differiscono per arrotondamento e l'ordine diventa un caso. `BASE_DELAY` grande (es. 10000).
-- L'avanzamento lo fa un effetto (`EndTurnEffect`): anche qui solo gli effetti mutano lo stato.
-- **Anteprima dei prossimi N turni** (la barra di FFX): si simula in avanti su una *copia* dei tempi. Anteprima e battaglia vera devono usare le **stesse** funzioni (chi è il prossimo, quanto avanza), altrimenti la UI mente.
+- Dopo il turno il tempo avanza di `turn_delay(unit) = BASE_DELAY // speed`. **Interi, non float**: con i float due arrivi "simultanei" differiscono per arrotondamento e l'ordine diventa un caso. `BASE_DELAY` grande (es. 10000).
+- **Anteprima dei prossimi N turni** (la barra di FFX): `preview_turns` simula in avanti su una *copia* dei tempi. Anteprima e battaglia usano la **stessa** funzione per scegliere il prossimo (`_earliest_unit_id`) e la stessa `turn_delay`, altrimenti la UI mente. Test principale: anteprima dei prossimi N == N turni reali.
 - Il round-based è un caso particolare: stesso avanzamento per tutti, velocità solo come ordine di partenza.
-- Conseguenze: durate degli status in attivazioni di chi le subisce; fine battaglia per limite di attivazioni, non di round.
+- Conseguenze: durate degli status in turni di chi le subisce; fine battaglia per limite di turni, non di round; un'unità morta va tolta anche da `next_action_time`.
 - Dopo: costo diverso per azione (attacco pesante = più attesa) → `turn_delay` prende anche l'azione. Da fare con le abilità.
 
 ## Ostacoli ed entità
@@ -277,15 +321,16 @@ Da evitare: una `Entity` generica con venti campi opzionali (`team=None`, `speed
 
 ## Fuori per ora
 
-PA, abilità, status, aree, reazioni, iniziativa dinamica, altezze. Entrano quando il gioco base funziona e ne senti la mancanza.
+PA, abilità, status, aree, reazioni, costi diversi per azione, altezze, alleati attraversabili. Entrano quando il gioco base funziona e ne senti la mancanza.
 
-## Test
+## Strumenti e test
 
-`pytest` dallo step 1, scenari minimi (board 5×5, due unità). Il sim è puro e deterministico, quindi facile da testare.
+- `uv run ruff check src`, `uv run ruff format src`, `uvx pyright src`.
+- `pytest` da aggiungere come dipendenza di sviluppo. Scenari minimi (board 5×5, due o tre unità), il sim è puro e deterministico. Primi casi: BFS (rombo di `2r(r+1)+1` caselle, angolo, unità che blocca), regole del turno, anteprima == turni reali, a speed doppia il doppio dei turni.
 
 ## Nota: perché manuale prima dei gambit
 
-- Costringe a costruire bene `legal_actions` e `is_legal`, che i gambit riusano uguali.
+- Costringe a costruire bene `is_legal` e le funzioni tipo `legal_destinations`, che i gambit riusano uguali.
 - Il gioco si prova "a mano" e si capisce se il combattimento base è interessante, indipendentemente dalle regole automatiche.
 - La UI manuale (caselle raggiungibili, portata, bersagli) è quasi tutta riusabile per visualizzare i gambit.
 - Costo: il web manuale è interattivo, mentre una battaglia a gambit è solo un replay. Il rigioco da `seed + azioni` tiene il server senza stato e riduce il costo.
