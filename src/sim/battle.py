@@ -1,5 +1,6 @@
 from src.sim.actions import Action
 from src.sim.board import Board
+from src.sim.controller import Controller
 from src.sim.state import BattleState
 from src.sim.timeline import next_unit_id, turn_delay
 from src.sim.unit import BattleUnit
@@ -27,43 +28,22 @@ def execute_action(state: BattleState, action: Action) -> None:
     for effect in effects:
         effect.apply(state)
 
+class Battle:
+    state: BattleState
+    controllers: dict[str, Controller]
+
+    def __init__(self, board: Board, units: list[BattleUnit], controllers: dict[str, Controller]):
+        self.state = new_battle_state(board, units)
+        self.controllers = controllers
+
+    def step(self) -> None:
+        current_unit_id = self.state.current_unit_id
+        controller = self.controllers[current_unit_id]
+        if controller is None:
+            raise ValueError(f"No controller for unit {current_unit_id}")
+        action = controller.decide(self.state, current_unit_id)
+        execute_action(self.state, action)
+
 
 if __name__ == "__main__":
-    from src.sim.actions import EndTurnAction, MoveAction
-    from src.sim.board import Board, BoardPosition
-    from src.sim.unit import BattleUnit, UnitStats
-
-    board = Board(width=5, height=5)
-    units = [
-        BattleUnit(
-            id="pippo",
-            position=BoardPosition(0, 0),
-            team="A",
-            stats=UnitStats(max_hp=10, movement_range=3, attack=5, speed=2),
-            current_hp=10,
-        ),
-        BattleUnit(
-            id="paperino",
-            position=BoardPosition(4, 4),
-            team="B",
-            stats=UnitStats(max_hp=12, movement_range=2, attack=6, speed=1),
-            current_hp=12,
-        ),
-    ]
-
-    state = new_battle_state(board, units)
-    print(state)
-
-    execute_action(
-        state=state,
-        action=MoveAction(actor_id="pippo", target_position=BoardPosition(0, 1)),
-    )
-
-    execute_action(state=state, action=EndTurnAction(actor_id="pippo"))
-
-    print(state)
-
-    execute_action(
-        state=state,
-        action=MoveAction(actor_id="paperino", target_position=BoardPosition(2, 1)),
-    )
+    ...
