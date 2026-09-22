@@ -28,17 +28,20 @@ def execute_action(state: BattleState, action: Action) -> None:
     for effect in effects:
         effect.apply(state)
 
+
 class Battle:
     state: BattleState
     controllers: dict[str, Controller]
 
-    def __init__(self, board: Board, units: list[BattleUnit], controllers: dict[str, Controller]):
+    def __init__(
+        self, board: Board, units: list[BattleUnit], controllers: dict[str, Controller]
+    ):
         self.state = new_battle_state(board, units)
         self.controllers = controllers
 
     def step(self) -> None:
         current_unit_id = self.state.current_unit_id
-        controller = self.controllers[current_unit_id]
+        controller = self.controllers.get(current_unit_id)
         if controller is None:
             raise ValueError(f"No controller for unit {current_unit_id}")
         action = controller.decide(self.state, current_unit_id)

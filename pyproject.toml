@@ -1,7 +1,7 @@
 [project]
 name = "llgambits"
 version = "0.1.0"
-description = "Add your description here"
+description = "Tactical turn-based grid combat driven by gambits compiled from natural language"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = []
@@ -14,3 +14,9 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+venvPath = "."
+venv = ".venv"

@@ -1,8 +1,8 @@
+from src.cli.cli import read_human_action
 from src.sim.battle import Battle
 from src.sim.board import Board, BoardPosition
-from src.sim.unit import UnitStats, BattleUnit
-from src.cli.cli import read_human_action
 from src.sim.controller import HumanController
+from src.sim.unit import BattleUnit, UnitStats
 
 base_stats = UnitStats(
     max_hp=10,
@@ -13,30 +13,33 @@ base_stats = UnitStats(
 
 unit_pippo = BattleUnit(
     id="pippo",
-    position=BoardPosition(0,0),
+    position=BoardPosition(0, 0),
     team="team1",
     stats=base_stats,
-    current_hp=base_stats.max_hp
+    current_hp=base_stats.max_hp,
 )
 unit_paperino = BattleUnit(
     id="paperino",
-    position=BoardPosition(3,3),
+    position=BoardPosition(3, 3),
     team="team1",
     stats=base_stats,
-    current_hp=base_stats.max_hp
+    current_hp=base_stats.max_hp,
 )
 
 battle = Battle(
-    board = Board(6,6),
-    units = [unit_pippo, unit_paperino],
-    controllers = {
+    board=Board(6, 6),
+    units=[unit_pippo, unit_paperino],
+    controllers={
         "pippo": HumanController(read_human_action),
         "paperino": HumanController(read_human_action),
-    }
+    },
 )
 
 print(battle.state)
 
-while True:
-    battle.step()
-    print(battle.state)
+try:
+    while True:
+        battle.step()
+        print(battle.state)
+except EOFError, KeyboardInterrupt:
+    print("\nBattaglia interrotta.")
