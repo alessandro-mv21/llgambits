@@ -2,6 +2,22 @@
 
 > Traccia di lavoro, non spec. Da aggiornare man mano.
 
+## Percorso a lungo termine
+
+Percorso chiarito il 22 settembre 2026. Questo è il riferimento attuale per l'ordine delle fasi; il piano in `design_recap.md` è storico. I dettagli tecnici nelle sezioni successive restano proposte da adattare.
+
+1. **Combattimento manuale in Python abbastanza completo** da provare le scelte tattiche fondamentali. Le meccaniche si aggiungono progressivamente, senza aspettare tutto il contenuto del gioco finale.
+2. **Test del combattimento manuale**, con CLI e/o interfaccia grafica essenziale. Conta poter giocare e capire cosa succede; la rifinitura visiva viene dopo.
+3. **Implementazione dei gambit**, inizialmente definiti a mano, che scelgono azioni usando le stesse regole del combattimento manuale.
+4. **Test dei gambit con interfaccia grafica essenziale**: osservare la battaglia, capire quali regole scattano e correggere la strategia.
+5. **Implementazione e prova dell'LLM che traduce il linguaggio naturale in gambit**. Si valida la traduzione su un sistema di regole già funzionante e osservabile.
+6. **Riscrittura in Godot**, affidata all'assistente su richiesta dell'utente quando si arriverà a questa fase. Si trasferiscono le regole e i comportamenti verificati; la struttura delle classi può essere ripensata per Godot.
+7. **Proseguimento e ampliamento del gioco in Godot**, che diventa l'ambiente principale di sviluppo.
+
+Python è un prototipo per imparare, sviluppare e validare il gioco. Si possono usare classi e librerie Python senza progettare già strutture dati pronte per il porting. Restano utili regole esplicite, separazione tra simulazione e interfaccia, e scenari di test con risultati attesi: serviranno a verificare la riscrittura.
+
+Dopo il passaggio a Godot, il simulatore Python resta vivo come banco di prova: ogni nuova meccanica si sperimenta e si testa lì prima dell'implementazione in Godot. I due motori avranno quindi lo stesso comportamento atteso, ma non devono condividere struttura interna o essere portati riga per riga.
+
 ## Dove siamo
 
 **Fatto:** board e BFS, `MoveAction` con `legal_destinations`, `EndTurnAction` / `EndTurnEffect`, timeline (`next_unit_id`, `preview_turns`), regole del turno nella classe base, `new_battle_state`, stampa di debug dello stato.

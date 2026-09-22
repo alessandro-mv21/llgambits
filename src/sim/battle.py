@@ -1,3 +1,4 @@
+from src.sim.actions import Action
 from src.sim.board import Board
 from src.sim.state import BattleState
 from src.sim.timeline import next_unit_id, turn_delay
@@ -17,7 +18,18 @@ def new_battle_state(board: Board, units: list[BattleUnit]) -> BattleState:
     return state
 
 
+def execute_action(state: BattleState, action: Action) -> None:
+    # verify legality of the action
+    action.validate(state)
+    # resolve the action into effects
+    effects = action.resolve(state)
+    # apply the effects to the state
+    for effect in effects:
+        effect.apply(state)
+
+
 if __name__ == "__main__":
+    from src.sim.actions import EndTurnAction, MoveAction
     from src.sim.board import Board, BoardPosition
     from src.sim.unit import BattleUnit, UnitStats
 
@@ -41,3 +53,17 @@ if __name__ == "__main__":
 
     state = new_battle_state(board, units)
     print(state)
+
+    execute_action(
+        state=state,
+        action=MoveAction(actor_id="pippo", target_position=BoardPosition(0, 1)),
+    )
+
+    execute_action(state=state, action=EndTurnAction(actor_id="pippo"))
+
+    print(state)
+
+    execute_action(
+        state=state,
+        action=MoveAction(actor_id="paperino", target_position=BoardPosition(2, 1)),
+    )
