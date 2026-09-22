@@ -20,22 +20,22 @@ Dopo il passaggio a Godot, il simulatore Python resta vivo come banco di prova: 
 
 ## Dove siamo
 
-**Fatto:** board e BFS, `MoveAction` con `legal_destinations`, `EndTurnAction` / `EndTurnEffect`, timeline (`next_unit_id`, `preview_turns`), regole del turno nella classe base, `new_battle_state`, stampa di debug dello stato.
+**Fatto:** board e BFS, `MoveAction` con `legal_destinations`, `EndTurnAction` / `EndTurnEffect`, timeline (`next_unit_id`, `preview_turns`), regole del turno nella classe base, `new_battle_state`, `execute_action`, stampa di debug dello stato, `Controller` (Protocol) e `Battle` con `step()` (un controller per unità), `HumanController` + CLI (`move X Y | end`), script `scripts/test_battle.py`, primi test `pytest` su azioni e turni.
 
 **Prossimi passi — una battaglia che gira da sola:**
 
 1. `turn_delay` vero (`BASE_DELAY // speed`) + `UnitStats.__post_init__` che rifiuta `speed <= 0`. Oggi vale 1 → round-robin.
-2. Orchestratore in `battle.py`: `Controller` (Protocol), `Battle` con un controller per squadra, `step()` e `run(max_turns)`.
+2. `Battle.run(max_turns)`; decidere se i controller restano per unità o passano per squadra.
 3. `RandomController` con `random.Random(seed)`.
 4. Script in `scripts/`: 3-4 unità a velocità diverse, dopo ogni `step()` stampa stato + barra dei prossimi turni.
-5. Primi test `pytest` (da aggiungere come dipendenza di sviluppo).
+5. Più test: BFS, anteprima == turni reali, a speed doppia il doppio dei turni.
 
 **Dopo — combattimento vero:**
 
 6. Attacco: `AttackAction`, `legal_targets`, effetto `Damage`. Arriva `has_acted` → i campi del turno si raggruppano in un `Turn`.
 7. Morte: via da `units` **e** da `next_action_time`. Fine battaglia quando una squadra non ha più unità vive; il limite di turni resta come pareggio.
 8. Eventi: `apply` restituisce `list[Event]`, la CLI stampa quelli.
-9. `HumanController` da terminale → **Traguardo 1**.
+9. CLI giocabile fino alla fine della battaglia → **Traguardo 1**.
 
 ## Principi
 
@@ -342,7 +342,7 @@ PA, abilità, status, aree, reazioni, costi diversi per azione, altezze, alleati
 ## Strumenti e test
 
 - `uv run ruff check src`, `uv run ruff format src`, `uvx pyright src`.
-- `pytest` da aggiungere come dipendenza di sviluppo. Scenari minimi (board 5×5, due o tre unità), il sim è puro e deterministico. Primi casi: BFS (rombo di `2r(r+1)+1` caselle, angolo, unità che blocca), regole del turno, anteprima == turni reali, a speed doppia il doppio dei turni.
+- `uv run pytest` (limitato a `tests/` da `testpaths`). Scenari minimi (board 5×5, due o tre unità), il sim è puro e deterministico. Primi casi: BFS (rombo di `2r(r+1)+1` caselle, angolo, unità che blocca), regole del turno, anteprima == turni reali, a speed doppia il doppio dei turni.
 
 ## Nota: perché manuale prima dei gambit
 
