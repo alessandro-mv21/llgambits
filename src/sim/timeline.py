@@ -58,7 +58,7 @@ if __name__ == "__main__":
         state.turn_state = TurnState(unit_id=next_unit_id(state))
 
     print("Changing A's speed to 400")
-    u1.stats.speed = 400
+    # u1.stats.speed = 400
     for _ in range(2):
         print(
             f"{state.turn_state.unit_id} t: {state.next_action_time[state.turn_state.unit_id]}"
@@ -69,7 +69,7 @@ if __name__ == "__main__":
 
     print("Changing A's speed back to 100")
 
-    u1.stats.speed = 100
+    # u1.stats.speed = 100
     for _ in range(10):
         print(
             f"{state.turn_state.unit_id} t: {state.next_action_time[state.turn_state.unit_id]}"
