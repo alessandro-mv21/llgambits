@@ -323,6 +323,8 @@ class TargetSpec:
 - Il round-based è un caso particolare: stesso avanzamento per tutti, velocità solo come ordine di partenza.
 - Conseguenze: durate degli status in turni di chi le subisce; fine battaglia per limite di turni, non di round; un'unità morta va tolta anche da `next_action_time`.
 - Dopo: costo diverso per azione (attacco pesante = più attesa) → `turn_delay` prende anche l'azione. Da fare con le abilità.
+- Dopo, con i buff: **speed cambiata durante l'attesa.** Oggi cambiare la speed non tocca il `next_action_time` già calcolato, quindi il buff vale dal ritardo successivo. Alternativa: riscalare l'attesa rimasta, `now + ceil(restante × vecchia_speed / nuova_speed)` (come in `mobile-agents`); il buff agisce subito e un'unità buffata a metà attesa può giocare due volte di fila appena attivato. Le stat base restano immutabili: il buff è un modificatore su `BattleUnit`, con una `effective_speed(unit)` usata da ritardo e spareggi.
+  - FFX: il contatore di un'unità è `tick speed × rank dell'azione × stato` (Haste ½, normale 1, Slow 2), quindi Haste dimezza i tick che seguono ogni azione. **Da verificare** se ricalcola anche il contatore già in corso al momento del cast. Riferimento: *Stat Mechanics FAQ* di SinirothX su GameFAQs. Ritardare il turno di un nemico è una cosa a parte (Delay Attack / Delay Buster), non un effetto della speed.
 
 ## Ostacoli ed entità
 
