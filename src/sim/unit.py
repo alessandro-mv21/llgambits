@@ -4,7 +4,7 @@ from src.sim.board import BoardPosition
 from src.sim.config import BASE_DELAY
 
 
-@dataclass
+@dataclass(frozen=True)
 class UnitStats:
     max_hp: int
     movement_range: int

@@ -40,6 +40,7 @@ def preview_turns(state: BattleState, n: int) -> list[str]:
 if __name__ == "__main__":
     from src.sim.battle import new_battle_state
     from src.sim.board import Board, BoardPosition
+    from src.sim.state import TurnState
     from src.sim.utils.debug_tools import create_test_unit
 
     u1 = create_test_unit(BoardPosition(0, 0), unit_id="A", speed=100)
@@ -48,27 +49,31 @@ if __name__ == "__main__":
     timeline = []
     state = new_battle_state(Board(5, 5), [u1, u2])
 
-    
-
     for _ in range(4):
-        print(f"{state.current_unit_id} t: {state.next_action_time[state.current_unit_id]}")
-        unit = state.get_unit_from_id(state.current_unit_id)
+        print(
+            f"{state.turn_state.unit_id} t: {state.next_action_time[state.turn_state.unit_id]}"
+        )
+        unit = state.get_unit_from_id(state.turn_state.unit_id)
         state.next_action_time[unit.id] += get_delta_time(unit)
-        state.current_unit_id = next_unit_id(state)
+        state.turn_state = TurnState(unit_id=next_unit_id(state))
 
     print("Changing A's speed to 400")
     u1.stats.speed = 400
     for _ in range(2):
-        print(f"{state.current_unit_id} t: {state.next_action_time[state.current_unit_id]}")
-        unit = state.get_unit_from_id(state.current_unit_id)
+        print(
+            f"{state.turn_state.unit_id} t: {state.next_action_time[state.turn_state.unit_id]}"
+        )
+        unit = state.get_unit_from_id(state.turn_state.unit_id)
         state.next_action_time[unit.id] += get_delta_time(unit)
-        state.current_unit_id = next_unit_id(state)
+        state.turn_state = TurnState(unit_id=next_unit_id(state))
 
     print("Changing A's speed back to 100")
 
     u1.stats.speed = 100
     for _ in range(10):
-        print(f"{state.current_unit_id} t: {state.next_action_time[state.current_unit_id]}")
-        unit = state.get_unit_from_id(state.current_unit_id)
+        print(
+            f"{state.turn_state.unit_id} t: {state.next_action_time[state.turn_state.unit_id]}"
+        )
+        unit = state.get_unit_from_id(state.turn_state.unit_id)
         state.next_action_time[unit.id] += get_delta_time(unit)
-        state.current_unit_id = next_unit_id(state)
+        state.turn_state = TurnState(unit_id=next_unit_id(state))

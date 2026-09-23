@@ -29,9 +29,9 @@ class Action(ABC):
         # Rules shared by every action, then the action-specific ones
         if self.actor_id not in state.units:
             raise IllegalActionError(f"Unknown unit: {self.actor_id}.")
-        if self.actor_id != state.current_unit_id:
+        if self.actor_id != state.turn_state.unit_id:
             raise IllegalActionError(
-                f"It is {state.current_unit_id}'s turn, not {self.actor_id}'s."
+                f"It is {state.turn_state.unit_id}'s turn, not {self.actor_id}'s."
             )
         self._validate(state)
 
@@ -60,7 +60,7 @@ class MoveAction(Action):
     target_position: BoardPosition
 
     def _validate(self, state: BattleState) -> None:
-        if state.has_moved:
+        if state.turn_state.has_moved:
             raise IllegalActionError(f"{self.actor_id} has already moved this turn.")
         if not state.board.in_bounds(self.target_position):
             raise IllegalActionError("Destination is outside the board.")

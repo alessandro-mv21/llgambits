@@ -6,14 +6,22 @@ from src.sim.unit import BattleUnit
 
 
 @dataclass
+class TurnState:
+    """Represents the state of a single unit's turn."""
+
+    unit_id: str
+    has_moved: bool = False
+    has_acted: bool = False
+
+
+@dataclass
 class BattleState:
     board: Board
     units: dict[str, BattleUnit]  # Mapping from unit ID to BattleUnit
 
     # Mapping from unit ID to the next time they can act
     next_action_time: dict[str, int]
-    current_unit_id: str
-    has_moved: bool
+    turn_state: TurnState
 
     def get_unit_from_id(self, unit_id: str) -> BattleUnit:
         return self.units[unit_id]
@@ -44,11 +52,11 @@ class BattleState:
                 cells.append(f"{symbol:>{cell}}")
             rows.append(f"{y:>{cell}} " + " ".join(cells))
 
-        moved = "yes" if self.has_moved else "no"
+        moved = "yes" if self.turn_state.has_moved else "no"
         rows.append("")
-        rows.append(f"Turn: {self.current_unit_id} (moved: {moved})")
+        rows.append(f"Turn: {self.turn_state.unit_id} (moved: {moved})")
         for unit_id, unit in self.units.items():
-            marker = "  <" if unit_id == self.current_unit_id else ""
+            marker = "  <" if unit_id == self.turn_state.unit_id else ""
             rows.append(
                 f"  {symbols[unit_id]} {unit_id}  team {unit.team}"
                 f"  hp {unit.current_hp}/{unit.stats.max_hp}"

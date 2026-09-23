@@ -1,7 +1,7 @@
 from src.sim.actions import Action
 from src.sim.board import Board
 from src.sim.controller import Controller
-from src.sim.state import BattleState
+from src.sim.state import BattleState, TurnState
 from src.sim.timeline import get_delta_time, next_unit_id
 from src.sim.unit import BattleUnit
 
@@ -12,10 +12,9 @@ def new_battle_state(board: Board, units: list[BattleUnit]) -> BattleState:
         board=board,
         units={unit.id: unit for unit in units},
         next_action_time={unit.id: get_delta_time(unit) for unit in units},
-        current_unit_id="",  # placeholder, the timeline needs a state to pick
-        has_moved=False,
+        turn_state=TurnState(unit_id=""),  # placeholder, the timeline needs a state
     )
-    state.current_unit_id = next_unit_id(state)
+    state.turn_state = TurnState(unit_id=next_unit_id(state))
     return state
 
 
@@ -40,7 +39,7 @@ class Battle:
         self.controllers = controllers
 
     def step(self) -> None:
-        current_unit_id = self.state.current_unit_id
+        current_unit_id = self.state.turn_state.unit_id
         controller = self.controllers.get(current_unit_id)
         if controller is None:
             raise ValueError(f"No controller for unit {current_unit_id}")

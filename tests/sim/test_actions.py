@@ -38,7 +38,7 @@ def test_legal_move_changes_position_and_consumes_movement(state: BattleState) -
     execute_action(state, action)
 
     assert state.get_unit_from_id("pippo").position == BoardPosition(2, 0)
-    assert state.has_moved
+    assert state.turn_state.has_moved
 
 
 def test_illegal_move_does_not_change_state(state: BattleState) -> None:
@@ -76,5 +76,5 @@ def test_end_turn_selects_next_unit_and_resets_movement(state: BattleState) -> N
 
     execute_action(state, EndTurnAction(actor_id="pippo"))
 
-    assert state.current_unit_id == "paperino"
-    assert not state.has_moved
+    assert state.turn_state.unit_id == "paperino"
+    assert not state.turn_state.has_moved
