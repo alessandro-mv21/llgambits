@@ -8,7 +8,8 @@ base_stats = UnitStats(
     max_hp=10,
     movement_range=2,
     attack=1,
-    speed=1,
+    attack_range=1,
+    speed=100,
 )
 
 unit_pippo = BattleUnit(

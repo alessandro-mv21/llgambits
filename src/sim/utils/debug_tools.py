@@ -9,6 +9,7 @@ def create_test_unit(
     max_hp: int = 10,
     movement_range: int = 3,
     attack: int = 5,
+    attack_range: int = 1,
     speed: int = 100,
 ) -> BattleUnit:
     return BattleUnit(
@@ -16,7 +17,11 @@ def create_test_unit(
         team=team,
         position=position,
         stats=UnitStats(
-            max_hp=max_hp, movement_range=movement_range, attack=attack, speed=speed
+            max_hp=max_hp,
+            movement_range=movement_range,
+            attack=attack,
+            attack_range=attack_range,
+            speed=speed,
         ),
         current_hp=max_hp,
     )

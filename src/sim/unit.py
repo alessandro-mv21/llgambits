@@ -9,6 +9,7 @@ class UnitStats:
     max_hp: int
     movement_range: int
     attack: int
+    attack_range: int  # Manhattan distance of the basic attack
 
     speed: int  # initiative
 
@@ -16,6 +17,8 @@ class UnitStats:
         # Above BASE_DELAY the turn delay would be 0 and the timeline would loop
         if not 0 < self.speed <= BASE_DELAY:
             raise ValueError(f"speed must be in (0, {BASE_DELAY}], got {self.speed}")
+        if self.attack_range < 1:
+            raise ValueError(f"attack_range must be >= 1, got {self.attack_range}")
 
 
 @dataclass

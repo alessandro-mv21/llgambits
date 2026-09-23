@@ -2,8 +2,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import final
 
-from src.sim.board import BoardPosition, reachable_positions
-from src.sim.effects import Effect, EndTurnEffect, MoveEffect
+from src.sim.board import BoardPosition, distance, reachable_positions
+from src.sim.effects import Effect, EndTurnEffect, MoveEffect, SpendMoveEffect
 from src.sim.state import BattleState
 
 
@@ -55,6 +55,20 @@ def legal_destinations(state: BattleState, unit_id: str) -> dict[BoardPosition, 
     return destinations
 
 
+def legal_targets(state: BattleState, unit_id: str) -> list[str]:
+    """Units that can be attacked by the given unit."""
+    unit = state.get_unit_from_id(unit_id)
+    targets = []
+    for other in state.units.values():
+        if other.id == unit_id:
+            continue
+        if other.team == unit.team:
+            continue
+        if distance(unit.position, other.position) <= unit.stats.attack_range:
+            targets.append(other.id)
+    return targets
+
+
 @dataclass(frozen=True, kw_only=True)
 class MoveAction(Action):
     target_position: BoardPosition
@@ -76,7 +90,10 @@ class MoveAction(Action):
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        return [MoveEffect(unit_id=self.actor_id, destination=self.target_position)]
+        return [
+            MoveEffect(unit_id=self.actor_id, destination=self.target_position),
+            SpendMoveEffect(unit_id=self.actor_id),
+        ]
 
 
 @dataclass(frozen=True, kw_only=True)

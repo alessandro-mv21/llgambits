@@ -19,7 +19,22 @@ class MoveEffect(Effect):
 
     def apply(self, state: BattleState) -> None:
         state.get_unit_from_id(self.unit_id).position = self.destination
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpendMoveEffect(Effect):
+    unit_id: str
+
+    def apply(self, state: BattleState) -> None:
         state.turn_state.has_moved = True
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpendActionEffect(Effect):
+    unit_id: str
+
+    def apply(self, state: BattleState) -> None:
+        state.turn_state.has_acted = True
 
 
 @dataclass(frozen=True, kw_only=True)

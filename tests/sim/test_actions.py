@@ -18,14 +18,18 @@ def state() -> BattleState:
                 id="pippo",
                 position=BoardPosition(0, 0),
                 team="A",
-                stats=UnitStats(max_hp=10, movement_range=2, attack=5, speed=110),
+                stats=UnitStats(
+                    max_hp=10, movement_range=2, attack=5, attack_range=1, speed=110
+                ),
                 current_hp=10,
             ),
             BattleUnit(
                 id="paperino",
                 position=BoardPosition(4, 4),
                 team="B",
-                stats=UnitStats(max_hp=10, movement_range=2, attack=5, speed=100),
+                stats=UnitStats(
+                    max_hp=10, movement_range=2, attack=5, attack_range=1, speed=100
+                ),
                 current_hp=10,
             ),
         ],
