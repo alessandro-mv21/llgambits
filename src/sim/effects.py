@@ -22,6 +22,17 @@ class MoveEffect(Effect):
 
 
 @dataclass(frozen=True, kw_only=True)
+class DamageEffect(Effect):
+    unit_id: str
+    target_id: str
+    damage: int
+
+    def apply(self, state: BattleState) -> None:
+        target_unit = state.get_unit_from_id(self.target_id)
+        target_unit.current_hp = max(0, target_unit.current_hp - self.damage)
+
+
+@dataclass(frozen=True, kw_only=True)
 class SpendMoveEffect(Effect):
     unit_id: str
 

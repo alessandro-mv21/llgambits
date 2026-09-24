@@ -1,0 +1,103 @@
+from copy import deepcopy
+
+import pytest
+
+from src.sim.actions import (
+    FIXED_DAMAGE,
+    AttackAction,
+    EndTurnAction,
+    IllegalActionError,
+    MoveAction,
+    legal_targets,
+)
+from src.sim.battle import execute_action, new_battle_state
+from src.sim.board import Board, BoardPosition
+from src.sim.state import BattleState
+from src.sim.utils.debug_tools import create_test_unit
+
+
+@pytest.fixture
+def state() -> BattleState:
+    # "a" is the fastest, so it acts first; "ally" is in range, only its team excludes it
+    return new_battle_state(
+        Board(5, 5),
+        [
+            create_test_unit(
+                BoardPosition(0, 0), unit_id="a", team="A", speed=110, attack_range=2
+            ),
+            create_test_unit(BoardPosition(1, 0), unit_id="b", team="B"),
+            create_test_unit(BoardPosition(0, 2), unit_id="ally", team="A"),
+            create_test_unit(BoardPosition(4, 4), unit_id="far", team="B"),
+        ],
+    )
+
+
+def test_legal_targets_are_enemies_in_range(state: BattleState) -> None:
+    assert legal_targets(state, "a") == ["b"]
+
+
+def test_attack_damages_target_and_spends_action(state: BattleState) -> None:
+    hp_before = state.get_unit_from_id("b").current_hp
+
+    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+    assert state.get_unit_from_id("b").current_hp == hp_before - FIXED_DAMAGE
+    assert state.turn_state.has_acted
+
+
+@pytest.mark.parametrize("target_id", ["ally", "far", "ghost", "a"])
+def test_illegal_attack_does_not_change_state(
+    state: BattleState, target_id: str
+) -> None:
+    before = deepcopy(state)
+
+    with pytest.raises(IllegalActionError):
+        execute_action(state, AttackAction(actor_id="a", target_id=target_id))
+
+    assert state == before
+
+
+def test_cannot_attack_twice_in_a_turn(state: BattleState) -> None:
+    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+    with pytest.raises(IllegalActionError):
+        execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+
+def test_can_move_then_attack(state: BattleState) -> None:
+    # "far" is at (4, 4): move next to it, then hit it
+    state.get_unit_from_id("a").stats = create_test_unit(
+        BoardPosition(0, 0), movement_range=10, attack_range=2, speed=110
+    ).stats
+
+    execute_action(state, MoveAction(actor_id="a", target_position=BoardPosition(4, 3)))
+    execute_action(state, AttackAction(actor_id="a", target_id="far"))
+
+    assert state.turn_state.has_moved
+    assert state.turn_state.has_acted
+
+
+def test_can_attack_then_move(state: BattleState) -> None:
+    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+    execute_action(state, MoveAction(actor_id="a", target_position=BoardPosition(0, 1)))
+
+    assert state.turn_state.has_moved
+    assert state.turn_state.has_acted
+
+
+def test_hp_does_not_go_below_zero(state: BattleState) -> None:
+    target = state.get_unit_from_id("b")
+    target.current_hp = FIXED_DAMAGE - 1
+
+    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+    assert target.current_hp == 0
+
+
+def test_new_turn_can_act_again(state: BattleState) -> None:
+    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+    execute_action(state, EndTurnAction(actor_id="a"))
+
+    assert state.turn_state.unit_id != "a"
+    assert not state.turn_state.has_acted

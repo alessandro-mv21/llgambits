@@ -3,8 +3,17 @@ from dataclasses import dataclass
 from typing import final
 
 from src.sim.board import BoardPosition, distance, reachable_positions
-from src.sim.effects import Effect, EndTurnEffect, MoveEffect, SpendMoveEffect
+from src.sim.effects import (
+    DamageEffect,
+    Effect,
+    EndTurnEffect,
+    MoveEffect,
+    SpendActionEffect,
+    SpendMoveEffect,
+)
 from src.sim.state import BattleState
+
+FIXED_DAMAGE = 2
 
 
 class IllegalActionError(ValueError):
@@ -93,6 +102,36 @@ class MoveAction(Action):
         return [
             MoveEffect(unit_id=self.actor_id, destination=self.target_position),
             SpendMoveEffect(unit_id=self.actor_id),
+        ]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AttackAction(Action):
+    target_id: str
+
+    def _validate(self, state: BattleState) -> None:
+        if state.turn_state.has_acted:
+            raise IllegalActionError(
+                f"{self.actor_id} has already attacked or used a skill this turn."
+            )
+        if self.target_id not in state.units:
+            raise IllegalActionError(f"Unknown target unit: {self.target_id}.")
+        if self.target_id not in legal_targets(state, self.actor_id):
+            raise IllegalActionError(
+                f"Target {self.target_id} is not a valid target for {self.actor_id}."
+            )
+
+    def calculate_damage(self, state: BattleState) -> int:
+        return FIXED_DAMAGE
+
+    def resolve(self, state: BattleState) -> list[Effect]:
+        return [
+            DamageEffect(
+                unit_id=self.actor_id,
+                target_id=self.target_id,
+                damage=self.calculate_damage(state),
+            ),
+            SpendActionEffect(unit_id=self.actor_id),
         ]
 
 
