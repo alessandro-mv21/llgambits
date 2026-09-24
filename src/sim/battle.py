@@ -1,6 +1,9 @@
+from collections import deque
+
 from src.sim.actions import Action
 from src.sim.board import Board
 from src.sim.controller import Controller
+from src.sim.effects import Effect
 from src.sim.state import BattleState, TurnState
 from src.sim.timeline import get_delta_time, next_unit_id
 from src.sim.unit import BattleUnit
@@ -18,14 +21,32 @@ def new_battle_state(board: Board, units: list[BattleUnit]) -> BattleState:
     return state
 
 
+# Guard against effects that keep triggering each other (e.g. counter vs counter)
+MAX_EFFECTS_PER_ACTION = 1000
+
+
 def execute_action(state: BattleState, action: Action) -> None:
     # verify legality of the action
     action.validate(state)
-    # resolve the action into effects
-    effects = action.resolve(state)
-    # apply the effects to the state
-    for effect in effects:
-        effect.apply(state)
+    # resolve the action into effects, then apply them to the state
+    apply_effects(state, action.resolve(state))
+
+
+def apply_effects(state: BattleState, effects: list[Effect]) -> None:
+    """Apply effects depth-first: the children of an effect run right after it,
+    before its siblings, in the order they were returned."""
+    queue = deque(effects)
+    applied = 0
+    while queue:
+        applied += 1
+        if applied > MAX_EFFECTS_PER_ACTION:
+            raise RuntimeError(
+                f"More than {MAX_EFFECTS_PER_ACTION} effects in one action: "
+                "effects are probably triggering each other in a loop."
+            )
+        children = queue.popleft().apply(state)
+        # extendleft inserts one at a time, so reverse to keep the declared order
+        queue.extendleft(reversed(children))
 
 
 class Battle:

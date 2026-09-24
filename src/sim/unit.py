@@ -30,3 +30,7 @@ class BattleUnit:
     stats: UnitStats
 
     current_hp: int
+
+    @property
+    def is_alive(self) -> bool:
+        return self.current_hp > 0

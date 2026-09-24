@@ -20,22 +20,25 @@ Dopo il passaggio a Godot, il simulatore Python resta vivo come banco di prova: 
 
 ## Dove siamo
 
-**Fatto:** board e BFS, `MoveAction` con `legal_destinations`, `EndTurnAction` / `EndTurnEffect`, timeline (`next_unit_id`, `preview_turns`), regole del turno nella classe base, `new_battle_state`, `execute_action`, stampa di debug dello stato, `Controller` (Protocol) e `Battle` con `step()` (un controller per unità), `HumanController` + CLI (`move X Y | end`), script `scripts/test_battle.py`, primi test `pytest` su azioni e turni.
+**Fatto:** board e BFS, `MoveAction` con `legal_destinations`, `EndTurnAction` / `EndTurnEffect`, timeline con ritardo `BASE_DELAY // speed` (speed intera, scala ~100, validata in `UnitStats`) e `preview_turns` (test anteprima == turni reali), `TurnState` (`unit_id`, `has_moved`, `has_acted`), effetti `SpendMoveEffect` / `SpendActionEffect` separati da `MoveEffect` (spostare un'unità non consuma per forza il suo movimento), `AttackAction` + `legal_targets` (nemici entro `attack_range`, niente fuoco amico) + `DamageEffect` (danno fisso per ora, HP bloccati a 0), `new_battle_state`, `execute_action`, `Controller` + `HumanController` + CLI (`move X Y | attack ID | end`).
 
-**Prossimi passi — una battaglia che gira da sola:**
+**Prossimi passi — morte e fine battaglia** (decisi il 24 settembre 2026):
 
-1. `turn_delay` vero (`BASE_DELAY // speed`) + `UnitStats.__post_init__` che rifiuta `speed <= 0`. Oggi vale 1 → round-robin.
-2. `Battle.run(max_turns)`; decidere se i controller restano per unità o passano per squadra.
-3. `RandomController` con `random.Random(seed)`.
-4. Script in `scripts/`: 3-4 unità a velocità diverse, dopo ogni `step()` stampa stato + barra dei prossimi turni.
-5. Più test: BFS, anteprima == turni reali, a speed doppia il doppio dei turni.
+1. **Coda di effetti.** `apply` restituisce la lista degli effetti che ne derivano (vuota di solito); `execute_action` li consuma con un `deque`, i figli subito dopo il genitore. Refactor puro: i test esistenti passano senza modifiche.
+2. **KO.** Il corpo **resta sulla board** come ostacolo (potrà essere resuscitato). `is_alive` è una property ricavata da `current_hp > 0`, non un flag. `DamageEffect` restituisce `[KnockOutEffect(unit)]` quando gli HP arrivano a 0; `KnockOutEffect` toglie l'unità da `next_action_time`. `legal_targets` esclude i KO; il movimento li considera già bloccanti.
+3. **Fine battaglia.** `winner` nello stato; controllo dopo la risoluzione dell'azione (una squadra senza unità vive perde). Dopo la vittoria ogni azione è illegale (controllo in `Action.validate`).
+4. CLI e `__str__` distinguono i KO.
+5. Eventi: `apply` restituisce anche `list[Event]`, la CLI stampa quelli.
+6. CLI giocabile fino alla fine della battaglia → **Traguardo 1**.
 
-**Dopo — combattimento vero:**
+Poi: `Battle.run(max_turns)` (limite di turni = pareggio), `RandomController` con seed, script con unità a velocità diverse.
 
-6. Attacco: `AttackAction`, `legal_targets`, effetto `Damage`. Arriva `has_acted` → i campi del turno si raggruppano in un `Turn`.
-7. Morte: via da `units` **e** da `next_action_time`. Fine battaglia quando una squadra non ha più unità vive; il limite di turni resta come pareggio.
-8. Eventi: `apply` restituisce `list[Event]`, la CLI stampa quelli.
-9. CLI giocabile fino alla fine della battaglia → **Traguardo 1**.
+**Da valutare più avanti — KO:**
+
+- **Cura e resurrezione.** Con `is_alive` ricavato dagli HP, una cura su un KO lo resusciterebbe: la cura deve rifiutare i KO, la resurrezione è un effetto a parte con targeting "alleato KO".
+- **Tempo di rientro in timeline** dopo la resurrezione: probabilmente tempo corrente + un ritardo, come a inizio battaglia. Oggi il tempo corrente non esiste come campo (è il `next_action_time` di chi è di turno).
+- **KO come status**, quando esisteranno gli status: durata, icona, immunità. Eventuale cristallizzazione alla FFT (il corpo sparisce dopo N turni e libera la casella).
+- **L'unità di turno che va KO durante il proprio turno** (fuoco, contrattacco): il turno deve passare al successivo. Oggi impossibile.
 
 ## Principi
 

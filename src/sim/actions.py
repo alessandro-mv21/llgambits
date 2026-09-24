@@ -73,6 +73,8 @@ def legal_targets(state: BattleState, unit_id: str) -> list[str]:
             continue
         if other.team == unit.team:
             continue
+        if not other.is_alive:
+            continue
         if distance(unit.position, other.position) <= unit.stats.attack_range:
             targets.append(other.id)
     return targets
