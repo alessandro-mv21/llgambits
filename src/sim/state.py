@@ -26,6 +26,16 @@ class BattleState:
     def get_unit_from_id(self, unit_id: str) -> BattleUnit:
         return self.units[unit_id]
 
+    def defeated_team(self) -> str | None:
+        """First team whose units are all knocked out, or None if every team fights on."""
+        teams_alive: dict[str, bool] = {}
+        for unit in self.units.values():
+            teams_alive[unit.team] = teams_alive.get(unit.team, False) or unit.is_alive
+        for team, alive in teams_alive.items():
+            if not alive:
+                return team
+        return None
+
     def get_unit_at_position(self, position: BoardPosition) -> BattleUnit | None:
         for unit in self.units.values():
             if unit.position == position:

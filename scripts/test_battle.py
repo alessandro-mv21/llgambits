@@ -22,7 +22,7 @@ unit_pippo = BattleUnit(
 unit_paperino = BattleUnit(
     id="paperino",
     position=BoardPosition(3, 3),
-    team="team1",
+    team="team2",
     stats=base_stats,
     current_hp=base_stats.max_hp,
 )
@@ -39,8 +39,9 @@ battle = Battle(
 print(battle.state)
 
 try:
-    while True:
+    while (defeated := battle.state.defeated_team()) is None:
         battle.step()
         print(battle.state)
+    print(f"\nLa squadra {defeated} è stata sconfitta.")
 except EOFError, KeyboardInterrupt:
     print("\nBattaglia interrotta.")

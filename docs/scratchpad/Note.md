@@ -26,12 +26,12 @@ Dopo il passaggio a Godot, il simulatore Python resta vivo come banco di prova: 
 
 1. **Coda di effetti.** `apply` restituisce la lista degli effetti che ne derivano (vuota di solito); `execute_action` li consuma con un `deque`, i figli subito dopo il genitore. Refactor puro: i test esistenti passano senza modifiche.
 2. **KO.** Il corpo **resta sulla board** come ostacolo (potrà essere resuscitato). `is_alive` è una property ricavata da `current_hp > 0`, non un flag. `DamageEffect` restituisce `[KnockOutEffect(unit)]` quando gli HP arrivano a 0; `KnockOutEffect` toglie l'unità da `next_action_time`. `legal_targets` esclude i KO; il movimento li considera già bloccanti.
-3. **Fine battaglia.** `winner` nello stato; controllo dopo la risoluzione dell'azione (una squadra senza unità vive perde). Dopo la vittoria ogni azione è illegale (controllo in `Action.validate`).
+3. **Fine battaglia.** Una funzione trova la prima squadra con tutte le unità KO; il loop di battaglia (per ora lo script provvisorio in `scripts/`) esce lì. Niente `winner` nello stato, niente pareggi.
 4. CLI e `__str__` distinguono i KO.
 5. Eventi: `apply` restituisce anche `list[Event]`, la CLI stampa quelli.
 6. CLI giocabile fino alla fine della battaglia → **Traguardo 1**.
 
-Poi: `Battle.run(max_turns)` (limite di turni = pareggio), `RandomController` con seed, script con unità a velocità diverse.
+Poi: `Battle.run()` (nessun limite di turni: la battaglia finisce solo per KO di una squadra), `RandomController` con seed, script con unità a velocità diverse.
 
 **Da valutare più avanti — KO:**
 
@@ -260,11 +260,11 @@ class Controller(Protocol):
 class Battle:
     def __init__(self, state: BattleState, controllers: dict[str, Controller]): ...  # per squadra
     def step(self) -> None: ...
-    def run(self, max_turns: int) -> None: ...
+    def run(self) -> None: ...
 ```
 
 - **`step()`** esegue **una** azione: unità di turno (`state.current_unit_id`) → il controller della sua squadra decide → `is_legal` (se no: eccezione, un controller automatico che propone mosse illegali è un bug) → `resolve` → effetti in coda → (poi) eventi.
-- **`run()`** chiama `step()` finché la battaglia non è finita: una squadra eliminata, oppure un limite di turni (pareggio; garantisce che ogni battaglia termini, serve al runner headless).
+- **`run()`** chiama `step()` finché una squadra non è tutta KO. Niente pareggi per limite di turni. Da valutare per il runner headless: un tetto di sicurezza (come `MAX_EFFECTS_PER_ACTION`) che segnala come errore una battaglia che non finisce, per esempio due strategie che non attaccano mai.
 - `step()` separato perché CLI e web manuale vogliono fermarsi dopo ogni passo. Il loop non sa chi decide.
 
 Primi controller:
@@ -324,7 +324,7 @@ class TargetSpec:
 - Dopo il turno il tempo avanza di `turn_delay(unit) = BASE_DELAY // speed`. **Interi, non float**: con i float due arrivi "simultanei" differiscono per arrotondamento e l'ordine diventa un caso. `BASE_DELAY` grande (es. 10000).
 - **Anteprima dei prossimi N turni** (la barra di FFX): `preview_turns` simula in avanti su una *copia* dei tempi. Anteprima e battaglia usano la **stessa** funzione per scegliere il prossimo (`_earliest_unit_id`) e la stessa `turn_delay`, altrimenti la UI mente. Test principale: anteprima dei prossimi N == N turni reali.
 - Il round-based è un caso particolare: stesso avanzamento per tutti, velocità solo come ordine di partenza.
-- Conseguenze: durate degli status in turni di chi le subisce; fine battaglia per limite di turni, non di round; un'unità morta va tolta anche da `next_action_time`.
+- Conseguenze: durate degli status in turni di chi le subisce; fine battaglia solo per KO di una squadra; un'unità morta va tolta anche da `next_action_time`.
 - Dopo: costo diverso per azione (attacco pesante = più attesa) → `turn_delay` prende anche l'azione. Da fare con le abilità.
 - Dopo, con i buff: **speed cambiata durante l'attesa.** Oggi cambiare la speed non tocca il `next_action_time` già calcolato, quindi il buff vale dal ritardo successivo. Alternativa: riscalare l'attesa rimasta, `now + ceil(restante × vecchia_speed / nuova_speed)` (come in `mobile-agents`); il buff agisce subito e un'unità buffata a metà attesa può giocare due volte di fila appena attivato. Le stat base restano immutabili: il buff è un modificatore su `BattleUnit`, con una `effective_speed(unit)` usata da ritardo e spareggi.
   - FFX: il contatore di un'unità è `tick speed × rank dell'azione × stato` (Haste ½, normale 1, Slow 2), quindi Haste dimezza i tick che seguono ogni azione. **Da verificare** se ricalcola anche il contatore già in corso al momento del cast. Riferimento: *Stat Mechanics FAQ* di SinirothX su GameFAQs. Ritardare il turno di un nemico è una cosa a parte (Delay Attack / Delay Buster), non un effetto della speed.

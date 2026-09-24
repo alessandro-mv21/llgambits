@@ -78,3 +78,19 @@ def test_knocked_out_unit_no_longer_takes_turns(state: BattleState) -> None:
 
     assert "b" not in preview
     assert played == preview
+
+
+def test_no_team_is_defeated_while_one_unit_stands(state: BattleState) -> None:
+    assert state.defeated_team() is None
+
+    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+    assert state.defeated_team() is None  # "c" is still alive
+
+
+def test_team_with_every_unit_knocked_out_is_defeated(state: BattleState) -> None:
+    state.get_unit_from_id("c").current_hp = 0
+
+    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+    assert state.defeated_team() == "B"
