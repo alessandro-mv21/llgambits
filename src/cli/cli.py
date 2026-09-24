@@ -6,9 +6,33 @@ from src.sim.actions import (
     legal_targets,
 )
 from src.sim.board import BoardPosition
+from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
 from src.sim.state import BattleState
 
 _INPUT_MESSAGE = "Comando (move X Y | attack ID | end): "
+
+
+def print_event(event: Event) -> None:
+    match event:
+        case MovedEvent(unit_id=unit_id, origin=origin, destination=destination):
+            print(
+                f"{unit_id} si sposta da ({origin.x}, {origin.y}) "
+                f"a ({destination.x}, {destination.y})."
+            )
+        case DamagedEvent(
+            unit_id=unit_id,
+            target_id=target_id,
+            damage=damage,
+            remaining_hp=remaining_hp,
+        ):
+            print(
+                f"{unit_id} infligge {damage} danni a {target_id} "
+                f"(HP rimasti: {remaining_hp})."
+            )
+        case KOEvent(unit_id=unit_id):
+            print(f"{unit_id} va KO.")
+        case TurnEndedEvent(unit_id=unit_id):
+            print(f"{unit_id} termina il turno.")
 
 
 def read_human_action(state: BattleState, actor_id: str) -> Action:

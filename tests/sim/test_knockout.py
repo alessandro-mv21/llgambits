@@ -11,6 +11,7 @@ from src.sim.actions import (
 )
 from src.sim.battle import execute_action, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.events import DamagedEvent, KOEvent
 from src.sim.state import BattleState
 from src.sim.timeline import preview_turns
 from src.sim.utils.debug_tools import create_test_unit
@@ -32,7 +33,12 @@ def state() -> BattleState:
 
 
 def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
-    execute_action(state, AttackAction(actor_id="a", target_id="b"))
+    events = execute_action(state, AttackAction(actor_id="a", target_id="b"))
+
+    assert events == [
+        DamagedEvent(unit_id="a", target_id="b", damage=1, remaining_hp=0),
+        KOEvent(unit_id="b"),
+    ]
 
     b = state.get_unit_from_id("b")
     assert not b.is_alive

@@ -1,4 +1,4 @@
-from src.cli.cli import read_human_action
+from src.cli.cli import print_event, read_human_action
 from src.sim.battle import Battle
 from src.sim.board import Board, BoardPosition
 from src.sim.controller import HumanController
@@ -40,7 +40,8 @@ print(battle.state)
 
 try:
     while (defeated := battle.state.defeated_team()) is None:
-        battle.step()
+        for event in battle.step():
+            print_event(event)
         print(battle.state)
     print(f"\nLa squadra {defeated} è stata sconfitta.")
 except EOFError, KeyboardInterrupt:

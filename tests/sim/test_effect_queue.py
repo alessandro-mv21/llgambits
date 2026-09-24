@@ -5,6 +5,7 @@ import pytest
 from src.sim.battle import MAX_EFFECTS_PER_ACTION, apply_effects, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.effects import Effect
+from src.sim.events import Event
 from src.sim.state import BattleState
 from src.sim.utils.debug_tools import create_test_unit
 
@@ -17,17 +18,17 @@ class RecordEffect(Effect):
     log: list[str]
     children: list[Effect] = field(default_factory=list)
 
-    def apply(self, state: BattleState) -> list[Effect]:
+    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
         self.log.append(self.name)
-        return self.children
+        return self.children, []
 
 
 @dataclass(frozen=True, kw_only=True)
 class LoopEffect(Effect):
     """Test effect that always triggers itself again."""
 
-    def apply(self, state: BattleState) -> list[Effect]:
-        return [self]
+    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
+        return [self], []
 
 
 @pytest.fixture

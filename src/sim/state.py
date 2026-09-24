@@ -67,11 +67,14 @@ class BattleState:
         rows.append(f"Turn: {self.turn_state.unit_id} (moved: {moved})")
         for unit_id, unit in self.units.items():
             marker = "  <" if unit_id == self.turn_state.unit_id else ""
+            next_turn = (
+                f"next {self.next_action_time[unit_id]}" if unit.is_alive else "KO"
+            )
             rows.append(
                 f"  {symbols[unit_id]} {unit_id}  team {unit.team}"
                 f"  hp {unit.current_hp}/{unit.stats.max_hp}"
                 f"  pos ({unit.position.x},{unit.position.y})"
-                f"  next {self.next_action_time[unit_id]}{marker}"
+                f"  {next_turn}{marker}"
             )
         return "\n".join(rows)
 

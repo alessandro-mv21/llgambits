@@ -4,6 +4,7 @@ from src.sim.actions import Action
 from src.sim.board import Board
 from src.sim.controller import Controller
 from src.sim.effects import Effect
+from src.sim.events import Event
 from src.sim.state import BattleState, TurnState
 from src.sim.timeline import get_delta_time, next_unit_id
 from src.sim.unit import BattleUnit
@@ -25,16 +26,17 @@ def new_battle_state(board: Board, units: list[BattleUnit]) -> BattleState:
 MAX_EFFECTS_PER_ACTION = 1000
 
 
-def execute_action(state: BattleState, action: Action) -> None:
+def execute_action(state: BattleState, action: Action) -> list[Event]:
     # verify legality of the action
     action.validate(state)
     # resolve the action into effects, then apply them to the state
-    apply_effects(state, action.resolve(state))
+    return apply_effects(state, action.resolve(state))
 
 
-def apply_effects(state: BattleState, effects: list[Effect]) -> None:
+def apply_effects(state: BattleState, effects: list[Effect]) -> list[Event]:
     """Apply effects depth-first: the children of an effect run right after it,
     before its siblings, in the order they were returned."""
+    events: list[Event] = []
     queue = deque(effects)
     applied = 0
     while queue:
@@ -44,9 +46,11 @@ def apply_effects(state: BattleState, effects: list[Effect]) -> None:
                 f"More than {MAX_EFFECTS_PER_ACTION} effects in one action: "
                 "effects are probably triggering each other in a loop."
             )
-        children = queue.popleft().apply(state)
+        children, emitted_events = queue.popleft().apply(state)
+        events.extend(emitted_events)
         # extendleft inserts one at a time, so reverse to keep the declared order
         queue.extendleft(reversed(children))
+    return events
 
 
 class Battle:
@@ -59,10 +63,10 @@ class Battle:
         self.state = new_battle_state(board, units)
         self.controllers = controllers
 
-    def step(self) -> None:
+    def step(self) -> list[Event]:
         current_unit_id = self.state.turn_state.unit_id
         controller = self.controllers.get(current_unit_id)
         if controller is None:
             raise ValueError(f"No controller for unit {current_unit_id}")
         action = controller.decide(self.state, current_unit_id)
-        execute_action(self.state, action)
+        return execute_action(self.state, action)
