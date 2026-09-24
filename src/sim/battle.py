@@ -1,4 +1,5 @@
 from collections import deque
+from collections.abc import Iterator
 
 from src.sim.actions import Action
 from src.sim.board import Board
@@ -62,6 +63,16 @@ class Battle:
     ):
         self.state = new_battle_state(board, units)
         self.controllers = controllers
+
+    def run(self) -> Iterator[list[Event]]:
+        """Yield one action's events at a time until a team is defeated.
+
+        Iteration drives the battle: execution pauses after each action so the
+        caller can present its events and the updated state. Controller.decide
+        still runs synchronously when the caller requests the next action.
+        """
+        while self.state.defeated_team() is None:
+            yield self.step()
 
     def step(self) -> list[Event]:
         current_unit_id = self.state.turn_state.unit_id

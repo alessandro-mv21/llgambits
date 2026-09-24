@@ -5,44 +5,64 @@ from src.sim.controller import HumanController
 from src.sim.unit import BattleUnit, UnitStats
 
 base_stats = UnitStats(
-    max_hp=10,
+    max_hp=4,
     movement_range=2,
-    attack=1,
+    attack=2,
     attack_range=1,
     speed=100,
 )
 
 unit_pippo = BattleUnit(
     id="pippo",
-    position=BoardPosition(0, 0),
-    team="team1",
+    position=BoardPosition(1, 1),
+    team="pippo_pluto",
     stats=base_stats,
     current_hp=base_stats.max_hp,
 )
 unit_paperino = BattleUnit(
     id="paperino",
-    position=BoardPosition(3, 3),
-    team="team2",
+    position=BoardPosition(2, 2),
+    team="paperino_paperina",
     stats=base_stats,
     current_hp=base_stats.max_hp,
 )
 
-battle = Battle(
-    board=Board(6, 6),
-    units=[unit_pippo, unit_paperino],
-    controllers={
-        "pippo": HumanController(read_human_action),
-        "paperino": HumanController(read_human_action),
-    },
+unit_pluto = BattleUnit(
+    id="pluto",
+    position=BoardPosition(1, 2),
+    team="pippo_pluto",
+    stats=base_stats,
+    current_hp=base_stats.max_hp,
+)
+unit_paperina = BattleUnit(
+    id="paperina",
+    position=BoardPosition(2, 1),
+    team="paperino_paperina",
+    stats=base_stats,
+    current_hp=base_stats.max_hp,
 )
 
+units = [unit_pippo, unit_pluto, unit_paperino, unit_paperina]
+
+battle = Battle(
+    board=Board(5, 4),
+    units=units,
+    controllers={unit.id: HumanController(read_human_action) for unit in units},
+)
+
+print("Prova manuale 2 contro 2: Pippo e Pluto contro Paperino e Paperina.")
+print("Tutti hanno 4 HP; ogni attacco infligge 2 danni: bastano due colpi per un KO.")
+print("A pari velocità, l'ordine iniziale è: paperina, paperino, pippo, pluto.")
+print("Usa 'end' per passare il turno, anche dopo aver attaccato.")
+print("Dopo il primo KO, prova a muoverti sulla sua casella: resta occupata.")
+print("La battaglia finisce quando entrambi i membri di una squadra sono KO.\n")
 print(battle.state)
 
 try:
-    while (defeated := battle.state.defeated_team()) is None:
-        for event in battle.step():
+    for events in battle.run():
+        for event in events:
             print_event(event)
         print(battle.state)
-    print(f"\nLa squadra {defeated} è stata sconfitta.")
+    print(f"\nLa squadra {battle.state.defeated_team()} è stata sconfitta.")
 except EOFError, KeyboardInterrupt:
     print("\nBattaglia interrotta.")

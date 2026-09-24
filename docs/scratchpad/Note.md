@@ -22,16 +22,21 @@ Dopo il passaggio a Godot, il simulatore Python resta vivo come banco di prova: 
 
 **Fatto:** board e BFS, `MoveAction` con `legal_destinations`, `EndTurnAction` / `EndTurnEffect`, timeline con ritardo `BASE_DELAY // speed` (speed intera, scala ~100, validata in `UnitStats`) e `preview_turns` (test anteprima == turni reali), `TurnState` (`unit_id`, `has_moved`, `has_acted`), effetti `SpendMoveEffect` / `SpendActionEffect` separati da `MoveEffect` (spostare un'unità non consuma per forza il suo movimento), `AttackAction` + `legal_targets` (nemici entro `attack_range`, niente fuoco amico) + `DamageEffect` (danno fisso per ora, HP bloccati a 0), `new_battle_state`, `execute_action`, `Controller` + `HumanController` + CLI (`move X Y | attack ID | end`).
 
-**Prossimi passi — morte e fine battaglia** (decisi il 24 settembre 2026):
+**Traguardo 1 raggiunto — battaglia manuale CLI** (24 settembre 2026):
 
-1. **Coda di effetti.** `apply` restituisce la lista degli effetti che ne derivano (vuota di solito); `execute_action` li consuma con un `deque`, i figli subito dopo il genitore. Refactor puro: i test esistenti passano senza modifiche.
-2. **KO.** Il corpo **resta sulla board** come ostacolo (potrà essere resuscitato). `is_alive` è una property ricavata da `current_hp > 0`, non un flag. `DamageEffect` restituisce `[KnockOutEffect(unit)]` quando gli HP arrivano a 0; `KnockOutEffect` toglie l'unità da `next_action_time`. `legal_targets` esclude i KO; il movimento li considera già bloccanti.
-3. **Fine battaglia.** Una funzione trova la prima squadra con tutte le unità KO; il loop di battaglia (per ora lo script provvisorio in `scripts/`) esce lì. Niente `winner` nello stato, niente pareggi.
-4. CLI e `__str__` distinguono i KO.
-5. Eventi: `apply` restituisce anche `list[Event]`, la CLI stampa quelli.
-6. CLI giocabile fino alla fine della battaglia → **Traguardo 1**.
+- Coda di effetti con `deque`: `apply` restituisce `(effects, events)`; i figli sono applicati subito dopo il genitore, nell'ordine dichiarato.
+- KO: `is_alive` deriva dagli HP, `KOEffect` rimuove l'unità dalla timeline, il corpo resta sulla board come ostacolo e non è più un bersaglio valido.
+- `defeated_team()` rileva una squadra interamente KO. CLI e `__str__` mostrano i KO; gli eventi descrivono movimento, danno, KO e fine turno.
+- Scenario manuale 2 contro 2 in `scripts/test_battle.py`, verificato fino alla fine anche dall'utente.
+- `Battle.run()` contiene il ciclo fino alla sconfitta di una squadra, senza limite di turni. È un generatore: restituisce gli eventi di una singola azione a ogni iterazione e lascia al chiamante il tempo di presentarli. La CLI stampa eventi e stato; `step()` resta disponibile per eseguire una singola azione.
 
-Poi: `Battle.run()` (nessun limite di turni: la battaglia finisce solo per KO di una squadra), `RandomController` con seed, script con unità a velocità diverse.
+**Prossimo macro passo — GUI leggibile per testare il combattimento**:
+
+La CLI è ormai poco leggibile per le prove tattiche. La priorità è una GUI essenziale con griglia, unità e HP, turno corrente, comandi manuali ed eventi comprensibili. Scelta della libreria e dettagli dell'interazione ancora da definire.
+
+La GUI gestirà il proprio ciclo di input e disegno. `run()` non è un ciclo grafico: ogni avanzamento chiama ancora un controller sincrono. Per l'input umano della GUI useremo azioni costruite dai comandi dell'interfaccia e applicate dal motore tramite `execute_action`; il collegamento concreto verrà definito durante il lavoro sulla GUI. Gli eventi sono dati indipendenti dalla presentazione.
+
+`RandomController` con seed e prove a velocità diverse restano utili e possono arrivare prima o dopo la GUI, senza bloccarla.
 
 **Da valutare più avanti — KO:**
 
@@ -58,7 +63,7 @@ src/
     effects.py    # Effect (ABC), MoveEffect, EndTurnEffect, ...
     timeline.py   # chi agisce, ritardo dopo un turno, anteprima dei prossimi turni
     battle.py     # new_battle_state, coda degli effetti, orchestratore (step / run)
-    events.py     # Moved, Damaged, Died, ... (dopo)
+    events.py     # MovedEvent, DamagedEvent, KOEvent, TurnEndedEvent
   cli/          # presentazione da terminale
   gambits/      # regole + controller che le esegue (dopo)
   web/          # backend web (dopo)
