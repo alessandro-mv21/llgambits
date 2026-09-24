@@ -30,11 +30,19 @@ Dopo il passaggio a Godot, il simulatore Python resta vivo come banco di prova: 
 - Scenario manuale 2 contro 2 in `scripts/test_battle.py`, verificato fino alla fine anche dall'utente.
 - `Battle.run()` contiene il ciclo fino alla sconfitta di una squadra, senza limite di turni. È un generatore: restituisce gli eventi di una singola azione a ogni iterazione e lascia al chiamante il tempo di presentarli. La CLI stampa eventi e stato; `step()` resta disponibile per eseguire una singola azione.
 
-**Prossimo macro passo — GUI leggibile per testare il combattimento**:
+**GUI di debug con NiceGUI** (decisione del 24 settembre 2026):
 
-La CLI è ormai poco leggibile per le prove tattiche. La priorità è una GUI essenziale con griglia, unità e HP, turno corrente, comandi manuali ed eventi comprensibili. Scelta della libreria e dettagli dell'interazione ancora da definire.
+La CLI resta poco leggibile per le prove tattiche: serve una vista grafica con griglia, unità e HP, turno corrente, comandi manuali, timeline, statistiche e registro degli eventi. La priorità è osservare e capire il motore.
 
-La GUI gestirà il proprio ciclo di input e disegno. `run()` non è un ciclo grafico: ogni avanzamento chiama ancora un controller sincrono. Per l'input umano della GUI useremo azioni costruite dai comandi dell'interfaccia e applicate dal motore tramite `execute_action`; il collegamento concreto verrà definito durante il lavoro sulla GUI. Gli eventi sono dati indipendenti dalla presentazione.
+È stato provato un frontend React + TypeScript/Vite con API FastAPI, poi rimosso prima del commit su richiesta dell'utente. Node, npm, build separata e gestione dei due ambienti sono troppo pesanti per questo progetto di debug. Sono stati rimossi frontend, adattatore HTTP, test web, script di avvio e dipendenze dedicate. Motore, CLI, eventi, scenario 2 contro 2 e `Battle.run()` restano il punto di partenza.
+
+**Scelta attuale:** NiceGUI in modalità browser, nel solo ambiente Python gestito da `uv`. Avvio: `uv sync` e `uv run python -m src.gui.app` (oppure `scripts/run-gui.sh`). Nessuna build frontend o toolchain Node richiesta a chi clona la repository.
+
+La GUI vive in `src/gui/` e offre griglia interattiva, ispettore, timeline, risorse del turno, registro per azione e JSON espandibile. Ogni pagina ha una battaglia indipendente; ricaricarla ricomincia lo scenario. Le sessioni e lo storico sono Python senza dipendenze da NiceGUI, mentre selezione, modalità e pannelli appartengono alla vista. Il motore e la CLI sono rimasti invariati. Uso e struttura in `docs/gui.md`.
+
+**Porting futuro:** Python resta il banco di prova per meccaniche, gambit e integrazione LLM. Si preservano separazione delle responsabilità e scenari verificabili; non si progettano contratti NiceGUI o formati di rete per imitare Godot. Nel porting si confronteranno regole e risultati delle stesse sequenze di azioni.
+
+La GUI comunica con il motore tramite azioni ed eventi. `run()` resta adatto ai controller sincroni; l'input grafico non deve bloccarsi sul controller che legge dal terminale. L'utente autorizza un maggiore contributo dell'assistente al codice dell'interfaccia, ma le modifiche alle regole del motore restano da discutere nel percorso di apprendimento.
 
 `RandomController` con seed e prove a velocità diverse restano utili e possono arrivare prima o dopo la GUI, senza bloccarla.
 
@@ -65,8 +73,8 @@ src/
     battle.py     # new_battle_state, coda degli effetti, orchestratore (step / run)
     events.py     # MovedEvent, DamagedEvent, KOEvent, TurnEndedEvent
   cli/          # presentazione da terminale
+  gui/          # NiceGUI: vista di debug e sessione Python
   gambits/      # regole + controller che le esegue (dopo)
-  web/          # backend web (dopo)
 scripts/        # entry point da terminale (battaglia CLI, runner headless)
 tests/
 ```

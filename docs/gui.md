@@ -1,0 +1,131 @@
+# Battle lab con NiceGUI
+
+## Avvio
+
+Richiede `uv` e Python 3.14. Dalla radice della repository:
+
+```sh
+uv sync
+uv run python -m src.gui.app
+```
+
+Si apre il browser su **http://127.0.0.1:8080**. Il programma resta nel terminale:
+**Ctrl+C** ferma il server. Non servono Node, npm o una compilazione del frontend.
+
+In alternativa, su sistemi con Bash:
+
+```sh
+./scripts/run-gui.sh
+```
+
+Per scegliere un'altra porta o non aprire automaticamente il browser:
+
+```sh
+uv run python -m src.gui.app --port 8081 --no-browser
+```
+
+Lo script accetta gli stessi argomenti e può essere richiamato da qualsiasi directory.
+Il server ascolta solo su localhost. Dopo una modifica al codice, riavvia il programma.
+
+## Uso
+
+Ogni pagina crea una **battaglia indipendente**. Aprire un'altra scheda non cambia la
+prima. **Ricaricare la pagina ricomincia la battaglia**; non ci sono salvataggi.
+NiceGUI può recuperare una connessione temporaneamente interrotta entro il proprio
+intervallo di riconnessione, ma questo non sostituisce la persistenza.
+
+Scenario: Pippo e Pluto contro Paperino e Paperina, griglia 5 × 4, 4 HP per unità,
+danno fisso 2 e velocità 100. I pareggi della timeline sono risolti dal motore per ID:
+inizia Paperina.
+
+- **Ispeziona**: seleziona qualsiasi unità dalla griglia, dall'elenco o dalla timeline.
+  La selezione non cambia l'unità di turno. I KO sono ancora ispezionabili.
+- **Muovi**: evidenzia le destinazioni legali, con il numero di passi della BFS.
+  Clicca una destinazione per eseguire il movimento.
+- **Attacca**: evidenzia i bersagli legali. Clicca un nemico evidenziato per colpirlo.
+- **Fine turno**: avanza la timeline. Movimento e attacco non terminano da soli il turno.
+- **Ispettore**: statistiche dell'unità, posizione, HP, ritardo e prossimo tempo d'azione.
+  Espandi il JSON per leggere tutti i dati. Le risorse `has_moved` e `has_acted`
+  appartengono al turno corrente.
+- **Registro**: azioni dalla più recente, con eventi e dettagli espandibili; filtro
+  per gli attacchi. Il danno riportato è la perdita effettiva di HP.
+- **Stato del motore**: stato completo e disponibilità delle azioni in JSON.
+- **Riavvia scenario**: ripristina unità e registro dopo conferma.
+
+Ogni unità ha un colore proprio, con tonalità affini per squadra: Pippo verde,
+Pluto turchese, Paperino ambra e Paperina pesca. Il bordo pieno identifica chi è
+di turno; il tratteggio la selezione. Il corpo KO resta un ostacolo.
+
+## Struttura e responsabilità
+
+```text
+src/gui/
+  app.py           entry point, pagina e configurazione NiceGUI
+  view.py          widget, selezione, modalità e callback
+  styles.css       aspetto e layout responsive
+  session.py       collegamento al motore e storico; senza import NiceGUI
+  scenario.py      nuove istanze dello scenario 2v2
+  presentation.py  nomi, colori e descrizioni degli eventi; senza widget
+src/sim/           motore esistente, senza modifiche
+src/cli/           interfaccia da terminale esistente
+```
+
+Il click costruisce una `MoveAction`, `AttackAction` o `EndTurnAction`.
+`DebugSession.execute()` la passa a `execute_action()` e conserva gli eventi
+restituiti per il registro. La GUI rilegge lo stato dopo ogni comando. Non ci sono
+API HTTP nostre né una rappresentazione TypeScript da mantenere in parallelo.
+NiceGUI gestisce internamente la comunicazione col browser.
+
+`ViewState` contiene esclusivamente dati di presentazione: selezione, modalità,
+pannelli aperti, filtro ed errore. La sessione conserva il `BattleState` e lo
+storico delle azioni. Tutte le modifiche durante il combattimento passano dalle
+azioni del motore; il reset crea una nuova battaglia.
+
+Le evidenziazioni usano `legal_destinations()` e `legal_targets()`; il controller
+della vista nasconde le opzioni dopo il consumo della risorsa o la fine battaglia.
+L'anteprima usa `preview_turns()`. La GUI non copia BFS, danni, KO o timeline.
+Una revisione della sessione impedisce a click accodati prima di un'azione o di un
+reset di essere applicati allo stato successivo.
+
+La GUI non chiama `Battle.run()` né il controller che aspetta `input()`: il ciclo
+NiceGUI riceve i click e ogni click esegue una sola azione. I controller automatici
+potranno usare lo stesso percorso; l'avanzamento dovrà essere programmato nel ciclo
+dell'interfaccia senza bloccarlo.
+
+## Aggiungere meccaniche e portare a Godot
+
+Le regole e i relativi test continuano a vivere in `src/sim/`. L'interfaccia legge
+i dati e descrive gli eventi. L'ispettore elenca già tutti i campi di `UnitStats`;
+un evento ancora senza descrizione specifica viene mostrato col nome e i dati.
+Per un nuovo comando vanno aggiunti il controllo nella vista e la costruzione
+dell'azione, mantenendo validazione e targeting nel motore.
+
+Il futuro porting a Godot userà regole, azioni, eventi e scenari con risultati
+attesi come riferimento. Non richiede contratti di rete né la stessa struttura
+interna delle classi. Non sono state modificate le regole per adattarle a NiceGUI.
+
+## Verifiche
+
+```sh
+uv run pytest
+uv run ruff check src tests/gui
+uv run ruff format --check src tests/gui
+uvx pyright src
+```
+
+I test in `tests/gui/test_session.py` verificano isolamento tra sessioni, disponibilità,
+rifiuto di comandi illegali e duplicati, KO, fine battaglia e reset.
+
+I test browser sono opzionali e non aggiungono dipendenze al normale avvio:
+
+```sh
+uv run --with playwright python -m playwright install chromium
+uv run --with playwright python -m pytest tests/gui/test_browser.py
+```
+
+Avviano un server temporaneo su una porta libera e verificano comandi, partita
+completa, reset, pagine indipendenti, colori e layout mobile. Senza Playwright,
+questa parte della suite viene saltata. Il browser di test serve solo a queste
+verifiche, non per usare la GUI nel proprio browser.
+
+Riferimento: [documentazione ufficiale NiceGUI](https://nicegui.io/documentation).
