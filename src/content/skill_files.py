@@ -9,7 +9,7 @@ whose values are stable names of the format.
 import json
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -232,6 +232,29 @@ def load_skill(path: Path) -> SkillDef:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
         raise SkillFileError(path, "", f"cannot be read: {error.strerror}") from error
+    return _skill_from_text(text, path)
+
+
+def skill_from_data(data: Any, path: Path) -> SkillDef:
+    """Build a skill definition from decoded file content, such as an editor draft.
+
+    The checks and messages are the same as for a file read from disk.
+
+    Args:
+        data: JSON-compatible content in the skill format.
+        path: The file the content is meant for; its name must match the id.
+
+    Returns:
+        The skill definition.
+
+    Raises:
+        SkillFileError: If the content does not follow the format.
+    """
+    return _skill_from_text(json.dumps(data), path)
+
+
+def _skill_from_text(text: str, path: Path) -> SkillDef:
+    """Parse and check the text of a skill file; see load_skill."""
     try:
         file = SkillFile.model_validate_json(text)
     except ValidationError as error:
@@ -252,6 +275,21 @@ def load_skill(path: Path) -> SkillDef:
     return SkillDef(
         id=file.id, name=file.name, targeting=targeting, effects=tuple(effects)
     )
+
+
+def skill_to_data(skill: SkillDef) -> dict[str, Any]:
+    """Describe a skill definition as file content, with every field.
+
+    Args:
+        skill: The skill definition.
+
+    Returns:
+        JSON-compatible content in the skill format.
+
+    Raises:
+        ValidationError: If the skill's id is not allowed in the format.
+    """
+    return SkillFile.from_def(skill).model_dump(mode="json", by_alias=True)
 
 
 def save_skill(skill: SkillDef, directory: Path) -> Path:

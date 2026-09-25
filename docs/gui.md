@@ -62,15 +62,38 @@ Ogni unità ha un colore proprio, con tonalità affini per squadra: Pippo verde,
 Pluto turchese, Paperino ambra e Paperina pesca. Il bordo pieno identifica chi è
 di turno; il tratteggio la selezione. Il corpo KO resta un ostacolo.
 
+## Scheda Abilità
+
+La pagina ha due schede, **Battaglia** e **Abilità**, che condividono la stessa
+sessione.
+
+- **Catalogo:** le abilità di `content/skills/` (del progetto) e di `user/skills/`
+  (tue). I file non validi sono esclusi e il loro errore compare in cima alla scheda.
+- **Form:** ID, nome, bersaglio (chi, distanza massima, solo vivi) ed effetti in
+  ordine, con tipo e parametri; si possono aggiungere, spostare e rimuovere. Il
+  riquadro JSON mostra il contenuto che verrà salvato.
+- **Salva in user/skills:** valida la bozza con le stesse regole della lettura da
+  disco e mostra l'errore, con il campo, sopra il form e sotto l'input
+  interessato. Le abilità del progetto sono in sola lettura: *Duplica e
+  modifica* crea una copia con un nuovo ID. Le tue abilità si possono eliminare.
+- **Assegnazione:** per ogni unità, le abilità che avrà nella prossima battaglia.
+  Vale per la pagina e non viene salvata; i file degli scenari arriveranno con il
+  passo 2.2.
+- **Prova in battaglia:** rilegge il catalogo, avvia una nuova battaglia con
+  l'assegnazione scelta e passa alla scheda Battaglia. Anche *Riavvia scenario*
+  rilegge il catalogo. La battaglia in corso non cambia mai le sue definizioni.
+
 ## Struttura e responsabilità
 
 ```text
 src/gui/
   app.py           entry point, pagina e configurazione NiceGUI
-  view.py          pannelli, selezione, modalità e callback
+  view.py          scheda Battaglia: pannelli, selezione, modalità e callback
+  skill_editor.py  scheda Abilità: catalogo, form della bozza, assegnazione
   widgets.py       widget di base: pulsante, riga statistica, barra HP
   styles.css       aspetto e layout responsive
-  session.py       collegamento al motore e storico; senza import NiceGUI
+  session.py       collegamento al motore, storico, catalogo e assegnazione;
+                   salvataggio ed eliminazione delle abilità; senza import NiceGUI
   presentation.py  nomi, colori e descrizioni degli eventi; senza widget
 src/sim/           motore; lo scenario 2v2 è in src/content/scenarios.py
 src/cli/           interfaccia da terminale esistente

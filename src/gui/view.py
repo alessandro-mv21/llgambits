@@ -66,7 +66,7 @@ class ViewState:
 
 
 class BattleView:
-    """One page of the battle lab, owning its own DebugSession.
+    """The battle tab of the lab, sharing its DebugSession with the skills tab.
 
     Attributes:
         session: The battle and its history.
@@ -86,9 +86,13 @@ class BattleView:
             to redraw it.
     """
 
-    def __init__(self) -> None:
-        """Create a new session and select the unit whose turn it is."""
-        self.session = DebugSession()
+    def __init__(self, session: DebugSession) -> None:
+        """Select the unit whose turn it is.
+
+        Args:
+            session: The lab session.
+        """
+        self.session = session
         self.ui_state = self._fresh_view()
         self.destinations: dict[BoardPosition, int] = {}
         self.targets: list[str] = []
@@ -204,7 +208,7 @@ class BattleView:
         with ui.dialog() as dialog, ui.card().classes("reset-dialog"):
             ui.label("Riavviare lo scenario?").classes("dialog-title")
             ui.label("La battaglia e il registro di questa pagina saranno azzerati.")
-            with ui.row().classes("dialog-commands"):
+            with ui.row().classes("dialog-actions"):
                 ui.button("Annulla", on_click=dialog.close).props("flat")
                 ui.button("Conferma riavvio", on_click=lambda: self.reset(dialog))
         dialog.on("hide", dialog.delete)
@@ -218,6 +222,10 @@ class BattleView:
         """
         dialog.close()
         self.session.reset()
+        self.restarted()
+
+    def restarted(self) -> None:
+        """Redraw the tab for a battle the session has just started."""
         self.ui_state = self._fresh_view()
         self.render.refresh()
 
@@ -325,41 +333,37 @@ class BattleView:
         defeated = state.defeated_team()
         current = state.unit(self.session.current_unit_id)
         selected = state.unit(self.ui_state.selected_id)
-        with ui.element("div").classes("lab-shell"):
-            with ui.element("header").classes("lab-header"):
-                ui.label("▦  llgambits / Battle lab").classes("brand")
-                ui.label("PYTHON · NICEGUI").classes("eyebrow")
-            with ui.element("main").classes("lab-main"):
-                with ui.element("div").classes("page-heading"):
-                    with ui.element("div"):
-                        ui.label("COMBATTIMENTO MANUALE / DEBUG").classes("eyebrow")
-                        ui.label("Il campo di prova.").classes("page-title")
-                        ui.label(
-                            "Scontro ravvicinato · 2 contro 2 · griglia 5 × 4"
-                        ).classes("muted")
-                    button("Riavvia scenario", self.confirm_reset)
-                self.error_label = (
-                    ui.label(self.ui_state.error)
-                    .classes("notice error")
-                    .props("role=alert")
-                )
-                self.error_label.set_visibility(bool(self.ui_state.error))
-                if defeated:
+        with ui.element("main").classes("lab-main"):
+            with ui.element("div").classes("page-heading"):
+                with ui.element("div"):
+                    ui.label("COMBATTIMENTO MANUALE / DEBUG").classes("eyebrow")
+                    ui.label("Il campo di prova.").classes("page-title")
                     ui.label(
-                        f"Battaglia conclusa · squadra sconfitta: {team_name(defeated)}"
-                    ).classes("notice victory").props("role=status")
-                self.turn_bar(current)
-                with ui.element("div").classes("workspace"):
-                    self.roster()
-                    self.arena()
-                    self.inspector(selected)
-                self.timeline()
-                with ui.element("div").classes("debug-grid"):
-                    self.event_log()
-                    self.state_panel()
+                        "Scontro ravvicinato · 2 contro 2 · griglia 5 × 4"
+                    ).classes("muted")
+                button("Riavvia scenario", self.confirm_reset)
+            self.error_label = (
+                ui.label(self.ui_state.error)
+                .classes("notice error")
+                .props("role=alert")
+            )
+            self.error_label.set_visibility(bool(self.ui_state.error))
+            if defeated:
                 ui.label(
-                    "Sessione indipendente per pagina · ricaricare la pagina ricomincia la battaglia · Ctrl+C nel terminale per uscire"
-                ).classes("footer-note")
+                    f"Battaglia conclusa · squadra sconfitta: {team_name(defeated)}"
+                ).classes("notice victory").props("role=status")
+            self.turn_bar(current)
+            with ui.element("div").classes("workspace"):
+                self.roster()
+                self.arena()
+                self.inspector(selected)
+            self.timeline()
+            with ui.element("div").classes("debug-grid"):
+                self.event_log()
+                self.state_panel()
+            ui.label(
+                "Sessione indipendente per pagina · ricaricare la pagina ricomincia la battaglia · Ctrl+C nel terminale per uscire"
+            ).classes("footer-note")
 
     def debug_json(self, key: str, title: str, data: Any) -> None:
         """Draw an expandable section showing data as indented JSON.

@@ -8,6 +8,8 @@ from pathlib import Path
 
 from nicegui import ui
 
+from src.gui.session import DebugSession
+from src.gui.skill_editor import SkillEditor
 from src.gui.view import BattleView
 
 STYLES = Path(__file__).with_name("styles.css").read_text()
@@ -16,13 +18,31 @@ STYLES = Path(__file__).with_name("styles.css").read_text()
 
 @ui.page("/")
 def index() -> None:
-    """Serve the battle lab page.
+    """Serve the battle lab page, with a battle tab and a skills tab.
 
-    Every page load creates its own BattleView and battle, so browser tabs
-    do not share state.
+    Every page load creates its own DebugSession, shared by both tabs, so
+    browser tabs do not share state.
     """
     ui.add_css(STYLES)
-    BattleView().render()
+    session = DebugSession()
+    battle = BattleView(session)
+    with ui.element("div").classes("lab-shell"):
+        with ui.element("header").classes("lab-header"):
+            ui.label("▦  llgambits / Battle lab").classes("brand")
+            with ui.tabs().classes("lab-tabs") as tabs:
+                battle_tab = ui.tab("battle", label="Battaglia")
+                skills_tab = ui.tab("skills", label="Abilità")
+            ui.label("PYTHON · NICEGUI").classes("eyebrow")
+
+        def show_battle() -> None:
+            battle.restarted()
+            tabs.set_value(battle_tab)
+
+        with ui.tab_panels(tabs, value=battle_tab).classes("lab-panels"):
+            with ui.tab_panel(battle_tab):
+                battle.render()
+            with ui.tab_panel(skills_tab):
+                SkillEditor(session, on_try=show_battle).render()
 
 
 def main() -> None:

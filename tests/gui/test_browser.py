@@ -141,6 +141,45 @@ def test_skill_mode_targets_and_uses_a_skill(page):
     expect(page.get_by_role("button", name=re.compile("^Heal"))).to_be_disabled()
 
 
+@pytest.fixture
+def browser_skill_file():
+    # The server saves in the real user/skills/: remove the test's file around it
+    path = ROOT / "user" / "skills" / "browser_spark.json"
+    path.unlink(missing_ok=True)
+    yield path
+    path.unlink(missing_ok=True)
+
+
+def test_skill_editor_creates_assigns_and_tries_a_skill(page, browser_skill_file):
+    # The tab opens on the form of a new skill
+    page.get_by_role("tab", name="Abilità").click()
+    page.get_by_label("ID (nome del file)").fill("browser_spark")
+    page.get_by_label("Nome", exact=True).fill("Scintilla")
+    page.get_by_role("button", name="Salva in user/skills").click()
+    expect(
+        page.get_by_text("Salvata in user/skills/browser_spark.json")
+    ).to_be_visible()
+    assert browser_skill_file.is_file()
+    page.get_by_test_id("assign-paperina-browser_spark").click()
+    page.get_by_role("button", name="Prova in battaglia →").click()
+    expect(page.get_by_test_id("current-unit")).to_have_text("paperina")
+    page.get_by_role("button", name=re.compile("^Scintilla")).click()
+    page.get_by_test_id("cell-1-1").click()
+    expect(
+        page.get_by_text("paperina infligge 1 danni a pippo. HP rimasti: 3.")
+    ).to_be_visible()
+
+
+def test_skill_editor_shows_validation_errors(page, browser_skill_file):
+    page.get_by_role("tab", name="Abilità").click()
+    page.get_by_label("ID (nome del file)").fill("Browser Spark")
+    page.get_by_role("button", name="Salva in user/skills").click()
+    expect(page.locator(".notice.error")).to_contain_text(
+        "id: String should match pattern"
+    )
+    assert not browser_skill_file.exists()
+
+
 def test_two_pages_are_independent(page, server_url):
     other = page.context.new_page()
     other.goto(server_url)

@@ -129,3 +129,22 @@ def record_to_json(record: CommandRecord) -> dict[str, Any]:
             {"type": type(event).__name__, **asdict(event)} for event in record.events
         ],
     }
+
+
+SIDE_LABELS = {
+    "enemy": "Nemici",
+    "ally_or_self": "Alleati, sé incluso",
+    "self": "Solo sé",
+    "any": "Chiunque",
+}
+"""Display name of each targeting side of the skill format, by format value."""
+
+EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int]]]] = {
+    "damage": ("Danno", {"amount": ("Danni", 1)}),
+    "heal": ("Cura", {"max_hp_percent": ("% degli HP massimi", 25)}),
+}
+"""Editor form of each effect type of the skill format.
+
+For each "type": its display name and, for each integer parameter, its label
+and the value of a new effect.
+"""

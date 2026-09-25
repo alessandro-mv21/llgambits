@@ -1,5 +1,6 @@
 """Ready-made battle setups, used by the CLI and the GUI."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from src.content.skill_files import CONTENT_SKILLS_DIR, load_catalog_or_raise
@@ -24,21 +25,39 @@ class Scenario:
     skills: list[SkillDef]
 
 
-def two_vs_two() -> Scenario:
+DEFAULT_SKILL_IDS = ("fireball", "heal_half")
+"""Skills every unit of two_vs_two has when no assignment is given."""
+
+
+def two_vs_two(
+    skills: list[SkillDef] | None = None,
+    assignment: Mapping[str, Sequence[str]] | None = None,
+) -> Scenario:
     """Build Pippo & Pluto against Paperino & Paperina on a 5x4 board.
 
     The four units have identical stats (4 HP, move 2, attack range 1,
     speed 100) and start adjacent to an enemy, so two basic attacks knock a
-    unit out. Every unit has the skills fireball and heal_half; the catalog
-    is every skill in content/skills/.
+    unit out.
+
+    Args:
+        skills: The skill catalog; by default every skill in content/skills/.
+        assignment: The skill IDs of each unit, by unit ID. Without it, every
+            unit gets those of DEFAULT_SKILL_IDS that are in the catalog.
 
     Returns:
         A scenario with new unit instances at full health; every call returns
-        fresh objects and reads the skill files again.
+        fresh objects.
 
     Raises:
-        ExceptionGroup: If a skill file in content/skills/ is invalid.
+        ExceptionGroup: If skills is not given and a skill file in
+            content/skills/ is invalid.
     """
+    if skills is None:
+        skills = load_catalog_or_raise([CONTENT_SKILLS_DIR])
+    catalog_ids = {skill.id for skill in skills}
+    default = tuple(
+        skill_id for skill_id in DEFAULT_SKILL_IDS if skill_id in catalog_ids
+    )
     stats = UnitStats(max_hp=4, movement_range=2, attack=2, attack_range=1, speed=100)
     layout = [
         ("pippo", "pippo_pluto", 1, 1),
@@ -53,9 +72,10 @@ def two_vs_two() -> Scenario:
             position=BoardPosition(x, y),
             stats=stats,
             current_hp=stats.max_hp,
-            skill_ids=("fireball", "heal_half"),
+            skill_ids=tuple(
+                default if assignment is None else assignment.get(unit_id, ())
+            ),
         )
         for unit_id, team, x, y in layout
     ]
-    skills = load_catalog_or_raise([CONTENT_SKILLS_DIR])
     return Scenario(board=Board(5, 4), units=units, skills=skills)

@@ -94,11 +94,34 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .reset-dialog { background: var(--panel); padding: 22px; max-width: 440px; }
 .dialog-title { font-size: 20px; font-weight: 600; }
 .dialog-actions { width: 100%; justify-content: flex-end; margin-top: 12px; }
+.lab-tabs { color: var(--muted); }
+.lab-tabs .q-tab--active { color: var(--accent); }
+.lab-panels, .lab-panels .q-tab-panel { background: transparent; padding: 0; }
+.lab-panels .lab-main { width: 100%; box-sizing: border-box; }
+.skill-name { color: var(--accent); font-weight: 650; }
+.editor-grid { display: grid; grid-template-columns: 220px minmax(380px, 1fr) 260px; gap: 16px; align-items: start; }
+.catalog-item { display: block; width: calc(100% - 20px); margin: 8px 10px 0; text-align: left; background: #202d30; border-color: transparent; --unit-color: var(--accent); }
+.catalog-item.selected { border-color: var(--accent); background: #283833; }
+.catalog-new { display: block; width: calc(100% - 20px); margin: 12px 10px; }
+.form-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: center; }
+.form-heading { font-size: 11px; letter-spacing: 1.2px; color: var(--muted); text-transform: uppercase; margin-top: 8px; }
+.effect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; background: #1d2a2c; border: 1px solid var(--line); border-radius: 6px; }
+.effect-row .q-field { min-width: 140px; flex: 1; }
+.effect-controls { display: flex; gap: 4px; margin-left: auto; }
+.field-error { color: #ffb59c; font-size: 11px; }
+.form-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+.assignment-unit { padding: 10px 14px; border-bottom: 1px solid #30403e88; }
+.assignment-unit .unit-name { display: block; margin-bottom: 2px; }
+.assignment .q-checkbox { display: flex; font-size: 12px; }
+.skill-form .q-field__label, .skill-form .q-field__native, .skill-form .q-toggle__label { color: var(--text); }
 @media(max-width: 1100px) {
   .lab-main { padding: 20px; }
   .workspace { grid-template-columns: 190px minmax(370px, 1fr); }
   .inspector { grid-column: 1 / -1; }
   .inspector .stat-row { display: inline-flex; width: calc(50% - 36px); }
+  .editor-grid { grid-template-columns: 200px minmax(0, 1fr); }
+  .assignment { grid-column: 1 / -1; }
   .turn-bar { gap: 14px; }
   .resource { font-size: 11px; }
 }
@@ -130,4 +153,6 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
   .arena .panel-top .small { font-size: 9px !important; max-width: 130px; }
   .debug-grid { grid-template-columns: minmax(0, 1fr); }
   .inspector .stat-row { display: flex; width: auto; }
+  .editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .lab-tabs .q-tab { padding: 0 8px; min-width: 0; }
 }
