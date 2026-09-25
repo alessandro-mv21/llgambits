@@ -3,7 +3,6 @@ from copy import deepcopy
 import pytest
 
 from src.sim.actions import (
-    FIXED_DAMAGE,
     AttackAction,
     EndTurnAction,
     IllegalActionError,
@@ -11,8 +10,9 @@ from src.sim.actions import (
 )
 from src.sim.battle import execute_action, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.skills import BASIC_ATTACK_DAMAGE
 from src.sim.state import BattleState
-from src.sim.utils.debug_tools import create_test_unit
+from src.sim.testing import create_test_unit
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def test_attack_damages_target_and_spends_action(state: BattleState) -> None:
 
     execute_action(state, AttackAction(actor_id="a", target_id="b"))
 
-    assert state.get_unit_from_id("b").current_hp == hp_before - FIXED_DAMAGE
+    assert state.get_unit_from_id("b").current_hp == hp_before - BASIC_ATTACK_DAMAGE
     assert state.turn_state.has_acted
 
 
@@ -86,7 +86,7 @@ def test_can_attack_then_move(state: BattleState) -> None:
 
 def test_hp_does_not_go_below_zero(state: BattleState) -> None:
     target = state.get_unit_from_id("b")
-    target.current_hp = FIXED_DAMAGE - 1
+    target.current_hp = BASIC_ATTACK_DAMAGE - 1
 
     execute_action(state, AttackAction(actor_id="a", target_id="b"))
 

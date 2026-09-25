@@ -1,8 +1,8 @@
 from src.sim.actions import EndTurnAction
 from src.sim.battle import execute_action, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.testing import create_test_unit
 from src.sim.timeline import preview_turns
-from src.sim.utils.debug_tools import create_test_unit
 
 
 def test_preview_matches_real_turns() -> None:

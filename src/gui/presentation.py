@@ -1,4 +1,4 @@
-"""Labels and debug formatting; no widgets and no gameplay decisions."""
+"""Display names, colors and texts for the GUI; no widgets."""
 
 from dataclasses import asdict
 from typing import Any
@@ -14,21 +14,49 @@ UNIT_COLORS = {
     "paperino": "#f3cc70",
     "paperina": "#f1a081",
 }
+"""Display color of each unit of the 2v2 scenario, by unit ID."""
+
 TEAM_NAMES = {
     "pippo_pluto": "Pippo & Pluto",
     "paperino_paperina": "Paperino & Paperina",
 }
+"""Display name of each team of the 2v2 scenario, by team ID."""
 
 
 def unit_color(unit: BattleUnit) -> str:
+    """Return the display color of a unit.
+
+    Args:
+        unit: The unit.
+
+    Returns:
+        A CSS hex color; units without an assigned color get a neutral one.
+    """
     return UNIT_COLORS.get(unit.id, "#c5d1cb")
 
 
 def team_name(team: str) -> str:
+    """Return the display name of a team.
+
+    Args:
+        team: The team identifier.
+
+    Returns:
+        The display name, or the identifier itself when none is defined.
+    """
     return TEAM_NAMES.get(team, team)
 
 
 def describe_event(event: Event) -> str:
+    """Describe an event in one Italian sentence for the action log.
+
+    Args:
+        event: The event.
+
+    Returns:
+        The sentence; events without a dedicated text are shown with their
+        class name and fields.
+    """
     match event:
         case MovedEvent(unit_id=uid, origin=a, destination=b):
             return f"{uid}: ({a.x}, {a.y}) → ({b.x}, {b.y})."
@@ -45,6 +73,14 @@ def describe_event(event: Event) -> str:
 
 
 def describe_action(record: ActionRecord) -> str:
+    """Build the heading of an action in the log.
+
+    Args:
+        record: The executed action.
+
+    Returns:
+        Number, action name, actor and timeline tick.
+    """
     match record.action:
         case MoveAction():
             name = "Movimento"
@@ -58,6 +94,15 @@ def describe_action(record: ActionRecord) -> str:
 
 
 def record_data(record: ActionRecord) -> dict[str, Any]:
+    """Convert an executed action to JSON-serializable data.
+
+    Args:
+        record: The executed action.
+
+    Returns:
+        Number, time, the action and its events; action and events include
+        their class name under "type".
+    """
     return {
         "number": record.number,
         "time": record.time,

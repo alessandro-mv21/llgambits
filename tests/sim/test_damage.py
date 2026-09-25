@@ -3,7 +3,7 @@ from copy import deepcopy
 from src.sim.battle import new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.damage import DamageHit, DamageStep, compute_damage
-from src.sim.utils.debug_tools import create_test_unit
+from src.sim.testing import create_test_unit
 
 
 def test_compute_damage_starts_from_base_and_does_not_change_state() -> None:

@@ -1,1 +1,1 @@
-"""NiceGUI debug interface. The simulator never imports this package."""
+"""Debug GUI built with NiceGUI; the simulator never imports this package."""

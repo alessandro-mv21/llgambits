@@ -1,3 +1,5 @@
+"""Helpers for building battle objects in tests."""
+
 from src.sim.board import BoardPosition
 from src.sim.unit import BattleUnit, UnitStats
 
@@ -12,6 +14,21 @@ def create_test_unit(
     attack_range: int = 1,
     speed: int = 100,
 ) -> BattleUnit:
+    """Build a unit at full health with no skills.
+
+    Args:
+        position: The cell the unit occupies.
+        unit_id: ID of the unit.
+        team: Team of the unit.
+        max_hp: Maximum hit points, also used as current hit points.
+        movement_range: Maximum steps per move.
+        attack: Attack statistic.
+        attack_range: Range of the basic attack.
+        speed: Initiative.
+
+    Returns:
+        A new unit.
+    """
     return BattleUnit(
         id=unit_id,
         team=team,

@@ -1,8 +1,13 @@
+"""Terminal interface: reading commands and printing the battle."""
+
+import string
+
 from src.sim.actions import (
     Action,
     AttackAction,
     EndTurnAction,
     MoveAction,
+    UseSkillAction,
 )
 from src.sim.board import BoardPosition
 from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
@@ -11,7 +16,58 @@ from src.sim.state import BattleState
 _INPUT_MESSAGE = "Comando (move X Y | attack ID | end): "
 
 
+def render_state(state: BattleState) -> str:
+    """Draw the battle state as text.
+
+    The board is a grid with one letter per unit and a dot per empty cell,
+    with column and row numbers; below it come the current turn and one line
+    per unit with team, HP, position and next turn time (or KO).
+
+    Args:
+        state: The battle state.
+
+    Returns:
+        The text, over several lines.
+    """
+    symbols = {
+        unit_id: string.ascii_letters[i] if i < len(string.ascii_letters) else "?"
+        for i, unit_id in enumerate(state.units)
+    }
+    board = state.board
+    cell = len(str(max(board.width, board.height) - 1))
+
+    header = " " * (cell + 1) + " ".join(f"{x:>{cell}}" for x in range(board.width))
+    rows = [header]
+    for y in range(board.height):
+        cells = []
+        for x in range(board.width):
+            unit = state.get_unit_at_position(BoardPosition(x, y))
+            symbol = symbols[unit.id] if unit is not None else "."
+            cells.append(f"{symbol:>{cell}}")
+        rows.append(f"{y:>{cell}} " + " ".join(cells))
+
+    turn = state.turn_state
+    moved = "yes" if turn.has_moved else "no"
+    rows.append("")
+    rows.append(f"Turn: {turn.unit_id} (moved: {moved})")
+    for unit_id, unit in state.units.items():
+        marker = "  <" if unit_id == turn.unit_id else ""
+        next_turn = f"next {state.next_action_time[unit_id]}" if unit.is_alive else "KO"
+        rows.append(
+            f"  {symbols[unit_id]} {unit_id}  team {unit.team}"
+            f"  hp {unit.current_hp}/{unit.stats.max_hp}"
+            f"  pos ({unit.position.x},{unit.position.y})"
+            f"  {next_turn}{marker}"
+        )
+    return "\n".join(rows)
+
+
 def print_event(event: Event) -> None:
+    """Print an event as one Italian sentence; other events print nothing.
+
+    Args:
+        event: The event to print.
+    """
     match event:
         case MovedEvent(unit_id=unit_id, origin=origin, destination=destination):
             print(
@@ -35,13 +91,29 @@ def print_event(event: Event) -> None:
 
 
 def read_human_action(state: BattleState, actor_id: str) -> Action:
+    """Ask the player for the action of a unit on the terminal.
+
+    Shows the units in attack range, then reads one of: move X Y, attack ID,
+    end. The command word is case-insensitive; unit IDs are not.
+
+    Args:
+        state: The battle state.
+        actor_id: ID of the unit whose turn it is.
+
+    Returns:
+        The action read; its legality is not checked.
+
+    Raises:
+        ValueError: If the command is not recognized or the coordinates are
+            not integers.
+        EOFError: If the input ends.
+    """
     print(f"Turno di {actor_id}")
-    print(
-        f"Bersagli in portata: {', '.join(AttackAction.legal_targets(state, actor_id)) or '-'}"
-    )
+    targets = AttackAction.legal_targets(state, actor_id)
+    print(f"Bersagli in portata: {', '.join(targets) or '-'}")
     parts = input(_INPUT_MESSAGE).split()
     if parts:
-        parts[0] = parts[0].lower()  # only the command: unit IDs are case-sensitive
+        parts[0] = parts[0].lower()
     match parts:
         case ["move", x, y]:
             try:
@@ -55,5 +127,7 @@ def read_human_action(state: BattleState, actor_id: str) -> Action:
             return AttackAction(actor_id=actor_id, target_id=target_id)
         case ["end"]:
             return EndTurnAction(actor_id=actor_id)
+        case ["fireball", target_id]:
+            return UseSkillAction(actor_id=actor_id, target_id=target_id, skill_id="fireball")
         case _:
             raise ValueError("Usa 'move X Y', 'attack ID' oppure 'end'.")

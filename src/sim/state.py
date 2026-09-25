@@ -1,4 +1,5 @@
-import string
+"""The mutable state of a battle."""
+
 from dataclasses import dataclass, field
 
 from src.sim.board import Board, BoardPosition
@@ -8,7 +9,16 @@ from src.sim.unit import BattleUnit
 
 @dataclass
 class TurnState:
-    """Represents the state of a single unit's turn."""
+    """The turn in progress and the resources its unit has spent.
+
+    Each turn allows one move and one action (an attack or a skill), in any
+    order.
+
+    Attributes:
+        unit_id: ID of the unit whose turn it is.
+        has_moved: Whether the unit has already moved this turn.
+        has_acted: Whether the unit has already attacked or used a skill.
+    """
 
     unit_id: str
     has_moved: bool = False
@@ -17,71 +27,64 @@ class TurnState:
 
 @dataclass
 class BattleState:
-    board: Board
-    units: dict[str, BattleUnit]  # Mapping from unit ID to BattleUnit
+    """Everything that describes a battle at a given moment.
 
-    # Mapping from unit ID to the next time they can act
+    Attributes:
+        board: The grid the battle takes place on.
+        units: Every unit in the battle, knocked out ones included, by ID.
+        next_action_time: Timeline tick of the next turn of each unit, by ID.
+            Only units that are still alive appear here.
+        turn_state: The turn in progress.
+        skills: Skill definitions available in this battle, by ID. They do
+            not change once the battle has started.
+    """
+
+    board: Board
+    units: dict[str, BattleUnit]
     next_action_time: dict[str, int]
     turn_state: TurnState
-
-    # Skill definitions for this battle, by ID; fixed once the battle starts
     skills: dict[str, SkillDef] = field(default_factory=dict)
 
     def get_unit_from_id(self, unit_id: str) -> BattleUnit:
+        """Return the unit with the given ID.
+
+        Args:
+            unit_id: ID of a unit in the battle.
+
+        Returns:
+            The unit.
+
+        Raises:
+            KeyError: If no unit has that ID.
+        """
         return self.units[unit_id]
 
-    def defeated_team(self) -> str | None:
-        """First team whose units are all knocked out, or None if every team fights on."""
-        teams_alive: dict[str, bool] = {}
-        for unit in self.units.values():
-            teams_alive[unit.team] = teams_alive.get(unit.team, False) or unit.is_alive
-        for team, alive in teams_alive.items():
-            if not alive:
-                return team
-        return None
-
     def get_unit_at_position(self, position: BoardPosition) -> BattleUnit | None:
+        """Return the unit occupying a cell, knocked out or not.
+
+        Args:
+            position: The cell to look at.
+
+        Returns:
+            The unit on that cell, or None if the cell is empty.
+        """
         for unit in self.units.values():
             if unit.position == position:
                 return unit
         return None
 
-    def __str__(self) -> str:
-        # One letter per unit on the grid, explained in the legend below it
-        symbols = {
-            unit_id: string.ascii_letters[i] if i < len(string.ascii_letters) else "?"
-            for i, unit_id in enumerate(self.units)
-        }
-        cell = len(str(max(self.board.width, self.board.height) - 1))
+    def defeated_team(self) -> str | None:
+        """Find a team whose units are all knocked out.
 
-        header = " " * (cell + 1) + " ".join(
-            f"{x:>{cell}}" for x in range(self.board.width)
-        )
-        rows = [header]
-        for y in range(self.board.height):
-            cells = []
-            for x in range(self.board.width):
-                unit = self.get_unit_at_position(BoardPosition(x, y))
-                symbol = symbols[unit.id] if unit is not None else "."
-                cells.append(f"{symbol:>{cell}}")
-            rows.append(f"{y:>{cell}} " + " ".join(cells))
+        Returns:
+            The first such team, in the order teams appear in units, or None
+            if every team still has a unit alive.
+        """
+        teams = dict.fromkeys(unit.team for unit in self.units.values())
+        teams_alive = {unit.team for unit in self.units.values() if unit.is_alive}
+        return next((team for team in teams if team not in teams_alive), None)
 
-        moved = "yes" if self.turn_state.has_moved else "no"
-        rows.append("")
-        rows.append(f"Turn: {self.turn_state.unit_id} (moved: {moved})")
-        for unit_id, unit in self.units.items():
-            marker = "  <" if unit_id == self.turn_state.unit_id else ""
-            next_turn = (
-                f"next {self.next_action_time[unit_id]}" if unit.is_alive else "KO"
-            )
-            rows.append(
-                f"  {symbols[unit_id]} {unit_id}  team {unit.team}"
-                f"  hp {unit.current_hp}/{unit.stats.max_hp}"
-                f"  pos ({unit.position.x},{unit.position.y})"
-                f"  {next_turn}{marker}"
-            )
-        return "\n".join(rows)
-
-
-if __name__ == "__main__":
-    ...
+    @property
+    def is_over(self) -> bool:
+        """True once a team has been defeated."""
+        return self.defeated_team() is not None

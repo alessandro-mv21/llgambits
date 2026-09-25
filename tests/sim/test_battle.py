@@ -6,7 +6,7 @@ from src.sim.board import Board, BoardPosition
 from src.sim.controller import HumanController
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
-from src.sim.utils.debug_tools import create_test_unit
+from src.sim.testing import create_test_unit
 
 
 def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:

@@ -6,15 +6,15 @@ from src.sim.actions import (
     AttackAction,
     EndTurnAction,
     IllegalActionError,
-    legal_destinations,
 )
 from src.sim.battle import execute_action, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.state import BattleState
+from src.sim.targeting import legal_destinations
+from src.sim.testing import create_test_unit
 from src.sim.timeline import preview_turns
-from src.sim.utils.debug_tools import create_test_unit
 
 
 @pytest.fixture

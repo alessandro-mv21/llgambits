@@ -7,7 +7,7 @@ from src.sim.board import Board, BoardPosition
 from src.sim.effects import Effect
 from src.sim.events import Event
 from src.sim.state import BattleState
-from src.sim.utils.debug_tools import create_test_unit
+from src.sim.testing import create_test_unit
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -65,12 +65,12 @@ di turno; il tratteggio la selezione. Il corpo KO resta un ostacolo.
 ```text
 src/gui/
   app.py           entry point, pagina e configurazione NiceGUI
-  view.py          widget, selezione, modalità e callback
+  view.py          pannelli, selezione, modalità e callback
+  widgets.py       widget di base: pulsante, riga statistica, barra HP
   styles.css       aspetto e layout responsive
   session.py       collegamento al motore e storico; senza import NiceGUI
-  scenario.py      nuove istanze dello scenario 2v2
   presentation.py  nomi, colori e descrizioni degli eventi; senza widget
-src/sim/           motore esistente, senza modifiche
+src/sim/           motore; lo scenario 2v2 è in src/sim/scenarios.py
 src/cli/           interfaccia da terminale esistente
 ```
 

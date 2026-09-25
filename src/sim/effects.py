@@ -1,3 +1,10 @@
+"""Effects: the only objects that modify a battle state.
+
+Actions resolve into effects; battle.apply_effects applies them in order. An
+effect can return child effects, which are applied right after it, and events
+reporting what it did.
+"""
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -7,101 +14,154 @@ from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEv
 from src.sim.state import BattleState, TurnState
 from src.sim.timeline import get_delta_time, next_unit_id
 
+type EffectResult = tuple[list[Effect], list[Event]]
+"""Child effects to apply next, in order, and the events an effect emitted."""
+
 
 @dataclass(frozen=True, kw_only=True)
 class Effect(ABC):
+    """Base class of every effect."""
+
     @abstractmethod
-    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]: ...
+    def apply(self, state: BattleState) -> EffectResult:
+        """Modify the state.
+
+        Args:
+            state: The battle state to modify in place.
+
+        Returns:
+            The child effects and the events produced.
+        """
 
 
 @dataclass(frozen=True, kw_only=True)
 class MoveEffect(Effect):
+    """Place a unit on a cell, without checking the path.
+
+    Attributes:
+        unit_id: ID of the unit to move.
+        destination: The cell the unit ends on.
+    """
+
     unit_id: str
     destination: BoardPosition
 
-    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
-        effects: list[Effect] = []
-        events: list[Event] = []
+    def apply(self, state: BattleState) -> EffectResult:
+        """Move the unit and emit a MovedEvent."""
         unit = state.get_unit_from_id(self.unit_id)
         origin = unit.position
         unit.position = self.destination
-        events.append(
-            MovedEvent(
-                unit_id=self.unit_id, origin=origin, destination=self.destination
-            )
+        moved = MovedEvent(
+            unit_id=self.unit_id, origin=origin, destination=self.destination
         )
-        return effects, events
+        return [], [moved]
 
 
 @dataclass(frozen=True, kw_only=True)
 class DamageEffect(Effect):
+    """Remove hit points from a unit; the only effect that deals damage.
+
+    Attributes:
+        hit: The damage to deal; the amount comes from damage.compute_damage.
+    """
+
     hit: DamageHit
 
-    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
-        """The only place where damage removes HP; the amount comes from damage.py."""
-        effects: list[Effect] = []
-        events: list[Event] = []
+    def apply(self, state: BattleState) -> EffectResult:
+        """Lower the target's HP, never below 0, and emit a DamagedEvent.
+
+        Returns:
+            A KOEffect as child when the target reaches 0 HP, and the
+            DamagedEvent.
+        """
         result = compute_damage(state, self.hit)
-        target_unit = state.get_unit_from_id(self.hit.target_id)
-        hp_before = target_unit.current_hp
-        target_unit.current_hp = max(0, target_unit.current_hp - result.final)
-        events.append(
-            DamagedEvent(
-                unit_id=self.hit.source_id,
-                target_id=self.hit.target_id,
-                damage=hp_before - target_unit.current_hp,
-                remaining_hp=target_unit.current_hp,
-                result=result,
-            )
+        target = state.get_unit_from_id(self.hit.target_id)
+        hp_before = target.current_hp
+        target.current_hp = max(0, target.current_hp - result.final)
+        damaged = DamagedEvent(
+            unit_id=self.hit.source_id,
+            target_id=self.hit.target_id,
+            damage=hp_before - target.current_hp,
+            remaining_hp=target.current_hp,
+            result=result,
         )
-        if target_unit.current_hp == 0:
-            effects.append(KOEffect(unit_id=self.hit.target_id))
-        return effects, events
+        children: list[Effect] = []
+        if not target.is_alive:
+            children.append(KOEffect(unit_id=self.hit.target_id))
+        return children, [damaged]
 
 
 @dataclass(frozen=True, kw_only=True)
 class KOEffect(Effect):
+    """Take a knocked out unit out of the turn order.
+
+    The unit stays on the board and keeps occupying its cell.
+
+    Attributes:
+        unit_id: ID of the knocked out unit.
+    """
+
     unit_id: str
 
-    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
-        effects: list[Effect] = []
-        events: list[Event] = []
+    def apply(self, state: BattleState) -> EffectResult:
+        """Remove the unit from next_action_time and emit a KOEvent."""
         state.next_action_time.pop(self.unit_id, None)
-        events.append(KOEvent(unit_id=self.unit_id))
-        return effects, events
+        return [], [KOEvent(unit_id=self.unit_id)]
 
 
 @dataclass(frozen=True, kw_only=True)
 class SpendMoveEffect(Effect):
+    """Mark the current turn's move as spent.
+
+    Attributes:
+        unit_id: ID of the unit whose move is spent.
+    """
+
     unit_id: str
 
-    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
-        effects: list[Effect] = []
-        events: list[Event] = []
+    def apply(self, state: BattleState) -> EffectResult:
+        """Set turn_state.has_moved; emit no events."""
         state.turn_state.has_moved = True
-        return effects, events
+        return [], []
 
 
 @dataclass(frozen=True, kw_only=True)
 class SpendActionEffect(Effect):
+    """Mark the current turn's action as spent.
+
+    Attributes:
+        unit_id: ID of the unit whose action is spent.
+    """
+
     unit_id: str
 
-    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
-        effects: list[Effect] = []
-        events: list[Event] = []
+    def apply(self, state: BattleState) -> EffectResult:
+        """Set turn_state.has_acted; emit no events."""
         state.turn_state.has_acted = True
-        return effects, events
+        return [], []
 
 
 @dataclass(frozen=True, kw_only=True)
 class EndTurnEffect(Effect):
+    """End a unit's turn and start the next one.
+
+    Attributes:
+        unit_id: ID of the unit ending its turn.
+    """
+
     unit_id: str
 
-    def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
-        effects: list[Effect] = []
-        events: list[Event] = []
+    def apply(self, state: BattleState) -> EffectResult:
+        """Schedule the unit's next turn, then start the turn of the next unit.
+
+        The unit's next turn comes get_delta_time ticks after its current
+        scheduled time; the new turn starts with no resources spent.
+
+        Returns:
+            No child effects and a TurnEndedEvent.
+        """
         unit = state.get_unit_from_id(self.unit_id)
         state.next_action_time[self.unit_id] += get_delta_time(unit)
-        state.turn_state = TurnState(unit_id=next_unit_id(state))
-        events.append(TurnEndedEvent(unit_id=self.unit_id))
-        return effects, events
+        next_id = next_unit_id(state.units, state.next_action_time)
+        state.turn_state = TurnState(unit_id=next_id)
+        return [], [TurnEndedEvent(unit_id=self.unit_id)]

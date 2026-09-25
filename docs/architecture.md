@@ -17,14 +17,20 @@ CLI / controller oppure click NiceGUI
 |---|---|
 | `src/sim/board.py` | Geometria, distanza Manhattan e celle raggiungibili |
 | `src/sim/unit.py`, `state.py` | Statistiche, HP/posizioni, turno e tempi pianificati |
-| `src/sim/actions.py` | Legalità dei comandi e costruzione degli effetti |
+| `src/sim/skills.py` | Definizioni delle abilità (dati) e attacco base |
+| `src/sim/targeting.py` | Destinazioni e bersagli possibili, senza risorse del turno |
+| `src/sim/actions.py` | Legalità dei comandi e costruzione degli effetti; attacco e abilità condividono `SkillAction` |
+| `src/sim/damage.py` | Calcolo puro del danno, usato da `DamageEffect` |
 | `src/sim/effects.py` | Mutazioni e conseguenze; `apply` restituisce `(effects, events)` |
 | `src/sim/events.py` | Fatti osservabili: movimento, danno, KO, fine turno |
 | `src/sim/battle.py` | Creazione stato, esecuzione azioni/coda, orchestrazione controller |
 | `src/sim/timeline.py` | Ritardi, scelta del prossimo attore e anteprima |
 | `src/sim/controller.py` | Scelta dell'azione; controller umano con input iniettato |
+| `src/sim/scenarios.py` | Scenari pronti condivisi da CLI e GUI (2v2) |
+| `src/sim/testing.py` | `create_test_unit` per i test |
+| `src/cli/cli.py` | Input, stampa degli eventi e griglia ASCII (`render_state`) |
 | `src/gui/session.py` | Sessione, storico, reset e protezione dai click obsoleti |
-| `src/gui/view.py`, `presentation.py` | Widget e descrizioni leggibili |
+| `src/gui/view.py`, `widgets.py`, `presentation.py` | Pannelli, widget di base e descrizioni leggibili |
 
 `Battle.run()` è un generatore sincrono che guida i controller e restituisce gli
 eventi di un'azione alla volta. La GUI riceve invece i click nel proprio ciclo

@@ -13,7 +13,7 @@ from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.skills import DamageSpec, SkillDef, TargetSide, UnitTargeting
 from src.sim.state import BattleState
-from src.sim.utils.debug_tools import create_test_unit
+from src.sim.testing import create_test_unit
 
 STRIKE = SkillDef(
     id="strike",
