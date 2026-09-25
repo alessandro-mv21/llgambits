@@ -8,7 +8,9 @@ Stato attuale: traguardo 1 concluso, con combattimento manuale Python da termina
 
 ## Struttura
 
-- `src/sim/` — motore: board, unità, stato, azioni → effetti, timeline, battaglia
+- `src/sim/` — motore: board, unità, stato, comandi → effetti, timeline, battaglia
+- `src/content/` — lettura e scrittura dei contenuti (abilità) e scenari pronti
+- `content/` — contenuti del progetto in JSON; `user/` (non versionata) per quelli creati dall'editor
 - `src/cli/` — input e output da terminale
 - `src/gui/` — GUI NiceGUI, sessione di debug e presentazione
 - `scripts/` — entry point da terminale

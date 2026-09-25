@@ -65,18 +65,139 @@ senza una regola esplicita che ricavi i destinatari da quella cella.
 bersaglio valido, portata e condizioni sullo stato corrente. Disabilitare un
 pulsante non sostituisce questa verifica nel motore.
 
-## Persistenza proposta
+## File delle abilità
 
-File JSON versionati per catalogo e scenari, leggibili e modificabili dalla GUI.
-Formato preciso da definire dopo il primo modello Python, con versione dello
-schema e ID stabili. I nomi visibili possono cambiare senza rompere riferimenti.
-Le modifiche semantiche richiedono una versione delle regole o una migrazione
-esplicita; una vecchia prova non deve essere reinterpretata silenziosamente.
+**Concordato e implementato il 25 settembre 2026 (schema 1)** in
+`src/content/skill_files.py`; casi di prova in `tests/content/test_skill_files.py`.
+
+### Un file per abilità
+
+Ogni abilità è un file JSON, sul modello delle Resource di Godot (un file `.tres`
+per istanza). Due cartelle, come `res://` e `user://` in Godot:
+
+| Cartella | Contenuto | Versionata |
+|---|---|---|
+| `content/skills/` | Abilità curate del progetto | Sì |
+| `user/skills/` | Abilità create o modificate dall'editor | No (`.gitignore`) |
+
+Il catalogo di una battaglia è l'unione delle due cartelle. L'editor scrive solo
+in `user/skills/`: modificare un'abilità di `content/` significa salvarne una copia
+con un nuovo `id`.
 
 Ogni partita conserva le definizioni con cui è iniziata. Salvare una modifica
 aggiorna il catalogo per una nuova prova; il comando “Prova” crea una nuova
-battaglia con quel contenuto. I contenuti distribuiti nel repository e gli
-esperimenti locali dovranno avere una destinazione distinguibile nell'editor.
+battaglia con quel contenuto.
+
+### Struttura
+
+`content/skills/heal_half.json`:
+
+```json
+{
+  "schema": 1,
+  "id": "heal_half",
+  "name": "Heal",
+  "targeting": {"type": "unit", "side": "any", "max_distance": 10, "requires_alive": true},
+  "effects": [
+    {"type": "heal", "max_hp_percent": 50}
+  ]
+}
+```
+
+| Campo | Tipo | Regola |
+|---|---|---|
+| `schema` | intero | Versione del formato; oggi solo `1` |
+| `id` | stringa | Solo `a-z`, `0-9` e `_`; uguale al nome del file senza `.json`; unico nel catalogo |
+| `name` | stringa | Nome visibile, non vuoto; può cambiare senza rompere riferimenti |
+| `targeting` | oggetto | Un tipo di targeting, vedi sotto |
+| `effects` | lista | Almeno un effetto, applicati in ordine |
+
+Ogni oggetto che può avere più varianti ha un campo `"type"`, anche quando oggi
+ne esiste una sola. I valori di `"type"` sono nomi stabili del formato, non i
+nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
+
+### Tipi supportati
+
+| `"type"` | Dove | Classe | Campi |
+|---|---|---|---|
+| `unit` | `targeting` | `UnitTargeting` | `side`: `enemy`, `ally_or_self`, `self`, `any`; `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true` |
+| `damage` | `effects` | `DamageDef` | `amount`: intero ≥ 0 |
+| `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
+
+Un nuovo tipo di effetto o di targeting aggiunge una riga a questa tabella: i file
+esistenti restano validi.
+
+### Compatibilità
+
+- La scrittura salva sempre tutti i campi, anche quelli con valore predefinito.
+- La lettura accetta l'assenza solo dei campi con valore predefinito.
+- Un campo nuovo con valore predefinito non cambia `schema`: i file vecchi
+  restano validi.
+- Rinominare un campo, un `"type"` o un valore (per esempio un `side`), o cambiarne
+  il significato, richiede `schema` successivo e una migrazione esplicita. Una
+  vecchia prova non deve essere reinterpretata silenziosamente.
+
+### Errori
+
+Ogni errore indica file, campo e motivo; i valori sono mostrati come nel file.
+Per esempio:
+
+```text
+user/skills/fire.json: effects[0].amount: Input should be a valid integer, found true
+user/skills/burn.json: effects[0]: Input tag 'burn' found using 'type' does not match any of the expected tags: 'damage', 'heal'
+user/skills/heal_x.json: effects[0]: max_hp_percent must be in [0, 100], got 150
+```
+
+I primi due messaggi vengono dalla validazione del formato (pydantic); il terzo
+dalla validazione di `HealDef`, riferito all'oggetto che la contiene.
+
+Nel laboratorio i file validi vengono caricati e gli errori elencati; nei test e
+negli scenari un file non valido fa fallire il caricamento.
+
+| Caso | Esito |
+|---|---|
+| JSON non leggibile | Errore con riga e colonna |
+| `schema` mancante o diverso da `1` | Errore: versione non supportata |
+| `id` diverso dal nome del file | Errore |
+| Stesso `id` in due file, anche tra `content/` e `user/` | Errore su entrambi i file |
+| `"type"` sconosciuto | Errore con l'elenco dei tipi ammessi |
+| Campo obbligatorio mancante | Errore |
+| Campo sconosciuto (per esempio `max_distnce`) | Errore, per intercettare i refusi |
+| Tipo JSON sbagliato (`"3"` o `true` al posto di un intero) | Errore |
+| Valore fuori intervallo | Errore con il messaggio della validazione della classe |
+| `effects` vuota | Errore |
+| File senza estensione `.json` | Ignorato |
+
+`true` va rifiutato dove serve un intero: in Python `bool` è una sottoclasse di
+`int`. La modalità rigida di pydantic (`strict=True`) lo rifiuta, insieme alle
+stringhe numeriche come `"3"`.
+
+### Codice
+
+La lettura e la scrittura stanno fuori dalle regole, nel pacchetto `src/content/`,
+insieme agli scenari. Il motore riceve `SkillDef` già costruite e non conosce i
+file.
+
+Il formato è descritto da modelli pydantic (`SkillFile`, `UnitTargetingFile`,
+`DamageFile`, `HealFile`), separati dalle classi del motore: così un rename in
+Python non cambia i file salvati. Ogni modello converte da e verso la sua classe
+(`to_def`, `from_def`). Campi sconosciuti e conversioni implicite sono rifiutati
+(`extra="forbid"`, `strict=True`); gli effetti sono un'unione discriminata sul
+campo `"type"`. Funzioni:
+
+- `load_skill(path) -> SkillDef`, che solleva `SkillFileError` con file e campo;
+- `save_skill(skill, directory)`, che scrive `<id>.json` con tutti i campi;
+- `load_catalog(directories) -> (skills, errors)`, che raccoglie gli errori
+  invece di fermarsi al primo (per il laboratorio);
+- `load_catalog_or_raise(directories)`, che solleva un `ExceptionGroup` con tutti
+  gli errori (per scenari e test).
+
+Aggiungere un tipo di effetto significa scrivere il suo modello con `to_def`,
+aggiungerlo all'unione `EffectFile` e aggiungere il caso corrispondente in
+`_effect_file` per la scrittura.
+
+Gli stessi file potranno essere letti dalla versione Godot (`JSON.parse_string`)
+e usati come casi di prova del porting.
 
 ## Prima verifica end-to-end
 

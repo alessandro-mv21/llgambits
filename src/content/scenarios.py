@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 
+from src.content.skill_files import CONTENT_SKILLS_DIR, load_catalog_or_raise
 from src.sim.board import Board, BoardPosition
-from src.sim.skills import DamageDef, HealDef, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import SkillDef
 from src.sim.unit import BattleUnit, UnitStats
 
 
@@ -23,35 +24,20 @@ class Scenario:
     skills: list[SkillDef]
 
 
-FIREBALL = SkillDef(
-    id="fireball",
-    name="Fireball",
-    targeting=UnitTargeting(
-        side=TargetSide.ENEMY, max_distance=10, requires_alive=True
-    ),
-    effects=(DamageDef(amount=100),),
-)
-"""Damage 100 to a living enemy within 10 cells."""
-
-HEAL_HALF = SkillDef(
-    id="heal_half",
-    name="Heal",
-    targeting=UnitTargeting(side=TargetSide.ANY, max_distance=10, requires_alive=True),
-    effects=(HealDef(max_hp_percent=50),),
-)
-"""Restore half of the maximum HP of any living unit within 10 cells."""
-
-
 def two_vs_two() -> Scenario:
     """Build Pippo & Pluto against Paperino & Paperina on a 5x4 board.
 
     The four units have identical stats (4 HP, move 2, attack range 1,
     speed 100) and start adjacent to an enemy, so two basic attacks knock a
-    unit out. Every unit has FIREBALL and HEAL_HALF.
+    unit out. Every unit has the skills fireball and heal_half; the catalog
+    is every skill in content/skills/.
 
     Returns:
         A scenario with new unit instances at full health; every call returns
-        fresh objects.
+        fresh objects and reads the skill files again.
+
+    Raises:
+        ExceptionGroup: If a skill file in content/skills/ is invalid.
     """
     stats = UnitStats(max_hp=4, movement_range=2, attack=2, attack_range=1, speed=100)
     layout = [
@@ -67,8 +53,9 @@ def two_vs_two() -> Scenario:
             position=BoardPosition(x, y),
             stats=stats,
             current_hp=stats.max_hp,
-            skill_ids=(FIREBALL.id, HEAL_HALF.id),
+            skill_ids=("fireball", "heal_half"),
         )
         for unit_id, team, x, y in layout
     ]
-    return Scenario(board=Board(5, 4), units=units, skills=[FIREBALL, HEAL_HALF])
+    skills = load_catalog_or_raise([CONTENT_SKILLS_DIR])
+    return Scenario(board=Board(5, 4), units=units, skills=skills)

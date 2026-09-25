@@ -129,6 +129,18 @@ def test_complete_battle_ko_and_reset(page):
     expect(page.get_by_test_id("cell-1-1")).to_contain_text("4/4 HP")
 
 
+def test_skill_mode_targets_and_uses_a_skill(page):
+    page.get_by_role("button", name=re.compile("^Fireball")).click()
+    expect(page.get_by_test_id("cell-1-1")).to_have_class(re.compile("targetable"))
+    expect(page.get_by_test_id("cell-2-2")).not_to_have_class(re.compile("targetable"))
+    page.get_by_test_id("cell-1-1").click()
+    expect(page.get_by_test_id("cell-1-1")).to_contain_text("KO")
+    expect(
+        page.get_by_text("paperina infligge 4 danni a pippo. HP rimasti: 0.")
+    ).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("^Heal"))).to_be_disabled()
+
+
 def test_two_pages_are_independent(page, server_url):
     other = page.context.new_page()
     other.goto(server_url)

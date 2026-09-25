@@ -27,17 +27,20 @@ from src.sim.commands import (
     EndTurnCommand,
     IllegalCommandError,
     MoveCommand,
+    SkillCommand,
+    UseSkillCommand,
 )
 from src.sim.timeline import preview_turns, turn_delay
 from src.sim.unit import BattleUnit
 
-Mode = Literal["inspect", "move", "attack"]
+Mode = Literal["inspect", "move", "attack", "skill"]
 """Command mode: what a click on the board does."""
 
 MODE_HINTS: dict[Mode, str] = {
     "inspect": "Seleziona un’unità da ispezionare. I comandi agiscono sempre sull’unità di turno.",
     "move": "Scegli una casella evidenziata: il numero indica i passi necessari.",
     "attack": "Scegli un nemico evidenziato per attaccare.",
+    "skill": "Scegli un’unità evidenziata come bersaglio.",
 }
 
 
@@ -48,13 +51,15 @@ class ViewState:
     Attributes:
         selected_id: ID of the unit shown in the inspector.
         mode: Active command mode; decides what clicks on the board do.
+        skill_id: ID of the skill used in skill mode; empty in other modes.
         error: Message of the last rejected command, empty if none.
         open_sections: Keys of the JSON sections the user has expanded.
-        combat_only: Whether the command log shows only attacks.
+        combat_only: Whether the command log shows only attacks and skills.
     """
 
     selected_id: str = ""
     mode: Mode = "inspect"
+    skill_id: str = ""
     error: str = ""
     open_sections: set[str] = field(default_factory=set)
     combat_only: bool = False
@@ -69,7 +74,10 @@ class BattleView:
         destinations: Cells the current unit can move to now, with steps;
             computed at every render.
         targets: Units the current unit can attack now; computed at every render.
-        mode_buttons: The mode buttons of the last render, by mode.
+        skill_targets: Units the current unit can target now with each of its
+            skills, by skill ID; computed at every render.
+        mode_buttons: The mode buttons of the last render, by mode and skill ID
+            (empty for modes other than skill).
         cells: The board cells of the last render, by position.
         empty_labels: The labels of the empty cells of the last render.
         error_label: The error notice of the last render.
@@ -84,7 +92,8 @@ class BattleView:
         self.ui_state = self._fresh_view()
         self.destinations: dict[BoardPosition, int] = {}
         self.targets: list[str] = []
-        self.mode_buttons: dict[Mode, ui.element] = {}
+        self.skill_targets: dict[str, list[str]] = {}
+        self.mode_buttons: dict[tuple[Mode, str], ui.element] = {}
         self.cells: dict[BoardPosition, ui.element] = {}
         self.empty_labels: dict[BoardPosition, ui.label] = {}
         self.render = ui.refreshable(self._render)
@@ -101,9 +110,10 @@ class BattleView:
         """
         self.ui_state.selected_id = unit_id
         self.ui_state.mode = "inspect"
+        self.ui_state.skill_id = ""
         self.render.refresh()
 
-    def set_mode(self, mode: Mode) -> None:
+    def set_mode(self, mode: Mode, skill_id: str = "") -> None:
         """Switch command mode, updating the existing elements in place.
 
         The board is not re-rendered, so a click the browser has already sent
@@ -111,14 +121,16 @@ class BattleView:
 
         Args:
             mode: The mode to activate.
+            skill_id: The skill to use, in skill mode; empty otherwise.
         """
         self.ui_state.mode = mode
+        self.ui_state.skill_id = skill_id
         self.ui_state.error = ""
         self.error_label.set_visibility(False)
-        self.hint.set_text(MODE_HINTS[mode])
-        for choice, control in self.mode_buttons.items():
+        self.hint.set_text(self._hint())
+        for key, control in self.mode_buttons.items():
             control.classes(remove="active")
-            if choice == mode:
+            if key == (mode, skill_id):
                 control.classes(add="active")
         for position, cell in self.cells.items():
             unit = self.session.state.unit_at(position)
@@ -150,6 +162,7 @@ class BattleView:
             self.ui_state.error = str(error)
         else:
             self.ui_state.mode = "inspect"
+            self.ui_state.skill_id = ""
             self.ui_state.error = ""
             if self.session.current_unit_id != turn_before:
                 self.ui_state.selected_id = self.session.current_unit_id
@@ -159,8 +172,8 @@ class BattleView:
         """Handle a click on a board cell according to the active mode.
 
         In move mode a highlighted cell moves the current unit there; in attack
-        mode a highlighted unit is attacked; otherwise clicking a unit selects
-        it. Clicking an empty, non-highlighted cell outside inspect mode shows an
+        and skill mode a highlighted unit becomes the target; otherwise
+        clicking a unit selects it. Clicking an empty, non-highlighted cell outside inspect mode shows an
         error.
 
         Args:
@@ -179,10 +192,8 @@ class BattleView:
             self.run_command(
                 MoveCommand(actor_id=actor_id, target_position=position), revision
             )
-        elif mode == "attack" and unit and unit.id in self.targets:
-            self.run_command(
-                AttackCommand(actor_id=actor_id, target_id=unit.id), revision
-            )
+        elif unit and unit.id in self._active_targets():
+            self.run_command(self._targeted_command(unit.id), revision)
         elif unit:
             self.select(unit.id)
         elif mode != "inspect":
@@ -236,6 +247,39 @@ class BattleView:
         self.ui_state.error = message
         self.render.refresh()
 
+    def _active_targets(self) -> list[str]:
+        """IDs of the units the active mode can target: attack or skill targets."""
+        match self.ui_state.mode:
+            case "attack":
+                return self.targets
+            case "skill":
+                return self.skill_targets.get(self.ui_state.skill_id, [])
+            case _:
+                return []
+
+    def _targeted_command(self, target_id: str) -> Command:
+        """Build the command of the active attack or skill mode on a target.
+
+        Args:
+            target_id: ID of the chosen target.
+
+        Returns:
+            An AttackCommand in attack mode, a UseSkillCommand in skill mode.
+        """
+        actor_id = self.session.current_unit_id
+        if self.ui_state.mode == "skill":
+            return UseSkillCommand(
+                actor_id=actor_id, skill_id=self.ui_state.skill_id, target_id=target_id
+            )
+        return AttackCommand(actor_id=actor_id, target_id=target_id)
+
+    def _hint(self) -> str:
+        """Explanation of the active mode; in skill mode it names the skill."""
+        if self.ui_state.mode == "skill":
+            skill = self.session.state.skills[self.ui_state.skill_id]
+            return f"{skill.name}: {MODE_HINTS['skill']}"
+        return MODE_HINTS[self.ui_state.mode]
+
     def _option_classes(
         self, position: BoardPosition, unit: BattleUnit | None
     ) -> list[str]:
@@ -247,11 +291,11 @@ class BattleView:
 
         Returns:
             ["reachable"] for a destination in move mode, ["targetable"] for a
-            target in attack mode, otherwise an empty list.
+            target in attack or skill mode, otherwise an empty list.
         """
         if self.ui_state.mode == "move" and position in self.destinations:
             return ["reachable"]
-        if self.ui_state.mode == "attack" and unit and unit.id in self.targets:
+        if unit and unit.id in self._active_targets():
             return ["targetable"]
         return []
 
@@ -276,6 +320,7 @@ class BattleView:
         self.empty_labels.clear()
         self.destinations = self.session.destinations()
         self.targets = self.session.targets()
+        self.skill_targets = self.session.skill_targets()
         state = self.session.state
         defeated = state.defeated_team()
         current = state.unit(self.session.current_unit_id)
@@ -422,7 +467,7 @@ class BattleView:
             self.hint = ui.label(
                 "Scenario concluso. Puoi ispezionare lo stato o riavviare."
                 if state.is_over
-                else MODE_HINTS[self.ui_state.mode]
+                else self._hint()
             ).classes("command-hint")
             with (
                 ui.element("div").classes("board-scroll"),
@@ -441,19 +486,29 @@ class BattleView:
                         self.cell(BoardPosition(x, y))
 
     def command_bar(self) -> None:
-        """Draw the mode buttons, with the number of choices, and the end turn button."""
-        modes: list[tuple[str, Mode, bool]] = [
-            ("Ispeziona", "inspect", True),
-            (f"Muovi · {len(self.destinations)}", "move", bool(self.destinations)),
-            (f"Attacca · {len(self.targets)}", "attack", bool(self.targets)),
+        """Draw the mode buttons, with the number of choices, and the end turn button.
+
+        Besides inspect, move and attack there is one button per skill of the
+        current unit.
+        """
+        skills = self.session.state.skills
+        modes: list[tuple[str, Mode, str, int]] = [
+            ("Ispeziona", "inspect", "", 1),
+            ("Muovi", "move", "", len(self.destinations)),
+            ("Attacca", "attack", "", len(self.targets)),
+            *(
+                (skills[skill_id].name, "skill", skill_id, len(targets))
+                for skill_id, targets in self.skill_targets.items()
+            ),
         ]
+        active = (self.ui_state.mode, self.ui_state.skill_id)
         with ui.element("div").classes("command-bar"):
-            for label, choice, enabled in modes:
-                self.mode_buttons[choice] = button(
-                    label,
-                    partial(self.set_mode, choice),
-                    enabled=enabled,
-                    css="active" if self.ui_state.mode == choice else "",
+            for name, mode, skill_id, choices in modes:
+                self.mode_buttons[(mode, skill_id)] = button(
+                    name if mode == "inspect" else f"{name} · {choices}",
+                    partial(self.set_mode, mode, skill_id),
+                    enabled=choices > 0,
+                    css="active" if active == (mode, skill_id) else "",
                 )
             end_turn = EndTurnCommand(actor_id=self.session.current_unit_id)
             button(
@@ -523,6 +578,11 @@ class BattleView:
             stat("Posizione", f"({unit.position.x}, {unit.position.y})")
             for name, value in asdict(unit.stats).items():
                 stat(name, value)
+            stat(
+                "Abilità",
+                ", ".join(state.skills[skill_id].name for skill_id in unit.skill_ids)
+                or "—",
+            )
             stat("Ritardo per turno", turn_delay(unit))
             stat(
                 "Prossima azione",
@@ -573,12 +633,12 @@ class BattleView:
             records = [
                 record
                 for record in reversed(self.session.history)
-                if not combat_only or isinstance(record.command, AttackCommand)
+                if not combat_only or isinstance(record.command, SkillCommand)
             ]
             with ui.element("div").classes("log-entries"):
                 if not records:
                     ui.label(
-                        "Nessun attacco registrato."
+                        "Nessun attacco o abilità registrati."
                         if combat_only
                         else "In attesa della prima azione."
                     ).classes("empty-log")
@@ -614,6 +674,7 @@ class BattleView:
                         for p, steps in self.destinations.items()
                     ],
                     "targets": self.targets,
+                    "skill_targets": self.skill_targets,
                     "can_end_turn": not state.is_over,
                 },
             )

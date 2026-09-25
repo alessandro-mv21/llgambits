@@ -9,6 +9,7 @@ from src.sim.commands import (
     EndTurnCommand,
     IllegalCommandError,
     MoveCommand,
+    UseSkillCommand,
 )
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
@@ -96,3 +97,16 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     session.reset()
     assert all(unit.is_alive for unit in session.state.units.values())
     assert session.state.defeated_team() is None
+
+
+def test_skill_targets_follow_each_skill_and_the_spent_action():
+    session = DebugSession()
+    assert session.skill_targets() == {
+        "fireball": ["pippo", "pluto"],
+        "heal_half": ["pippo", "pluto", "paperino", "paperina"],
+    }
+    run(
+        session,
+        UseSkillCommand(actor_id="paperina", skill_id="heal_half", target_id="pippo"),
+    )
+    assert session.skill_targets() == {"fireball": [], "heal_half": []}

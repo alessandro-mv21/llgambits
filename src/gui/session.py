@@ -6,11 +6,16 @@ executes commands through the engine and never applies combat rules itself.
 
 from dataclasses import dataclass
 
+from src.content.scenarios import two_vs_two
 from src.sim.battle import execute_command, new_battle_state
 from src.sim.board import BoardPosition
-from src.sim.commands import AttackCommand, Command, IllegalCommandError
+from src.sim.commands import (
+    AttackCommand,
+    Command,
+    IllegalCommandError,
+    UseSkillCommand,
+)
 from src.sim.events import Event
-from src.sim.scenarios import two_vs_two
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations
 
@@ -126,3 +131,21 @@ class DebugSession:
         if self.state.is_over or self.state.turn_state.has_acted:
             return []
         return AttackCommand.targets_in_range(self.state, self.current_unit_id)
+
+    def skill_targets(self) -> dict[str, list[str]]:
+        """List whom the current unit can target now with each of its skills.
+
+        Returns:
+            For each skill of the unit, in the unit's order, the IDs of the
+            valid targets; empty lists if the unit has already acted or the
+            battle is over.
+        """
+        skill_ids = self.state.unit(self.current_unit_id).skill_ids
+        if self.state.is_over or self.state.turn_state.has_acted:
+            return {skill_id: [] for skill_id in skill_ids}
+        return {
+            skill_id: UseSkillCommand.targets_in_range(
+                self.state, self.current_unit_id, skill_id
+            )
+            for skill_id in skill_ids
+        }

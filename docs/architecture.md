@@ -26,7 +26,8 @@ CLI / controller oppure click NiceGUI
 | `src/sim/battle.py` | Creazione stato, esecuzione azioni/coda, orchestrazione controller |
 | `src/sim/timeline.py` | Ritardi, scelta del prossimo attore e anteprima |
 | `src/sim/controller.py` | Scelta dell'azione; controller umano con input iniettato |
-| `src/sim/scenarios.py` | Scenari pronti condivisi da CLI e GUI (2v2) |
+| `src/content/scenarios.py` | Scenari pronti condivisi da CLI e GUI (2v2) |
+| `src/content/skill_files.py` | Lettura e scrittura dei file delle abilità (`content/skills/`, `user/skills/`) |
 | `src/sim/testing.py` | `create_test_unit` per i test |
 | `src/cli/cli.py` | Input, stampa degli eventi e griglia ASCII (`render_state`) |
 | `src/gui/session.py` | Sessione, storico, reset e protezione dai click obsoleti |

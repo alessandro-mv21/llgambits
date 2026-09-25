@@ -1,0 +1,199 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from src.content.skill_files import (
+    CONTENT_SKILLS_DIR,
+    SkillFileError,
+    load_catalog,
+    load_catalog_or_raise,
+    load_skill,
+    save_skill,
+)
+from src.sim.skills import (
+    DamageDef,
+    HealDef,
+    SkillDef,
+    TargetSide,
+    UnitTargeting,
+)
+
+
+def valid_data(skill_id: str = "strike") -> dict[str, Any]:
+    return {
+        "schema": 1,
+        "id": skill_id,
+        "name": "Colpo",
+        "targeting": {
+            "type": "unit",
+            "side": "enemy",
+            "max_distance": 1,
+            "requires_alive": True,
+        },
+        "effects": [{"type": "damage", "amount": 3}],
+    }
+
+
+def write(directory: Path, name: str, data: Any) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / name
+    text = data if isinstance(data, str) else json.dumps(data)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_project_skills_load() -> None:
+    skills, errors = load_catalog([CONTENT_SKILLS_DIR])
+
+    assert errors == []
+    assert {skill.id: skill for skill in skills} == {
+        "fireball": SkillDef(
+            id="fireball",
+            name="Fireball",
+            targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=10),
+            effects=(DamageDef(amount=100),),
+        ),
+        "heal_half": SkillDef(
+            id="heal_half",
+            name="Heal",
+            targeting=UnitTargeting(side=TargetSide.ANY, max_distance=10),
+            effects=(HealDef(max_hp_percent=50),),
+        ),
+    }
+
+
+def test_saved_skill_loads_back_unchanged(tmp_path: Path) -> None:
+    skill = SkillDef(
+        id="drain",
+        name="Risucchio",
+        targeting=UnitTargeting(
+            side=TargetSide.ALLY_OR_SELF, max_distance=2, requires_alive=False
+        ),
+        effects=(DamageDef(amount=1), HealDef(max_hp_percent=25)),
+    )
+
+    path = save_skill(skill, tmp_path / "skills")
+
+    assert path == tmp_path / "skills" / "drain.json"
+    assert load_skill(path) == skill
+
+
+def test_save_writes_every_field(tmp_path: Path) -> None:
+    skill = load_skill(write(tmp_path, "strike.json", valid_data()))
+
+    saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
+
+    assert saved == valid_data()
+
+
+def test_requires_alive_defaults_to_true(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["targeting"]["requires_alive"]
+
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    assert skill.targeting.requires_alive
+
+
+def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
+    """Valid data with the value at path replaced, or removed if value is ..."""
+    data = valid_data()
+    parent: Any = data
+    for key in path[:-1]:
+        parent = parent[key]
+    if value is ...:
+        del parent[path[-1]]
+    else:
+        parent[path[-1]] = value
+    return data
+
+
+@pytest.mark.parametrize(
+    ("data", "field"),
+    [
+        ("{ not json", ""),
+        (with_change(["schema"], ...), "schema"),
+        (with_change(["schema"], 2), "schema"),
+        (with_change(["id"], "other"), "id"),
+        (with_change(["name"], ""), "name"),
+        (with_change(["targeting"], "unit"), "targeting"),
+        (with_change(["targeting", "type"], "area"), "targeting.type"),
+        (with_change(["targeting", "side"], "friends"), "targeting.side"),
+        (with_change(["targeting", "max_distance"], "3"), "targeting.max_distance"),
+        (with_change(["targeting", "max_distance"], -1), "targeting"),
+        (with_change(["targeting", "max_distnce"], 1), "targeting.max_distnce"),
+        (with_change(["effects"], []), "effects"),
+        (with_change(["effects", 0, "type"], "burn"), "effects[0]"),
+        (with_change(["effects", 0, "amount"], ...), "effects[0].amount"),
+        (with_change(["effects", 0, "amount"], True), "effects[0].amount"),
+        (
+            with_change(["effects", 0], {"type": "heal", "max_hp_percent": 150}),
+            "effects[0]",
+        ),
+        (with_change(["cooldown"], 2), "cooldown"),
+    ],
+)
+def test_invalid_files_report_the_field(tmp_path: Path, data: Any, field: str) -> None:
+    path = write(tmp_path, "strike.json", data)
+
+    with pytest.raises(SkillFileError) as caught:
+        load_skill(path)
+
+    assert caught.value.path == path
+    assert caught.value.field == field
+
+
+def test_id_must_be_a_valid_file_name(tmp_path: Path) -> None:
+    path = write(tmp_path, "Big-Strike.json", valid_data("Big-Strike"))
+
+    with pytest.raises(SkillFileError) as caught:
+        load_skill(path)
+
+    assert caught.value.field == "id"
+
+
+def test_catalog_keeps_valid_files_and_collects_errors(tmp_path: Path) -> None:
+    write(tmp_path, "strike.json", valid_data())
+    write(tmp_path, "broken.json", with_change(["id"], "broken") | {"schema": 9})
+    write(tmp_path, "notes.txt", "not a skill")
+
+    skills, errors = load_catalog([tmp_path, tmp_path / "missing"])
+
+    assert [skill.id for skill in skills] == ["strike"]
+    assert [error.path.name for error in errors] == ["broken.json"]
+
+
+def test_same_id_in_two_directories_loads_neither(tmp_path: Path) -> None:
+    content = write(tmp_path / "content", "strike.json", valid_data())
+    user = write(tmp_path / "user", "strike.json", valid_data())
+
+    skills, errors = load_catalog([tmp_path / "content", tmp_path / "user"])
+
+    assert skills == []
+    assert sorted(error.path for error in errors) == sorted([content, user])
+
+
+def test_strict_catalog_raises_every_error(tmp_path: Path) -> None:
+    write(tmp_path, "a.json", "{")
+    write(tmp_path, "b.json", "{")
+
+    with pytest.raises(ExceptionGroup) as caught:
+        load_catalog_or_raise([tmp_path])
+
+    assert len(caught.value.exceptions) == 2
+
+
+def test_save_rejects_ids_that_are_not_file_names(tmp_path: Path) -> None:
+    skill = SkillDef(
+        id="../escape",
+        name="Fuga",
+        targeting=UnitTargeting(side=TargetSide.SELF, max_distance=0),
+        effects=(HealDef(max_hp_percent=10),),
+    )
+
+    with pytest.raises(SkillFileError):
+        save_skill(skill, tmp_path)
+
+    assert list(tmp_path.iterdir()) == []

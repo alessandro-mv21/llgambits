@@ -1,9 +1,9 @@
 """Manual 2v2 battle on the terminal: uv run python -m scripts.test_battle."""
 
 from src.cli.cli import print_event, read_human_command, render_state
+from src.content.scenarios import two_vs_two
 from src.sim.battle import Battle
 from src.sim.controller import HumanController
-from src.sim.scenarios import two_vs_two
 
 scenario = two_vs_two()
 battle = Battle(

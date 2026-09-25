@@ -47,6 +47,8 @@ inizia Paperina.
 - **Muovi**: evidenzia le destinazioni legali, con il numero di passi della BFS.
   Clicca una destinazione per eseguire il movimento.
 - **Attacca**: evidenzia i bersagli legali. Clicca un nemico evidenziato per colpirlo.
+- **Un pulsante per abilità** (per esempio *Fireball*, *Heal*): evidenzia i bersagli
+  consentiti dal targeting della skill; il click la usa e consuma l'azione del turno.
 - **Fine turno**: avanza la timeline. Movimento e attacco non terminano da soli il turno.
 - **Ispettore**: statistiche dell'unità, posizione, HP, ritardo e prossimo tempo d'azione.
   Espandi il JSON per leggere tutti i dati. Le risorse `has_moved` e `has_acted`
@@ -70,11 +72,11 @@ src/gui/
   styles.css       aspetto e layout responsive
   session.py       collegamento al motore e storico; senza import NiceGUI
   presentation.py  nomi, colori e descrizioni degli eventi; senza widget
-src/sim/           motore; lo scenario 2v2 è in src/sim/scenarios.py
+src/sim/           motore; lo scenario 2v2 è in src/content/scenarios.py
 src/cli/           interfaccia da terminale esistente
 ```
 
-Il click costruisce una `MoveCommand`, `AttackCommand` o `EndTurnCommand`.
+Il click costruisce una `MoveCommand`, `AttackCommand`, `UseSkillCommand` o `EndTurnCommand`.
 `DebugSession.execute()` la passa a `execute_command()` e conserva gli eventi
 restituiti per il registro. La GUI rilegge lo stato dopo ogni comando. Non ci sono
 API HTTP nostre né una rappresentazione TypeScript da mantenere in parallelo.
@@ -85,7 +87,8 @@ pannelli aperti, filtro ed errore. La sessione conserva il `BattleState` e lo
 storico delle azioni. Tutte le modifiche durante il combattimento passano dalle
 azioni del motore; il reset crea una nuova battaglia.
 
-Le evidenziazioni usano `reachable_destinations()` e `AttackCommand.targets_in_range()`; il controller
+Le evidenziazioni usano `reachable_destinations()`, `AttackCommand.targets_in_range()` e
+`UseSkillCommand.targets_in_range()`; il controller
 della vista nasconde le opzioni dopo il consumo della risorsa o la fine battaglia.
 L'anteprima usa `preview_turns()`. La GUI non copia BFS, danni, KO o timeline.
 Una revisione della sessione impedisce a click accodati prima di un'azione o di un

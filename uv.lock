@@ -345,6 +345,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "nicegui" },
+    { name = "pydantic" },
 ]
 
 [package.dev-dependencies]
@@ -354,7 +355,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "nicegui", specifier = ">=3,<4" }]
+requires-dist = [
+    { name = "nicegui", specifier = ">=3,<4" },
+    { name = "pydantic", specifier = ">=2,<3" },
+]
 
 [package.metadata.requires-dev]
 dev = [
