@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from nicegui import ui
 
+from src.content.scenarios import ScenarioError
 from src.gui.presentation import (
     describe_command,
     describe_event,
@@ -221,13 +222,30 @@ class BattleView:
             dialog: The confirmation dialog to close.
         """
         dialog.close()
-        self.session.reset()
+        try:
+            self.session.reset()
+        except ScenarioError as error:
+            self._show_error(f"Cannot restart {self.session.scenario.name}: {error}")
+            return
         self.restarted()
 
     def restarted(self) -> None:
         """Redraw the tab for a battle the session has just started."""
         self.ui_state = self._fresh_view()
         self.render.refresh()
+
+    def _scenario_summary(self) -> str:
+        """Scenario name, units per team and board size, for the page heading."""
+        state = self.session.state
+        teams: dict[str, int] = {}
+        for unit in state.units.values():
+            teams[unit.team] = teams.get(unit.team, 0) + 1
+        versus = " versus ".join(str(count) for count in teams.values())
+        board = state.board
+        return (
+            f"{self.session.scenario.name} · {versus} · "
+            f"{board.width} × {board.height} grid"
+        )
 
     def toggle_combat_filter(self) -> None:
         """Switch the command log between all commands and attacks only."""
@@ -338,9 +356,7 @@ class BattleView:
                 with ui.element("div"):
                     ui.label("MANUAL COMBAT / DEBUG").classes("eyebrow")
                     ui.label("The proving ground.").classes("page-title")
-                    ui.label("Close quarters · 2 versus 2 · 5 × 4 grid").classes(
-                        "muted"
-                    )
+                    ui.label(self._scenario_summary()).classes("muted")
                 button("Restart scenario", self.confirm_reset)
             self.error_label = (
                 ui.label(self.ui_state.error)
@@ -426,9 +442,7 @@ class BattleView:
                 )
                 for unit in members:
                     self.unit_card(unit)
-            ui.label(
-                "4 HP · basic attack deals 2\nKnocked out bodies stay as obstacles."
-            ).classes("scenario-note")
+            ui.label("Knocked out bodies stay as obstacles.").classes("scenario-note")
 
     def unit_card(self, unit: BattleUnit) -> None:
         """Draw a clickable card with a unit's HP, position and speed.

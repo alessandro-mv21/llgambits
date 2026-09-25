@@ -58,30 +58,36 @@ inizia Paperina.
 - **Engine state**: stato completo e disponibilità delle azioni in JSON.
 - **Restart scenario**: ripristina unità e registro dopo conferma.
 
-Ogni unità ha un colore proprio, con tonalità affini per squadra: Pippo verde,
-Pluto turchese, Paperino ambra e Paperina pesca. Il bordo pieno identifica chi è
+Ogni unità ha un colore proprio: Pippo verde, Pluto turchese, Paperino ambra e
+Paperina pesca; le unità di altri scenari ricevono un colore ricavato dal loro ID. Il bordo pieno identifica chi è
 di turno; il tratteggio la selezione. Il corpo KO resta un ostacolo.
 
-## Scheda Skills
+## Schede Scenarios e Skills
 
-La pagina ha due schede, **Battle** e **Skills**, che condividono la stessa
-sessione.
+La pagina ha tre schede, **Battle**, **Scenarios** e **Skills**, che condividono la
+stessa sessione. Le due schede di contenuto funzionano allo stesso modo:
 
-- **Catalog:** le abilità di `content/skills/` (del progetto) e di `user/skills/`
-  (tue). I file non validi sono esclusi e il loro errore compare in cima alla scheda.
-- **Form:** ID, nome, bersaglio (chi, distanza massima, solo vivi) ed effetti in
-  ordine, con tipo e parametri; si possono aggiungere, spostare e rimuovere. Il
-  riquadro JSON mostra il contenuto che verrà salvato.
-- **Save to user/skills:** valida la bozza con le stesse regole della lettura da
-  disco e mostra l'errore, con il campo, sopra il form e sotto l'input
-  interessato. Le abilità del progetto sono in sola lettura: *Duplicate and
-  edit* crea una copia con un nuovo ID. Le tue abilità si possono eliminare.
-- **Assignment:** per ogni unità, le abilità che avrà nella prossima battaglia.
-  Vale per la pagina e non viene salvata; i file degli scenari arriveranno con il
-  passo 2.2.
-- **Try in battle:** rilegge il catalogo, avvia una nuova battaglia con
-  l'assegnazione scelta e passa alla scheda Battle. Anche *Restart scenario*
-  rilegge il catalogo. La battaglia in corso non cambia mai le sue definizioni.
+- **Catalog:** gli elementi di `content/…` (del progetto) e di `user/…` (tuoi). I
+  file non validi sono esclusi e il loro errore compare in cima alla scheda.
+- **Form:** modifica una bozza nel formato del file; il riquadro JSON mostra il
+  contenuto che verrà salvato. Gli elementi del progetto sono in sola lettura:
+  *Duplicate and edit* crea una copia con un nuovo ID. I tuoi si possono eliminare.
+- **Save to user/…:** valida la bozza con le stesse regole della lettura da disco e
+  mostra l'errore, con il campo, sopra il form e sotto l'input interessato.
+- **Try in battle:** avvia una battaglia e passa alla scheda Battle; se non può
+  partire mostra il motivo e la battaglia in corso resta com'è.
+
+Specifico di **Scenarios**: board con anteprima della griglia (il numero su ogni
+cella è quello dell'unità), unità con ID, squadra, posizione, HP iniziali,
+statistiche e abilità possedute. *Try in battle* gioca la bozza anche senza
+salvarla. Formato e regole in [Scenari](scenarios.md).
+
+Specifico di **Skills**: bersaglio ed effetti in ordine. *Try in battle* rigioca lo
+scenario in corso con le abilità rilette dai file; per dare un'abilità a
+un'unità si usa la scheda Scenarios. Formato in [Abilità](skills.md).
+
+*Restart scenario* nella scheda Battle rigioca lo scenario in corso rileggendo i
+file delle abilità. La battaglia in corso non cambia mai le sue definizioni.
 
 ## Struttura e responsabilità
 
@@ -89,13 +95,16 @@ sessione.
 src/gui/
   app.py           entry point, pagina e configurazione NiceGUI
   view.py          scheda Battle: pannelli, selezione, modalità e callback
-  skill_editor.py  scheda Skills: catalogo, form della bozza, assegnazione
+  draft_editor.py  base degli editor: catalogo, bozza, salva/duplica/elimina, errori
+  scenario_editor.py  scheda Scenarios: board, anteprima, unità e loro abilità
+  skill_editor.py  scheda Skills: bersaglio ed effetti
   widgets.py       widget di base: pulsante, riga statistica, barra HP
   styles.css       aspetto e layout responsive
-  session.py       collegamento al motore, storico, catalogo e assegnazione;
-                   salvataggio ed eliminazione delle abilità; senza import NiceGUI
+  session.py       collegamento al motore, storico, cataloghi di abilità e
+                   scenari, scenario in gioco, salvataggi; senza import NiceGUI
   presentation.py  nomi, colori e descrizioni degli eventi; senza widget
-src/sim/           motore; lo scenario 2v2 è in src/content/scenarios.py
+src/sim/           motore
+src/content/       formati dei file, scenari e cataloghi
 src/cli/           interfaccia da terminale esistente
 ```
 

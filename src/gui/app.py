@@ -8,6 +8,7 @@ from pathlib import Path
 
 from nicegui import ui
 
+from src.gui.scenario_editor import ScenarioEditor
 from src.gui.session import DebugSession
 from src.gui.skill_editor import SkillEditor
 from src.gui.view import BattleView
@@ -18,9 +19,9 @@ STYLES = Path(__file__).with_name("styles.css").read_text()
 
 @ui.page("/")
 def index() -> None:
-    """Serve the battle lab page, with a battle tab and a skills tab.
+    """Serve the battle lab page, with battle, scenarios and skills tabs.
 
-    Every page load creates its own DebugSession, shared by both tabs, so
+    Every page load creates its own DebugSession, shared by the tabs, so
     browser tabs do not share state.
     """
     ui.add_css(STYLES)
@@ -31,6 +32,7 @@ def index() -> None:
             ui.label("▦  llgambits / Battle lab").classes("brand")
             with ui.tabs().classes("lab-tabs") as tabs:
                 battle_tab = ui.tab("battle", label="Battle")
+                scenarios_tab = ui.tab("scenarios", label="Scenarios")
                 skills_tab = ui.tab("skills", label="Skills")
             ui.label("PYTHON · NICEGUI").classes("eyebrow")
 
@@ -41,6 +43,8 @@ def index() -> None:
         with ui.tab_panels(tabs, value=battle_tab).classes("lab-panels"):
             with ui.tab_panel(battle_tab):
                 battle.render()
+            with ui.tab_panel(scenarios_tab):
+                ScenarioEditor(session, on_try=show_battle).render()
             with ui.tab_panel(skills_tab):
                 SkillEditor(session, on_try=show_battle).render()
 

@@ -1,7 +1,7 @@
 """Connection between the debug GUI and the simulator, with no NiceGUI code.
 
 A session owns one battle, the history of the commands executed on it, the
-skill catalog of the lab and the skills assigned to each unit. It executes
+lab's skill and scenario catalogs and the scenario being played. It executes
 commands through the engine and never applies combat rules itself.
 """
 
@@ -9,16 +9,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from src.content.scenarios import two_vs_two
-from src.content.skill_files import (
-    CONTENT_SKILLS_DIR,
-    USER_SKILLS_DIR,
-    SkillFileError,
-    load_catalog,
-    save_skill,
-    skill_from_data,
+from src.content.files import CONTENT_ROOT, USER_ROOT, ContentFileError
+from src.content.scenario_files import (
+    DEFAULT_SCENARIO_ID,
+    load_scenario_catalog,
+    save_scenario,
+    scenario_from_data,
 )
-from src.sim.battle import execute_command, new_battle_state
+from src.content.scenarios import ScenarioDef, start_battle
+from src.content.skill_files import load_skill_catalog, save_skill, skill_from_data
+from src.sim.battle import execute_command
 from src.sim.board import BoardPosition
 from src.sim.commands import (
     AttackCommand,
@@ -53,17 +53,21 @@ class CommandRecord:
 
 
 class DebugSession:
-    """One battle, its command history, the lab's skill catalog and assignment.
+    """One battle, its command history and the lab's content catalogs.
 
-    The catalog is read from the project and user skill directories. Changes
-    to skills or to the assignment apply to the next battle, started by reset.
+    Skills and scenarios are read from a project directory and a user
+    directory, each with a "skills" and a "scenarios" subdirectory; the
+    editors write only in the user one. Content changes apply to the next
+    battle: reset restarts the same scenario, start_scenario changes it.
 
     Attributes:
-        content_dir: Directory of the project's skills, never written.
-        user_dir: Directory where the editor saves skills.
-        catalog: Valid skills of both directories, by ID.
-        catalog_errors: Problems of the skill files left out of the catalog.
-        assignment: Skill IDs of each unit of the scenario, by unit ID.
+        content_root: Directory of the project's content, never written.
+        user_root: Directory where the editors save content.
+        skills: Valid skills of both directories, by ID.
+        skill_errors: Problems of the skill files left out of the catalog.
+        scenarios: Valid scenarios of both directories, by ID.
+        scenario_errors: Problems of the scenario files left out of the catalog.
+        scenario: The scenario being played, possibly an unsaved draft.
         state: The battle state.
         history: The executed commands, oldest first.
         revision: Incremented after every executed command and every reset;
@@ -71,29 +75,44 @@ class DebugSession:
     """
 
     def __init__(
-        self, content_dir: Path = CONTENT_SKILLS_DIR, user_dir: Path = USER_SKILLS_DIR
+        self, content_root: Path = CONTENT_ROOT, user_root: Path = USER_ROOT
     ) -> None:
-        """Read the catalog and start a 2v2 battle with the default skills.
+        """Read the catalogs and start the default scenario.
 
         Args:
-            content_dir: Directory of the project's skills.
-            user_dir: Directory where the editor saves skills.
+            content_root: Directory of the project's content.
+            user_root: Directory where the editors save content.
+
+        Raises:
+            KeyError: If the default scenario is missing or invalid.
         """
-        self.content_dir = content_dir
-        self.user_dir = user_dir
-        self.catalog: dict[str, SkillDef] = {}
-        self.catalog_errors: list[SkillFileError] = []
-        self._read_catalog()
-        scenario = two_vs_two(list(self.catalog.values()))
-        self.assignment = {unit.id: unit.skill_ids for unit in scenario.units}
-        self.state = new_battle_state(scenario.board, scenario.units, scenario.skills)
+        self.content_root = content_root
+        self.user_root = user_root
+        self.skills: dict[str, SkillDef] = {}
+        self.skill_errors: list[ContentFileError] = []
+        self.scenarios: dict[str, ScenarioDef] = {}
+        self.scenario_errors: list[ContentFileError] = []
+        self._read_content()
+        self.scenario = self.scenarios[DEFAULT_SCENARIO_ID]
+        self.state = start_battle(self.scenario, self.skills)
         self.history: list[CommandRecord] = []
         self.revision = 0
 
-    def _read_catalog(self) -> None:
-        """Read both skill directories into catalog and catalog_errors."""
-        skills, self.catalog_errors = load_catalog([self.content_dir, self.user_dir])
-        self.catalog = {skill.id: skill for skill in skills}
+    def user_dir(self, kind: str) -> Path:
+        """Directory where the editors save content of a kind ("skills", "scenarios")."""
+        return self.user_root / kind
+
+    def _read_content(self) -> None:
+        """Read both catalogs; scenarios are checked against the skills read."""
+        skills, self.skill_errors = load_skill_catalog(
+            [self.content_root / "skills", self.user_dir("skills")]
+        )
+        self.skills = {skill.id: skill for skill in skills}
+        scenarios, self.scenario_errors = load_scenario_catalog(
+            [self.content_root / "scenarios", self.user_dir("scenarios")],
+            self.skills.keys(),
+        )
+        self.scenarios = {scenario.id: scenario for scenario in scenarios}
 
     @property
     def current_unit_id(self) -> str:
@@ -137,30 +156,68 @@ class DebugSession:
             raise StaleInputError("This command belongs to an earlier turn. Try again.")
 
     def reset(self) -> None:
-        """Start a new battle with the skill files and assignment as they are now.
+        """Restart the current scenario with the content files as they are now.
 
-        The catalog is read again from disk; assigned skills no longer in it
-        are dropped from the assignment. The history is cleared.
+        The catalogs are read again from disk. The new battle is built before
+        the old one is replaced, so on error the running battle is kept.
+
+        Raises:
+            ScenarioError: If the scenario no longer fits the skill catalog,
+                for instance because one of its skills was deleted.
         """
-        self._read_catalog()
-        self.assignment = {
-            unit_id: tuple(s for s in skill_ids if s in self.catalog)
-            for unit_id, skill_ids in self.assignment.items()
-        }
-        scenario = two_vs_two(list(self.catalog.values()), self.assignment)
-        self.state = new_battle_state(scenario.board, scenario.units, scenario.skills)
+        self._read_content()
+        state = start_battle(self.scenario, self.skills)
+        self.state = state
         self.history.clear()
         self.revision += 1
 
-    def is_user_skill(self, skill_id: str) -> bool:
-        """Tell whether a skill of the catalog comes from the user directory."""
-        return (self.user_dir / f"{skill_id}.json").is_file()
+    def start_scenario(self, scenario: ScenarioDef) -> None:
+        """Play another scenario, from the catalog or an unsaved draft.
+
+        Args:
+            scenario: The scenario to play from now on.
+
+        Raises:
+            ScenarioError: If the scenario does not fit the skill catalog; the
+                current scenario and battle are kept.
+        """
+        previous = self.scenario
+        self.scenario = scenario
+        try:
+            self.reset()
+        except ValueError:
+            self.scenario = previous
+            raise
+
+    def is_user_file(self, kind: str, item_id: str) -> bool:
+        """Tell whether a skill or scenario comes from the user directory.
+
+        Args:
+            kind: "skills" or "scenarios".
+            item_id: ID of the item.
+        """
+        return (self.user_dir(kind) / f"{item_id}.json").is_file()
+
+    def _check_can_save(
+        self, kind: str, item_id: str, catalog: dict[str, Any], *, is_new: bool
+    ) -> None:
+        """Check that a draft may be saved under its id.
+
+        Raises:
+            ContentFileError: If a new item reuses an existing id, or an
+                existing item is not in the user directory.
+        """
+        path = self.user_dir(kind) / f"{item_id}.json"
+        if is_new and (item_id in catalog or path.exists()):
+            raise ContentFileError(path, "id", f"{item_id!r} is already used")
+        if not is_new and not path.is_file():
+            raise ContentFileError(path, "id", f"only user {kind} can be changed")
 
     def save_skill_draft(self, data: dict[str, Any], *, is_new: bool) -> SkillDef:
-        """Check an editor draft and save it in the user directory.
+        """Check a skill draft and save it in the user directory.
 
-        The catalog is read again, so the saved skill is available at once;
-        the running battle keeps its own definitions until the next reset.
+        The catalogs are read again, so the skill is available at once; the
+        running battle keeps its own definitions until the next reset.
 
         Args:
             data: The draft, as content of a skill file.
@@ -171,23 +228,21 @@ class DebugSession:
             The saved skill definition.
 
         Raises:
-            SkillFileError: If the draft does not follow the format, a new
+            ContentFileError: If the draft does not follow the format, a new
                 skill reuses an existing id, or an existing skill is not a
                 user skill.
         """
-        skill_id = data.get("id", "")
-        path = self.user_dir / f"{skill_id}.json"
-        skill = skill_from_data(data, path)
-        if is_new and (skill.id in self.catalog or path.exists()):
-            raise SkillFileError(path, "id", f"{skill.id!r} is already used")
-        if not is_new and not self.is_user_skill(skill.id):
-            raise SkillFileError(path, "id", "only user skills can be changed")
-        save_skill(skill, self.user_dir)
-        self._read_catalog()
+        directory = self.user_dir("skills")
+        skill = skill_from_data(data, directory / f"{data.get('id', '')}.json")
+        self._check_can_save("skills", skill.id, self.skills, is_new=is_new)
+        save_skill(skill, directory)
+        self._read_content()
         return skill
 
     def delete_skill(self, skill_id: str) -> None:
-        """Delete a user skill file and remove the skill from the assignment.
+        """Delete a user skill file.
+
+        Scenarios that use the skill become invalid until they are changed.
 
         Args:
             skill_id: ID of a user skill.
@@ -195,23 +250,61 @@ class DebugSession:
         Raises:
             ValueError: If the skill is not a user skill.
         """
-        if not self.is_user_skill(skill_id):
+        if not self.is_user_file("skills", skill_id):
             raise ValueError(f"{skill_id} is not a user skill")
-        (self.user_dir / f"{skill_id}.json").unlink()
-        self._read_catalog()
-        self.assignment = {
-            unit_id: tuple(s for s in skill_ids if s != skill_id)
-            for unit_id, skill_ids in self.assignment.items()
-        }
+        (self.user_dir("skills") / f"{skill_id}.json").unlink()
+        self._read_content()
 
-    def set_assignment(self, unit_id: str, skill_ids: tuple[str, ...]) -> None:
-        """Choose the skills of a unit for the next battle.
+    def scenario_from_draft(self, data: dict[str, Any]) -> ScenarioDef:
+        """Check a scenario draft against the format, its rules and the skills.
 
         Args:
-            unit_id: ID of a unit of the scenario.
-            skill_ids: IDs of skills in the catalog, in display order.
+            data: The draft, as content of a scenario file.
+
+        Returns:
+            The scenario definition.
+
+        Raises:
+            ContentFileError: If the draft breaks the format or a rule.
         """
-        self.assignment[unit_id] = skill_ids
+        path = self.user_dir("scenarios") / f"{data.get('id', '')}.json"
+        return scenario_from_data(data, path, self.skills.keys())
+
+    def save_scenario_draft(self, data: dict[str, Any], *, is_new: bool) -> ScenarioDef:
+        """Check a scenario draft and save it in the user directory.
+
+        Args:
+            data: The draft, as content of a scenario file.
+            is_new: Whether the draft creates a scenario rather than changing
+                an existing user scenario.
+
+        Returns:
+            The saved scenario definition.
+
+        Raises:
+            ContentFileError: If the draft breaks the format or a rule, a new
+                scenario reuses an existing id, or an existing scenario is not
+                a user scenario.
+        """
+        scenario = self.scenario_from_draft(data)
+        self._check_can_save("scenarios", scenario.id, self.scenarios, is_new=is_new)
+        save_scenario(scenario, self.user_dir("scenarios"))
+        self._read_content()
+        return scenario
+
+    def delete_scenario(self, scenario_id: str) -> None:
+        """Delete a user scenario file; the battle being played is not affected.
+
+        Args:
+            scenario_id: ID of a user scenario.
+
+        Raises:
+            ValueError: If the scenario is not a user scenario.
+        """
+        if not self.is_user_file("scenarios", scenario_id):
+            raise ValueError(f"{scenario_id} is not a user scenario")
+        (self.user_dir("scenarios") / f"{scenario_id}.json").unlink()
+        self._read_content()
 
     def destinations(self) -> dict[BoardPosition, int]:
         """List where the current unit can move now.

@@ -1,5 +1,6 @@
 """Display names, colors and texts for the GUI; no widgets."""
 
+import zlib
 from dataclasses import asdict
 from typing import Any
 
@@ -28,6 +29,9 @@ UNIT_COLORS = {
 }
 """Display color of each unit of the 2v2 scenario, by unit ID."""
 
+FALLBACK_COLORS = ("#9fc5f8", "#d7a8f0", "#f7e08a", "#8fe3d0", "#f4a6b8", "#b8d98f")
+"""Colors of units without an entry in UNIT_COLORS."""
+
 TEAM_NAMES = {
     "pippo_pluto": "Pippo & Pluto",
     "paperino_paperina": "Paperino & Paperina",
@@ -42,9 +46,12 @@ def unit_color(unit: BattleUnit) -> str:
         unit: The unit.
 
     Returns:
-        A CSS hex color; units without an assigned color get a neutral one.
+        A CSS hex color: the assigned one, or one of FALLBACK_COLORS chosen
+        from the unit's id, the same on every run.
     """
-    return UNIT_COLORS.get(unit.id, "#c5d1cb")
+    if unit.id in UNIT_COLORS:
+        return UNIT_COLORS[unit.id]
+    return FALLBACK_COLORS[zlib.crc32(unit.id.encode()) % len(FALLBACK_COLORS)]
 
 
 def team_name(team: str) -> str:

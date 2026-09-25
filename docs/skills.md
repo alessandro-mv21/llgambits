@@ -185,11 +185,11 @@ Python non cambia i file salvati. Ogni modello converte da e verso la sua classe
 (`extra="forbid"`, `strict=True`); gli effetti sono un'unione discriminata sul
 campo `"type"`. Funzioni:
 
-- `load_skill(path) -> SkillDef`, che solleva `SkillFileError` con file e campo;
+- `load_skill(path) -> SkillDef`, che solleva `ContentFileError` (in `files.py`) con file e campo;
 - `save_skill(skill, directory)`, che scrive `<id>.json` con tutti i campi;
-- `load_catalog(directories) -> (skills, errors)`, che raccoglie gli errori
+- `load_skill_catalog(directories) -> (skills, errors)`, che raccoglie gli errori
   invece di fermarsi al primo (per il laboratorio);
-- `load_catalog_or_raise(directories)`, che solleva un `ExceptionGroup` con tutti
+- `load_skill_catalog_or_raise(directories)`, che solleva un `ExceptionGroup` con tutti
   gli errori (per scenari e test).
 
 Aggiungere un tipo di effetto significa scrivere il suo modello con `to_def`,

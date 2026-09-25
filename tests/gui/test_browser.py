@@ -1,5 +1,6 @@
 """Optional real-browser checks: uv run --with playwright python -m pytest tests/gui/test_browser.py."""
 
+import json
 import os
 import re
 import signal
@@ -142,24 +143,34 @@ def test_skill_mode_targets_and_uses_a_skill(page):
 
 
 @pytest.fixture
-def browser_skill_file():
-    # The server saves in the real user/skills/: remove the test's file around it
-    path = ROOT / "user" / "skills" / "browser_spark.json"
-    path.unlink(missing_ok=True)
-    yield path
-    path.unlink(missing_ok=True)
+def user_files():
+    # The server saves in the real user/ directory: remove the test's files around it
+    paths = {
+        "skill": ROOT / "user" / "skills" / "browser_spark.json",
+        "scenario": ROOT / "user" / "scenarios" / "two_vs_two_copy.json",
+    }
+    for path in paths.values():
+        path.unlink(missing_ok=True)
+    yield paths
+    for path in paths.values():
+        path.unlink(missing_ok=True)
 
 
-def test_skill_editor_creates_assigns_and_tries_a_skill(page, browser_skill_file):
-    # The tab opens on the form of a new skill
+def test_new_skill_is_given_to_a_unit_and_used(page, user_files):
+    # The Skills tab opens on the form of a new skill
     page.get_by_role("tab", name="Skills").click()
     page.get_by_label("ID (file name)").fill("browser_spark")
     page.get_by_label("Name", exact=True).fill("Scintilla")
     page.get_by_role("button", name="Save to user/skills").click()
     expect(page.get_by_text("Saved to user/skills/browser_spark.json")).to_be_visible()
-    assert browser_skill_file.is_file()
-    page.get_by_test_id("assign-paperina-browser_spark").click()
+    assert user_files["skill"].is_file()
+
+    page.get_by_role("tab", name="Scenarios").click()
+    page.get_by_role("button", name="Open two_vs_two").click()
+    page.get_by_role("button", name="Duplicate and edit").click()
+    page.get_by_test_id("skill-3-browser_spark").click()  # paperina
     page.get_by_role("button", name="Try in battle →").click()
+
     expect(page.get_by_test_id("current-unit")).to_have_text("paperina")
     page.get_by_role("button", name=re.compile("^Scintilla")).click()
     page.get_by_test_id("cell-1-1").click()
@@ -168,14 +179,49 @@ def test_skill_editor_creates_assigns_and_tries_a_skill(page, browser_skill_file
     ).to_be_visible()
 
 
-def test_skill_editor_shows_validation_errors(page, browser_skill_file):
+def test_scenario_editor_saves_and_plays_a_changed_copy(page, user_files):
+    page.get_by_role("tab", name="Scenarios").click()
+    page.get_by_role("button", name="Open two_vs_two").click()
+    expect(page.get_by_text("project scenario, read only")).to_be_visible()
+    page.get_by_role("button", name="Duplicate and edit").click()
+    page.get_by_label("HP at start").first.fill("2")  # pippo
+    page.get_by_role("button", name="Save to user/scenarios").click()
+    expect(
+        page.get_by_text("Saved to user/scenarios/two_vs_two_copy.json.")
+    ).to_be_visible()
+    saved = json.loads(user_files["scenario"].read_text())
+    assert saved["units"][0]["current_hp"] == 2
+
+    page.get_by_role("button", name="Try in battle →").click()
+    expect(page.get_by_test_id("cell-1-1")).to_contain_text("2/4 HP")
+    expect(
+        page.get_by_text("Close quarters (copy) · 2 versus 2 · 5 × 4 grid")
+    ).to_be_visible()
+
+
+def test_scenario_editor_shows_rule_errors(page, user_files):
+    page.get_by_role("tab", name="Scenarios").click()
+    page.get_by_role("button", name="Open two_vs_two").click()
+    page.get_by_role("button", name="Duplicate and edit").click()
+    page.get_by_label("x", exact=True).nth(1).fill("1")  # pluto onto pippo's cell
+    page.get_by_label("y", exact=True).nth(1).fill("1")
+    page.get_by_role("button", name="Try in battle →").click()
+    expect(page.locator(".notice.error")).to_contain_text(
+        "units[1].position: same cell as units[0]"
+    )
+    expect(page.get_by_role("tab", name="Scenarios")).to_have_attribute(
+        "aria-selected", "true"
+    )
+
+
+def test_skill_editor_shows_validation_errors(page, user_files):
     page.get_by_role("tab", name="Skills").click()
     page.get_by_label("ID (file name)").fill("Browser Spark")
     page.get_by_role("button", name="Save to user/skills").click()
     expect(page.locator(".notice.error")).to_contain_text(
         "id: String should match pattern"
     )
-    assert not browser_skill_file.exists()
+    assert not user_files["skill"].exists()
 
 
 def test_two_pages_are_independent(page, server_url):

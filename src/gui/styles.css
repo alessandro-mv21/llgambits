@@ -99,7 +99,15 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .lab-panels, .lab-panels .q-tab-panel { background: transparent; padding: 0; }
 .lab-panels .lab-main { width: 100%; box-sizing: border-box; }
 .skill-name { color: var(--accent); font-weight: 650; }
-.editor-grid { display: grid; grid-template-columns: 220px minmax(380px, 1fr) 260px; gap: 16px; align-items: start; }
+.editor-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; max-width: 1100px; }
+.unit-form { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: #1d2a2c; display: flex; flex-direction: column; gap: 8px; }
+.unit-form-top { display: flex; justify-content: space-between; align-items: center; }
+.unit-skills { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.unit-skills .q-checkbox { font-size: 12px; }
+.board-preview { display: grid; gap: 3px; max-width: 360px; }
+.preview-cell { aspect-ratio: 1; display: grid; place-items: center; background: #202d30; border-radius: 3px; color: #678473; font: 10px ui-monospace, monospace; }
+.preview-cell.occupied { background: #285241; color: var(--text); }
+.scenario-form .q-field__label, .scenario-form .q-field__native, .scenario-form .q-checkbox__label { color: var(--text); }
 .catalog-item { display: block; width: calc(100% - 20px); margin: 8px 10px 0; text-align: left; background: #202d30; border-color: transparent; --unit-color: var(--accent); }
 .catalog-item.selected { border-color: var(--accent); background: #283833; }
 .catalog-new { display: block; width: calc(100% - 20px); margin: 12px 10px; }
@@ -111,9 +119,6 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .effect-controls { display: flex; gap: 4px; margin-left: auto; }
 .field-error { color: #ffb59c; font-size: 11px; }
 .form-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
-.assignment-unit { padding: 10px 14px; border-bottom: 1px solid #30403e88; }
-.assignment-unit .unit-name { display: block; margin-bottom: 2px; }
-.assignment .q-checkbox { display: flex; font-size: 12px; }
 .skill-form .q-field__label, .skill-form .q-field__native, .skill-form .q-toggle__label { color: var(--text); }
 @media(max-width: 1100px) {
   .lab-main { padding: 20px; }
@@ -121,7 +126,6 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
   .inspector { grid-column: 1 / -1; }
   .inspector .stat-row { display: inline-flex; width: calc(50% - 36px); }
   .editor-grid { grid-template-columns: 200px minmax(0, 1fr); }
-  .assignment { grid-column: 1 / -1; }
   .turn-bar { gap: 14px; }
   .resource { font-size: 11px; }
 }

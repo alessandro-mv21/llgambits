@@ -4,12 +4,12 @@ from typing import Any
 
 import pytest
 
+from src.content.files import ContentFileError
 from src.content.skill_files import (
     CONTENT_SKILLS_DIR,
-    SkillFileError,
-    load_catalog,
-    load_catalog_or_raise,
     load_skill,
+    load_skill_catalog,
+    load_skill_catalog_or_raise,
     save_skill,
 )
 from src.sim.skills import (
@@ -45,7 +45,7 @@ def write(directory: Path, name: str, data: Any) -> Path:
 
 
 def test_project_skills_load() -> None:
-    skills, errors = load_catalog([CONTENT_SKILLS_DIR])
+    skills, errors = load_skill_catalog([CONTENT_SKILLS_DIR])
 
     assert errors == []
     assert {skill.id: skill for skill in skills} == {
@@ -138,7 +138,7 @@ def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
 def test_invalid_files_report_the_field(tmp_path: Path, data: Any, field: str) -> None:
     path = write(tmp_path, "strike.json", data)
 
-    with pytest.raises(SkillFileError) as caught:
+    with pytest.raises(ContentFileError) as caught:
         load_skill(path)
 
     assert caught.value.path == path
@@ -148,7 +148,7 @@ def test_invalid_files_report_the_field(tmp_path: Path, data: Any, field: str) -
 def test_id_must_be_a_valid_file_name(tmp_path: Path) -> None:
     path = write(tmp_path, "Big-Strike.json", valid_data("Big-Strike"))
 
-    with pytest.raises(SkillFileError) as caught:
+    with pytest.raises(ContentFileError) as caught:
         load_skill(path)
 
     assert caught.value.field == "id"
@@ -159,7 +159,7 @@ def test_catalog_keeps_valid_files_and_collects_errors(tmp_path: Path) -> None:
     write(tmp_path, "broken.json", with_change(["id"], "broken") | {"schema": 9})
     write(tmp_path, "notes.txt", "not a skill")
 
-    skills, errors = load_catalog([tmp_path, tmp_path / "missing"])
+    skills, errors = load_skill_catalog([tmp_path, tmp_path / "missing"])
 
     assert [skill.id for skill in skills] == ["strike"]
     assert [error.path.name for error in errors] == ["broken.json"]
@@ -169,7 +169,7 @@ def test_same_id_in_two_directories_loads_neither(tmp_path: Path) -> None:
     content = write(tmp_path / "content", "strike.json", valid_data())
     user = write(tmp_path / "user", "strike.json", valid_data())
 
-    skills, errors = load_catalog([tmp_path / "content", tmp_path / "user"])
+    skills, errors = load_skill_catalog([tmp_path / "content", tmp_path / "user"])
 
     assert skills == []
     assert sorted(error.path for error in errors) == sorted([content, user])
@@ -180,7 +180,7 @@ def test_strict_catalog_raises_every_error(tmp_path: Path) -> None:
     write(tmp_path, "b.json", "{")
 
     with pytest.raises(ExceptionGroup) as caught:
-        load_catalog_or_raise([tmp_path])
+        load_skill_catalog_or_raise([tmp_path])
 
     assert len(caught.value.exceptions) == 2
 
@@ -193,7 +193,7 @@ def test_save_rejects_ids_that_are_not_file_names(tmp_path: Path) -> None:
         effects=(HealDef(max_hp_percent=10),),
     )
 
-    with pytest.raises(SkillFileError):
+    with pytest.raises(ContentFileError):
         save_skill(skill, tmp_path)
 
     assert list(tmp_path.iterdir()) == []

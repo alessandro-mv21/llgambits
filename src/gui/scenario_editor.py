@@ -1,0 +1,274 @@
+"""Scenarios tab of the lab: scenario catalog and scenario form.
+
+"Try in battle" plays the draft as it is, saved or not; saving writes it to
+user/scenarios/.
+"""
+
+from collections.abc import Mapping
+from copy import deepcopy
+from functools import partial
+from typing import Any
+
+from nicegui import ui
+
+from src.content.files import ContentFileError
+from src.content.scenario_files import scenario_to_data
+from src.gui.draft_editor import ContentItem, DraftEditor
+from src.gui.widgets import button
+
+NEW_UNIT_STATS = {
+    "max_hp": 10,
+    "movement_range": 3,
+    "attack": 2,
+    "attack_range": 1,
+    "speed": 100,
+}
+"""Statistics of a unit added to a new scenario."""
+
+STAT_LABELS = {
+    "max_hp": "Max HP",
+    "movement_range": "Move",
+    "attack": "Attack",
+    "attack_range": "Attack range",
+    "speed": "Speed",
+}
+"""Label of each statistic in the unit form, in display order."""
+
+
+def _new_unit(unit_id: str, team: str, x: int, y: int) -> dict[str, Any]:
+    """Draft of a unit at full health with NEW_UNIT_STATS and no skills."""
+    return {
+        "id": unit_id,
+        "team": team,
+        "position": {"x": x, "y": y},
+        "stats": dict(NEW_UNIT_STATS),
+        "current_hp": NEW_UNIT_STATS["max_hp"],
+        "skills": [],
+    }
+
+
+class ScenarioEditor(DraftEditor):
+    """The scenarios tab: create, change, delete and play scenarios."""
+
+    KIND = "scenarios"
+    NOUN = "scenario"
+    EYEBROW = "LAB / SCENARIOS"
+    TITLE = "Setting up battles."
+    SUBTITLE = (
+        "Board, units, stats and skills. Try in battle plays the draft as it is; "
+        "saving writes it to user/scenarios/."
+    )
+
+    def new_draft(self) -> dict[str, Any]:
+        """Return the draft of a duel on a 5 x 4 board."""
+        return {
+            "schema": 1,
+            "id": "",
+            "name": "",
+            "board": {"width": 5, "height": 4},
+            "units": [_new_unit("red", "red", 1, 1), _new_unit("blue", "blue", 3, 2)],
+        }
+
+    def catalog(self) -> Mapping[str, ContentItem]:
+        """Return the valid scenarios, by ID."""
+        return self.session.scenarios
+
+    def catalog_errors(self) -> list[ContentFileError]:
+        """Return the problems of the scenario files left out of the catalog."""
+        return self.session.scenario_errors
+
+    def to_data(self, item_id: str) -> dict[str, Any]:
+        """Return a catalog scenario as content of its file."""
+        return scenario_to_data(self.session.scenarios[item_id])
+
+    def save_draft(self, data: dict[str, Any], *, is_new: bool) -> ContentItem:
+        """Save a scenario draft through the session."""
+        return self.session.save_scenario_draft(data, is_new=is_new)
+
+    def delete_item(self, item_id: str) -> None:
+        """Delete a user scenario through the session."""
+        self.session.delete_scenario(item_id)
+
+    def start_battle(self) -> None:
+        """Play the draft, saved or not, with the current skills."""
+        self.session.start_scenario(self.session.scenario_from_draft(self.state.draft))
+
+    def add_unit(self) -> None:
+        """Append a copy of the last unit, on the first free cell of the board."""
+        units = self.state.draft["units"]
+        taken = {(u["position"].get("x"), u["position"].get("y")) for u in units}
+        board = self.state.draft["board"]
+        free = next(
+            (
+                (x, y)
+                for y in range(board.get("height") or 0)
+                for x in range(board.get("width") or 0)
+                if (x, y) not in taken
+            ),
+            (0, 0),
+        )
+        unit = deepcopy(units[-1]) if units else _new_unit("unit", "red", 0, 0)
+        existing = {u["id"] for u in units}
+        number = len(units) + 1
+        while f"unit_{number}" in existing:
+            number += 1
+        unit["id"] = f"unit_{number}"
+        unit["position"] = {"x": free[0], "y": free[1]}
+        units.append(unit)
+        self.render.refresh()
+
+    def remove_unit(self, index: int) -> None:
+        """Remove a unit from the draft.
+
+        Args:
+            index: Position of the unit in the draft.
+        """
+        del self.state.draft["units"][index]
+        self.render.refresh()
+
+    def toggle_skill(self, index: int, skill_id: str, has_skill: bool) -> None:
+        """Give or take a skill from a unit of the draft.
+
+        Skills are kept in catalog order, followed by any unknown ones.
+
+        Args:
+            index: Position of the unit in the draft.
+            skill_id: ID of the skill.
+            has_skill: Whether the unit should have it.
+        """
+        unit = self.state.draft["units"][index]
+        chosen = set(unit.get("skills", []))
+        if has_skill:
+            chosen.add(skill_id)
+        else:
+            chosen.discard(skill_id)
+        known = [s for s in self.session.skills if s in chosen]
+        unknown = [s for s in unit.get("skills", []) if s in chosen and s not in known]
+        unit["skills"] = known + unknown
+
+    def set_position(self, index: int, axis: str, value: Any) -> None:
+        """Store a coordinate of a unit and redraw the board preview.
+
+        Args:
+            index: Position of the unit in the draft.
+            axis: "x" or "y".
+            value: The new coordinate.
+        """
+        self.set_field(("units", index, "position", axis), value)
+        self.board_preview.refresh()
+
+    def form(self) -> None:
+        """Draw the board size, its preview and the units of the draft."""
+        units = self.state.draft["units"]
+        ui.label("Board").classes("form-heading")
+        with ui.element("div").classes("form-row"):
+            self.number("Width", ("board", "width"), min=1)
+            self.number("Height", ("board", "height"), min=1)
+        self.field_error("board")
+        self.board_preview = ui.refreshable(self._board_preview)
+        self.board_preview()
+        ui.label(f"Units · {len(units)}").classes("form-heading")
+        self.field_error("units")
+        for index, unit in enumerate(units):
+            self.unit_card(index, unit)
+        if not self.read_only:
+            button("+ Unit", self.add_unit, css="small")
+
+    def _board_preview(self) -> None:
+        """Draw the board from the draft, with each unit's number on its cell."""
+        board = self.state.draft["board"]
+        width, height = board.get("width"), board.get("height")
+        if not (isinstance(width, int) and isinstance(height, int)):
+            return
+        if not (0 < width <= 20 and 0 < height <= 20):
+            return
+        on_cell = {
+            (u["position"].get("x"), u["position"].get("y")): (index + 1, u["id"])
+            for index, u in enumerate(self.state.draft["units"])
+        }
+        with (
+            ui.element("div")
+            .classes("board-preview")
+            .style(f"grid-template-columns: repeat({width}, 1fr)")
+        ):
+            for y in range(height):
+                for x in range(width):
+                    if (x, y) in on_cell:
+                        number, unit_id = on_cell[(x, y)]
+                        ui.label(str(number)).classes("preview-cell occupied").props(
+                            f'title="{unit_id} · {x}, {y}"'
+                        )
+                    else:
+                        ui.label("·").classes("preview-cell").props(f'title="{x}, {y}"')
+
+    def unit_card(self, index: int, unit: dict[str, Any]) -> None:
+        """Draw the fields of one unit: identity, position, HP, stats and skills.
+
+        Args:
+            index: Position of the unit in the draft.
+            unit: The unit, as content of a scenario file.
+        """
+        prefix = f"units[{index}]"
+        with ui.element("div").classes("unit-form"):
+            with ui.element("div").classes("unit-form-top"):
+                ui.label(f"{index + 1}. {unit.get('id') or 'unit'}").classes(
+                    "panel-title"
+                )
+                if not self.read_only:
+                    button(
+                        "✕",
+                        partial(self.remove_unit, index),
+                        enabled=len(self.state.draft["units"]) > 1,
+                        css="small",
+                    ).props(f'aria-label="Remove unit {index + 1}"')
+            with ui.element("div").classes("form-row"):
+                for key, label in (("id", "Unit ID"), ("team", "Team")):
+                    self.mark(
+                        ui.input(
+                            label,
+                            value=unit.get(key, ""),
+                            on_change=lambda e, key=key: self.set_field(
+                                ("units", index, key), e.value
+                            ),
+                        ),
+                        f"{prefix}.{key}",
+                    )
+                for axis in ("x", "y"):
+                    self.mark(
+                        ui.number(
+                            axis,
+                            value=unit["position"].get(axis),
+                            min=0,
+                            precision=0,
+                            on_change=lambda e, axis=axis: self.set_position(
+                                index, axis, e.value
+                            ),
+                        ),
+                        f"{prefix}.position.{axis}",
+                    )
+                self.number("HP at start", ("units", index, "current_hp"), min=1)
+            self.field_error(f"{prefix}.position")
+            with ui.element("div").classes("form-row"):
+                for key, label in STAT_LABELS.items():
+                    self.number(label, ("units", index, "stats", key))
+            self.field_error(f"{prefix}.stats")
+            with ui.element("div").classes("unit-skills"):
+                owned = unit.get("skills", [])
+                for skill_id, skill in self.session.skills.items():
+                    self.mark(
+                        ui.checkbox(
+                            skill.name,
+                            value=skill_id in owned,
+                            on_change=lambda e, s=skill_id: self.toggle_skill(
+                                index, s, bool(e.value)
+                            ),
+                        ).props(f'data-testid="skill-{index}-{skill_id}"'),
+                        f"{prefix}.skills",
+                    )
+            errors = [
+                error
+                for error in [self.state.error]
+                if error and error.field.startswith(f"{prefix}.skills")
+            ]
+            for error in errors:
+                ui.label(error.reason).classes("field-error")

@@ -1,81 +1,177 @@
-"""Ready-made battle setups, used by the CLI and the GUI."""
+"""Scenarios: how a battle starts, independent of any file format.
 
-from collections.abc import Mapping, Sequence
+A scenario definition is immutable; every battle started from it gets fresh
+units. Its rules (units on the board, distinct cells and ids, at least two
+teams, valid starting HP, known skills) are reported with the path of the
+field involved, so files and editors can show them in place.
+"""
+
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
-from src.content.skill_files import CONTENT_SKILLS_DIR, load_catalog_or_raise
+from src.sim.battle import new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.skills import SkillDef
+from src.sim.state import BattleState
 from src.sim.unit import BattleUnit, UnitStats
 
 
-@dataclass
-class Scenario:
-    """Everything needed to start a battle.
+@dataclass(frozen=True, kw_only=True)
+class UnitSetup:
+    """A unit as it is at the start of a battle.
 
     Attributes:
-        board: The grid of the battle.
-        units: The units taking part; they are mutable, so a scenario should
-            start a single battle.
-        skills: The skill catalog, containing every skill the units have.
+        id: Unique identifier of the unit within the scenario.
+        team: Identifier of the unit's team.
+        position: The cell the unit starts on.
+        stats: The unit's statistics.
+        current_hp: Hit points at the start, between 1 and stats.max_hp.
+        skill_ids: IDs of the skills the unit can use, in display order.
     """
 
+    id: str
+    team: str
+    position: BoardPosition
+    stats: UnitStats
+    current_hp: int
+    skill_ids: tuple[str, ...] = ()
+
+    def new_unit(self) -> BattleUnit:
+        """Build a new battle unit in this starting state."""
+        return BattleUnit(
+            id=self.id,
+            position=self.position,
+            team=self.team,
+            stats=self.stats,
+            current_hp=self.current_hp,
+            skill_ids=self.skill_ids,
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ScenarioDef:
+    """Definition of a battle's starting setup.
+
+    Attributes:
+        id: Unique identifier, also the name of the scenario's file.
+        name: Display name.
+        board: The grid of the battle.
+        units: The units taking part, in turn-order tie-break and display order.
+    """
+
+    id: str
+    name: str
     board: Board
-    units: list[BattleUnit]
-    skills: list[SkillDef]
+    units: tuple[UnitSetup, ...]
 
 
-DEFAULT_SKILL_IDS = ("fireball", "heal_half")
-"""Skills every unit of two_vs_two has when no assignment is given."""
+class ScenarioError(ValueError):
+    """A scenario breaks one of its rules.
+
+    Attributes:
+        field: Location of the problem, such as "units[1].position".
+        reason: What is wrong.
+    """
+
+    def __init__(self, field: str, reason: str) -> None:
+        """Store the location and build the message "field: reason".
+
+        Args:
+            field: Location of the problem.
+            reason: What is wrong.
+        """
+        self.field = field
+        self.reason = reason
+        super().__init__(f"{field}: {reason}")
 
 
-def two_vs_two(
-    skills: list[SkillDef] | None = None,
-    assignment: Mapping[str, Sequence[str]] | None = None,
-) -> Scenario:
-    """Build Pippo & Pluto against Paperino & Paperina on a 5x4 board.
-
-    The four units have identical stats (4 HP, move 2, attack range 1,
-    speed 100) and start adjacent to an enemy, so two basic attacks knock a
-    unit out.
+def scenario_problems(
+    scenario: ScenarioDef, skill_ids: Collection[str] | None = None
+) -> list[ScenarioError]:
+    """List every rule a scenario breaks.
 
     Args:
-        skills: The skill catalog; by default every skill in content/skills/.
-        assignment: The skill IDs of each unit, by unit ID. Without it, every
-            unit gets those of DEFAULT_SKILL_IDS that are in the catalog.
+        scenario: The scenario to check.
+        skill_ids: IDs of the available skills; when given, every skill of
+            every unit must be among them.
 
     Returns:
-        A scenario with new unit instances at full health; every call returns
-        fresh objects.
+        The problems, in the order of the fields; empty for a valid scenario.
+    """
+    problems: list[ScenarioError] = []
+    board = scenario.board
+    if board.width < 1 or board.height < 1:
+        problems.append(ScenarioError("board", "width and height must be at least 1"))
+    first_with_id: dict[str, int] = {}
+    first_on_cell: dict[BoardPosition, int] = {}
+    for index, unit in enumerate(scenario.units):
+        field = f"units[{index}]"
+        if unit.id in first_with_id:
+            problems.append(
+                ScenarioError(
+                    f"{field}.id",
+                    f"{unit.id!r} is already used by units[{first_with_id[unit.id]}]",
+                )
+            )
+        first_with_id.setdefault(unit.id, index)
+        if not board.in_bounds(unit.position):
+            problems.append(
+                ScenarioError(
+                    f"{field}.position",
+                    f"({unit.position.x}, {unit.position.y}) is outside the "
+                    f"{board.width} x {board.height} board",
+                )
+            )
+        elif unit.position in first_on_cell:
+            problems.append(
+                ScenarioError(
+                    f"{field}.position",
+                    f"same cell as units[{first_on_cell[unit.position]}]",
+                )
+            )
+        first_on_cell.setdefault(unit.position, index)
+        if not 1 <= unit.current_hp <= unit.stats.max_hp:
+            problems.append(
+                ScenarioError(
+                    f"{field}.current_hp",
+                    f"must be between 1 and max_hp ({unit.stats.max_hp}), "
+                    f"got {unit.current_hp}",
+                )
+            )
+        if len(set(unit.skill_ids)) != len(unit.skill_ids):
+            problems.append(ScenarioError(f"{field}.skills", "a skill is repeated"))
+        for skill_index, skill_id in enumerate(unit.skill_ids):
+            if skill_ids is not None and skill_id not in skill_ids:
+                problems.append(
+                    ScenarioError(
+                        f"{field}.skills[{skill_index}]", f"unknown skill {skill_id!r}"
+                    )
+                )
+    if len({unit.team for unit in scenario.units}) < 2:
+        problems.append(
+            ScenarioError("units", "units of at least two teams are needed")
+        )
+    return problems
+
+
+def start_battle(scenario: ScenarioDef, skills: Mapping[str, SkillDef]) -> BattleState:
+    """Start a new battle from a scenario, with fresh units.
+
+    Args:
+        scenario: The scenario.
+        skills: The skill catalog of the battle, by ID.
+
+    Returns:
+        The state at the start of the first turn.
 
     Raises:
-        ExceptionGroup: If skills is not given and a skill file in
-            content/skills/ is invalid.
+        ScenarioError: The first rule the scenario breaks, including skills
+            missing from the catalog.
     """
-    if skills is None:
-        skills = load_catalog_or_raise([CONTENT_SKILLS_DIR])
-    catalog_ids = {skill.id for skill in skills}
-    default = tuple(
-        skill_id for skill_id in DEFAULT_SKILL_IDS if skill_id in catalog_ids
+    if problems := scenario_problems(scenario, skills.keys()):
+        raise problems[0]
+    return new_battle_state(
+        scenario.board,
+        [unit.new_unit() for unit in scenario.units],
+        list(skills.values()),
     )
-    stats = UnitStats(max_hp=4, movement_range=2, attack=2, attack_range=1, speed=100)
-    layout = [
-        ("pippo", "pippo_pluto", 1, 1),
-        ("pluto", "pippo_pluto", 1, 2),
-        ("paperino", "paperino_paperina", 2, 2),
-        ("paperina", "paperino_paperina", 2, 1),
-    ]
-    units = [
-        BattleUnit(
-            id=unit_id,
-            team=team,
-            position=BoardPosition(x, y),
-            stats=stats,
-            current_hp=stats.max_hp,
-            skill_ids=tuple(
-                default if assignment is None else assignment.get(unit_id, ())
-            ),
-        )
-        for unit_id, team, x, y in layout
-    ]
-    return Scenario(board=Board(5, 4), units=units, skills=skills)

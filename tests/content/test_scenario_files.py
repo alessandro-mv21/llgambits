@@ -1,0 +1,164 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from src.content.files import ContentFileError
+from src.content.scenario_files import (
+    CONTENT_SCENARIOS_DIR,
+    load_scenario,
+    load_scenario_catalog,
+    save_scenario,
+)
+from src.content.scenarios import ScenarioError, start_battle
+from src.content.skill_files import CONTENT_SKILLS_DIR, load_skill_catalog_or_raise
+from src.sim.board import BoardPosition
+
+
+def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
+    data = {
+        "id": unit_id,
+        "team": team,
+        "position": {"x": x, "y": y},
+        "stats": {
+            "max_hp": 10,
+            "movement_range": 3,
+            "attack": 2,
+            "attack_range": 1,
+            "speed": 100,
+        },
+        "current_hp": 10,
+        "skills": [],
+    }
+    return data | changes
+
+
+def valid_data(scenario_id: str = "duel") -> dict[str, Any]:
+    return {
+        "schema": 1,
+        "id": scenario_id,
+        "name": "Duello",
+        "board": {"width": 4, "height": 2},
+        "units": [unit("red", "a", 0), unit("blue", "b", 3)],
+    }
+
+
+def write(directory: Path, name: str, data: Any) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / name
+    path.write_text(data if isinstance(data, str) else json.dumps(data))
+    return path
+
+
+def test_project_scenario_starts_the_2v2_battle() -> None:
+    skills = {
+        skill.id: skill for skill in load_skill_catalog_or_raise([CONTENT_SKILLS_DIR])
+    }
+    scenarios, errors = load_scenario_catalog([CONTENT_SCENARIOS_DIR], skills.keys())
+
+    assert errors == []
+    [scenario] = scenarios
+    state = start_battle(scenario, skills)
+    assert state.turn_state.unit_id == "paperina"
+    assert state.unit("pippo").position == BoardPosition(1, 1)
+    assert state.unit("pippo").skill_ids == ("fireball", "heal_half")
+
+
+def test_every_battle_gets_fresh_units() -> None:
+    skills = {
+        skill.id: skill for skill in load_skill_catalog_or_raise([CONTENT_SKILLS_DIR])
+    }
+    scenario = load_scenario(CONTENT_SCENARIOS_DIR / "two_vs_two.json")
+
+    first = start_battle(scenario, skills)
+    first.unit("pippo").current_hp = 1
+
+    assert start_battle(scenario, skills).unit("pippo").current_hp == 4
+
+
+def test_saved_scenario_loads_back_unchanged(tmp_path: Path) -> None:
+    scenario = load_scenario(write(tmp_path, "duel.json", valid_data()))
+
+    path = save_scenario(scenario, tmp_path / "out")
+
+    assert load_scenario(path) == scenario
+    assert json.loads(path.read_text()) == valid_data()
+
+
+def test_current_hp_defaults_to_max_hp(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["units"][0]["current_hp"]
+
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    assert scenario.units[0].current_hp == 10
+
+
+def changed(change) -> dict[str, Any]:
+    data = valid_data()
+    change(data)
+    return data
+
+
+@pytest.mark.parametrize(
+    ("data", "field"),
+    [
+        ("{", ""),
+        (changed(lambda d: d.pop("board")), "board"),
+        (changed(lambda d: d["board"].update(width=0)), "board"),
+        (changed(lambda d: d.update(units=[])), "units"),
+        (changed(lambda d: d["units"][1].update(team="a")), "units"),
+        (changed(lambda d: d["units"][1].update(id="red")), "units[1].id"),
+        (changed(lambda d: d["units"][1].update(id="Blue")), "units[1].id"),
+        (changed(lambda d: d["units"][1]["position"].update(x=4)), "units[1].position"),
+        (changed(lambda d: d["units"][1]["position"].update(x=0)), "units[1].position"),
+        (changed(lambda d: d["units"][0].update(current_hp=11)), "units[0].current_hp"),
+        (changed(lambda d: d["units"][0].update(current_hp=0)), "units[0].current_hp"),
+        (changed(lambda d: d["units"][0]["stats"].update(speed=0)), "units[0].stats"),
+        (
+            changed(lambda d: d["units"][0]["stats"].update(speed="fast")),
+            "units[0].stats.speed",
+        ),
+        (changed(lambda d: d["units"][0].update(skills=["x", "x"])), "units[0].skills"),
+        (changed(lambda d: d["units"][0].update(hp=3)), "units[0].hp"),
+    ],
+)
+def test_invalid_files_report_the_field(tmp_path: Path, data: Any, field: str) -> None:
+    path = write(tmp_path, "duel.json", data)
+
+    with pytest.raises(ContentFileError) as caught:
+        load_scenario(path)
+
+    assert caught.value.field == field
+
+
+def test_unknown_skills_are_errors_only_when_the_skills_are_known(
+    tmp_path: Path,
+) -> None:
+    path = write(
+        tmp_path,
+        "duel.json",
+        changed(lambda d: d["units"][1].update(skills=["meteor"])),
+    )
+
+    load_scenario(path)  # without a skill list the reference is not checked
+    with pytest.raises(ContentFileError) as caught:
+        load_scenario(path, {"fireball"})
+
+    assert caught.value.field == "units[1].skills[0]"
+
+
+def test_starting_a_scenario_with_a_missing_skill_fails(tmp_path: Path) -> None:
+    scenario = load_scenario(
+        write(
+            tmp_path,
+            "duel.json",
+            changed(lambda d: d["units"][0].update(skills=["meteor"])),
+        )
+    )
+
+    with pytest.raises(ScenarioError) as caught:
+        start_battle(scenario, {})
+
+    assert caught.value.field == "units[0].skills[0]"

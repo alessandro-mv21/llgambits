@@ -1,0 +1,244 @@
+import json
+from pathlib import Path
+from typing import Any, get_args
+
+import pytest
+
+from src.content.files import CONTENT_ROOT, ContentFileError
+from src.content.scenario_files import CONTENT_SCENARIOS_DIR
+from src.content.scenarios import ScenarioError
+from src.content.skill_files import EffectFile
+from src.gui.presentation import EFFECT_FORMS
+from src.gui.session import DebugSession
+
+
+def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "schema": 1,
+        "id": skill_id,
+        "name": "Scintilla",
+        "targeting": {
+            "type": "unit",
+            "side": "enemy",
+            "max_distance": 3,
+            "requires_alive": True,
+        },
+        "effects": [{"type": "damage", "amount": 1}],
+    }
+    return data | changes
+
+
+def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
+    def unit(unit_id: str, team: str, x: int, skills: list[str]) -> dict[str, Any]:
+        return {
+            "id": unit_id,
+            "team": team,
+            "position": {"x": x, "y": 0},
+            "stats": {
+                "max_hp": 10,
+                "movement_range": 3,
+                "attack": 2,
+                "attack_range": 1,
+                "speed": 100,
+            },
+            "current_hp": 10,
+            "skills": skills,
+        }
+
+    data: dict[str, Any] = {
+        "schema": 1,
+        "id": scenario_id,
+        "name": "Duello",
+        "board": {"width": 4, "height": 1},
+        "units": [unit("red", "a", 0, ["fireball"]), unit("blue", "b", 3, [])],
+    }
+    return data | changes
+
+
+@pytest.fixture
+def session(tmp_path: Path) -> DebugSession:
+    return DebugSession(content_root=CONTENT_ROOT, user_root=tmp_path)
+
+
+def test_session_starts_the_default_scenario(session: DebugSession) -> None:
+    assert session.scenario.id == "two_vs_two"
+    assert list(session.state.units) == ["pippo", "pluto", "paperino", "paperina"]
+    assert set(session.skills) == {"fireball", "heal_half"}
+
+
+# Skills
+
+
+def test_saved_skill_is_in_the_catalog_and_used_by_a_scenario(
+    session: DebugSession, tmp_path: Path
+) -> None:
+    session.save_skill_draft(skill_draft(), is_new=True)
+
+    assert (tmp_path / "skills" / "spark.json").is_file()
+    assert session.is_user_file("skills", "spark")
+    assert "spark" not in session.state.skills  # the running battle is unchanged
+
+    draft = scenario_draft()
+    draft["units"][1]["skills"] = ["spark"]  # blue acts first: same speed, smaller id
+    session.start_scenario(session.scenario_from_draft(draft))
+
+    assert session.skill_targets() == {"spark": ["red"]}
+
+
+def test_invalid_skill_draft_is_not_saved(
+    session: DebugSession, tmp_path: Path
+) -> None:
+    bad = skill_draft(effects=[{"type": "heal", "max_hp_percent": 150}])
+
+    with pytest.raises(ContentFileError) as caught:
+        session.save_skill_draft(bad, is_new=True)
+
+    assert caught.value.field == "effects[0]"
+    assert not (tmp_path / "skills").exists()
+
+
+def test_new_skill_cannot_reuse_a_project_id(session: DebugSession) -> None:
+    with pytest.raises(ContentFileError) as caught:
+        session.save_skill_draft(skill_draft("fireball"), is_new=True)
+
+    assert caught.value.field == "id"
+
+
+def test_project_skills_cannot_be_changed_or_deleted(session: DebugSession) -> None:
+    with pytest.raises(ContentFileError):
+        session.save_skill_draft(skill_draft("fireball"), is_new=False)
+    with pytest.raises(ValueError):
+        session.delete_skill("fireball")
+
+
+def test_user_skill_can_be_changed_and_deleted(
+    session: DebugSession, tmp_path: Path
+) -> None:
+    session.save_skill_draft(skill_draft(), is_new=True)
+    session.save_skill_draft(skill_draft(name="Scintilla forte"), is_new=False)
+    assert session.skills["spark"].name == "Scintilla forte"
+
+    session.delete_skill("spark")
+
+    assert not (tmp_path / "skills" / "spark.json").exists()
+    assert "spark" not in session.skills
+
+
+def test_restart_fails_and_keeps_the_battle_when_a_skill_is_gone(
+    session: DebugSession,
+) -> None:
+    session.save_skill_draft(skill_draft(), is_new=True)
+    draft = scenario_draft()
+    draft["units"][0]["skills"] = ["spark"]
+    session.start_scenario(session.scenario_from_draft(draft))
+    state = session.state
+    session.delete_skill("spark")
+
+    with pytest.raises(ScenarioError) as caught:
+        session.reset()
+
+    assert caught.value.field == "units[0].skills[0]"
+    assert session.state is state
+
+
+def test_invalid_user_files_are_reported_without_blocking_the_battle(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "broken.json").write_text("{", encoding="utf-8")
+    (tmp_path / "scenarios").mkdir()
+    (tmp_path / "scenarios" / "empty.json").write_text("{}", encoding="utf-8")
+
+    session = DebugSession(content_root=CONTENT_ROOT, user_root=tmp_path)
+
+    assert [error.path.name for error in session.skill_errors] == ["broken.json"]
+    assert [error.path.name for error in session.scenario_errors] == ["empty.json"]
+    assert session.scenario.id == "two_vs_two"
+
+
+def test_editor_forms_cover_every_effect_type_of_the_format() -> None:
+    union = get_args(EffectFile)[0]
+    models = {model.model_fields["type"].default: model for model in get_args(union)}
+
+    assert set(EFFECT_FORMS) == set(models)
+    for effect_type, (_, params) in EFFECT_FORMS.items():
+        assert set(params) == set(models[effect_type].model_fields) - {"type"}
+
+
+# Scenarios
+
+
+def test_unsaved_draft_can_be_played(session: DebugSession, tmp_path: Path) -> None:
+    session.start_scenario(session.scenario_from_draft(scenario_draft()))
+
+    assert session.scenario.id == "duel"
+    assert list(session.state.units) == ["red", "blue"]
+    assert session.history == []
+    assert not (tmp_path / "scenarios").exists()
+
+
+def test_restart_replays_the_same_scenario(session: DebugSession) -> None:
+    session.start_scenario(session.scenario_from_draft(scenario_draft()))
+    session.state.unit("blue").current_hp = 1
+
+    session.reset()
+
+    assert session.scenario.id == "duel"
+    assert session.state.unit("blue").current_hp == 10
+
+
+def test_invalid_scenario_draft_reports_the_field(session: DebugSession) -> None:
+    draft = scenario_draft()
+    draft["units"][1]["position"] = {"x": 0, "y": 0}
+
+    with pytest.raises(ContentFileError) as caught:
+        session.scenario_from_draft(draft)
+
+    assert caught.value.field == "units[1].position"
+
+
+def test_scenario_draft_with_unknown_skill_is_rejected(session: DebugSession) -> None:
+    draft = scenario_draft()
+    draft["units"][1]["skills"] = ["meteor"]
+
+    with pytest.raises(ContentFileError) as caught:
+        session.scenario_from_draft(draft)
+
+    assert caught.value.field == "units[1].skills[0]"
+
+
+def test_saved_scenario_is_in_the_catalog(
+    session: DebugSession, tmp_path: Path
+) -> None:
+    session.save_scenario_draft(scenario_draft(), is_new=True)
+
+    saved = json.loads((tmp_path / "scenarios" / "duel.json").read_text())
+    assert saved == scenario_draft()
+    assert "duel" in session.scenarios
+    assert session.is_user_file("scenarios", "duel")
+
+
+def test_project_scenarios_cannot_be_changed_or_deleted(
+    session: DebugSession,
+) -> None:
+    project = json.loads((CONTENT_SCENARIOS_DIR / "two_vs_two.json").read_text())
+
+    with pytest.raises(ContentFileError):
+        session.save_scenario_draft(project, is_new=True)
+    with pytest.raises(ContentFileError):
+        session.save_scenario_draft(project, is_new=False)
+    with pytest.raises(ValueError):
+        session.delete_scenario("two_vs_two")
+
+
+def test_deleting_the_played_scenario_keeps_the_battle(
+    session: DebugSession,
+) -> None:
+    session.save_scenario_draft(scenario_draft(), is_new=True)
+    session.start_scenario(session.scenarios["duel"])
+
+    session.delete_scenario("duel")
+    session.reset()
+
+    assert "duel" not in session.scenarios
+    assert session.scenario.id == "duel"

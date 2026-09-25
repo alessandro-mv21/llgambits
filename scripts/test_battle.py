@@ -1,18 +1,26 @@
 """Manual 2v2 battle on the terminal: uv run python -m scripts.test_battle."""
 
 from src.cli.cli import print_event, read_human_command, render_state
-from src.content.scenarios import two_vs_two
+from src.content.scenario_files import (
+    CONTENT_SCENARIOS_DIR,
+    DEFAULT_SCENARIO_ID,
+    load_scenario,
+)
+from src.content.skill_files import CONTENT_SKILLS_DIR, load_skill_catalog_or_raise
 from src.sim.battle import Battle
 from src.sim.controller import HumanController
 
-scenario = two_vs_two()
+skills = load_skill_catalog_or_raise([CONTENT_SKILLS_DIR])
+scenario = load_scenario(
+    CONTENT_SCENARIOS_DIR / f"{DEFAULT_SCENARIO_ID}.json",
+    {skill.id for skill in skills},
+)
+units = [unit.new_unit() for unit in scenario.units]
 battle = Battle(
     board=scenario.board,
-    units=scenario.units,
-    controllers={
-        unit.id: HumanController(read_human_command) for unit in scenario.units
-    },
-    skills=scenario.skills,
+    units=units,
+    controllers={unit.id: HumanController(read_human_command) for unit in units},
+    skills=skills,
 )
 
 print("Prova manuale 2 contro 2: Pippo e Pluto contro Paperino e Paperina.")

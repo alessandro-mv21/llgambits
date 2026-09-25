@@ -13,6 +13,18 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from src.content.files import (
+    CONTENT_ROOT,
+    ID_PATTERN,
+    USER_ROOT,
+    ContentFileError,
+    check_id_matches_file,
+    load_catalog,
+    load_catalog_or_raise,
+    read_text,
+    validation_error,
+    write_text,
+)
 from src.sim.skills import (
     DamageDef,
     EffectDef,
@@ -25,16 +37,11 @@ from src.sim.skills import (
 SCHEMA_VERSION = 1
 """Version of the skill file format written and accepted by this module."""
 
-_ROOT = Path(__file__).resolve().parents[2]
-
-CONTENT_SKILLS_DIR = _ROOT / "content" / "skills"
+CONTENT_SKILLS_DIR = CONTENT_ROOT / "skills"
 """Curated skills of the project, under version control."""
 
-USER_SKILLS_DIR = _ROOT / "user" / "skills"
+USER_SKILLS_DIR = USER_ROOT / "skills"
 """Skills created or modified by the editor, not under version control."""
-
-ID_PATTERN = r"^[a-z0-9_]+$"
-"""Allowed skill IDs; an ID is also the name of the skill's file."""
 
 
 class _FileModel(BaseModel):
@@ -150,68 +157,8 @@ class SkillFile(_FileModel):
         )
 
 
-class SkillFileError(ValueError):
-    """A skill file cannot be read, or a skill cannot be written.
-
-    Attributes:
-        path: The file involved.
-        field: Location of the problem inside the file, such as
-            "effects[0].max_hp_percent"; empty when it concerns the whole file.
-        reason: What is wrong.
-    """
-
-    def __init__(self, path: Path, field: str, reason: str) -> None:
-        """Store the location and build the message "path: field: reason".
-
-        Args:
-            path: The file involved.
-            field: Location of the problem inside the file, or empty.
-            reason: What is wrong.
-        """
-        self.path = path
-        self.field = field
-        self.reason = reason
-        location = f"{path}: {field}" if field else str(path)
-        super().__init__(f"{location}: {reason}")
-
-
 _TAGGED_LISTS = ("effects",)
 """Lists of objects with a "type": pydantic adds the type to error locations."""
-
-
-def _field_path(loc: tuple[str | int, ...]) -> str:
-    """Turn a pydantic error location into a field path of the file.
-
-    ("effects", 0, "heal", "max_hp_percent") becomes "effects[0].max_hp_percent":
-    the "type" that pydantic inserts after an index of a tagged list is left out.
-    """
-    path = ""
-    for index, part in enumerate(loc):
-        if isinstance(part, int):
-            path += f"[{part}]"
-        elif (
-            index >= 2
-            and loc[index - 2] in _TAGGED_LISTS
-            and isinstance(loc[index - 1], int)
-        ):
-            continue
-        else:
-            path += f".{part}" if path else part
-    return path
-
-
-def _validation_error(path: Path, error: ValidationError) -> SkillFileError:
-    """Describe the first problem found by pydantic, with the value found."""
-    first = error.errors()[0]
-    reason = first["msg"]
-    value = first.get("input")
-    # The input is the parent object for a missing field, the whole text for
-    # invalid JSON: only single values are shown
-    if first["type"] not in ("missing", "json_invalid") and not isinstance(
-        value, dict | list
-    ):
-        reason += f", found {json.dumps(value, ensure_ascii=False)}"
-    return SkillFileError(path, _field_path(first["loc"]), reason)
 
 
 def load_skill(path: Path) -> SkillDef:
@@ -225,14 +172,10 @@ def load_skill(path: Path) -> SkillDef:
         The skill definition.
 
     Raises:
-        SkillFileError: If the file cannot be read or does not follow the
+        ContentFileError: If the file cannot be read or does not follow the
             format; the message gives the file, the field and the reason.
     """
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as error:
-        raise SkillFileError(path, "", f"cannot be read: {error.strerror}") from error
-    return _skill_from_text(text, path)
+    return _skill_from_text(read_text(path), path)
 
 
 def skill_from_data(data: Any, path: Path) -> SkillDef:
@@ -248,7 +191,7 @@ def skill_from_data(data: Any, path: Path) -> SkillDef:
         The skill definition.
 
     Raises:
-        SkillFileError: If the content does not follow the format.
+        ContentFileError: If the content does not follow the format.
     """
     return _skill_from_text(json.dumps(data), path)
 
@@ -258,20 +201,19 @@ def _skill_from_text(text: str, path: Path) -> SkillDef:
     try:
         file = SkillFile.model_validate_json(text)
     except ValidationError as error:
-        raise _validation_error(path, error) from error
-    if file.id != path.stem:
-        raise SkillFileError(path, "id", f"must match the file name {path.stem!r}")
+        raise validation_error(path, error, _TAGGED_LISTS) from error
+    check_id_matches_file(path, file.id)
 
     try:
         targeting = file.targeting.to_def()
     except ValueError as error:
-        raise SkillFileError(path, "targeting", str(error)) from error
+        raise ContentFileError(path, "targeting", str(error)) from error
     effects = []
     for index, effect in enumerate(file.effects):
         try:
             effects.append(effect.to_def())
         except ValueError as error:
-            raise SkillFileError(path, f"effects[{index}]", str(error)) from error
+            raise ContentFileError(path, f"effects[{index}]", str(error)) from error
     return SkillDef(
         id=file.id, name=file.name, targeting=targeting, effects=tuple(effects)
     )
@@ -303,28 +245,24 @@ def save_skill(skill: SkillDef, directory: Path) -> Path:
         The path of the written file.
 
     Raises:
-        SkillFileError: If the skill cannot be described in the format, for
+        ContentFileError: If the skill cannot be described in the format, for
             instance because its id cannot be used as a file name.
     """
     path = directory / f"{skill.id}.json"
     try:
         file = SkillFile.from_def(skill)
     except ValidationError as error:
-        raise _validation_error(path, error) from error
-    directory.mkdir(parents=True, exist_ok=True)
-    text = file.model_dump_json(by_alias=True, indent=2)
-    path.write_text(text + "\n", encoding="utf-8")
+        raise validation_error(path, error, _TAGGED_LISTS) from error
+    write_text(path, file.model_dump_json(by_alias=True, indent=2))
     return path
 
 
-def load_catalog(
+def load_skill_catalog(
     directories: Iterable[Path],
-) -> tuple[list[SkillDef], list[SkillFileError]]:
+) -> tuple[list[SkillDef], list[ContentFileError]]:
     """Read every skill file in some directories, collecting errors.
 
-    Files are read in directory order, then by name; missing directories and
-    files without the .json extension are skipped. When several files define
-    the same id, each of them is reported and none is loaded.
+    See files.load_catalog for the order and the handling of duplicate ids.
 
     Args:
         directories: The directories to read.
@@ -332,44 +270,13 @@ def load_catalog(
     Returns:
         The valid skills and the errors of the other files.
     """
-    loaded: list[tuple[Path, SkillDef]] = []
-    errors: list[SkillFileError] = []
-    for directory in directories:
-        if not directory.is_dir():
-            continue
-        for path in sorted(directory.glob("*.json")):
-            try:
-                loaded.append((path, load_skill(path)))
-            except SkillFileError as error:
-                errors.append(error)
-
-    paths_by_id: dict[str, list[Path]] = {}
-    for path, skill in loaded:
-        paths_by_id.setdefault(skill.id, []).append(path)
-    skills = []
-    for path, skill in loaded:
-        paths = paths_by_id[skill.id]
-        if len(paths) == 1:
-            skills.append(skill)
-            continue
-        others = ", ".join(str(other) for other in paths if other != path)
-        errors.append(SkillFileError(path, "id", f"also defined in {others}"))
-    return skills, errors
+    return load_catalog(directories, load_skill)
 
 
-def load_catalog_or_raise(directories: Iterable[Path]) -> list[SkillDef]:
+def load_skill_catalog_or_raise(directories: Iterable[Path]) -> list[SkillDef]:
     """Read every skill file in some directories, failing on any invalid file.
 
-    Args:
-        directories: The directories to read.
-
-    Returns:
-        The skills, when every file is valid.
-
     Raises:
-        ExceptionGroup: With one SkillFileError per invalid file.
+        ExceptionGroup: With one ContentFileError per invalid file.
     """
-    skills, errors = load_catalog(directories)
-    if errors:
-        raise ExceptionGroup("invalid skill files", errors)
-    return skills
+    return load_catalog_or_raise(directories, load_skill)

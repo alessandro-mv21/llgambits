@@ -1,0 +1,96 @@
+# Scenari come contenuti
+
+**Implementato il 25 settembre 2026 (schema 1)** in `src/content/scenarios.py`
+(modello e regole) e `src/content/scenario_files.py` (file). Casi di prova in
+`tests/content/test_scenario_files.py`. Stesse convenzioni delle
+[abilità](skills.md): stessa struttura di cartelle, stesse regole di
+compatibilità e stesso formato degli errori.
+
+## Cosa contiene uno scenario
+
+Board, unità con squadra, posizione, statistiche, HP iniziali e abilità
+possedute. Le abilità sono **richiamate per ID**, come una `ExtResource` di Godot:
+la loro definizione resta nel proprio file. Un'abilità assegnata in uno scenario
+deve quindi esistere nel catalogo quando la battaglia parte.
+
+Uno scenario è una definizione immutabile (`ScenarioDef`): ogni battaglia avviata
+da `start_battle` riceve unità nuove. Rigiocare lo stesso scenario riparte sempre
+dallo stesso stato iniziale.
+
+## File
+
+| Cartella | Contenuto | Versionata |
+|---|---|---|
+| `content/scenarios/` | Scenari curati del progetto | Sì |
+| `user/scenarios/` | Scenari creati o modificati dall'editor | No |
+
+`content/scenarios/two_vs_two.json`, ridotto a due unità:
+
+```json
+{
+  "schema": 1,
+  "id": "two_vs_two",
+  "name": "Close quarters",
+  "board": {"width": 5, "height": 4},
+  "units": [
+    {
+      "id": "pippo", "team": "pippo_pluto", "position": {"x": 1, "y": 1},
+      "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "attack_range": 1, "speed": 100},
+      "current_hp": 4, "skills": ["fireball", "heal_half"]
+    },
+    {
+      "id": "paperina", "team": "paperino_paperina", "position": {"x": 2, "y": 1},
+      "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "attack_range": 1, "speed": 100},
+      "current_hp": 4, "skills": ["fireball", "heal_half"]
+    }
+  ]
+}
+```
+
+| Campo | Regola |
+|---|---|
+| `schema`, `id`, `name` | Come per le abilità: `schema` 1, `id` uguale al nome del file |
+| `board.width`, `board.height` | Interi ≥ 1 |
+| `units` | Almeno un'unità, di almeno due squadre diverse |
+| `units[].id` | `a-z`, `0-9`, `_`; unico nello scenario |
+| `units[].team` | `a-z`, `0-9`, `_`; unità con la stessa squadra sono alleate |
+| `units[].position` | Dentro la board; una sola unità per cella |
+| `units[].stats` | I cinque campi di `UnitStats`, con le sue regole (per esempio `speed` > 0) |
+| `units[].current_hp` | Tra 1 e `max_hp`; se assente vale `max_hp` |
+| `units[].skills` | ID di abilità del catalogo, senza ripetizioni; predefinito `[]` |
+
+L'ordine di `units` è l'ordine di visualizzazione e, a parità di tempo e
+velocità, non conta: la timeline decide per ID.
+
+## Errori
+
+Stesso formato delle abilità: file, campo, motivo. Le regole tra campi sono
+controllate da `scenario_problems`, usata sia dalla lettura dei file sia
+dall'editor, per esempio:
+
+```text
+user/scenarios/duel.json: units[1].position: same cell as units[0]
+user/scenarios/duel.json: units[0].current_hp: must be between 1 and max_hp (10), got 11
+user/scenarios/duel.json: units[1].skills[0]: unknown skill 'meteor'
+user/scenarios/duel.json: units: units of at least two teams are needed
+```
+
+Le abilità sconosciute sono controllate quando il catalogo è noto: leggendo il
+catalogo del laboratorio e all'avvio della battaglia (`start_battle` solleva
+`ScenarioError`). Se un'abilità usata viene eliminata, lo scenario resta nel
+catalogo come file valido ma non si avvia finché non viene corretto; la
+battaglia in corso non viene toccata.
+
+## Nel laboratorio
+
+La scheda **Scenarios** elenca gli scenari, li modifica come bozze e mostra
+un'anteprima della griglia. *Try in battle* gioca la bozza così com'è, anche
+senza salvarla; *Save to user/scenarios* la scrive su file. *Restart scenario*
+nella scheda Battle rigioca lo scenario in corso rileggendo le abilità.
+
+## Non ancora coperto
+
+Il passo 2.2 chiede anche di "ripetere la stessa sequenza": salvare i comandi di
+una partita e rigiocarli. Non è implementato; riguarda il consolidamento (2.6).
+Anche nomi e colori delle squadre non fanno parte del formato: la GUI usa l'ID
+della squadra e un colore ricavato dall'ID dell'unità.

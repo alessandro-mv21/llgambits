@@ -14,7 +14,8 @@ Gambit e LLM vengono dopo.
 | [Combattimento manuale](manual-combat.md) | Cosa permette oggi il motore | Implementato |
 | [Architettura](architecture.md) | Responsabilità attuali e confini da mantenere | Implementato + indicazioni |
 | [Meccaniche](mechanics-roadmap.md) | Azioni, effetti, eventi e regole da decidere | Proposta |
-| [Abilità](skills.md) | Come comporre contenuti con primitive del motore; formato dei file | Proposta; formato concordato |
+| [Abilità](skills.md) | Come comporre contenuti con primitive del motore; formato dei file | Proposta; formato implementato |
+| [Scenari](scenarios.md) | Formato e regole degli scenari su file, editor | Implementato |
 | [Laboratorio ed editor](combat-lab.md) | Creazione, taratura, salvataggio e prove nella GUI | Proposta |
 | [GUI attuale](gui.md) | Avvio, utilizzo e verifiche NiceGUI | Implementato |
 | [Riferimenti](references.md) | Giochi e idee utili, con fonti | Ispirazioni |
