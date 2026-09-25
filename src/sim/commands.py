@@ -14,11 +14,12 @@ from src.sim.effects import (
     DamageEffect,
     Effect,
     EndTurnEffect,
+    HealEffect,
     MoveEffect,
     SpendActionEffect,
     SpendMoveEffect,
 )
-from src.sim.skills import DamageDef, EffectDef, SkillDef, basic_attack_for
+from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef, basic_attack_for
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations, unit_targets
 
@@ -165,6 +166,11 @@ def effects_from_def(
         case DamageDef(amount=amount):
             hit = DamageHit(source_id=actor_id, target_id=target_id, base=amount)
             return [DamageEffect(hit=hit)]
+        case HealDef(max_hp_percent=percent):
+            heal = HealEffect(
+                source_id=actor_id, target_id=target_id, max_hp_percent=percent
+            )
+            return [heal]
         case _:
             raise TypeError(
                 f"Unsupported effect definition: {type(effect_def).__name__}"

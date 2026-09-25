@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from src.sim.board import Board, BoardPosition
-from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, HealDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.unit import BattleUnit, UnitStats
 
 
@@ -33,13 +33,21 @@ FIREBALL = SkillDef(
 )
 """Damage 100 to a living enemy within 10 cells."""
 
+HEAL_HALF = SkillDef(
+    id="heal_half",
+    name="Heal",
+    targeting=UnitTargeting(side=TargetSide.ANY, max_distance=10, requires_alive=True),
+    effects=(HealDef(max_hp_percent=50),),
+)
+"""Restore half of the maximum HP of any living unit within 10 cells."""
+
 
 def two_vs_two() -> Scenario:
     """Build Pippo & Pluto against Paperino & Paperina on a 5x4 board.
 
     The four units have identical stats (4 HP, move 2, attack range 1,
     speed 100) and start adjacent to an enemy, so two basic attacks knock a
-    unit out. Every unit has FIREBALL.
+    unit out. Every unit has FIREBALL and HEAL_HALF.
 
     Returns:
         A scenario with new unit instances at full health; every call returns
@@ -59,8 +67,8 @@ def two_vs_two() -> Scenario:
             position=BoardPosition(x, y),
             stats=stats,
             current_hp=stats.max_hp,
-            skill_ids=(FIREBALL.id,),
+            skill_ids=(FIREBALL.id, HEAL_HALF.id),
         )
         for unit_id, team, x, y in layout
     ]
-    return Scenario(board=Board(5, 4), units=units, skills=[FIREBALL])
+    return Scenario(board=Board(5, 4), units=units, skills=[FIREBALL, HEAL_HALF])

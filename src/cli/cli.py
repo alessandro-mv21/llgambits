@@ -10,10 +10,17 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
-from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
+from src.sim.events import (
+    DamagedEvent,
+    Event,
+    HealedEvent,
+    KOEvent,
+    MovedEvent,
+    TurnEndedEvent,
+)
 from src.sim.state import BattleState
 
-_INPUT_MESSAGE = "Comando (move X Y | attack ID | end): "
+_INPUT_MESSAGE = "Comando (move X Y | attack ID | skill ABILITÀ ID | end): "
 
 
 def render_state(state: BattleState) -> str:
@@ -84,6 +91,16 @@ def print_event(event: Event) -> None:
                 f"{source_id} infligge {damage} danni a {target_id} "
                 f"(HP rimasti: {remaining_hp})."
             )
+        case HealedEvent(
+            source_id=source_id,
+            target_id=target_id,
+            amount_healed=amount_healed,
+            remaining_hp=remaining_hp,
+        ):
+            print(
+                f"{source_id} cura {target_id} di {amount_healed} HP "
+                f"(HP attuali: {remaining_hp})."
+            )
         case KOEvent(unit_id=unit_id):
             print(f"{unit_id} va KO.")
         case TurnEndedEvent(unit_id=unit_id):
@@ -93,8 +110,9 @@ def print_event(event: Event) -> None:
 def read_human_command(state: BattleState, actor_id: str) -> Command:
     """Ask the player for the command of a unit on the terminal.
 
-    Shows the units in attack range, then reads one of: move X Y, attack ID,
-    end. The command word is case-insensitive; unit IDs are not.
+    Shows the units in attack range and the unit's skills, then reads one of:
+    move X Y, attack ID, skill SKILL_ID ID, end. The command word is
+    case-insensitive; skill and unit IDs are not.
 
     Args:
         state: The battle state.
@@ -111,6 +129,7 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
     print(f"Turno di {actor_id}")
     targets = AttackCommand.targets_in_range(state, actor_id)
     print(f"Bersagli in portata: {', '.join(targets) or '-'}")
+    print(f"Abilità: {', '.join(state.unit(actor_id).skill_ids) or '-'}")
     parts = input(_INPUT_MESSAGE).split()
     if parts:
         parts[0] = parts[0].lower()
@@ -127,9 +146,11 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
             return AttackCommand(actor_id=actor_id, target_id=target_id)
         case ["end"]:
             return EndTurnCommand(actor_id=actor_id)
-        case ["fireball", target_id]:
+        case ["skill", skill_id, target_id]:
             return UseSkillCommand(
-                actor_id=actor_id, target_id=target_id, skill_id="fireball"
+                actor_id=actor_id, skill_id=skill_id, target_id=target_id
             )
         case _:
-            raise ValueError("Usa 'move X Y', 'attack ID' oppure 'end'.")
+            raise ValueError(
+                "Usa 'move X Y', 'attack ID', 'skill ABILITÀ ID' oppure 'end'."
+            )

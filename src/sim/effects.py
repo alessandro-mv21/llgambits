@@ -10,7 +10,14 @@ from dataclasses import dataclass
 
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageHit, compute_damage
-from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
+from src.sim.events import (
+    DamagedEvent,
+    Event,
+    HealedEvent,
+    KOEvent,
+    MovedEvent,
+    TurnEndedEvent,
+)
 from src.sim.state import BattleState, TurnState
 from src.sim.timeline import next_unit_id, turn_delay
 
@@ -89,6 +96,46 @@ class DamageEffect(Effect):
         if not target.is_alive:
             children.append(KOEffect(unit_id=self.hit.target_id))
         return children, [damaged]
+
+
+@dataclass(frozen=True, kw_only=True)
+class HealEffect(Effect):
+    """Restore a share of a unit's maximum hit points.
+
+    Knocked out units are not affected: healing never brings a unit back.
+
+    Attributes:
+        source_id: ID of the unit healing.
+        target_id: ID of the unit to heal.
+        max_hp_percent: Percentage of the target's max_hp to restore.
+    """
+
+    source_id: str
+    target_id: str
+    max_hp_percent: int
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Raise the target's HP, never above max_hp, and emit a HealedEvent.
+
+        The amount is max_hp_percent of max_hp, rounded down.
+
+        Returns:
+            No child effects; a HealedEvent, or no events when the target is
+            knocked out.
+        """
+        target = state.unit(self.target_id)
+        if not target.is_alive:
+            return [], []
+        hp_before = target.current_hp
+        amount = self.max_hp_percent * target.stats.max_hp // 100
+        target.current_hp = min(target.stats.max_hp, hp_before + amount)
+        healed = HealedEvent(
+            source_id=self.source_id,
+            target_id=self.target_id,
+            amount_healed=target.current_hp - hp_before,
+            remaining_hp=target.current_hp,
+        )
+        return [], [healed]
 
 
 @dataclass(frozen=True, kw_only=True)

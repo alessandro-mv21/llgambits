@@ -78,6 +78,28 @@ class DamageDef(EffectDef):
 
 
 @dataclass(frozen=True, kw_only=True)
+class HealDef(EffectDef):
+    """Restore hit points to the chosen target, as a share of its maximum HP.
+
+    Attributes:
+        max_hp_percent: Percentage of the target's max_hp restored, rounded
+            down; the target never exceeds its max_hp.
+
+    Raises:
+        ValueError: If max_hp_percent is not between 0 and 100.
+    """
+
+    max_hp_percent: int
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        if not 0 <= self.max_hp_percent <= 100:
+            raise ValueError(
+                f"max_hp_percent must be in [0, 100], got {self.max_hp_percent}"
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
 class SkillDef:
     """Definition of a skill.
 

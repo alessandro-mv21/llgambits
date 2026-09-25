@@ -52,6 +52,24 @@ class DamagedEvent(Event):
 
 
 @dataclass(frozen=True, kw_only=True)
+class HealedEvent(Event):
+    """A unit regained hit points from another unit or from itself.
+
+    Attributes:
+        source_id: ID of the unit that healed.
+        target_id: ID of the unit that was healed.
+        amount_healed: HP actually restored; 0 when the target was already
+            at full health.
+        remaining_hp: The target's HP after the heal.
+    """
+
+    source_id: str
+    target_id: str
+    amount_healed: int
+    remaining_hp: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class KOEvent(Event):
     """A unit was knocked out and removed from the turn order.
 

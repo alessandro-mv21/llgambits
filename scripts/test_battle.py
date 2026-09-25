@@ -19,6 +19,9 @@ print("Prova manuale 2 contro 2: Pippo e Pluto contro Paperino e Paperina.")
 print("Tutti hanno 4 HP; ogni attacco infligge 2 danni: bastano due colpi per un KO.")
 print("A pari velocità, l'ordine iniziale è: paperina, paperino, pippo, pluto.")
 print("Usa 'end' per passare il turno, anche dopo aver attaccato.")
+print(
+    "Abilità: 'skill fireball ID' infligge 100 danni, 'skill heal_half ID' cura metà degli HP."
+)
 print("Dopo il primo KO, prova a muoverti sulla sua casella: resta occupata.")
 print("La battaglia finisce quando entrambi i membri di una squadra sono KO.\n")
 print(render_state(battle.state))

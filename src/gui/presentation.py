@@ -4,8 +4,20 @@ from dataclasses import asdict
 from typing import Any
 
 from src.gui.session import CommandRecord
-from src.sim.commands import AttackCommand, EndTurnCommand, MoveCommand
-from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
+from src.sim.commands import (
+    AttackCommand,
+    EndTurnCommand,
+    MoveCommand,
+    UseSkillCommand,
+)
+from src.sim.events import (
+    DamagedEvent,
+    Event,
+    HealedEvent,
+    KOEvent,
+    MovedEvent,
+    TurnEndedEvent,
+)
 from src.sim.unit import BattleUnit
 
 UNIT_COLORS = {
@@ -64,6 +76,10 @@ def describe_event(event: Event) -> str:
             source_id=uid, target_id=target, damage=damage, remaining_hp=hp
         ):
             return f"{uid} infligge {damage} danni a {target}. HP rimasti: {hp}."
+        case HealedEvent(
+            source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp
+        ):
+            return f"{uid} cura {target} di {healed} HP. HP attuali: {hp}."
         case KOEvent(unit_id=uid):
             return f"{uid} va KO. Il corpo resta sulla griglia."
         case TurnEndedEvent(unit_id=uid):
@@ -88,6 +104,8 @@ def describe_command(record: CommandRecord) -> str:
             name = "Attacco"
         case EndTurnCommand():
             name = "Fine turno"
+        case UseSkillCommand(skill_id=skill_id):
+            name = f"Abilità {skill_id}"
         case _:
             name = type(record.command).__name__
     return f"#{record.number:03} · {name} · {record.command.actor_id} · t {record.time}"
