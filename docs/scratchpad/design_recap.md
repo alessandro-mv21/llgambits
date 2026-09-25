@@ -1,5 +1,8 @@
 > THIS IS A RECAP FROM CLAUDE IT IS NOT EXHAUSTIVE, NEITHER PRECISE. IT'S ALSO A BIT OUTDATED
 
+> Storico: per decisioni e ordine dei traguardi usare [Note.md](Note.md) e
+> l'[indice delle guide correnti](../README.md).
+
 # Design — reference
 
 Note dalle discussioni iniziali. Non è una spec: registra l'idea, le decisioni prese con il loro perché, e quello che è ancora aperto. Da aggiornare quando qualcosa cambia.

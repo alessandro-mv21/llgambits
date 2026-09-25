@@ -2,7 +2,9 @@
 
 Combattimento tattico a turni su griglia, giocato come un autobattler: il giocatore descrive in linguaggio naturale la strategia di ogni personaggio, un LLM la traduce in regole (stile gambit di FF XII) e la battaglia si risolve da sola.
 
-Stato attuale: prototipo Python del motore di combattimento con controllo manuale da terminale e GUI di debug NiceGUI nel browser. Gambit, traduzione via LLM e porting in Godot arriveranno dopo (vedi `docs/scratchpad/Note.md`).
+Stato attuale: traguardo 1 concluso, con combattimento manuale Python da terminale e GUI di debug NiceGUI nel browser. Il prossimo traguardo è ampliare le meccaniche e creare un laboratorio grafico per comporre abilità, tarare parametri e configurare scenari. Gambit, LLM e Godot vengono dopo.
+
+[Documentazione](docs/README.md) · [Roadmap](docs/roadmap.md) · [Note e decisioni](docs/scratchpad/Note.md)
 
 ## Struttura
 
@@ -11,7 +13,7 @@ Stato attuale: prototipo Python del motore di combattimento con controllo manual
 - `src/gui/` — GUI NiceGUI, sessione di debug e presentazione
 - `scripts/` — entry point da terminale
 - `tests/` — test pytest
-- `docs/scratchpad/` — note di design
+- `docs/` — guide correnti, proposte di design e note; `archive/` conserva lo storico
 
 ## Uso
 

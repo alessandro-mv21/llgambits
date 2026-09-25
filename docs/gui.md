@@ -1,5 +1,9 @@
 # Battle lab con NiceGUI
 
+**GUI attuale, traguardo 1 concluso.** Il prossimo sviluppo è descritto nel
+[progetto del laboratorio ed editor](combat-lab.md) e nella [roadmap](roadmap.md).
+Creazione di abilità/scenari e salvataggi sono ancora da implementare.
+
 ## Avvio
 
 Richiede `uv` e Python 3.14. Dalla radice della repository:
