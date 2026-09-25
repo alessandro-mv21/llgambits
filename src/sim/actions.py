@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import final
+from dataclasses import dataclass, replace
+from typing import assert_never, final
 
 from src.sim.board import BoardPosition, distance, reachable_positions
+from src.sim.damage import DamageHit
 from src.sim.effects import (
     DamageEffect,
     Effect,
@@ -11,7 +12,15 @@ from src.sim.effects import (
     SpendActionEffect,
     SpendMoveEffect,
 )
+from src.sim.skills import (
+    DamageSpec,
+    EffectSpec,
+    SkillDef,
+    TargetSide,
+    UnitTargeting,
+)
 from src.sim.state import BattleState
+from src.sim.unit import BattleUnit
 
 FIXED_DAMAGE = 2
 
@@ -64,20 +73,32 @@ def legal_destinations(state: BattleState, unit_id: str) -> dict[BoardPosition, 
     return destinations
 
 
-def legal_targets(state: BattleState, unit_id: str) -> list[str]:
-    """Units that can be attacked by the given unit."""
+def _matches_side(side: TargetSide, actor: BattleUnit, other: BattleUnit) -> bool:
+    match side:
+        case TargetSide.ENEMY:
+            return other.team != actor.team
+        case TargetSide.ALLY:
+            return other.team == actor.team
+        case TargetSide.SELF:
+            return other.id == actor.id
+        case TargetSide.ANY:
+            return True
+        case _:
+            assert_never(side)
+
+
+def unit_targets(
+    state: BattleState, unit_id: str, targeting: UnitTargeting
+) -> list[str]:
+    """Units the given unit could target with the rule, ignoring turn resources."""
     unit = state.get_unit_from_id(unit_id)
-    targets = []
-    for other in state.units.values():
-        if other.id == unit_id:
-            continue
-        if other.team == unit.team:
-            continue
-        if not other.is_alive:
-            continue
-        if distance(unit.position, other.position) <= unit.stats.attack_range:
-            targets.append(other.id)
-    return targets
+    return [
+        other.id
+        for other in state.units.values()
+        if _matches_side(targeting.side, unit, other)
+        and (other.is_alive or not targeting.requires_alive)
+        and distance(unit.position, other.position) <= targeting.range
+    ]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -107,9 +128,45 @@ class MoveAction(Action):
         ]
 
 
+def build_effects(spec: EffectSpec, actor_id: str, target_id: str) -> list[Effect]:
+    """Turn one effect of a skill definition into the effects of this use."""
+    match spec:
+        case DamageSpec(amount=amount):
+            hit = DamageHit(source_id=actor_id, target_id=target_id, base=amount)
+            return [DamageEffect(hit=hit)]
+        case _:
+            raise TypeError(f"Unsupported effect spec: {type(spec).__name__}")
+
+
+def skill_effects(skill: SkillDef, actor_id: str, target_id: str) -> list[Effect]:
+    """Effects of one use of the skill: its own effects in order, then the cost."""
+    effects: list[Effect] = []
+    for spec in skill.effects:
+        effects.extend(build_effects(spec, actor_id, target_id))
+    effects.append(SpendActionEffect(unit_id=actor_id))
+    return effects
+
+
+# Every unit has it, so it lives here rather than in the battle's catalog.
+# Its range is replaced by the attacker's attack_range.
+BASIC_ATTACK = SkillDef(
+    id="basic_attack",
+    name="Attacco",
+    targeting=UnitTargeting(side=TargetSide.ENEMY, range=1),
+    effects=(DamageSpec(amount=FIXED_DAMAGE),),
+)
+
+
 @dataclass(frozen=True, kw_only=True)
 class AttackAction(Action):
     target_id: str
+
+    @staticmethod
+    def legal_targets(state: BattleState, unit_id: str) -> list[str]:
+        """Units the given unit could attack, ignoring turn resources."""
+        attack_range = state.get_unit_from_id(unit_id).stats.attack_range
+        targeting = replace(BASIC_ATTACK.targeting, range=attack_range)
+        return unit_targets(state, unit_id, targeting)
 
     def _validate(self, state: BattleState) -> None:
         if state.turn_state.has_acted:
@@ -118,23 +175,46 @@ class AttackAction(Action):
             )
         if self.target_id not in state.units:
             raise IllegalActionError(f"Unknown target unit: {self.target_id}.")
-        if self.target_id not in legal_targets(state, self.actor_id):
+        if self.target_id not in self.legal_targets(state, self.actor_id):
             raise IllegalActionError(
                 f"Target {self.target_id} is not a valid target for {self.actor_id}."
             )
 
-    def calculate_damage(self, state: BattleState) -> int:
-        return FIXED_DAMAGE
+    def resolve(self, state: BattleState) -> list[Effect]:
+        return skill_effects(BASIC_ATTACK, self.actor_id, self.target_id)
+
+
+@dataclass(frozen=True, kw_only=True)
+class UseSkillAction(Action):
+    skill_id: str
+    target_id: str
+
+    @staticmethod
+    def legal_targets(state: BattleState, unit_id: str, skill_id: str) -> list[str]:
+        """Units the given unit could target with the skill, ignoring turn resources."""
+        return unit_targets(state, unit_id, state.skills[skill_id].targeting)
+
+    def _validate(self, state: BattleState) -> None:
+        if state.turn_state.has_acted:
+            raise IllegalActionError(
+                f"{self.actor_id} has already attacked or used a skill this turn."
+            )
+        if self.skill_id not in state.get_unit_from_id(self.actor_id).skill_ids:
+            raise IllegalActionError(
+                f"{self.actor_id} does not have the skill {self.skill_id}."
+            )
+        if self.target_id not in state.units:
+            raise IllegalActionError(f"Unknown target unit: {self.target_id}.")
+        if self.target_id not in self.legal_targets(
+            state, self.actor_id, self.skill_id
+        ):
+            raise IllegalActionError(
+                f"Target {self.target_id} is not a valid target for {self.skill_id}."
+            )
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        return [
-            DamageEffect(
-                unit_id=self.actor_id,
-                target_id=self.target_id,
-                damage=self.calculate_damage(state),
-            ),
-            SpendActionEffect(unit_id=self.actor_id),
-        ]
+        skill = state.skills[self.skill_id]
+        return skill_effects(skill, self.actor_id, self.target_id)
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 from src.sim.board import BoardPosition
+from src.sim.damage import DamageHit, compute_damage
 from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
 from src.sim.state import BattleState, TurnState
 from src.sim.timeline import get_delta_time, next_unit_id
@@ -34,26 +35,27 @@ class MoveEffect(Effect):
 
 @dataclass(frozen=True, kw_only=True)
 class DamageEffect(Effect):
-    unit_id: str
-    target_id: str
-    damage: int
+    hit: DamageHit
 
     def apply(self, state: BattleState) -> tuple[list[Effect], list[Event]]:
+        """The only place where damage removes HP; the amount comes from damage.py."""
         effects: list[Effect] = []
         events: list[Event] = []
-        target_unit = state.get_unit_from_id(self.target_id)
+        result = compute_damage(state, self.hit)
+        target_unit = state.get_unit_from_id(self.hit.target_id)
         hp_before = target_unit.current_hp
-        target_unit.current_hp = max(0, target_unit.current_hp - self.damage)
+        target_unit.current_hp = max(0, target_unit.current_hp - result.final)
         events.append(
             DamagedEvent(
-                unit_id=self.unit_id,
-                target_id=self.target_id,
+                unit_id=self.hit.source_id,
+                target_id=self.hit.target_id,
                 damage=hp_before - target_unit.current_hp,
                 remaining_hp=target_unit.current_hp,
+                result=result,
             )
         )
         if target_unit.current_hp == 0:
-            effects.append(KOEffect(unit_id=self.target_id))
+            effects.append(KOEffect(unit_id=self.hit.target_id))
         return effects, events
 
 

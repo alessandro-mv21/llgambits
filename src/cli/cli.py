@@ -3,7 +3,6 @@ from src.sim.actions import (
     AttackAction,
     EndTurnAction,
     MoveAction,
-    legal_targets,
 )
 from src.sim.board import BoardPosition
 from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
@@ -37,7 +36,9 @@ def print_event(event: Event) -> None:
 
 def read_human_action(state: BattleState, actor_id: str) -> Action:
     print(f"Turno di {actor_id}")
-    print(f"Bersagli in portata: {', '.join(legal_targets(state, actor_id)) or '-'}")
+    print(
+        f"Bersagli in portata: {', '.join(AttackAction.legal_targets(state, actor_id)) or '-'}"
+    )
     parts = input(_INPUT_MESSAGE).split()
     if parts:
         parts[0] = parts[0].lower()  # only the command: unit IDs are case-sensitive

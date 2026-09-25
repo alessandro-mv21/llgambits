@@ -5,6 +5,7 @@ import pytest
 from src.gui.session import DebugSession, StaleInputError
 from src.sim.actions import AttackAction, EndTurnAction, IllegalActionError, MoveAction
 from src.sim.board import BoardPosition
+from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
 
 
@@ -64,7 +65,13 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
         act(session, AttackAction(actor_id=actor, target_id=target))
         act(session, EndTurnAction(actor_id=actor))
     assert act(session, AttackAction(actor_id="paperina", target_id="pippo")) == (
-        DamagedEvent(unit_id="paperina", target_id="pippo", damage=2, remaining_hp=0),
+        DamagedEvent(
+            unit_id="paperina",
+            target_id="pippo",
+            damage=2,
+            remaining_hp=0,
+            result=DamageResult(steps=(DamageStep(label="base", total=2),)),
+        ),
         KOEvent(unit_id="pippo"),
     )
     assert session.state.defeated_team() is None

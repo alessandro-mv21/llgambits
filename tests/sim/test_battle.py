@@ -4,6 +4,7 @@ from src.sim.actions import Action, AttackAction, MoveAction
 from src.sim.battle import Battle
 from src.sim.board import Board, BoardPosition
 from src.sim.controller import HumanController
+from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
 from src.sim.utils.debug_tools import create_test_unit
 
@@ -36,7 +37,13 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
     assert battle.state.defeated_team() is None
 
     assert next(run) == [
-        DamagedEvent(unit_id="a", target_id="b", damage=2, remaining_hp=0),
+        DamagedEvent(
+            unit_id="a",
+            target_id="b",
+            damage=2,
+            remaining_hp=0,
+            result=DamageResult(steps=(DamageStep(label="base", total=2),)),
+        ),
         KOEvent(unit_id="b"),
     ]
     assert battle.state.defeated_team() == "B"

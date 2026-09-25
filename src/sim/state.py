@@ -1,7 +1,8 @@
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from src.sim.board import Board, BoardPosition
+from src.sim.skills import SkillDef
 from src.sim.unit import BattleUnit
 
 
@@ -22,6 +23,9 @@ class BattleState:
     # Mapping from unit ID to the next time they can act
     next_action_time: dict[str, int]
     turn_state: TurnState
+
+    # Skill definitions for this battle, by ID; fixed once the battle starts
+    skills: dict[str, SkillDef] = field(default_factory=dict)
 
     def get_unit_from_id(self, unit_id: str) -> BattleUnit:
         return self.units[unit_id]

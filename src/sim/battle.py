@@ -6,18 +6,29 @@ from src.sim.board import Board
 from src.sim.controller import Controller
 from src.sim.effects import Effect
 from src.sim.events import Event
+from src.sim.skills import SkillDef
 from src.sim.state import BattleState, TurnState
 from src.sim.timeline import get_delta_time, next_unit_id
 from src.sim.unit import BattleUnit
 
 
-def new_battle_state(board: Board, units: list[BattleUnit]) -> BattleState:
+def new_battle_state(
+    board: Board, units: list[BattleUnit], skills: list[SkillDef] | None = None
+) -> BattleState:
     """Build the initial state: everyone starts as if they just ended a turn."""
+    catalog = {skill.id: skill for skill in skills or []}
+    if len(catalog) != len(skills or []):
+        raise ValueError("Skill IDs must be unique.")
+    for unit in units:
+        for skill_id in unit.skill_ids:
+            if skill_id not in catalog:
+                raise ValueError(f"Unit {unit.id} has unknown skill {skill_id}.")
     state = BattleState(
         board=board,
         units={unit.id: unit for unit in units},
         next_action_time={unit.id: get_delta_time(unit) for unit in units},
         turn_state=TurnState(unit_id=""),  # placeholder, the timeline needs a state
+        skills=catalog,
     )
     state.turn_state = TurnState(unit_id=next_unit_id(state))
     return state

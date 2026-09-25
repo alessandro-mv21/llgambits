@@ -55,7 +55,7 @@ sconfitta tra azioni. `execute_action` da solo non impone questo controllo.
 La gestione uniforme dell'esito, del KO dell'attore e dell'eventuale doppio KO
 va definita prima degli effetti periodici e delle reazioni.
 
-`legal_destinations` e `legal_targets` calcolano opzioni geometriche/bersagli;
+`legal_destinations` e `AttackAction.legal_targets` calcolano opzioni geometriche/bersagli;
 non esprimono da sole tutta la legalità del comando, incluse risorse del turno
 e fine battaglia. Le nuove query per le abilità dovranno avere un contratto chiaro.
 

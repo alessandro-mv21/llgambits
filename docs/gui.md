@@ -85,7 +85,7 @@ pannelli aperti, filtro ed errore. La sessione conserva il `BattleState` e lo
 storico delle azioni. Tutte le modifiche durante il combattimento passano dalle
 azioni del motore; il reset crea una nuova battaglia.
 
-Le evidenziazioni usano `legal_destinations()` e `legal_targets()`; il controller
+Le evidenziazioni usano `legal_destinations()` e `AttackAction.legal_targets()`; il controller
 della vista nasconde le opzioni dopo il consumo della risorsa o la fine battaglia.
 L'anteprima usa `preview_turns()`. La GUI non copia BFS, danni, KO o timeline.
 Una revisione della sessione impedisce a click accodati prima di un'azione o di un

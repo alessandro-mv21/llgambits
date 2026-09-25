@@ -31,6 +31,10 @@ class BattleUnit:
 
     current_hp: int
 
+    skill_ids: tuple[
+        str, ...
+    ] = ()  # skills the unit can use, from the battle's catalog
+
     @property
     def is_alive(self) -> bool:
         return self.current_hp > 0

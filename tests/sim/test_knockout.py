@@ -7,10 +7,10 @@ from src.sim.actions import (
     EndTurnAction,
     IllegalActionError,
     legal_destinations,
-    legal_targets,
 )
 from src.sim.battle import execute_action, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.state import BattleState
 from src.sim.timeline import preview_turns
@@ -36,7 +36,13 @@ def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
     events = execute_action(state, AttackAction(actor_id="a", target_id="b"))
 
     assert events == [
-        DamagedEvent(unit_id="a", target_id="b", damage=1, remaining_hp=0),
+        DamagedEvent(
+            unit_id="a",
+            target_id="b",
+            damage=1,
+            remaining_hp=0,
+            result=DamageResult(steps=(DamageStep(label="base", total=2),)),
+        ),
         KOEvent(unit_id="b"),
     ]
 
@@ -59,7 +65,7 @@ def test_knocked_out_unit_is_not_a_target(state: BattleState) -> None:
     state.get_unit_from_id("b").current_hp = 0
     before = deepcopy(state)
 
-    assert "b" not in legal_targets(state, "a")
+    assert "b" not in AttackAction.legal_targets(state, "a")
     with pytest.raises(IllegalActionError):
         execute_action(state, AttackAction(actor_id="a", target_id="b"))
     assert state == before

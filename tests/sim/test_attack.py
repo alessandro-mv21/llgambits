@@ -8,7 +8,6 @@ from src.sim.actions import (
     EndTurnAction,
     IllegalActionError,
     MoveAction,
-    legal_targets,
 )
 from src.sim.battle import execute_action, new_battle_state
 from src.sim.board import Board, BoardPosition
@@ -33,7 +32,7 @@ def state() -> BattleState:
 
 
 def test_legal_targets_are_enemies_in_range(state: BattleState) -> None:
-    assert legal_targets(state, "a") == ["b"]
+    assert AttackAction.legal_targets(state, "a") == ["b"]
 
 
 def test_attack_damages_target_and_spends_action(state: BattleState) -> None:

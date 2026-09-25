@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from src.gui.scenario import create_battle
 from src.sim.actions import (
     Action,
+    AttackAction,
     IllegalActionError,
     legal_destinations,
-    legal_targets,
 )
 from src.sim.battle import execute_action
 from src.sim.board import BoardPosition
@@ -66,4 +66,4 @@ class DebugSession:
         turn = self.state.turn_state
         if self.state.defeated_team() is not None or turn.has_acted:
             return []
-        return legal_targets(self.state, turn.unit_id)
+        return AttackAction.legal_targets(self.state, turn.unit_id)
