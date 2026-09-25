@@ -1,6 +1,6 @@
 # Battle lab con NiceGUI
 
-**GUI attuale, traguardo 1 concluso.** Il prossimo sviluppo è descritto nel
+**GUI attuale, traguardo 1 concluso.** I testi dell'interfaccia sono in inglese. Il prossimo sviluppo è descritto nel
 [progetto del laboratorio ed editor](combat-lab.md) e nella [roadmap](roadmap.md).
 Creazione di abilità/scenari e salvataggi sono ancora da implementare.
 
@@ -42,45 +42,45 @@ Scenario: Pippo e Pluto contro Paperino e Paperina, griglia 5 × 4, 4 HP per uni
 danno fisso 2 e velocità 100. I pareggi della timeline sono risolti dal motore per ID:
 inizia Paperina.
 
-- **Ispeziona**: seleziona qualsiasi unità dalla griglia, dall'elenco o dalla timeline.
+- **Inspect**: seleziona qualsiasi unità dalla griglia, dall'elenco o dalla timeline.
   La selezione non cambia l'unità di turno. I KO sono ancora ispezionabili.
-- **Muovi**: evidenzia le destinazioni legali, con il numero di passi della BFS.
+- **Move**: evidenzia le destinazioni legali, con il numero di passi della BFS.
   Clicca una destinazione per eseguire il movimento.
-- **Attacca**: evidenzia i bersagli legali. Clicca un nemico evidenziato per colpirlo.
+- **Attack**: evidenzia i bersagli legali. Clicca un nemico evidenziato per colpirlo.
 - **Un pulsante per abilità** (per esempio *Fireball*, *Heal*): evidenzia i bersagli
   consentiti dal targeting della skill; il click la usa e consuma l'azione del turno.
-- **Fine turno**: avanza la timeline. Movimento e attacco non terminano da soli il turno.
-- **Ispettore**: statistiche dell'unità, posizione, HP, ritardo e prossimo tempo d'azione.
+- **End turn**: avanza la timeline. Movimento e attacco non terminano da soli il turno.
+- **Inspector**: statistiche dell'unità, posizione, HP, ritardo e prossimo tempo d'azione.
   Espandi il JSON per leggere tutti i dati. Le risorse `has_moved` e `has_acted`
   appartengono al turno corrente.
-- **Registro**: azioni dalla più recente, con eventi e dettagli espandibili; filtro
+- **Command log**: azioni dalla più recente, con eventi e dettagli espandibili; filtro
   per gli attacchi. Il danno riportato è la perdita effettiva di HP.
-- **Stato del motore**: stato completo e disponibilità delle azioni in JSON.
-- **Riavvia scenario**: ripristina unità e registro dopo conferma.
+- **Engine state**: stato completo e disponibilità delle azioni in JSON.
+- **Restart scenario**: ripristina unità e registro dopo conferma.
 
 Ogni unità ha un colore proprio, con tonalità affini per squadra: Pippo verde,
 Pluto turchese, Paperino ambra e Paperina pesca. Il bordo pieno identifica chi è
 di turno; il tratteggio la selezione. Il corpo KO resta un ostacolo.
 
-## Scheda Abilità
+## Scheda Skills
 
-La pagina ha due schede, **Battaglia** e **Abilità**, che condividono la stessa
+La pagina ha due schede, **Battle** e **Skills**, che condividono la stessa
 sessione.
 
-- **Catalogo:** le abilità di `content/skills/` (del progetto) e di `user/skills/`
+- **Catalog:** le abilità di `content/skills/` (del progetto) e di `user/skills/`
   (tue). I file non validi sono esclusi e il loro errore compare in cima alla scheda.
 - **Form:** ID, nome, bersaglio (chi, distanza massima, solo vivi) ed effetti in
   ordine, con tipo e parametri; si possono aggiungere, spostare e rimuovere. Il
   riquadro JSON mostra il contenuto che verrà salvato.
-- **Salva in user/skills:** valida la bozza con le stesse regole della lettura da
+- **Save to user/skills:** valida la bozza con le stesse regole della lettura da
   disco e mostra l'errore, con il campo, sopra il form e sotto l'input
-  interessato. Le abilità del progetto sono in sola lettura: *Duplica e
-  modifica* crea una copia con un nuovo ID. Le tue abilità si possono eliminare.
-- **Assegnazione:** per ogni unità, le abilità che avrà nella prossima battaglia.
+  interessato. Le abilità del progetto sono in sola lettura: *Duplicate and
+  edit* crea una copia con un nuovo ID. Le tue abilità si possono eliminare.
+- **Assignment:** per ogni unità, le abilità che avrà nella prossima battaglia.
   Vale per la pagina e non viene salvata; i file degli scenari arriveranno con il
   passo 2.2.
-- **Prova in battaglia:** rilegge il catalogo, avvia una nuova battaglia con
-  l'assegnazione scelta e passa alla scheda Battaglia. Anche *Riavvia scenario*
+- **Try in battle:** rilegge il catalogo, avvia una nuova battaglia con
+  l'assegnazione scelta e passa alla scheda Battle. Anche *Restart scenario*
   rilegge il catalogo. La battaglia in corso non cambia mai le sue definizioni.
 
 ## Struttura e responsabilità
@@ -88,8 +88,8 @@ sessione.
 ```text
 src/gui/
   app.py           entry point, pagina e configurazione NiceGUI
-  view.py          scheda Battaglia: pannelli, selezione, modalità e callback
-  skill_editor.py  scheda Abilità: catalogo, form della bozza, assegnazione
+  view.py          scheda Battle: pannelli, selezione, modalità e callback
+  skill_editor.py  scheda Skills: catalogo, form della bozza, assegnazione
   widgets.py       widget di base: pulsante, riga statistica, barra HP
   styles.css       aspetto e layout responsive
   session.py       collegamento al motore, storico, catalogo e assegnazione;

@@ -68,7 +68,7 @@ class SkillEditor:
 
     Attributes:
         session: The lab session, owner of the catalog and the assignment.
-        on_try: Called by "Prova in battaglia" after the new battle has started.
+        on_try: Called by "Try in battle" after the new battle has started.
         state: Presentation state of the tab.
         render: Refreshable that draws the tab; call render.refresh() to redraw.
     """
@@ -78,7 +78,7 @@ class SkillEditor:
 
         Args:
             session: The lab session.
-            on_try: Called after "Prova in battaglia" has restarted the battle.
+            on_try: Called after "Try in battle" has restarted the battle.
         """
         self.session = session
         self.on_try = on_try
@@ -113,7 +113,7 @@ class SkillEditor:
         """Turn the shown skill into the draft of a new one, with a new id."""
         draft = deepcopy(self.state.draft)
         draft["id"] = f"{draft['id']}_copy"
-        draft["name"] = f"{draft['name']} (copia)"
+        draft["name"] = f"{draft['name']} (copy)"
         self.state = EditorState(draft=draft)
         self.render.refresh()
 
@@ -131,8 +131,8 @@ class SkillEditor:
                 selected_id=skill.id,
                 draft=skill_to_data(skill),
                 is_new=False,
-                message=f"Salvata in user/skills/{skill.id}.json. "
-                "Assegnala e premi «Prova in battaglia» per usarla.",
+                message=f"Saved to user/skills/{skill.id}.json. "
+                "Assign it and press «Try in battle» to use it.",
             )
         self.render.refresh()
 
@@ -140,12 +140,12 @@ class SkillEditor:
         """Open a dialog asking to confirm the deletion of the shown user skill."""
         skill_id = self.state.selected_id
         with ui.dialog() as dialog, ui.card().classes("reset-dialog"):
-            ui.label(f"Eliminare {skill_id}?").classes("dialog-title")
-            ui.label(f"Il file user/skills/{skill_id}.json sarà cancellato.")
+            ui.label(f"Delete {skill_id}?").classes("dialog-title")
+            ui.label(f"The file user/skills/{skill_id}.json will be deleted.")
             with ui.row().classes("dialog-actions"):
-                ui.button("Annulla", on_click=dialog.close).props("flat")
+                ui.button("Cancel", on_click=dialog.close).props("flat")
                 ui.button(
-                    "Elimina", on_click=lambda: self.delete(dialog, skill_id)
+                    "Delete", on_click=lambda: self.delete(dialog, skill_id)
                 ).props("color=negative")
         dialog.on("hide", dialog.delete)
         dialog.open()
@@ -159,7 +159,7 @@ class SkillEditor:
         """
         dialog.close()
         self.session.delete_skill(skill_id)
-        self.state = EditorState(message=f"{skill_id} eliminata.")
+        self.state = EditorState(message=f"{skill_id} deleted.")
         self.render.refresh()
 
     def try_in_battle(self) -> None:
@@ -253,15 +253,17 @@ class SkillEditor:
         with ui.element("main").classes("lab-main"):
             with ui.element("div").classes("page-heading"):
                 with ui.element("div"):
-                    ui.label("LABORATORIO / ABILITÀ").classes("eyebrow")
-                    ui.label("Comporre abilità.").classes("page-title")
+                    ui.label("LAB / SKILLS").classes("eyebrow")
+                    ui.label("Composing skills.").classes("page-title")
                     ui.label(
-                        "Le modifiche si salvano in user/skills/ e valgono dalla "
-                        "prossima battaglia."
+                        "Changes are saved to user/skills/ and apply from the "
+                        "next battle."
                     ).classes("muted")
-                button("Prova in battaglia →", self.try_in_battle, css="primary")
+                button("Try in battle →", self.try_in_battle, css="primary")
             for error in self.session.catalog_errors:
-                ui.label(f"File escluso dal catalogo · {error}").classes("notice error")
+                ui.label(f"File left out of the catalog · {error}").classes(
+                    "notice error"
+                )
             with ui.element("div").classes("editor-grid"):
                 self.catalog_panel()
                 self.form_panel()
@@ -270,36 +272,36 @@ class SkillEditor:
     def catalog_panel(self) -> None:
         """Draw the list of catalog skills and the button for a new one."""
         with ui.element("aside").classes("panel catalog"):
-            ui.label(f"Catalogo · {len(self.session.catalog)}").classes("panel-title")
+            ui.label(f"Catalog · {len(self.session.catalog)}").classes("panel-title")
             for skill_id, skill in self.session.catalog.items():
-                origin = "mia" if self.session.is_user_skill(skill_id) else "progetto"
+                origin = "mine" if self.session.is_user_skill(skill_id) else "project"
                 selected = skill_id == self.state.selected_id
                 with button(
                     "",
                     partial(self.select, skill_id),
                     css="catalog-item selected" if selected else "catalog-item",
-                ).props(f'aria-label="Apri {skill_id}"'):
+                ).props(f'aria-label="Open {skill_id}"'):
                     ui.label(skill.name).classes("skill-name")
                     ui.label(f"{skill_id} · {origin}").classes("muted small")
-            button("+ Nuova abilità", self.new_skill, css="catalog-new")
+            button("+ New skill", self.new_skill, css="catalog-new")
 
     def form_panel(self) -> None:
         """Draw the form of the draft, its effects and the save controls."""
         draft = self.state.draft
         targeting = draft["targeting"]
         if self.state.is_new:
-            title = "Nuova abilità"
+            title = "New skill"
         elif self.read_only:
-            title = f"{draft['name']} · del progetto, sola lettura"
+            title = f"{draft['name']} · project skill, read only"
         else:
-            title = f"Modifica {draft['name']}"
+            title = f"Edit {draft['name']}"
         with ui.element("section").classes("panel skill-form"):
             with ui.element("div").classes("panel-top"):
                 ui.label(title).classes("panel-title")
                 if self.read_only:
-                    button("Duplica e modifica", self.duplicate, css="small")
+                    button("Duplicate and edit", self.duplicate, css="small")
                 elif not self.state.is_new:
-                    button("Elimina", self.confirm_delete, css="small")
+                    button("Delete", self.confirm_delete, css="small")
             with ui.element("div").classes("form-body"):
                 if self.state.message:
                     ui.label(self.state.message).classes("notice victory")
@@ -309,7 +311,7 @@ class SkillEditor:
                     )
                 with ui.element("div").classes("form-row"):
                     id_input = ui.input(
-                        "ID (nome del file)",
+                        "ID (file name)",
                         value=draft["id"],
                         on_change=lambda e: self.set_field(("id",), e.value),
                     ).props("data-testid=skill-id")
@@ -318,18 +320,18 @@ class SkillEditor:
                         id_input.props("readonly")
                     self._mark(
                         ui.input(
-                            "Nome",
+                            "Name",
                             value=draft["name"],
                             on_change=lambda e: self.set_field(("name",), e.value),
                         ).props("data-testid=skill-name"),
                         "name",
                     )
-                ui.label("Bersaglio").classes("form-heading")
+                ui.label("Target").classes("form-heading")
                 with ui.element("div").classes("form-row"):
                     self._mark(
                         ui.select(
                             SIDE_LABELS,
-                            label="Chi",
+                            label="Who",
                             value=targeting["side"],
                             on_change=lambda e: self.set_field(
                                 ("targeting", "side"), e.value
@@ -339,7 +341,7 @@ class SkillEditor:
                     )
                     self._mark(
                         ui.number(
-                            "Distanza massima",
+                            "Max distance",
                             value=targeting["max_distance"],
                             min=0,
                             precision=0,
@@ -351,7 +353,7 @@ class SkillEditor:
                     )
                     self._mark(
                         ui.switch(
-                            "Solo bersagli vivi",
+                            "Living targets only",
                             value=targeting["requires_alive"],
                             on_change=lambda e: self.set_field(
                                 ("targeting", "requires_alive"), e.value
@@ -361,23 +363,21 @@ class SkillEditor:
                     )
                 if reason := self._error_for("targeting"):
                     ui.label(reason).classes("field-error")
-                ui.label("Effetti, applicati in ordine").classes("form-heading")
+                ui.label("Effects, applied in order").classes("form-heading")
                 for index, effect in enumerate(draft["effects"]):
                     self.effect_row(index, effect)
                 if reason := self._error_for("effects"):
                     ui.label(reason).classes("field-error")
                 if not self.read_only:
-                    button("+ Effetto", self.add_effect, css="small")
+                    button("+ Effect", self.add_effect, css="small")
                 with ui.element("div").classes("form-actions"):
                     button(
-                        "Salva in user/skills",
+                        "Save to user/skills",
                         self.save,
                         enabled=not self.read_only,
                         css="primary",
                     )
-                with ui.expansion("Contenuto del file · JSON").classes(
-                    "debug-expansion"
-                ):
+                with ui.expansion("File content · JSON").classes("debug-expansion"):
                     ui.label(json.dumps(draft, indent=2, ensure_ascii=False)).classes(
                         "json-data"
                     )
@@ -397,7 +397,7 @@ class SkillEditor:
             self._mark(
                 ui.select(
                     {kind: name for kind, (name, _) in EFFECT_FORMS.items()},
-                    label="Tipo",
+                    label="Type",
                     value=effect_type,
                     on_change=lambda e: self.set_effect_type(index, e.value),
                 ),
@@ -422,26 +422,26 @@ class SkillEditor:
                         partial(self.move_effect, index, -1),
                         enabled=index > 0,
                         css="small",
-                    ).props(f'aria-label="Sposta su effetto {index + 1}"')
+                    ).props(f'aria-label="Move effect {index + 1} up"')
                     button(
                         "↓",
                         partial(self.move_effect, index, 1),
                         enabled=index < count - 1,
                         css="small",
-                    ).props(f'aria-label="Sposta giù effetto {index + 1}"')
+                    ).props(f'aria-label="Move effect {index + 1} down"')
                     button(
                         "✕",
                         partial(self.remove_effect, index),
                         enabled=count > 1,
                         css="small",
-                    ).props(f'aria-label="Rimuovi effetto {index + 1}"')
+                    ).props(f'aria-label="Remove effect {index + 1}"')
         if reason := self._error_for(f"effects[{index}]"):
             ui.label(reason).classes("field-error")
 
     def assignment_panel(self) -> None:
         """Draw, for each unit of the scenario, a checkbox per catalog skill."""
         with ui.element("aside").classes("panel assignment"):
-            ui.label("Assegnazione · prossima battaglia").classes("panel-title")
+            ui.label("Assignment · next battle").classes("panel-title")
             for unit in self.session.state.units.values():
                 assigned = self.session.assignment.get(unit.id, ())
                 with ui.element("div").classes("assignment-unit"):
@@ -456,6 +456,6 @@ class SkillEditor:
                                 self.toggle_assignment(u, s, bool(e.value))
                             ),
                         ).props(f'data-testid="assign-{unit.id}-{skill_id}"')
-            ui.label(
-                "Non viene salvata: vale per questa pagina finché non la ricarichi."
-            ).classes("small-note")
+            ui.label("Not saved: it lasts until this page is reloaded.").classes(
+                "small-note"
+            )

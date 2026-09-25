@@ -32,7 +32,7 @@ CLI / controller oppure click NiceGUI
 | `src/cli/cli.py` | Input, stampa degli eventi e griglia ASCII (`render_state`) |
 | `src/gui/session.py` | Sessione, storico, reset e protezione dai click obsoleti |
 | `src/gui/view.py`, `widgets.py`, `presentation.py` | Pannelli, widget di base e descrizioni leggibili |
-| `src/gui/skill_editor.py` | Scheda Abilità: catalogo, form delle bozze, assegnazione alle unità |
+| `src/gui/skill_editor.py` | Scheda Skills: catalogo, form delle bozze, assegnazione alle unità |
 
 `Battle.run()` è un generatore sincrono che guida i controller e restituisce gli
 eventi di un'azione alla volta. La GUI riceve invece i click nel proprio ciclo

@@ -117,7 +117,7 @@ class DebugSession:
         """
         self.check_revision(revision)
         if self.state.is_over:
-            raise IllegalCommandError("La battaglia è finita: riavvia lo scenario.")
+            raise IllegalCommandError("The battle is over: restart the scenario.")
         time = self.state.next_turn_time[self.current_unit_id]
         events = tuple(execute_command(self.state, command))
         self.history.append(CommandRecord(len(self.history) + 1, time, command, events))
@@ -134,7 +134,7 @@ class DebugSession:
             StaleInputError: If revision is not the current one.
         """
         if revision != self.revision:
-            raise StaleInputError("Il comando appartiene al turno precedente. Riprova.")
+            raise StaleInputError("This command belongs to an earlier turn. Try again.")
 
     def reset(self) -> None:
         """Start a new battle with the skill files and assignment as they are now.

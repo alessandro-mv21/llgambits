@@ -30,8 +30,8 @@ def index() -> None:
         with ui.element("header").classes("lab-header"):
             ui.label("▦  llgambits / Battle lab").classes("brand")
             with ui.tabs().classes("lab-tabs") as tabs:
-                battle_tab = ui.tab("battle", label="Battaglia")
-                skills_tab = ui.tab("skills", label="Abilità")
+                battle_tab = ui.tab("battle", label="Battle")
+                skills_tab = ui.tab("skills", label="Skills")
             ui.label("PYTHON · NICEGUI").classes("eyebrow")
 
         def show_battle() -> None:
@@ -51,7 +51,7 @@ def main() -> None:
     Options: --port sets the port (default 8080); --no-browser does not open
     a browser tab.
     """
-    parser = argparse.ArgumentParser(description="llgambits · GUI di debug")
+    parser = argparse.ArgumentParser(description="llgambits · debug GUI")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
@@ -61,7 +61,7 @@ def main() -> None:
         title="llgambits · Battle lab",
         favicon="▦",
         dark=True,
-        language="it",
+        language="en-US",
         show=not args.no_browser,
         reload=False,
     )

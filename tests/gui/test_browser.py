@@ -80,16 +80,16 @@ def page(server_url):
 
 
 def test_inspection_move_and_end_turn(page):
-    page.get_by_role("button", name="Ispeziona pippo", exact=True).click()
+    page.get_by_role("button", name="Inspect pippo", exact=True).click()
     expect(page.get_by_test_id("selected-unit")).to_have_text("pippo")
     expect(page.get_by_test_id("current-unit")).to_have_text("paperina")
-    page.get_by_role("button", name=re.compile("^Muovi")).click()
+    page.get_by_role("button", name=re.compile("^Move")).click()
     expect(page.get_by_test_id("cell-2-0")).to_have_class(re.compile("reachable"))
     page.get_by_test_id("cell-2-0").click()
     expect(page.get_by_test_id("cell-2-0")).to_contain_text("paperina")
-    expect(page.get_by_role("button", name=re.compile("^Muovi"))).to_be_disabled()
+    expect(page.get_by_role("button", name=re.compile("^Move"))).to_be_disabled()
     expect(page.get_by_text("paperina: (2, 1) → (2, 0).", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Fine turno →", exact=True).click()
+    page.get_by_role("button", name="End turn →", exact=True).click()
     expect(page.get_by_test_id("current-unit")).to_have_text("paperino")
 
 
@@ -100,30 +100,30 @@ def test_complete_battle_ko_and_reset(page):
         ("cell-2-1", "pluto"),
         ("cell-2-2", "paperina"),
     ]:
-        page.get_by_role("button", name=re.compile("^Attacca")).click()
+        page.get_by_role("button", name=re.compile("^Attack")).click()
         expect(page.get_by_test_id(target)).to_have_class(re.compile("targetable"))
         page.get_by_test_id(target).click()
-        expect(page.get_by_role("button", name=re.compile("^Attacca"))).to_be_disabled()
-        page.get_by_role("button", name="Fine turno →", exact=True).click()
+        expect(page.get_by_role("button", name=re.compile("^Attack"))).to_be_disabled()
+        page.get_by_role("button", name="End turn →", exact=True).click()
         expect(page.get_by_test_id("current-unit")).to_have_text(next_actor)
-    page.get_by_role("button", name=re.compile("^Attacca")).click()
+    page.get_by_role("button", name=re.compile("^Attack")).click()
     page.get_by_test_id("cell-1-1").click()
     expect(page.get_by_test_id("cell-1-1")).to_contain_text("KO")
     expect(page.locator(".victory")).to_have_count(0)
-    page.get_by_role("button", name=re.compile("^Muovi")).click()
+    page.get_by_role("button", name=re.compile("^Move")).click()
     expect(page.get_by_test_id("cell-1-1")).not_to_have_class(re.compile("reachable"))
-    page.get_by_role("button", name="Fine turno →", exact=True).click()
+    page.get_by_role("button", name="End turn →", exact=True).click()
     expect(page.get_by_test_id("current-unit")).to_have_text("paperino")
-    page.get_by_role("button", name=re.compile("^Attacca")).click()
+    page.get_by_role("button", name=re.compile("^Attack")).click()
     page.get_by_test_id("cell-1-2").click()
-    expect(page.locator(".victory")).to_contain_text("Battaglia conclusa")
-    expect(page.get_by_role("button", name="Fine turno →", exact=True)).to_be_disabled()
-    page.get_by_role("button", name="Ispeziona pippo", exact=True).click()
-    expect(page.locator(".inspector")).to_contain_text("KO · OSTACOLO")
-    page.get_by_role("button", name="Riavvia scenario", exact=True).click()
-    page.get_by_role("button", name="Conferma riavvio", exact=True).click()
+    expect(page.locator(".victory")).to_contain_text("Battle over")
+    expect(page.get_by_role("button", name="End turn →", exact=True)).to_be_disabled()
+    page.get_by_role("button", name="Inspect pippo", exact=True).click()
+    expect(page.locator(".inspector")).to_contain_text("KO · OBSTACLE")
+    page.get_by_role("button", name="Restart scenario", exact=True).click()
+    page.get_by_role("button", name="Confirm restart", exact=True).click()
     expect(
-        page.get_by_text("In attesa della prima azione.", exact=True)
+        page.get_by_text("Waiting for the first command.", exact=True)
     ).to_be_visible()
     expect(page.get_by_test_id("current-unit")).to_have_text("paperina")
     expect(page.get_by_test_id("cell-1-1")).to_contain_text("4/4 HP")
@@ -136,7 +136,7 @@ def test_skill_mode_targets_and_uses_a_skill(page):
     page.get_by_test_id("cell-1-1").click()
     expect(page.get_by_test_id("cell-1-1")).to_contain_text("KO")
     expect(
-        page.get_by_text("paperina infligge 4 danni a pippo. HP rimasti: 0.")
+        page.get_by_text("paperina deals 4 damage to pippo. HP left: 0.")
     ).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("^Heal"))).to_be_disabled()
 
@@ -152,28 +152,26 @@ def browser_skill_file():
 
 def test_skill_editor_creates_assigns_and_tries_a_skill(page, browser_skill_file):
     # The tab opens on the form of a new skill
-    page.get_by_role("tab", name="Abilità").click()
-    page.get_by_label("ID (nome del file)").fill("browser_spark")
-    page.get_by_label("Nome", exact=True).fill("Scintilla")
-    page.get_by_role("button", name="Salva in user/skills").click()
-    expect(
-        page.get_by_text("Salvata in user/skills/browser_spark.json")
-    ).to_be_visible()
+    page.get_by_role("tab", name="Skills").click()
+    page.get_by_label("ID (file name)").fill("browser_spark")
+    page.get_by_label("Name", exact=True).fill("Scintilla")
+    page.get_by_role("button", name="Save to user/skills").click()
+    expect(page.get_by_text("Saved to user/skills/browser_spark.json")).to_be_visible()
     assert browser_skill_file.is_file()
     page.get_by_test_id("assign-paperina-browser_spark").click()
-    page.get_by_role("button", name="Prova in battaglia →").click()
+    page.get_by_role("button", name="Try in battle →").click()
     expect(page.get_by_test_id("current-unit")).to_have_text("paperina")
     page.get_by_role("button", name=re.compile("^Scintilla")).click()
     page.get_by_test_id("cell-1-1").click()
     expect(
-        page.get_by_text("paperina infligge 1 danni a pippo. HP rimasti: 3.")
+        page.get_by_text("paperina deals 1 damage to pippo. HP left: 3.")
     ).to_be_visible()
 
 
 def test_skill_editor_shows_validation_errors(page, browser_skill_file):
-    page.get_by_role("tab", name="Abilità").click()
-    page.get_by_label("ID (nome del file)").fill("Browser Spark")
-    page.get_by_role("button", name="Salva in user/skills").click()
+    page.get_by_role("tab", name="Skills").click()
+    page.get_by_label("ID (file name)").fill("Browser Spark")
+    page.get_by_role("button", name="Save to user/skills").click()
     expect(page.locator(".notice.error")).to_contain_text(
         "id: String should match pattern"
     )
@@ -184,10 +182,10 @@ def test_two_pages_are_independent(page, server_url):
     other = page.context.new_page()
     other.goto(server_url)
     expect(other.get_by_test_id("current-unit")).to_have_text("paperina")
-    page.get_by_role("button", name="Fine turno →", exact=True).click()
+    page.get_by_role("button", name="End turn →", exact=True).click()
     expect(page.get_by_test_id("current-unit")).to_have_text("paperino")
     expect(other.get_by_test_id("current-unit")).to_have_text("paperina")
-    other.get_by_role("button", name=re.compile("^Attacca")).click()
+    other.get_by_role("button", name=re.compile("^Attack")).click()
     other.get_by_test_id("cell-1-1").click()
     expect(other.get_by_test_id("cell-1-1")).to_contain_text("2/4 HP")
     expect(page.get_by_test_id("cell-1-1")).to_contain_text("4/4 HP")
@@ -204,5 +202,5 @@ def test_mobile_layout_and_distinct_colors(page):
     assert len(set(colors)) == 4
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.get_by_role("button", name="Fine turno →", exact=True).click()
+    page.get_by_role("button", name="End turn →", exact=True).click()
     expect(page.get_by_test_id("current-unit")).to_have_text("paperino")

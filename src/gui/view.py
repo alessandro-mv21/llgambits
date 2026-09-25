@@ -37,10 +37,10 @@ Mode = Literal["inspect", "move", "attack", "skill"]
 """Command mode: what a click on the board does."""
 
 MODE_HINTS: dict[Mode, str] = {
-    "inspect": "Seleziona un’unità da ispezionare. I comandi agiscono sempre sull’unità di turno.",
-    "move": "Scegli una casella evidenziata: il numero indica i passi necessari.",
-    "attack": "Scegli un nemico evidenziato per attaccare.",
-    "skill": "Scegli un’unità evidenziata come bersaglio.",
+    "inspect": "Select a unit to inspect it. Commands always act on the unit whose turn it is.",
+    "move": "Choose a highlighted cell: the number is the steps needed.",
+    "attack": "Choose a highlighted enemy to attack it.",
+    "skill": "Choose a highlighted unit as the target.",
 }
 
 
@@ -201,16 +201,16 @@ class BattleView:
         elif unit:
             self.select(unit.id)
         elif mode != "inspect":
-            self._show_error("Scegli una casella o un bersaglio evidenziato.")
+            self._show_error("Choose a highlighted cell or target.")
 
     def confirm_reset(self) -> None:
         """Open a dialog asking to confirm the scenario restart."""
         with ui.dialog() as dialog, ui.card().classes("reset-dialog"):
-            ui.label("Riavviare lo scenario?").classes("dialog-title")
-            ui.label("La battaglia e il registro di questa pagina saranno azzerati.")
+            ui.label("Restart the scenario?").classes("dialog-title")
+            ui.label("The battle and the log of this page will be cleared.")
             with ui.row().classes("dialog-actions"):
-                ui.button("Annulla", on_click=dialog.close).props("flat")
-                ui.button("Conferma riavvio", on_click=lambda: self.reset(dialog))
+                ui.button("Cancel", on_click=dialog.close).props("flat")
+                ui.button("Confirm restart", on_click=lambda: self.reset(dialog))
         dialog.on("hide", dialog.delete)
         dialog.open()
 
@@ -318,7 +318,7 @@ class BattleView:
             destination, otherwise a dot; with the matching CSS class.
         """
         if self.ui_state.mode == "move" and position in self.destinations:
-            return f"＋ {self.destinations[position]} passi", "move-hint"
+            return f"＋ {self.destinations[position]} steps", "move-hint"
         return "·", "empty-cell"
 
     def _render(self) -> None:
@@ -336,12 +336,12 @@ class BattleView:
         with ui.element("main").classes("lab-main"):
             with ui.element("div").classes("page-heading"):
                 with ui.element("div"):
-                    ui.label("COMBATTIMENTO MANUALE / DEBUG").classes("eyebrow")
-                    ui.label("Il campo di prova.").classes("page-title")
-                    ui.label(
-                        "Scontro ravvicinato · 2 contro 2 · griglia 5 × 4"
-                    ).classes("muted")
-                button("Riavvia scenario", self.confirm_reset)
+                    ui.label("MANUAL COMBAT / DEBUG").classes("eyebrow")
+                    ui.label("The proving ground.").classes("page-title")
+                    ui.label("Close quarters · 2 versus 2 · 5 × 4 grid").classes(
+                        "muted"
+                    )
+                button("Restart scenario", self.confirm_reset)
             self.error_label = (
                 ui.label(self.ui_state.error)
                 .classes("notice error")
@@ -349,9 +349,9 @@ class BattleView:
             )
             self.error_label.set_visibility(bool(self.ui_state.error))
             if defeated:
-                ui.label(
-                    f"Battaglia conclusa · squadra sconfitta: {team_name(defeated)}"
-                ).classes("notice victory").props("role=status")
+                ui.label(f"Battle over · defeated team: {team_name(defeated)}").classes(
+                    "notice victory"
+                ).props("role=status")
             self.turn_bar(current)
             with ui.element("div").classes("workspace"):
                 self.roster()
@@ -362,7 +362,7 @@ class BattleView:
                 self.event_log()
                 self.state_panel()
             ui.label(
-                "Sessione indipendente per pagina · ricaricare la pagina ricomincia la battaglia · Ctrl+C nel terminale per uscire"
+                "One independent session per page · reloading the page restarts the battle · Ctrl+C in the terminal to quit"
             ).classes("footer-note")
 
     def debug_json(self, key: str, title: str, data: Any) -> None:
@@ -396,20 +396,20 @@ class BattleView:
             .style(f"--unit-color: {unit_color(unit)}")
         ):
             with ui.element("div").classes("turn-identity"):
-                ui.label(
-                    "ULTIMA AZIONE" if state.is_over else "UNITÀ DI TURNO"
-                ).classes("eyebrow")
+                ui.label("LAST TO ACT" if state.is_over else "CURRENT UNIT").classes(
+                    "eyebrow"
+                )
                 ui.label(unit.id).classes("current-name").props(
                     "data-testid=current-unit"
                 )
                 ui.label(team_name(unit.team)).classes("muted")
             for label, spent in [
-                ("Movimento", turn.has_moved),
-                ("Azione", turn.has_acted),
+                ("Move", turn.has_moved),
+                ("Action", turn.has_acted),
             ]:
-                ui.label(
-                    f"{label} · {'consumato' if spent else 'disponibile'}"
-                ).classes("resource spent" if spent else "resource")
+                ui.label(f"{label} · {'spent' if spent else 'available'}").classes(
+                    "resource spent" if spent else "resource"
+                )
             time = state.next_turn_time.get(unit.id, "—")
             ui.label(f"t {time}").classes("turn-time")
 
@@ -417,7 +417,7 @@ class BattleView:
         """Draw the list of units grouped by team, with alive counts."""
         state = self.session.state
         with ui.element("aside").classes("panel roster"):
-            ui.label("Unità in campo").classes("panel-title")
+            ui.label("Units on the field").classes("panel-title")
             for team in dict.fromkeys(unit.team for unit in state.units.values()):
                 members = [unit for unit in state.units.values() if unit.team == team]
                 alive = sum(unit.is_alive for unit in members)
@@ -426,9 +426,9 @@ class BattleView:
                 )
                 for unit in members:
                     self.unit_card(unit)
-            ui.label("4 HP · danno fisso 2\nI corpi KO restano ostacoli.").classes(
-                "scenario-note"
-            )
+            ui.label(
+                "4 HP · basic attack deals 2\nKnocked out bodies stay as obstacles."
+            ).classes("scenario-note")
 
     def unit_card(self, unit: BattleUnit) -> None:
         """Draw a clickable card with a unit's HP, position and speed.
@@ -444,7 +444,7 @@ class BattleView:
                 css="unit-card selected" if selected else "unit-card",
             )
             .style(f"--unit-color: {unit_color(unit)}")
-            .props(f'aria-label="Ispeziona {unit.id}"')
+            .props(f'aria-label="Inspect {unit.id}"')
         ):
             with ui.element("div").classes("unit-card-line"):
                 ui.label(unit.id).classes("unit-name")
@@ -463,13 +463,13 @@ class BattleView:
         state = self.session.state
         with ui.element("section").classes("panel arena"):
             with ui.element("div").classes("panel-top"):
-                ui.label("Campo di battaglia").classes("panel-title")
-                ui.label("Bordo pieno: turno · tratteggio: selezione").classes(
+                ui.label("Battlefield").classes("panel-title")
+                ui.label("Solid border: turn · dashed: selection").classes(
                     "muted small"
                 )
             self.command_bar()
             self.hint = ui.label(
-                "Scenario concluso. Puoi ispezionare lo stato o riavviare."
+                "Scenario over. You can inspect the state or restart."
                 if state.is_over
                 else self._hint()
             ).classes("command-hint")
@@ -497,9 +497,9 @@ class BattleView:
         """
         skills = self.session.state.skills
         modes: list[tuple[str, Mode, str, int]] = [
-            ("Ispeziona", "inspect", "", 1),
-            ("Muovi", "move", "", len(self.destinations)),
-            ("Attacca", "attack", "", len(self.targets)),
+            ("Inspect", "inspect", "", 1),
+            ("Move", "move", "", len(self.destinations)),
+            ("Attack", "attack", "", len(self.targets)),
             *(
                 (skills[skill_id].name, "skill", skill_id, len(targets))
                 for skill_id, targets in self.skill_targets.items()
@@ -516,7 +516,7 @@ class BattleView:
                 )
             end_turn = EndTurnCommand(actor_id=self.session.current_unit_id)
             button(
-                "Fine turno →",
+                "End turn →",
                 partial(self.run_command, end_turn, self.session.revision),
                 enabled=not self.session.state.is_over,
                 css="primary end-turn",
@@ -539,7 +539,7 @@ class BattleView:
             if not unit.is_alive:
                 classes.append("ko-cell")
         x, y = position.x, position.y
-        label = f"Casella {x}, {y}" + (f": {unit.id}" if unit else "")
+        label = f"Cell {x}, {y}" + (f": {unit.id}" if unit else "")
         with (
             button(
                 "",
@@ -572,51 +572,49 @@ class BattleView:
         """
         state = self.session.state
         with ui.element("aside").classes("panel inspector"):
-            ui.label("Ispettore · unità selezionata").classes("panel-title")
+            ui.label("Inspector · selected unit").classes("panel-title")
             ui.label(unit.id).classes("inspector-name").style(
                 f"color: {unit_color(unit)}"
             ).props("data-testid=selected-unit")
             ui.label(team_name(unit.team)).classes("muted")
-            ui.label("IN CAMPO" if unit.is_alive else "KO · OSTACOLO").classes("badge")
-            stat("HP attuali / massimi", f"{unit.current_hp} / {unit.stats.max_hp}")
-            stat("Posizione", f"({unit.position.x}, {unit.position.y})")
+            ui.label("ON THE FIELD" if unit.is_alive else "KO · OBSTACLE").classes(
+                "badge"
+            )
+            stat("Current / max HP", f"{unit.current_hp} / {unit.stats.max_hp}")
+            stat("Position", f"({unit.position.x}, {unit.position.y})")
             for name, value in asdict(unit.stats).items():
                 stat(name, value)
             stat(
-                "Abilità",
+                "Skills",
                 ", ".join(state.skills[skill_id].name for skill_id in unit.skill_ids)
                 or "—",
             )
-            stat("Ritardo per turno", turn_delay(unit))
+            stat("Delay per turn", turn_delay(unit))
             stat(
-                "Prossima azione",
-                state.next_turn_time.get(unit.id, "— fuori timeline"),
+                "Next turn",
+                state.next_turn_time.get(unit.id, "— out of the timeline"),
             )
-            ui.label(
-                "Il danno attuale è fisso a 2: la statistica attack non è ancora usata."
-            ).classes("small-note")
+            ui.label("Damage does not use the attack stat yet.").classes("small-note")
             if unit.id == self.session.current_unit_id:
                 stat("has_moved", state.turn_state.has_moved)
                 stat("has_acted", state.turn_state.has_acted)
             self.debug_json(
-                "unit", "JSON dell’unità", {**asdict(unit), "is_alive": unit.is_alive}
+                "unit", "Unit JSON", {**asdict(unit), "is_alive": unit.is_alive}
             )
 
     def timeline(self) -> None:
         """Draw the next 10 turns, or a notice when the battle is over."""
         state = self.session.state
         with ui.element("section").classes("panel timeline"):
-            ui.label("Ordine dei turni · anteprima di 10 attivazioni").classes(
-                "panel-title"
-            )
+            ui.label("Turn order · next 10 turns").classes("panel-title")
             if state.is_over:
-                ui.label("Battaglia terminata: nessun altro turno.").classes("muted")
+                ui.label("Battle over: no more turns.").classes("muted")
                 return
             with ui.element("div").classes("timeline-strip"):
                 for index, unit_id in enumerate(preview_turns(state, 10)):
                     unit = state.unit(unit_id)
                     button(
-                        f"{'ORA' if index == 0 else index + 1} · {unit_id}",
+                        f"{'NOW' if index == 0 else index + 1} · {unit_id}",
                         partial(self.select, unit_id),
                         css="timeline-chip",
                     ).style(f"color: {unit_color(unit)}")
@@ -626,11 +624,11 @@ class BattleView:
         combat_only = self.ui_state.combat_only
         with ui.element("section").classes("panel event-log"):
             with ui.element("div").classes("panel-top"):
-                ui.label(f"Registro azioni · {len(self.session.history)}").classes(
+                ui.label(f"Command log · {len(self.session.history)}").classes(
                     "panel-title"
                 )
                 button(
-                    "Mostra tutte" if combat_only else "Solo combattimento",
+                    "Show all" if combat_only else "Combat only",
                     self.toggle_combat_filter,
                     css="small",
                 )
@@ -642,9 +640,9 @@ class BattleView:
             with ui.element("div").classes("log-entries"):
                 if not records:
                     ui.label(
-                        "Nessun attacco o abilità registrati."
+                        "No attacks or skills yet."
                         if combat_only
-                        else "In attesa della prima azione."
+                        else "Waiting for the first command."
                     ).classes("empty-log")
                 for record in records:
                     with ui.element("div").classes("log-record"):
@@ -653,7 +651,7 @@ class BattleView:
                             ui.label(describe_event(event)).classes("log-message")
                         self.debug_json(
                             f"command-{record.number}",
-                            "Dettagli azione ed eventi",
+                            "Command and event details",
                             record_to_json(record),
                         )
 
@@ -662,16 +660,16 @@ class BattleView:
         state = self.session.state
         alive = sum(unit.is_alive for unit in state.units.values())
         with ui.element("section").classes("panel state-panel"):
-            ui.label("Stato del motore").classes("panel-title")
-            stat("Azioni eseguite", len(self.session.history))
-            stat("Unità vive / KO", f"{alive} / {len(state.units) - alive}")
-            stat("Squadra sconfitta", state.defeated_team())
+            ui.label("Engine state").classes("panel-title")
+            stat("Commands executed", len(self.session.history))
+            stat("Units alive / KO", f"{alive} / {len(state.units) - alive}")
+            stat("Defeated team", state.defeated_team())
             stat("has_moved", state.turn_state.has_moved)
             stat("has_acted", state.turn_state.has_acted)
-            self.debug_json("state", "Stato completo · JSON", asdict(state))
+            self.debug_json("state", "Full state · JSON", asdict(state))
             self.debug_json(
                 "available",
-                "Azioni disponibili · JSON",
+                "Available options · JSON",
                 {
                     "destinations": [
                         {**asdict(p), "steps": steps}
