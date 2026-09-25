@@ -13,12 +13,44 @@ qualcosa. Il laboratorio diventa parte dello sviluppo del motore.
 “Motore completo” significa completo per questo insieme di meccaniche e per
 questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 
+## Stato al 25 settembre 2026
+
+- **2.1 chiuso.** Danno e cura, abilità su file ([formato](skills.md)), editor
+  nella scheda Skills, uso in battaglia.
+- **2.2 chiuso, tranne il replay.** Scenari su file ([formato](scenarios.md)),
+  editor nella scheda Scenarios, abilità assegnate nello scenario. "Ripetere la
+  stessa sequenza" (salvare e rigiocare i comandi) passa al 2.6.
+
+## Prossimi passi concordati
+
+1. **Piccoli debiti**, prima di 2.3:
+   - CLI: testo iniziale che descrive le abilità a mano; descrizioni degli
+     eventi duplicate rispetto alla GUI; lingua.
+   - Attacco base: `BASIC_ATTACK` nel codice, con nome "Attacco", fuori dal
+     catalogo. Portarlo nel catalogo richiede una portata che dipenda da una
+     statistica (`attack_range`).
+   - GUI: filtro "Combat only" e nota sulla statistica attack scritti a mano.
+   - Resta com'è `effects_from_def` con il suo `match`; si riconsidera con i
+     destinatari degli effetti (2.4).
+2. **2.3 Stati e tempo**, con le regole decise sotto.
+
+## Decisioni per 2.3
+
+- **KO dell'attore nel proprio turno:** il turno finisce subito.
+- **Danni periodici:** si applicano all'inizio del turno di chi li subisce.
+  I dettagli (ordine tra più effetti nello stesso momento, KO causato
+  all'inizio del turno) si decidono quando si implementano.
+- **Da decidere:** durata degli stati in turni di chi li porta o in tick della
+  timeline; riapplicazione (rinnovo, somma o nessun effetto); esito uniforme
+  della battaglia, compreso il doppio KO, dentro il motore invece che nelle
+  interfacce.
+
 ## Incrementi proposti
 
 | Passo | Motore e contenuti | Risultato nella GUI / criterio di uscita |
 |---|---|---|
-| 2.1 Abilità minime | Definizione, assegnazione alle unità, uso, danno e cura su un bersaglio | Creare due varianti, cambiare potenza/portata, salvarle e provarle senza modificare Python |
-| 2.2 Scenari | Configurazione validata di board, squadre, unità, statistiche e abilità | Creare, salvare, ricaricare e riavviare un incontro; ripetere la stessa sequenza |
+| 2.1 Abilità minime ✓ | Definizione, assegnazione alle unità, uso, danno e cura su un bersaglio | Creare due varianti, cambiare potenza/portata, salvarle e provarle senza modificare Python |
+| 2.2 Scenari ✓ (replay in 2.6) | Configurazione validata di board, squadre, unità, statistiche e abilità | Creare, salvare, ricaricare e riavviare un incontro; ripetere la stessa sequenza |
 | 2.3 Stati e tempo | Applicazione/rimozione, durata, rinnovo; Guardia e danno periodico come primi casi; cooldown | Vedere origine, valore, durata residua e scadenza; tararli nell'editor |
 | 2.4 Spazio | Ostacoli, bersagli cella, aree e spinta; percorsi espliciti prima dei pericoli di attraversamento | Vedere area, percorso e destinazione forzata; provare collisioni e KO |
 | 2.5 Interazioni | Una superficie pericolosa e una combo con stato consumabile | Comporre, ad esempio, Marchio + Detonazione e Spinta + Fuoco; leggere la catena di conseguenze |
@@ -28,7 +60,8 @@ Nessun passo attende un editor universale. In 2.1 bastano form per i tipi già
 supportati; si ampliano insieme al motore. La persistenza minima delle abilità
 entra già in 2.1. Il passo 2.2 estende il lavoro agli incontri.
 
-Prima di 2.3 vanno risolti KO dell'attore nel proprio turno e ordine dei tick.
+Prima di 2.3 vanno risolti KO dell'attore nel proprio turno e ordine dei tick
+(vedi *Decisioni per 2.3*).
 Una risorsa aggiuntiva come mana è opzionale: introdurla quando permette una
 scelta che il consumo dell'azione e il cooldown non rappresentano bene.
 Anche manipolare speed e ritardo richiede una decisione esplicita sulla timeline.
