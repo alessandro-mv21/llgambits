@@ -39,7 +39,7 @@ Costi e consumo dell'azione appartengono all'uso della skill, non vengono
 duplicati per ciascun bersaglio o effetto nell'area.
 
 L'attacco attuale può diventare una definizione di abilità, mantenendo eventualmente
-`AttackAction` come comodità che usa la stessa risoluzione. Scegliere la migrazione
+`AttackCommand` come comodità che usa la stessa risoluzione. Scegliere la migrazione
 con l'utente; evitare due formule indipendenti per attacco e skill.
 
 ## Cosa può creare l'editor

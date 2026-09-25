@@ -32,7 +32,7 @@ class BattleState:
     Attributes:
         board: The grid the battle takes place on.
         units: Every unit in the battle, knocked out ones included, by ID.
-        next_action_time: Timeline tick of the next turn of each unit, by ID.
+        next_turn_time: Timeline tick of the next turn of each unit, by ID.
             Only units that are still alive appear here.
         turn_state: The turn in progress.
         skills: Skill definitions available in this battle, by ID. They do
@@ -41,11 +41,11 @@ class BattleState:
 
     board: Board
     units: dict[str, BattleUnit]
-    next_action_time: dict[str, int]
+    next_turn_time: dict[str, int]
     turn_state: TurnState
     skills: dict[str, SkillDef] = field(default_factory=dict)
 
-    def get_unit_from_id(self, unit_id: str) -> BattleUnit:
+    def unit(self, unit_id: str) -> BattleUnit:
         """Return the unit with the given ID.
 
         Args:
@@ -59,7 +59,7 @@ class BattleState:
         """
         return self.units[unit_id]
 
-    def get_unit_at_position(self, position: BoardPosition) -> BattleUnit | None:
+    def unit_at(self, position: BoardPosition) -> BattleUnit | None:
         """Return the unit occupying a cell, knocked out or not.
 
         Args:

@@ -18,7 +18,7 @@ class BoardPosition:
     y: int
 
 
-# (dx, dy) of the four orthogonal neighbours: up, down, left, right
+# (dx, dy) of the four orthogonal neighbors: up, down, left, right
 _ORTHOGONAL_OFFSETS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 
 
@@ -45,11 +45,11 @@ class Board:
         """
         return 0 <= p.x < self.width and 0 <= p.y < self.height
 
-    def neighbours(self, p: BoardPosition) -> list[BoardPosition]:
+    def neighbors(self, p: BoardPosition) -> list[BoardPosition]:
         """List the orthogonally adjacent cells that lie on the board.
 
         Args:
-            p: The cell whose neighbours are wanted.
+            p: The cell whose neighbors are wanted.
 
         Returns:
             Up to four positions, in the order up, down, left, right; cells
@@ -104,7 +104,7 @@ def reachable_positions(
         current_steps = reachable[current_position]
 
         if current_steps < max_steps:
-            for neighbor in board.neighbours(current_position):
+            for neighbor in board.neighbors(current_position):
                 if neighbor not in blocked and neighbor not in reachable:
                     reachable[neighbor] = current_steps + 1
                     frontier.append(neighbor)

@@ -1,6 +1,6 @@
 """Skill definitions: immutable data describing who a skill targets and what it does.
 
-A definition holds no battle state and no concrete effects; actions turn it into
+A definition holds no battle state and no concrete effects; commands turn it into
 effects each time a unit uses it.
 """
 
@@ -16,7 +16,7 @@ class TargetSide(StrEnum):
 
     ENEMY = "enemy"
     """Units of another team."""
-    ALLY = "ally"
+    ALLY_OR_SELF = "ally_or_self"
     """Units of the same team, the user included."""
     SELF = "self"
     """Only the unit using the skill."""
@@ -30,36 +30,36 @@ class UnitTargeting:
 
     Attributes:
         side: Which units are eligible, relative to the user.
-        range: Maximum Manhattan distance between user and target; 0 allows
+        max_distance: Maximum Manhattan distance between user and target; 0 allows
             only the user's own cell.
         requires_alive: Whether knocked out units are excluded.
 
     Raises:
-        ValueError: If range is negative.
+        ValueError: If max_distance is negative.
     """
 
     side: TargetSide
-    range: int
+    max_distance: int
     requires_alive: bool = True
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
-        if self.range < 0:
-            raise ValueError(f"range must be >= 0, got {self.range}")
+        if self.max_distance < 0:
+            raise ValueError(f"max_distance must be >= 0, got {self.max_distance}")
 
 
 @dataclass(frozen=True, kw_only=True)
-class EffectSpec(ABC):
+class EffectDef(ABC):
     """Base class for the description of one effect of a skill.
 
-    A spec holds only parameters, such as an amount; the units involved are
+    A definition holds only parameters, such as an amount; the units involved are
     known only when the skill is used, and the engine then builds the
     matching effects.
     """
 
 
 @dataclass(frozen=True, kw_only=True)
-class DamageSpec(EffectSpec):
+class DamageDef(EffectDef):
     """Deal damage to the chosen target.
 
     Attributes:
@@ -96,7 +96,7 @@ class SkillDef:
     id: str
     name: str
     targeting: UnitTargeting
-    effects: tuple[EffectSpec, ...]
+    effects: tuple[EffectDef, ...]
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
@@ -110,12 +110,12 @@ BASIC_ATTACK_DAMAGE = 2
 BASIC_ATTACK = SkillDef(
     id="basic_attack",
     name="Attacco",
-    targeting=UnitTargeting(side=TargetSide.ENEMY, range=1),
-    effects=(DamageSpec(amount=BASIC_ATTACK_DAMAGE),),
+    targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
+    effects=(DamageDef(amount=BASIC_ATTACK_DAMAGE),),
 )
 """The basic attack every unit has, outside any skill catalog.
 
-Its range is a default: basic_attack_for sets it from the attacker's stats.
+Its max_distance is a default: basic_attack_for sets it from the attacker's stats.
 """
 
 
@@ -126,7 +126,7 @@ def basic_attack_for(unit: BattleUnit) -> SkillDef:
         unit: The attacking unit.
 
     Returns:
-        BASIC_ATTACK with its targeting range set to the unit's attack_range.
+        BASIC_ATTACK with its targeting max_distance set to the unit's attack_range.
     """
-    targeting = replace(BASIC_ATTACK.targeting, range=unit.stats.attack_range)
+    targeting = replace(BASIC_ATTACK.targeting, max_distance=unit.stats.attack_range)
     return replace(BASIC_ATTACK, targeting=targeting)

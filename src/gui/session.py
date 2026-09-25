@@ -1,38 +1,38 @@
 """Connection between the debug GUI and the simulator, with no NiceGUI code.
 
-A session owns one battle and the history of the actions executed on it. It
-executes actions through the engine and never applies combat rules itself.
+A session owns one battle and the history of the commands executed on it. It
+executes commands through the engine and never applies combat rules itself.
 """
 
 from dataclasses import dataclass
 
-from src.sim.actions import Action, AttackAction, IllegalActionError
-from src.sim.battle import execute_action, new_battle_state
+from src.sim.battle import execute_command, new_battle_state
 from src.sim.board import BoardPosition
+from src.sim.commands import AttackCommand, Command, IllegalCommandError
 from src.sim.events import Event
 from src.sim.scenarios import two_vs_two
 from src.sim.state import BattleState
-from src.sim.targeting import legal_destinations
+from src.sim.targeting import reachable_destinations
 
 
 class StaleInputError(ValueError):
-    """A command comes from a page rendered before the last action or reset."""
+    """A command comes from a page rendered before the last command or reset."""
 
 
 @dataclass(frozen=True)
-class ActionRecord:
-    """An executed action with the events it produced.
+class CommandRecord:
+    """An executed command with the events it produced.
 
     Attributes:
-        number: Position of the action in the history, starting from 1.
-        time: Timeline tick of the turn in which the action was executed.
-        action: The executed action.
+        number: Position of the command in the history, starting from 1.
+        time: Timeline tick of the turn in which the command was executed.
+        command: The executed command.
         events: The events it emitted, in order.
     """
 
     number: int
     time: int
-    action: Action
+    command: Command
     events: tuple[Event, ...]
 
 
@@ -43,19 +43,19 @@ def _new_battle() -> BattleState:
 
 
 class DebugSession:
-    """One battle, its action history and a revision counter.
+    """One battle, its command history and a revision counter.
 
     Attributes:
         state: The battle state.
-        history: The executed actions, oldest first.
-        revision: Incremented after every executed action and every reset;
+        history: The executed commands, oldest first.
+        revision: Incremented after every executed command and every reset;
             commands carry the revision they were created with.
     """
 
     def __init__(self) -> None:
         """Start a new battle of the 2v2 scenario with an empty history."""
         self.state = _new_battle()
-        self.history: list[ActionRecord] = []
+        self.history: list[CommandRecord] = []
         self.revision = 0
 
     @property
@@ -63,27 +63,27 @@ class DebugSession:
         """ID of the unit whose turn it is."""
         return self.state.turn_state.unit_id
 
-    def execute(self, action: Action, *, revision: int) -> tuple[Event, ...]:
-        """Execute an action and record it in the history.
+    def execute(self, command: Command, *, revision: int) -> tuple[Event, ...]:
+        """Execute a command and record it in the history.
 
         Args:
-            action: The action to execute.
+            command: The command to execute.
             revision: Revision the command was created with.
 
         Returns:
-            The events emitted by the action.
+            The events emitted by the command.
 
         Raises:
             StaleInputError: If revision is not the current one.
-            IllegalActionError: If the battle is over or the action is illegal;
+            IllegalCommandError: If the battle is over or the command is illegal;
                 state, history and revision are unchanged.
         """
         self.check_revision(revision)
         if self.state.is_over:
-            raise IllegalActionError("La battaglia è finita: riavvia lo scenario.")
-        time = self.state.next_action_time[self.current_unit_id]
-        events = tuple(execute_action(self.state, action))
-        self.history.append(ActionRecord(len(self.history) + 1, time, action, events))
+            raise IllegalCommandError("La battaglia è finita: riavvia lo scenario.")
+        time = self.state.next_turn_time[self.current_unit_id]
+        events = tuple(execute_command(self.state, command))
+        self.history.append(CommandRecord(len(self.history) + 1, time, command, events))
         self.revision += 1
         return events
 
@@ -114,7 +114,7 @@ class DebugSession:
         """
         if self.state.is_over or self.state.turn_state.has_moved:
             return {}
-        return legal_destinations(self.state, self.current_unit_id)
+        return reachable_destinations(self.state, self.current_unit_id)
 
     def targets(self) -> list[str]:
         """List whom the current unit can attack now.
@@ -125,4 +125,4 @@ class DebugSession:
         """
         if self.state.is_over or self.state.turn_state.has_acted:
             return []
-        return AttackAction.legal_targets(self.state, self.current_unit_id)
+        return AttackCommand.targets_in_range(self.state, self.current_unit_id)

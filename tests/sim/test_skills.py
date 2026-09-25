@@ -3,29 +3,29 @@ from dataclasses import replace
 
 import pytest
 
-from src.sim.actions import (
-    IllegalActionError,
-    UseSkillAction,
-)
-from src.sim.battle import execute_action, new_battle_state
+from src.sim.battle import execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.commands import (
+    IllegalCommandError,
+    UseSkillCommand,
+)
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
-from src.sim.skills import DamageSpec, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.state import BattleState
 from src.sim.testing import create_test_unit
 
 STRIKE = SkillDef(
     id="strike",
     name="Colpo",
-    targeting=UnitTargeting(side=TargetSide.ENEMY, range=1),
-    effects=(DamageSpec(amount=3),),
+    targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
+    effects=(DamageDef(amount=3),),
 )
 DOUBLE_SHOT = SkillDef(
     id="double_shot",
     name="Doppio dardo",
-    targeting=UnitTargeting(side=TargetSide.ENEMY, range=3),
-    effects=(DamageSpec(amount=1), DamageSpec(amount=2)),
+    targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=3),
+    effects=(DamageDef(amount=1), DamageDef(amount=2)),
 )
 
 
@@ -46,20 +46,20 @@ def state() -> BattleState:
 
 
 def test_skill_targets_follow_side_and_range(state: BattleState) -> None:
-    assert UseSkillAction.legal_targets(state, "a", "strike") == ["b"]
-    assert UseSkillAction.legal_targets(state, "a", "double_shot") == ["b", "far"]
+    assert UseSkillCommand.targets_in_range(state, "a", "strike") == ["b"]
+    assert UseSkillCommand.targets_in_range(state, "a", "double_shot") == ["b", "far"]
 
 
 def test_skill_damages_target_and_spends_action(state: BattleState) -> None:
-    events = execute_action(
-        state, UseSkillAction(actor_id="a", skill_id="strike", target_id="b")
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="strike", target_id="b")
     )
 
-    assert state.get_unit_from_id("b").current_hp == 10 - 3
+    assert state.unit("b").current_hp == 10 - 3
     assert state.turn_state.has_acted
     assert events == [
         DamagedEvent(
-            unit_id="a",
+            source_id="a",
             target_id="b",
             damage=3,
             remaining_hp=7,
@@ -69,18 +69,18 @@ def test_skill_damages_target_and_spends_action(state: BattleState) -> None:
 
 
 def test_effects_are_applied_in_order(state: BattleState) -> None:
-    events = execute_action(
-        state, UseSkillAction(actor_id="a", skill_id="double_shot", target_id="far")
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="double_shot", target_id="far")
     )
 
     assert [e.damage for e in events if isinstance(e, DamagedEvent)] == [1, 2]
 
 
 def test_skill_can_knock_out(state: BattleState) -> None:
-    state.get_unit_from_id("b").current_hp = 3
+    state.unit("b").current_hp = 3
 
-    events = execute_action(
-        state, UseSkillAction(actor_id="a", skill_id="strike", target_id="b")
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="strike", target_id="b")
     )
 
     assert KOEvent(unit_id="b") in events
@@ -100,29 +100,29 @@ def test_illegal_skill_use_does_not_change_state(
 ) -> None:
     before = deepcopy(state)
 
-    with pytest.raises(IllegalActionError):
-        execute_action(
-            state, UseSkillAction(actor_id="a", skill_id=skill_id, target_id=target_id)
+    with pytest.raises(IllegalCommandError):
+        execute_command(
+            state, UseSkillCommand(actor_id="a", skill_id=skill_id, target_id=target_id)
         )
 
     assert state == before
 
 
 def test_cannot_use_two_skills_in_a_turn(state: BattleState) -> None:
-    execute_action(
-        state, UseSkillAction(actor_id="a", skill_id="strike", target_id="b")
+    execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="strike", target_id="b")
     )
 
-    with pytest.raises(IllegalActionError):
-        execute_action(
-            state, UseSkillAction(actor_id="a", skill_id="strike", target_id="b")
+    with pytest.raises(IllegalCommandError):
+        execute_command(
+            state, UseSkillCommand(actor_id="a", skill_id="strike", target_id="b")
         )
 
 
 def test_knocked_out_units_are_not_targets(state: BattleState) -> None:
-    state.get_unit_from_id("b").current_hp = 0
+    state.unit("b").current_hp = 0
 
-    assert UseSkillAction.legal_targets(state, "a", "strike") == []
+    assert UseSkillCommand.targets_in_range(state, "a", "strike") == []
 
 
 def test_unit_with_unknown_skill_is_rejected() -> None:
@@ -142,12 +142,12 @@ def test_duplicate_skill_ids_are_rejected() -> None:
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: DamageSpec(amount=-1),
-        lambda: UnitTargeting(side=TargetSide.ENEMY, range=-1),
+        lambda: DamageDef(amount=-1),
+        lambda: UnitTargeting(side=TargetSide.ENEMY, max_distance=-1),
         lambda: SkillDef(
             id="empty",
             name="Vuota",
-            targeting=UnitTargeting(side=TargetSide.SELF, range=0),
+            targeting=UnitTargeting(side=TargetSide.SELF, max_distance=0),
             effects=(),
         ),
     ],

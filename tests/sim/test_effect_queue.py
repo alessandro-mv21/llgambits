@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from src.sim.battle import MAX_EFFECTS_PER_ACTION, apply_effects, new_battle_state
+from src.sim.battle import MAX_EFFECTS_PER_COMMAND, apply_effects, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.effects import Effect
 from src.sim.events import Event
@@ -56,9 +56,9 @@ def test_effect_loop_is_stopped(state: BattleState) -> None:
 def test_limit_is_not_hit_by_a_long_but_finite_chain(state: BattleState) -> None:
     log: list[str] = []
     effects: list[Effect] = [
-        RecordEffect(name=str(i), log=log) for i in range(MAX_EFFECTS_PER_ACTION)
+        RecordEffect(name=str(i), log=log) for i in range(MAX_EFFECTS_PER_COMMAND)
     ]
 
     apply_effects(state, effects)
 
-    assert len(log) == MAX_EFFECTS_PER_ACTION
+    assert len(log) == MAX_EFFECTS_PER_COMMAND

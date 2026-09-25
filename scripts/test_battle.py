@@ -1,6 +1,6 @@
 """Manual 2v2 battle on the terminal: uv run python -m scripts.test_battle."""
 
-from src.cli.cli import print_event, read_human_action, render_state
+from src.cli.cli import print_event, read_human_command, render_state
 from src.sim.battle import Battle
 from src.sim.controller import HumanController
 from src.sim.scenarios import two_vs_two
@@ -10,7 +10,7 @@ battle = Battle(
     board=scenario.board,
     units=scenario.units,
     controllers={
-        unit.id: HumanController(read_human_action) for unit in scenario.units
+        unit.id: HumanController(read_human_command) for unit in scenario.units
     },
     skills=scenario.skills,
 )

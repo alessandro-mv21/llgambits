@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from src.sim.board import Board, BoardPosition
-from src.sim.skills import DamageSpec, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.unit import BattleUnit, UnitStats
 
 
@@ -26,8 +26,10 @@ class Scenario:
 FIREBALL = SkillDef(
     id="fireball",
     name="Fireball",
-    targeting=UnitTargeting(side=TargetSide.ENEMY, range=10, requires_alive=True),
-    effects=(DamageSpec(amount=100),),
+    targeting=UnitTargeting(
+        side=TargetSide.ENEMY, max_distance=10, requires_alive=True
+    ),
+    effects=(DamageDef(amount=100),),
 )
 """Damage 100 to a living enemy within 10 cells."""
 

@@ -1,6 +1,6 @@
-from src.sim.actions import EndTurnAction
-from src.sim.battle import execute_action, new_battle_state
+from src.sim.battle import execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.commands import EndTurnCommand
 from src.sim.testing import create_test_unit
 from src.sim.timeline import preview_turns
 
@@ -22,6 +22,6 @@ def test_preview_matches_real_turns() -> None:
     for _ in range(n):
         unit_id = state.turn_state.unit_id
         played.append(unit_id)
-        execute_action(state, EndTurnAction(actor_id=unit_id))
+        execute_command(state, EndTurnCommand(actor_id=unit_id))
 
     assert played == preview

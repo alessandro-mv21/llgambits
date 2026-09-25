@@ -2,9 +2,9 @@ from copy import deepcopy
 
 import pytest
 
-from src.sim.actions import EndTurnAction, IllegalActionError, MoveAction
-from src.sim.battle import execute_action, new_battle_state
+from src.sim.battle import execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.commands import EndTurnCommand, IllegalCommandError, MoveCommand
 from src.sim.state import BattleState
 from src.sim.unit import BattleUnit, UnitStats
 
@@ -37,48 +37,48 @@ def state() -> BattleState:
 
 
 def test_legal_move_changes_position_and_consumes_movement(state: BattleState) -> None:
-    action = MoveAction(actor_id="pippo", target_position=BoardPosition(2, 0))
+    command = MoveCommand(actor_id="pippo", target_position=BoardPosition(2, 0))
 
-    execute_action(state, action)
+    execute_command(state, command)
 
-    assert state.get_unit_from_id("pippo").position == BoardPosition(2, 0)
+    assert state.unit("pippo").position == BoardPosition(2, 0)
     assert state.turn_state.has_moved
 
 
 def test_illegal_move_does_not_change_state(state: BattleState) -> None:
-    action = MoveAction(actor_id="pippo", target_position=BoardPosition(3, 0))
+    command = MoveCommand(actor_id="pippo", target_position=BoardPosition(3, 0))
     before = deepcopy(state)
 
-    with pytest.raises(IllegalActionError):
-        execute_action(state, action)
+    with pytest.raises(IllegalCommandError):
+        execute_command(state, command)
 
     assert state == before
 
 
 def test_cannot_move_twice_in_a_turn(state: BattleState) -> None:
-    execute_action(
-        state, MoveAction(actor_id="pippo", target_position=BoardPosition(1, 0))
+    execute_command(
+        state, MoveCommand(actor_id="pippo", target_position=BoardPosition(1, 0))
     )
 
-    with pytest.raises(IllegalActionError):
-        execute_action(
-            state, MoveAction(actor_id="pippo", target_position=BoardPosition(2, 0))
+    with pytest.raises(IllegalCommandError):
+        execute_command(
+            state, MoveCommand(actor_id="pippo", target_position=BoardPosition(2, 0))
         )
 
 
 def test_cannot_act_out_of_turn(state: BattleState) -> None:
-    action = MoveAction(actor_id="paperino", target_position=BoardPosition(3, 4))
+    command = MoveCommand(actor_id="paperino", target_position=BoardPosition(3, 4))
 
-    with pytest.raises(IllegalActionError):
-        execute_action(state, action)
+    with pytest.raises(IllegalCommandError):
+        execute_command(state, command)
 
 
 def test_end_turn_selects_next_unit_and_resets_movement(state: BattleState) -> None:
-    execute_action(
-        state, MoveAction(actor_id="pippo", target_position=BoardPosition(1, 0))
+    execute_command(
+        state, MoveCommand(actor_id="pippo", target_position=BoardPosition(1, 0))
     )
 
-    execute_action(state, EndTurnAction(actor_id="pippo"))
+    execute_command(state, EndTurnCommand(actor_id="pippo"))
 
     assert state.turn_state.unit_id == "paperino"
     assert not state.turn_state.has_moved

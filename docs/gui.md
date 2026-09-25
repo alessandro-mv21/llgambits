@@ -74,8 +74,8 @@ src/sim/           motore; lo scenario 2v2 è in src/sim/scenarios.py
 src/cli/           interfaccia da terminale esistente
 ```
 
-Il click costruisce una `MoveAction`, `AttackAction` o `EndTurnAction`.
-`DebugSession.execute()` la passa a `execute_action()` e conserva gli eventi
+Il click costruisce una `MoveCommand`, `AttackCommand` o `EndTurnCommand`.
+`DebugSession.execute()` la passa a `execute_command()` e conserva gli eventi
 restituiti per il registro. La GUI rilegge lo stato dopo ogni comando. Non ci sono
 API HTTP nostre né una rappresentazione TypeScript da mantenere in parallelo.
 NiceGUI gestisce internamente la comunicazione col browser.
@@ -85,7 +85,7 @@ pannelli aperti, filtro ed errore. La sessione conserva il `BattleState` e lo
 storico delle azioni. Tutte le modifiche durante il combattimento passano dalle
 azioni del motore; il reset crea una nuova battaglia.
 
-Le evidenziazioni usano `legal_destinations()` e `AttackAction.legal_targets()`; il controller
+Le evidenziazioni usano `reachable_destinations()` e `AttackCommand.targets_in_range()`; il controller
 della vista nasconde le opzioni dopo il consumo della risorsa o la fine battaglia.
 L'anteprima usa `preview_turns()`. La GUI non copia BFS, danni, KO o timeline.
 Una revisione della sessione impedisce a click accodati prima di un'azione o di un

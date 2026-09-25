@@ -13,14 +13,7 @@ from src.sim.damage import DamageResult
 
 @dataclass(frozen=True, kw_only=True)
 class Event(ABC):
-    """Base class of every event.
-
-    Attributes:
-        unit_id: ID of the unit the event is about; for damage, the unit
-            dealing it.
-    """
-
-    unit_id: str
+    """Base class of every event."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -28,10 +21,12 @@ class MovedEvent(Event):
     """A unit changed cell.
 
     Attributes:
+        unit_id: ID of the unit that moved.
         origin: The cell the unit left.
         destination: The cell the unit now occupies.
     """
 
+    unit_id: str
     origin: BoardPosition
     destination: BoardPosition
 
@@ -41,6 +36,7 @@ class DamagedEvent(Event):
     """A unit lost hit points to another unit.
 
     Attributes:
+        source_id: ID of the unit that dealt the damage.
         target_id: ID of the unit that was hit.
         damage: HP actually lost; lower than result.final when the target had
             fewer HP left.
@@ -48,6 +44,7 @@ class DamagedEvent(Event):
         result: How the damage amount was computed.
     """
 
+    source_id: str
     target_id: str
     damage: int
     remaining_hp: int
@@ -56,9 +53,21 @@ class DamagedEvent(Event):
 
 @dataclass(frozen=True, kw_only=True)
 class KOEvent(Event):
-    """A unit was knocked out and removed from the turn order."""
+    """A unit was knocked out and removed from the turn order.
+
+    Attributes:
+        unit_id: ID of the knocked out unit.
+    """
+
+    unit_id: str
 
 
 @dataclass(frozen=True, kw_only=True)
 class TurnEndedEvent(Event):
-    """A unit ended its turn."""
+    """A unit ended its turn.
+
+    Attributes:
+        unit_id: ID of the unit whose turn ended.
+    """
+
+    unit_id: str

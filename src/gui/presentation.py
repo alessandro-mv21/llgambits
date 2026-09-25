@@ -3,8 +3,8 @@
 from dataclasses import asdict
 from typing import Any
 
-from src.gui.session import ActionRecord
-from src.sim.actions import AttackAction, EndTurnAction, MoveAction
+from src.gui.session import CommandRecord
+from src.sim.commands import AttackCommand, EndTurnCommand, MoveCommand
 from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
 from src.sim.unit import BattleUnit
 
@@ -48,7 +48,7 @@ def team_name(team: str) -> str:
 
 
 def describe_event(event: Event) -> str:
-    """Describe an event in one Italian sentence for the action log.
+    """Describe an event in one Italian sentence for the command log.
 
     Args:
         event: The event.
@@ -61,7 +61,7 @@ def describe_event(event: Event) -> str:
         case MovedEvent(unit_id=uid, origin=a, destination=b):
             return f"{uid}: ({a.x}, {a.y}) → ({b.x}, {b.y})."
         case DamagedEvent(
-            unit_id=uid, target_id=target, damage=damage, remaining_hp=hp
+            source_id=uid, target_id=target, damage=damage, remaining_hp=hp
         ):
             return f"{uid} infligge {damage} danni a {target}. HP rimasti: {hp}."
         case KOEvent(unit_id=uid):
@@ -72,41 +72,41 @@ def describe_event(event: Event) -> str:
             return f"{type(event).__name__}: {asdict(event)}"
 
 
-def describe_action(record: ActionRecord) -> str:
-    """Build the heading of an action in the log.
+def describe_command(record: CommandRecord) -> str:
+    """Build the heading of a command in the log.
 
     Args:
-        record: The executed action.
+        record: The executed command.
 
     Returns:
-        Number, action name, actor and timeline tick.
+        Number, command name, actor and timeline tick.
     """
-    match record.action:
-        case MoveAction():
+    match record.command:
+        case MoveCommand():
             name = "Movimento"
-        case AttackAction():
+        case AttackCommand():
             name = "Attacco"
-        case EndTurnAction():
+        case EndTurnCommand():
             name = "Fine turno"
         case _:
-            name = type(record.action).__name__
-    return f"#{record.number:03} · {name} · {record.action.actor_id} · t {record.time}"
+            name = type(record.command).__name__
+    return f"#{record.number:03} · {name} · {record.command.actor_id} · t {record.time}"
 
 
-def record_data(record: ActionRecord) -> dict[str, Any]:
-    """Convert an executed action to JSON-serializable data.
+def record_to_json(record: CommandRecord) -> dict[str, Any]:
+    """Convert an executed command to JSON-serializable data.
 
     Args:
-        record: The executed action.
+        record: The executed command.
 
     Returns:
-        Number, time, the action and its events; action and events include
+        Number, time, the command and its events; command and events include
         their class name under "type".
     """
     return {
         "number": record.number,
         "time": record.time,
-        "action": {"type": type(record.action).__name__, **asdict(record.action)},
+        "command": {"type": type(record.command).__name__, **asdict(record.command)},
         "events": [
             {"type": type(event).__name__, **asdict(event)} for event in record.events
         ],

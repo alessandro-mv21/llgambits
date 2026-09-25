@@ -12,7 +12,7 @@ from src.sim.board import BoardPosition
 from src.sim.damage import DamageHit, compute_damage
 from src.sim.events import DamagedEvent, Event, KOEvent, MovedEvent, TurnEndedEvent
 from src.sim.state import BattleState, TurnState
-from src.sim.timeline import get_delta_time, next_unit_id
+from src.sim.timeline import next_unit_id, turn_delay
 
 type EffectResult = tuple[list[Effect], list[Event]]
 """Child effects to apply next, in order, and the events an effect emitted."""
@@ -48,7 +48,7 @@ class MoveEffect(Effect):
 
     def apply(self, state: BattleState) -> EffectResult:
         """Move the unit and emit a MovedEvent."""
-        unit = state.get_unit_from_id(self.unit_id)
+        unit = state.unit(self.unit_id)
         origin = unit.position
         unit.position = self.destination
         moved = MovedEvent(
@@ -75,11 +75,11 @@ class DamageEffect(Effect):
             DamagedEvent.
         """
         result = compute_damage(state, self.hit)
-        target = state.get_unit_from_id(self.hit.target_id)
+        target = state.unit(self.hit.target_id)
         hp_before = target.current_hp
         target.current_hp = max(0, target.current_hp - result.final)
         damaged = DamagedEvent(
-            unit_id=self.hit.source_id,
+            source_id=self.hit.source_id,
             target_id=self.hit.target_id,
             damage=hp_before - target.current_hp,
             remaining_hp=target.current_hp,
@@ -104,8 +104,8 @@ class KOEffect(Effect):
     unit_id: str
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Remove the unit from next_action_time and emit a KOEvent."""
-        state.next_action_time.pop(self.unit_id, None)
+        """Remove the unit from next_turn_time and emit a KOEvent."""
+        state.next_turn_time.pop(self.unit_id, None)
         return [], [KOEvent(unit_id=self.unit_id)]
 
 
@@ -154,14 +154,14 @@ class EndTurnEffect(Effect):
     def apply(self, state: BattleState) -> EffectResult:
         """Schedule the unit's next turn, then start the turn of the next unit.
 
-        The unit's next turn comes get_delta_time ticks after its current
+        The unit's next turn comes turn_delay ticks after its current
         scheduled time; the new turn starts with no resources spent.
 
         Returns:
             No child effects and a TurnEndedEvent.
         """
-        unit = state.get_unit_from_id(self.unit_id)
-        state.next_action_time[self.unit_id] += get_delta_time(unit)
-        next_id = next_unit_id(state.units, state.next_action_time)
+        unit = state.unit(self.unit_id)
+        state.next_turn_time[self.unit_id] += turn_delay(unit)
+        next_id = next_unit_id(state.units, state.next_turn_time)
         state.turn_state = TurnState(unit_id=next_id)
         return [], [TurnEndedEvent(unit_id=self.unit_id)]

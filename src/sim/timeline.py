@@ -7,7 +7,7 @@ from src.sim.state import BattleState
 from src.sim.unit import BattleUnit
 
 
-def get_delta_time(unit: BattleUnit) -> int:
+def turn_delay(unit: BattleUnit) -> int:
     """Compute how many ticks a unit waits between two of its turns.
 
     Args:
@@ -20,7 +20,7 @@ def get_delta_time(unit: BattleUnit) -> int:
 
 
 def next_unit_id(
-    units: Mapping[str, BattleUnit], next_action_time: Mapping[str, int]
+    units: Mapping[str, BattleUnit], next_turn_time: Mapping[str, int]
 ) -> str:
     """Choose the unit that acts next.
 
@@ -28,19 +28,19 @@ def next_unit_id(
     the smaller ID.
 
     Args:
-        units: Units by ID; must contain every ID in next_action_time.
-        next_action_time: Scheduled tick of each unit's next turn.
+        units: Units by ID; must contain every ID in next_turn_time.
+        next_turn_time: Scheduled tick of each unit's next turn.
 
     Returns:
         The ID of the unit that acts next.
 
     Raises:
-        ValueError: If next_action_time is empty.
+        ValueError: If next_turn_time is empty.
     """
     return min(
-        next_action_time,
+        next_turn_time,
         key=lambda unit_id: (
-            next_action_time[unit_id],
+            next_turn_time[unit_id],
             -units[unit_id].stats.speed,
             unit_id,
         ),
@@ -52,7 +52,7 @@ def preview_turns(state: BattleState, n: int) -> list[str]:
 
     The current turn is the first entry. The prediction assumes every unit
     simply ends its turns: it does not account for knockouts or other
-    changes that future actions may cause.
+    changes that future commands may cause.
 
     Args:
         state: The battle state to start from.
@@ -62,10 +62,10 @@ def preview_turns(state: BattleState, n: int) -> list[str]:
         The IDs of the next n units to act, in order; a unit can appear
         more than once.
     """
-    next_action_time = state.next_action_time.copy()
+    next_turn_time = state.next_turn_time.copy()
     result = []
     for _ in range(n):
-        unit_id = next_unit_id(state.units, next_action_time)
+        unit_id = next_unit_id(state.units, next_turn_time)
         result.append(unit_id)
-        next_action_time[unit_id] += get_delta_time(state.get_unit_from_id(unit_id))
+        next_turn_time[unit_id] += turn_delay(state.unit(unit_id))
     return result

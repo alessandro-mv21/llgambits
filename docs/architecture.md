@@ -7,8 +7,8 @@ Stato verificato il 25 settembre 2026. Per i nuovi contratti vedere
 
 ```text
 CLI / controller oppure click NiceGUI
-  → Action
-  → execute_action: validate → resolve
+  → Command
+  → execute_command: validate → resolve
   → apply_effects: applica effetto → figli ed eventi
   → stato aggiornato + eventi per l'interfaccia
 ```
@@ -19,7 +19,7 @@ CLI / controller oppure click NiceGUI
 | `src/sim/unit.py`, `state.py` | Statistiche, HP/posizioni, turno e tempi pianificati |
 | `src/sim/skills.py` | Definizioni delle abilità (dati) e attacco base |
 | `src/sim/targeting.py` | Destinazioni e bersagli possibili, senza risorse del turno |
-| `src/sim/actions.py` | Legalità dei comandi e costruzione degli effetti; attacco e abilità condividono `SkillAction` |
+| `src/sim/commands.py` | Legalità dei comandi e costruzione degli effetti; attacco e abilità condividono `SkillCommand` |
 | `src/sim/damage.py` | Calcolo puro del danno, usato da `DamageEffect` |
 | `src/sim/effects.py` | Mutazioni e conseguenze; `apply` restituisce `(effects, events)` |
 | `src/sim/events.py` | Fatti osservabili: movimento, danno, KO, fine turno |
@@ -38,8 +38,8 @@ e chiama `DebugSession.execute()`. Non aspetta input dal terminale.
 
 ## Contratti esistenti da preservare
 
-- `Action.validate` non modifica lo stato; un input illegale solleva
-  `IllegalActionError`. `resolve` costruisce gli effetti.
+- `Command.validate` non modifica lo stato; un input illegale solleva
+  `IllegalCommandError`. `resolve` costruisce gli effetti.
 - I figli di un effetto vengono applicati immediatamente dopo il genitore,
   prima dei suoi fratelli, nell'ordine restituito. Il limite è 1000 effetti
   per azione e serve a diagnosticare cicli.
@@ -51,17 +51,17 @@ e chiama `DebugSession.execute()`. Non aspetta input dal terminale.
 
 ## Limiti attuali rilevanti per le estensioni
 
-`execute_action` non è una transazione con rollback: un errore durante gli
+`execute_command` non è una transazione con rollback: un errore durante gli
 effetti può lasciare mutazioni parziali. Il limite della coda non annulla quanto
 applicato. Validazione anticipata dei comandi e delle definizioni sarà essenziale;
 gli errori del motore non vanno trattati come normali input illegali.
 
 La GUI blocca comandi dopo la fine della battaglia; `Battle.run` verifica la
-sconfitta tra azioni. `execute_action` da solo non impone questo controllo.
+sconfitta tra azioni. `execute_command` da solo non impone questo controllo.
 La gestione uniforme dell'esito, del KO dell'attore e dell'eventuale doppio KO
 va definita prima degli effetti periodici e delle reazioni.
 
-`legal_destinations` e `AttackAction.legal_targets` calcolano opzioni geometriche/bersagli;
+`reachable_destinations` e `AttackCommand.targets_in_range` calcolano opzioni geometriche/bersagli;
 non esprimono da sole tutta la legalità del comando, incluse risorse del turno
 e fine battaglia. Le nuove query per le abilità dovranno avere un contratto chiaro.
 
