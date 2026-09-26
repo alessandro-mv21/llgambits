@@ -1,0 +1,92 @@
+"""One-line English descriptions of engine data, shared by the CLI and the GUI.
+
+The texts are built from the data only, so they stay true when skills or
+scenarios change. Nothing here depends on an interface.
+"""
+
+from dataclasses import asdict
+
+from src.sim.events import (
+    DamagedEvent,
+    Event,
+    HealedEvent,
+    KOEvent,
+    MovedEvent,
+    TurnEndedEvent,
+)
+from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef, TargetSide
+
+_SIDE_TEXTS = {
+    TargetSide.ENEMY: "an enemy",
+    TargetSide.ALLY_OR_SELF: "an ally or self",
+    TargetSide.SELF: "self",
+    TargetSide.ANY: "any unit",
+}
+"""How each targeting side is named in a skill description."""
+
+
+def describe_event(event: Event) -> str:
+    """Describe an event in one sentence.
+
+    Args:
+        event: The event.
+
+    Returns:
+        The sentence; events without a dedicated text are shown with their
+        class name and fields.
+    """
+    match event:
+        case MovedEvent(unit_id=uid, origin=a, destination=b):
+            return f"{uid}: ({a.x}, {a.y}) → ({b.x}, {b.y})."
+        case DamagedEvent(
+            source_id=uid, target_id=target, damage=damage, remaining_hp=hp
+        ):
+            return f"{uid} deals {damage} damage to {target}. HP left: {hp}."
+        case HealedEvent(
+            source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp
+        ):
+            return f"{uid} heals {target} for {healed} HP. HP now: {hp}."
+        case KOEvent(unit_id=uid):
+            return f"{uid} is knocked out. The body stays on the grid."
+        case TurnEndedEvent(unit_id=uid):
+            return f"{uid} ends the turn."
+        case _:
+            return f"{type(event).__name__}: {asdict(event)}"
+
+
+def describe_effect(effect: EffectDef) -> str:
+    """Describe one effect of a skill in a few words.
+
+    Args:
+        effect: The effect definition.
+
+    Returns:
+        A short phrase such as "2 damage"; effects without a dedicated text
+        are shown with their class name and fields.
+    """
+    match effect:
+        case DamageDef(amount=amount):
+            return f"{amount} damage"
+        case HealDef(max_hp_percent=percent):
+            return f"heals {percent}% of max HP"
+        case _:
+            return f"{type(effect).__name__}: {asdict(effect)}"
+
+
+def describe_skill(skill: SkillDef) -> str:
+    """Describe a skill in one line: name, ID, targeting and effects.
+
+    Args:
+        skill: The skill definition.
+
+    Returns:
+        A line such as "Attack (attack): an enemy within 1 · 2 damage".
+    """
+    targeting = skill.targeting
+    target = _SIDE_TEXTS[targeting.side]
+    if targeting.side != TargetSide.SELF:
+        target += f" within {targeting.max_distance}"
+    if not targeting.requires_alive:
+        target += ", KO included"
+    parts = [target, *(describe_effect(effect) for effect in skill.effects)]
+    return f"{skill.name} ({skill.id}): {' · '.join(parts)}"

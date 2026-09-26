@@ -10,14 +10,6 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
-from src.sim.events import (
-    DamagedEvent,
-    Event,
-    HealedEvent,
-    KOEvent,
-    MovedEvent,
-    TurnEndedEvent,
-)
 from src.sim.unit import BattleUnit
 
 UNIT_COLORS = {
@@ -63,35 +55,6 @@ def team_name(team: str) -> str:
         The display name, or the identifier itself when none is defined.
     """
     return TEAM_NAMES.get(team, team)
-
-
-def describe_event(event: Event) -> str:
-    """Describe an event in one sentence for the command log.
-
-    Args:
-        event: The event.
-
-    Returns:
-        The sentence; events without a dedicated text are shown with their
-        class name and fields.
-    """
-    match event:
-        case MovedEvent(unit_id=uid, origin=a, destination=b):
-            return f"{uid}: ({a.x}, {a.y}) → ({b.x}, {b.y})."
-        case DamagedEvent(
-            source_id=uid, target_id=target, damage=damage, remaining_hp=hp
-        ):
-            return f"{uid} deals {damage} damage to {target}. HP left: {hp}."
-        case HealedEvent(
-            source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp
-        ):
-            return f"{uid} heals {target} for {healed} HP. HP now: {hp}."
-        case KOEvent(unit_id=uid):
-            return f"{uid} is knocked out. The body stays on the grid."
-        case TurnEndedEvent(unit_id=uid):
-            return f"{uid} ends the turn."
-        case _:
-            return f"{type(event).__name__}: {asdict(event)}"
 
 
 def describe_command(record: CommandRecord) -> str:

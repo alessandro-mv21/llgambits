@@ -61,6 +61,6 @@ class HumanController:
                 proposed = self.read_command(state, unit_id)
                 proposed.validate(state)
             except ValueError as error:
-                logger.warning("Azione non valida: %s", error)
+                logger.warning("Invalid command: %s", error)
                 continue
             return proposed

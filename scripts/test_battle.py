@@ -1,12 +1,16 @@
-"""Manual 2v2 battle on the terminal: uv run python -m scripts.test_battle."""
+"""Manual battle of the default scenario on the terminal.
 
-from src.cli.cli import print_event, read_human_command, render_state
+Run with: uv run python -m scripts.test_battle
+"""
+
+from src.cli.cli import read_human_command, render_intro, render_state
 from src.content.scenario_files import (
     CONTENT_SCENARIOS_DIR,
     DEFAULT_SCENARIO_ID,
     load_scenario,
 )
 from src.content.skill_files import CONTENT_SKILLS_DIR, load_skill_catalog_or_raise
+from src.describe import describe_event
 from src.sim.battle import Battle
 from src.sim.controller import HumanController
 
@@ -23,22 +27,15 @@ battle = Battle(
     skills=skills,
 )
 
-print("Prova manuale 2 contro 2: Pippo e Pluto contro Paperino e Paperina.")
-print("Tutti hanno 4 HP; ogni attacco infligge 2 danni: bastano due colpi per un KO.")
-print("A pari velocità, l'ordine iniziale è: paperina, paperino, pippo, pluto.")
-print("Usa 'end' per passare il turno, anche dopo aver attaccato.")
-print(
-    "Abilità: 'skill fireball ID' infligge 100 danni, 'skill heal_half ID' cura metà degli HP."
-)
-print("Dopo il primo KO, prova a muoverti sulla sua casella: resta occupata.")
-print("La battaglia finisce quando entrambi i membri di una squadra sono KO.\n")
+print(render_intro(battle.state, scenario.name))
+print()
 print(render_state(battle.state))
 
 try:
     for events in battle.run():
         for event in events:
-            print_event(event)
+            print(describe_event(event))
         print(render_state(battle.state))
-    print(f"\nLa squadra {battle.state.defeated_team()} è stata sconfitta.")
+    print(f"\nTeam {battle.state.defeated_team()} is defeated.")
 except EOFError, KeyboardInterrupt:
-    print("\nBattaglia interrotta.")
+    print("\nBattle interrupted.")

@@ -12,9 +12,9 @@ from typing import Any, Literal
 from nicegui import ui
 
 from src.content.scenarios import ScenarioError
+from src.describe import describe_event
 from src.gui.presentation import (
     describe_command,
-    describe_event,
     record_to_json,
     team_name,
     unit_color,
@@ -52,7 +52,7 @@ class ViewState:
         skill_id: ID of the skill used in skill mode; empty in other modes.
         error: Message of the last rejected command, empty if none.
         open_sections: Keys of the JSON sections the user has expanded.
-        combat_only: Whether the command log shows only skill uses.
+        skills_only: Whether the command log shows only skill uses.
     """
 
     selected_id: str = ""
@@ -60,7 +60,7 @@ class ViewState:
     skill_id: str = ""
     error: str = ""
     open_sections: set[str] = field(default_factory=set)
-    combat_only: bool = False
+    skills_only: bool = False
 
 
 class BattleView:
@@ -242,9 +242,9 @@ class BattleView:
             f"{board.width} × {board.height} grid"
         )
 
-    def toggle_combat_filter(self) -> None:
+    def toggle_skill_filter(self) -> None:
         """Switch the command log between all commands and skill uses only."""
-        self.ui_state.combat_only = not self.ui_state.combat_only
+        self.ui_state.skills_only = not self.ui_state.skills_only
         self.render.refresh()
 
     def remember_section(self, key: str, is_open: bool) -> None:
@@ -596,7 +596,6 @@ class BattleView:
                 "Next turn",
                 state.next_turn_time.get(unit.id, "— out of the timeline"),
             )
-            ui.label("Damage does not use the attack stat yet.").classes("small-note")
             if unit.id == self.session.current_unit_id:
                 stat("has_moved", state.turn_state.has_moved)
                 stat("has_acted", state.turn_state.has_acted)
@@ -623,27 +622,27 @@ class BattleView:
 
     def event_log(self) -> None:
         """Draw the executed commands, newest first, with their events."""
-        combat_only = self.ui_state.combat_only
+        skills_only = self.ui_state.skills_only
         with ui.element("section").classes("panel event-log"):
             with ui.element("div").classes("panel-top"):
                 ui.label(f"Command log · {len(self.session.history)}").classes(
                     "panel-title"
                 )
                 button(
-                    "Show all" if combat_only else "Combat only",
-                    self.toggle_combat_filter,
+                    "Show all" if skills_only else "Skills only",
+                    self.toggle_skill_filter,
                     css="small",
                 )
             records = [
                 record
                 for record in reversed(self.session.history)
-                if not combat_only or isinstance(record.command, UseSkillCommand)
+                if not skills_only or isinstance(record.command, UseSkillCommand)
             ]
             with ui.element("div").classes("log-entries"):
                 if not records:
                     ui.label(
                         "No skills used yet."
-                        if combat_only
+                        if skills_only
                         else "Waiting for the first command."
                     ).classes("empty-log")
                 for record in records:

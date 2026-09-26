@@ -2,6 +2,7 @@
 
 import string
 
+from src.describe import describe_skill
 from src.sim.board import BoardPosition
 from src.sim.commands import (
     Command,
@@ -9,17 +10,19 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
-from src.sim.events import (
-    DamagedEvent,
-    Event,
-    HealedEvent,
-    KOEvent,
-    MovedEvent,
-    TurnEndedEvent,
-)
 from src.sim.state import BattleState
+from src.sim.timeline import preview_turns
 
-_INPUT_MESSAGE = "Comando (move X Y | attack ID | skill ABILITÀ ID | end): "
+_INPUT_MESSAGE = "Command (move X Y | attack ID | skill SKILL_ID ID | end): "
+
+_RULES = (
+    "Rules:",
+    "  Each turn a unit may move once and use one skill, in any order.",
+    "  'end' passes the turn, also after acting.",
+    "  A knocked out unit stays on the grid and keeps blocking its cell.",
+    "  The battle ends when every unit of a team is knocked out.",
+)
+"""Fixed rules of the engine, printed at the end of the intro."""
 
 
 def render_state(state: BattleState) -> str:
@@ -68,42 +71,37 @@ def render_state(state: BattleState) -> str:
     return "\n".join(rows)
 
 
-def print_event(event: Event) -> None:
-    """Print an event as one Italian sentence; other events print nothing.
+def render_intro(state: BattleState, title: str) -> str:
+    """Describe a battle before its first turn, from its data.
+
+    Lists the units with team, HP and skills, the predicted turn order, the
+    skills the units have and the fixed rules of the engine.
 
     Args:
-        event: The event to print.
+        state: The battle state at the start.
+        title: Name of the battle, such as the scenario name.
+
+    Returns:
+        The text, over several lines.
     """
-    match event:
-        case MovedEvent(unit_id=unit_id, origin=origin, destination=destination):
-            print(
-                f"{unit_id} si sposta da ({origin.x}, {origin.y}) "
-                f"a ({destination.x}, {destination.y})."
-            )
-        case DamagedEvent(
-            source_id=source_id,
-            target_id=target_id,
-            damage=damage,
-            remaining_hp=remaining_hp,
-        ):
-            print(
-                f"{source_id} infligge {damage} danni a {target_id} "
-                f"(HP rimasti: {remaining_hp})."
-            )
-        case HealedEvent(
-            source_id=source_id,
-            target_id=target_id,
-            amount_healed=amount_healed,
-            remaining_hp=remaining_hp,
-        ):
-            print(
-                f"{source_id} cura {target_id} di {amount_healed} HP "
-                f"(HP attuali: {remaining_hp})."
-            )
-        case KOEvent(unit_id=unit_id):
-            print(f"{unit_id} va KO.")
-        case TurnEndedEvent(unit_id=unit_id):
-            print(f"{unit_id} termina il turno.")
+    rows = [title, "", "Units:"]
+    for unit in state.units.values():
+        skills = ", ".join(unit.skill_ids) or "-"
+        rows.append(
+            f"  {unit.id} (team {unit.team}): "
+            f"{unit.current_hp}/{unit.stats.max_hp} HP, skills {skills}"
+        )
+    alive = sum(unit.is_alive for unit in state.units.values())
+    rows.append(f"Turn order: {', '.join(preview_turns(state, alive))}")
+    owned = {skill_id for unit in state.units.values() for skill_id in unit.skill_ids}
+    rows.append("Skills:")
+    rows.extend(
+        f"  {describe_skill(skill)}"
+        for skill in state.skills.values()
+        if skill.id in owned
+    )
+    rows.extend(_RULES)
+    return "\n".join(rows)
 
 
 def read_human_command(state: BattleState, actor_id: str) -> Command:
@@ -125,8 +123,8 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
             not integers.
         EOFError: If the input ends.
     """
-    print(f"Turno di {actor_id}")
-    print(f"Abilità: {', '.join(state.unit(actor_id).skill_ids) or '-'}")
+    print(f"Turn of {actor_id}")
+    print(f"Skills: {', '.join(state.unit(actor_id).skill_ids) or '-'}")
     parts = input(_INPUT_MESSAGE).split()
     if parts:
         parts[0] = parts[0].lower()
@@ -135,9 +133,7 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
             try:
                 position = BoardPosition(int(x), int(y))
             except ValueError as error:
-                raise ValueError(
-                    "Le coordinate devono essere numeri interi."
-                ) from error
+                raise ValueError("Coordinates must be integers.") from error
             return MoveCommand(actor_id=actor_id, target_position=position)
         case ["attack", target_id]:
             return UseSkillCommand(
@@ -151,5 +147,5 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
             )
         case _:
             raise ValueError(
-                "Usa 'move X Y', 'attack ID', 'skill ABILITÀ ID' oppure 'end'."
+                "Use 'move X Y', 'attack ID', 'skill SKILL_ID ID' or 'end'."
             )

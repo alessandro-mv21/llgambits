@@ -30,8 +30,9 @@ CLI / controller oppure click NiceGUI
 | `src/content/skill_files.py` | Formato dei file delle abilità (`content/skills/`, `user/skills/`) |
 | `src/content/scenarios.py` | Modello degli scenari (`ScenarioDef`), loro regole e avvio della battaglia |
 | `src/content/scenario_files.py` | Formato dei file degli scenari (`content/scenarios/`, `user/scenarios/`) |
-| `src/sim/testing.py` | `create_test_unit` per i test |
-| `src/cli/cli.py` | Input, stampa degli eventi e griglia ASCII (`render_state`) |
+| `src/sim/testing.py` | `create_test_unit` e una skill `ATTACK` per i test |
+| `src/describe.py` | Descrizioni in inglese di eventi e skill generate dai dati, comuni a CLI e GUI |
+| `src/cli/cli.py` | Input, introduzione generata dai dati (`render_intro`) e griglia ASCII (`render_state`) |
 | `src/gui/session.py` | Sessione, storico, reset e protezione dai click obsoleti |
 | `src/gui/view.py`, `widgets.py`, `presentation.py` | Pannelli, widget di base e descrizioni leggibili |
 | `src/gui/draft_editor.py`, `scenario_editor.py`, `skill_editor.py` | Schede Scenarios e Skills: base comune degli editor e form specifici |

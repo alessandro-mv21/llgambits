@@ -27,7 +27,7 @@ Da terminale:
 uv run python -m scripts.test_battle
 ```
 
-Comandi: `move X Y`, `attack ID`, `end`. Il ciclo è in `Battle.run()`.
+Comandi: `move X Y`, `attack ID` (abbreviazione di `skill attack ID`), `skill SKILL_ID ID`, `end`. Il ciclo è in `Battle.run()`.
 
 ## Cosa si può osservare
 

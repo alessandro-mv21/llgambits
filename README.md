@@ -23,7 +23,7 @@ Richiede [uv](https://docs.astral.sh/uv/) (Python 3.14).
 
 ```sh
 uv sync
-uv run python -m scripts.test_battle   # battaglia manuale: move X Y | attack ID | end
+uv run python -m scripts.test_battle   # battaglia manuale: move X Y | attack ID | skill SKILL_ID ID | end
 uv run pytest                          # test
 uv run ruff check . && uv run ruff format --check src scripts tests
 uvx pyright src scripts tests

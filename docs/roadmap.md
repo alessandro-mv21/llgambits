@@ -24,12 +24,13 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 ## Prossimi passi concordati
 
 1. **Piccoli debiti**, prima di 2.3:
-   - CLI: testo iniziale che descrive le abilità a mano; descrizioni degli
-     eventi duplicate rispetto alla GUI; lingua.
+   - ✓ CLI: introduzione generata dai dati (`render_intro`); descrizioni di
+     eventi e skill condivise con la GUI in `src/describe.py`; tutto in inglese.
    - ✓ Attacco base: ora è la skill `attack` del catalogo; `attack_range` e
      `AttackCommand` sono stati rimossi. La differenza con le altre skill
      (posizione nella GUI, costi) arriverà con i costi in 2.3.
-   - GUI: filtro "Combat only" e nota sulla statistica attack scritti a mano.
+   - ✓ GUI: il filtro del registro è diventato "Skills only"; tolta la nota
+     sulla statistica `attack`, che resta non usata dalla formula del danno.
    - Resta com'è `effects_from_def` con il suo `match`; si riconsidera con i
      destinatari degli effetti (2.4).
 2. **2.3 Stati e tempo**, con le regole decise sotto.
