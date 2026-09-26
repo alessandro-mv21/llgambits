@@ -2,26 +2,29 @@ import pytest
 
 from src.sim.battle import Battle
 from src.sim.board import Board, BoardPosition
-from src.sim.commands import AttackCommand, Command, MoveCommand
+from src.sim.commands import Command, MoveCommand, UseSkillCommand
 from src.sim.controller import HumanController
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
-from src.sim.testing import create_test_unit
+from src.sim.testing import ATTACK, create_test_unit
 
 
 def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
-    attacker = create_test_unit(BoardPosition(0, 0), unit_id="a", team="A", speed=110)
+    attacker = create_test_unit(
+        BoardPosition(0, 0), unit_id="a", team="A", speed=110, skill_ids=("attack",)
+    )
     target = create_test_unit(BoardPosition(2, 0), unit_id="b", team="B")
     target.current_hp = 2
     commands: list[Command] = [
         MoveCommand(actor_id="a", target_position=BoardPosition(1, 0)),
-        AttackCommand(actor_id="a", target_id="b"),
+        UseSkillCommand(actor_id="a", skill_id="attack", target_id="b"),
     ]
     pending = iter(commands)
     battle = Battle(
         Board(3, 3),
         [attacker, target],
         {"a": HumanController(lambda state, unit_id: next(pending))},
+        [ATTACK],
     )
 
     run = battle.run()

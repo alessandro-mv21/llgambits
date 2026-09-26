@@ -11,8 +11,10 @@ Avvio e comandi grafici nella [guida NiceGUI](gui.md).
   ordine. Si può anche passare senza usarli. Serve Fine turno per avanzare.
 - Movimento ortogonale, entro il budget di passi, senza attraversare celle
   occupate. Non si può scegliere come destinazione la posizione corrente.
-- Attacco contro un nemico vivo entro distanza Manhattan pari alla portata.
-  Il danno è **fisso a 2**; il campo `attack` delle statistiche non lo modifica.
+- L'attacco è una skill del catalogo come le altre (`content/skills/attack.json`:
+  un nemico vivo a distanza Manhattan 1, danno **fisso a 2**); un'unità attacca
+  solo se lo scenario gliela assegna. Il campo `attack` delle statistiche non
+  modifica il danno.
 - Gli HP si fermano a zero. Il KO esce dalla timeline ma rimane sulla griglia
   e blocca il passaggio; non può essere attaccato.
 - Ritardo `BASE_DELAY // speed`; pareggi risolti per speed maggiore e poi ID.

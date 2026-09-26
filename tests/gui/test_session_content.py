@@ -38,7 +38,6 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
                 "max_hp": 10,
                 "movement_range": 3,
                 "attack": 2,
-                "attack_range": 1,
                 "speed": 100,
             },
             "current_hp": 10,
@@ -63,7 +62,7 @@ def session(tmp_path: Path) -> DebugSession:
 def test_session_starts_the_default_scenario(session: DebugSession) -> None:
     assert session.scenario.id == "two_vs_two"
     assert list(session.state.units) == ["pippo", "pluto", "paperino", "paperina"]
-    assert set(session.skills) == {"fireball", "heal_half"}
+    assert set(session.skills) == {"attack", "fireball", "heal_half"}
 
 
 # Skills

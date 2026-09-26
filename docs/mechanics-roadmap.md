@@ -20,7 +20,7 @@ che stiamo implementando.
 
 | Categoria | Già presente | Estensione proposta |
 |---|---|---|
-| Comandi | `MoveCommand`, `AttackCommand`, `EndTurnCommand` | `UseSkillCommand`: attore, ID abilità, selezione bersaglio |
+| Comandi | `MoveCommand`, `UseSkillCommand`, `EndTurnCommand` | Selezione bersaglio oltre all'unità singola |
 | Movimento | `MoveEffect` | Movimento forzato con regole proprie; percorso quando conta attraversare celle |
 | HP | `DamageEffect`, `KOEffect` | Cura; modificatori del danno quando arriva Guardia |
 | Risorse | `SpendMoveEffect`, `SpendActionEffect` | Avvio cooldown; eventuale consumo risorsa aggiuntiva |

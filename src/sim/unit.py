@@ -14,27 +14,23 @@ class UnitStats:
         max_hp: Hit points of a unit at full health.
         movement_range: Maximum number of orthogonal steps in one move.
         attack: Attack power; not read by the damage calculation.
-        attack_range: Maximum Manhattan distance of the basic attack.
         speed: Initiative; a unit waits BASE_DELAY // speed ticks between
             its turns, so higher speed means more frequent turns.
 
     Raises:
         ValueError: If speed is not in (0, BASE_DELAY], which would give a
-            turn delay of zero, or if attack_range is less than 1.
+            turn delay of zero.
     """
 
     max_hp: int
     movement_range: int
     attack: int
-    attack_range: int
     speed: int
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
         if not 0 < self.speed <= BASE_DELAY:
             raise ValueError(f"speed must be in (0, {BASE_DELAY}], got {self.speed}")
-        if self.attack_range < 1:
-            raise ValueError(f"attack_range must be >= 1, got {self.attack_range}")
 
 
 @dataclass

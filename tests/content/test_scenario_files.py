@@ -25,7 +25,6 @@ def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
             "max_hp": 10,
             "movement_range": 3,
             "attack": 2,
-            "attack_range": 1,
             "speed": 100,
         },
         "current_hp": 10,
@@ -62,7 +61,7 @@ def test_project_scenario_starts_the_2v2_battle() -> None:
     state = start_battle(scenario, skills)
     assert state.turn_state.unit_id == "paperina"
     assert state.unit("pippo").position == BoardPosition(1, 1)
-    assert state.unit("pippo").skill_ids == ("fireball", "heal_half")
+    assert state.unit("pippo").skill_ids == ("attack", "fireball", "heal_half")
 
 
 def test_every_battle_gets_fresh_units() -> None:

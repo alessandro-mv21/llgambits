@@ -49,6 +49,12 @@ def test_project_skills_load() -> None:
 
     assert errors == []
     assert {skill.id: skill for skill in skills} == {
+        "attack": SkillDef(
+            id="attack",
+            name="Attack",
+            targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
+            effects=(DamageDef(amount=2),),
+        ),
         "fireball": SkillDef(
             id="fireball",
             name="Fireball",

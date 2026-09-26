@@ -46,8 +46,8 @@ inizia Paperina.
   La selezione non cambia l'unità di turno. I KO sono ancora ispezionabili.
 - **Move**: evidenzia le destinazioni legali, con il numero di passi della BFS.
   Clicca una destinazione per eseguire il movimento.
-- **Attack**: evidenzia i bersagli legali. Clicca un nemico evidenziato per colpirlo.
-- **Un pulsante per abilità** (per esempio *Fireball*, *Heal*): evidenzia i bersagli
+- **Un pulsante per abilità** (per esempio *Attack*, *Fireball*, *Heal*), nell'ordine
+  dell'unità: evidenzia i bersagli
   consentiti dal targeting della skill; il click la usa e consuma l'azione del turno.
 - **End turn**: avanza la timeline. Movimento e attacco non terminano da soli il turno.
 - **Inspector**: statistiche dell'unità, posizione, HP, ritardo e prossimo tempo d'azione.
@@ -108,7 +108,7 @@ src/content/       formati dei file, scenari e cataloghi
 src/cli/           interfaccia da terminale esistente
 ```
 
-Il click costruisce una `MoveCommand`, `AttackCommand`, `UseSkillCommand` o `EndTurnCommand`.
+Il click costruisce una `MoveCommand`, `UseSkillCommand` o `EndTurnCommand`.
 `DebugSession.execute()` la passa a `execute_command()` e conserva gli eventi
 restituiti per il registro. La GUI rilegge lo stato dopo ogni comando. Non ci sono
 API HTTP nostre né una rappresentazione TypeScript da mantenere in parallelo.
@@ -119,7 +119,7 @@ pannelli aperti, filtro ed errore. La sessione conserva il `BattleState` e lo
 storico delle azioni. Tutte le modifiche durante il combattimento passano dalle
 azioni del motore; il reset crea una nuova battaglia.
 
-Le evidenziazioni usano `reachable_destinations()`, `AttackCommand.targets_in_range()` e
+Le evidenziazioni usano `reachable_destinations()` e
 `UseSkillCommand.targets_in_range()`; il controller
 della vista nasconde le opzioni dopo il consumo della risorsa o la fine battaglia.
 L'anteprima usa `preview_turns()`. La GUI non copia BFS, danni, KO o timeline.

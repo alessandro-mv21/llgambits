@@ -5,15 +5,15 @@ import pytest
 from src.sim.battle import execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import (
-    AttackCommand,
     EndTurnCommand,
     IllegalCommandError,
+    UseSkillCommand,
 )
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations
-from src.sim.testing import create_test_unit
+from src.sim.testing import ATTACK, create_test_unit
 from src.sim.timeline import preview_turns
 
 
@@ -23,17 +23,26 @@ def state() -> BattleState:
     state = new_battle_state(
         Board(5, 5),
         [
-            create_test_unit(BoardPosition(0, 0), unit_id="a", team="A", speed=110),
+            create_test_unit(
+                BoardPosition(0, 0),
+                unit_id="a",
+                team="A",
+                speed=110,
+                skill_ids=("attack",),
+            ),
             create_test_unit(BoardPosition(1, 0), unit_id="b", team="B"),
             create_test_unit(BoardPosition(4, 4), unit_id="c", team="B", speed=90),
         ],
+        [ATTACK],
     )
     state.unit("b").current_hp = 1
     return state
 
 
 def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
-    events = execute_command(state, AttackCommand(actor_id="a", target_id="b"))
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+    )
 
     assert events == [
         DamagedEvent(
@@ -55,7 +64,9 @@ def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
 def test_non_lethal_hit_keeps_unit_in_timeline(state: BattleState) -> None:
     state.unit("b").current_hp = 10
 
-    execute_command(state, AttackCommand(actor_id="a", target_id="b"))
+    execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+    )
 
     assert state.unit("b").is_alive
     assert "b" in state.next_turn_time
@@ -65,20 +76,26 @@ def test_knocked_out_unit_is_not_a_target(state: BattleState) -> None:
     state.unit("b").current_hp = 0
     before = deepcopy(state)
 
-    assert "b" not in AttackCommand.targets_in_range(state, "a")
+    assert "b" not in UseSkillCommand.targets_in_range(state, "a", "attack")
     with pytest.raises(IllegalCommandError):
-        execute_command(state, AttackCommand(actor_id="a", target_id="b"))
+        execute_command(
+            state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+        )
     assert state == before
 
 
 def test_body_blocks_movement(state: BattleState) -> None:
-    execute_command(state, AttackCommand(actor_id="a", target_id="b"))
+    execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+    )
 
     assert BoardPosition(1, 0) not in reachable_destinations(state, "a")
 
 
 def test_knocked_out_unit_no_longer_takes_turns(state: BattleState) -> None:
-    execute_command(state, AttackCommand(actor_id="a", target_id="b"))
+    execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+    )
     n = 10
 
     preview = preview_turns(state, n)
@@ -95,7 +112,9 @@ def test_knocked_out_unit_no_longer_takes_turns(state: BattleState) -> None:
 def test_no_team_is_defeated_while_one_unit_stands(state: BattleState) -> None:
     assert state.defeated_team() is None
 
-    execute_command(state, AttackCommand(actor_id="a", target_id="b"))
+    execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+    )
 
     assert state.defeated_team() is None  # "c" is still alive
 
@@ -103,6 +122,8 @@ def test_no_team_is_defeated_while_one_unit_stands(state: BattleState) -> None:
 def test_team_with_every_unit_knocked_out_is_defeated(state: BattleState) -> None:
     state.unit("c").current_hp = 0
 
-    execute_command(state, AttackCommand(actor_id="a", target_id="b"))
+    execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+    )
 
     assert state.defeated_team() == "B"

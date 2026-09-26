@@ -17,9 +17,9 @@ CLI / controller oppure click NiceGUI
 |---|---|
 | `src/sim/board.py` | Geometria, distanza Manhattan e celle raggiungibili |
 | `src/sim/unit.py`, `state.py` | Statistiche, HP/posizioni, turno e tempi pianificati |
-| `src/sim/skills.py` | Definizioni delle abilità (dati) e attacco base |
+| `src/sim/skills.py` | Definizioni delle abilità (dati) |
 | `src/sim/targeting.py` | Destinazioni e bersagli possibili, senza risorse del turno |
-| `src/sim/commands.py` | Legalità dei comandi e costruzione degli effetti; attacco e abilità condividono `SkillCommand` |
+| `src/sim/commands.py` | Legalità dei comandi e costruzione degli effetti |
 | `src/sim/damage.py` | Calcolo puro del danno, usato da `DamageEffect` |
 | `src/sim/effects.py` | Mutazioni e conseguenze; `apply` restituisce `(effects, events)` |
 | `src/sim/events.py` | Fatti osservabili: movimento, danno, KO, fine turno |
@@ -65,7 +65,7 @@ sconfitta tra azioni. `execute_command` da solo non impone questo controllo.
 La gestione uniforme dell'esito, del KO dell'attore e dell'eventuale doppio KO
 va definita prima degli effetti periodici e delle reazioni.
 
-`reachable_destinations` e `AttackCommand.targets_in_range` calcolano opzioni geometriche/bersagli;
+`reachable_destinations` e `UseSkillCommand.targets_in_range` calcolano opzioni geometriche/bersagli;
 non esprimono da sole tutta la legalità del comando, incluse risorse del turno
 e fine battaglia. Le nuove query per le abilità dovranno avere un contratto chiaro.
 

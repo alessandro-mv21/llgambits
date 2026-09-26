@@ -35,13 +35,13 @@ dallo stesso stato iniziale.
   "units": [
     {
       "id": "pippo", "team": "pippo_pluto", "position": {"x": 1, "y": 1},
-      "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "attack_range": 1, "speed": 100},
-      "current_hp": 4, "skills": ["fireball", "heal_half"]
+      "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "speed": 100},
+      "current_hp": 4, "skills": ["attack", "fireball", "heal_half"]
     },
     {
       "id": "paperina", "team": "paperino_paperina", "position": {"x": 2, "y": 1},
-      "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "attack_range": 1, "speed": 100},
-      "current_hp": 4, "skills": ["fireball", "heal_half"]
+      "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "speed": 100},
+      "current_hp": 4, "skills": ["attack", "fireball", "heal_half"]
     }
   ]
 }

@@ -67,7 +67,6 @@ class StatsFile(_FileModel):
     max_hp: int
     movement_range: int
     attack: int
-    attack_range: int
     speed: int
 
 
@@ -96,7 +95,6 @@ class UnitFile(_FileModel):
                 max_hp=stats.max_hp,
                 movement_range=stats.movement_range,
                 attack=stats.attack,
-                attack_range=stats.attack_range,
                 speed=stats.speed,
             ),
             current_hp=unit.current_hp,

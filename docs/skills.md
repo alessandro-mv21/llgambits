@@ -38,9 +38,10 @@ Le prime tre differiscono per dati. La quarta richiede che stato e condizione
 Costi e consumo dell'azione appartengono all'uso della skill, non vengono
 duplicati per ciascun bersaglio o effetto nell'area.
 
-L'attacco attuale può diventare una definizione di abilità, mantenendo eventualmente
-`AttackCommand` come comodità che usa la stessa risoluzione. Scegliere la migrazione
-con l'utente; evitare due formule indipendenti per attacco e skill.
+L'attacco è la skill `attack` del catalogo, senza regole proprie nel motore: la
+portata sta nella skill, non nelle statistiche dell'unità. Unità diverse possono
+avere attacchi diversi (per esempio uno a distanza) assegnando skill diverse nello
+scenario.
 
 ## Cosa può creare l'editor
 

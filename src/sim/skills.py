@@ -5,10 +5,8 @@ effects each time a unit uses it.
 """
 
 from abc import ABC
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import StrEnum
-
-from src.sim.unit import BattleUnit
 
 
 class TargetSide(StrEnum):
@@ -124,31 +122,3 @@ class SkillDef:
         """Validate the fields, as listed under Raises."""
         if not self.effects:
             raise ValueError(f"skill {self.id} has no effects")
-
-
-BASIC_ATTACK_DAMAGE = 2
-"""Base damage of the basic attack."""
-
-BASIC_ATTACK = SkillDef(
-    id="basic_attack",
-    name="Attacco",
-    targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
-    effects=(DamageDef(amount=BASIC_ATTACK_DAMAGE),),
-)
-"""The basic attack every unit has, outside any skill catalog.
-
-Its max_distance is a default: basic_attack_for sets it from the attacker's stats.
-"""
-
-
-def basic_attack_for(unit: BattleUnit) -> SkillDef:
-    """Build the basic attack as a given unit performs it.
-
-    Args:
-        unit: The attacking unit.
-
-    Returns:
-        BASIC_ATTACK with its targeting max_distance set to the unit's attack_range.
-    """
-    targeting = replace(BASIC_ATTACK.targeting, max_distance=unit.stats.attack_range)
-    return replace(BASIC_ATTACK, targeting=targeting)

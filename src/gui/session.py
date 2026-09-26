@@ -21,7 +21,6 @@ from src.content.skill_files import load_skill_catalog, save_skill, skill_from_d
 from src.sim.battle import execute_command
 from src.sim.board import BoardPosition
 from src.sim.commands import (
-    AttackCommand,
     Command,
     IllegalCommandError,
     UseSkillCommand,
@@ -316,17 +315,6 @@ class DebugSession:
         if self.state.is_over or self.state.turn_state.has_moved:
             return {}
         return reachable_destinations(self.state, self.current_unit_id)
-
-    def targets(self) -> list[str]:
-        """List whom the current unit can attack now.
-
-        Returns:
-            IDs of the valid targets; empty if the unit has already acted or the
-            battle is over.
-        """
-        if self.state.is_over or self.state.turn_state.has_acted:
-            return []
-        return AttackCommand.targets_in_range(self.state, self.current_unit_id)
 
     def skill_targets(self) -> dict[str, list[str]]:
         """List whom the current unit can target now with each of its skills.

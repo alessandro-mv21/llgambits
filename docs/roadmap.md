@@ -26,9 +26,9 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 1. **Piccoli debiti**, prima di 2.3:
    - CLI: testo iniziale che descrive le abilità a mano; descrizioni degli
      eventi duplicate rispetto alla GUI; lingua.
-   - Attacco base: `BASIC_ATTACK` nel codice, con nome "Attacco", fuori dal
-     catalogo. Portarlo nel catalogo richiede una portata che dipenda da una
-     statistica (`attack_range`).
+   - ✓ Attacco base: ora è la skill `attack` del catalogo; `attack_range` e
+     `AttackCommand` sono stati rimossi. La differenza con le altre skill
+     (posizione nella GUI, costi) arriverà con i costi in 2.3.
    - GUI: filtro "Combat only" e nota sulla statistica attack scritti a mano.
    - Resta com'è `effects_from_def` con il suo `match`; si riconsidera con i
      destinatari degli effetti (2.4).

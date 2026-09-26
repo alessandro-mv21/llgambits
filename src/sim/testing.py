@@ -1,7 +1,16 @@
 """Helpers for building battle objects in tests."""
 
 from src.sim.board import BoardPosition
+from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.unit import BattleUnit, UnitStats
+
+ATTACK = SkillDef(
+    id="attack",
+    name="Attack",
+    targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
+    effects=(DamageDef(amount=2),),
+)
+"""A melee attack for tests, independent of the skill files."""
 
 
 def create_test_unit(
@@ -11,10 +20,10 @@ def create_test_unit(
     max_hp: int = 10,
     movement_range: int = 3,
     attack: int = 5,
-    attack_range: int = 1,
     speed: int = 100,
+    skill_ids: tuple[str, ...] = (),
 ) -> BattleUnit:
-    """Build a unit at full health with no skills.
+    """Build a unit at full health.
 
     Args:
         position: The cell the unit occupies.
@@ -23,8 +32,9 @@ def create_test_unit(
         max_hp: Maximum hit points, also used as current hit points.
         movement_range: Maximum steps per move.
         attack: Attack statistic.
-        attack_range: Range of the basic attack.
         speed: Initiative.
+        skill_ids: IDs of the unit's skills, which the battle's catalog
+            must contain.
 
     Returns:
         A new unit.
@@ -37,8 +47,8 @@ def create_test_unit(
             max_hp=max_hp,
             movement_range=movement_range,
             attack=attack,
-            attack_range=attack_range,
             speed=speed,
         ),
         current_hp=max_hp,
+        skill_ids=skill_ids,
     )

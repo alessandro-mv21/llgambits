@@ -5,7 +5,6 @@ import pytest
 from src.gui.session import DebugSession, StaleInputError
 from src.sim.board import BoardPosition
 from src.sim.commands import (
-    AttackCommand,
     EndTurnCommand,
     IllegalCommandError,
     MoveCommand,
@@ -42,7 +41,12 @@ def test_illegal_action_changes_neither_state_nor_history():
     session = DebugSession()
     before = deepcopy(session.state)
     with pytest.raises(IllegalCommandError):
-        run(session, AttackCommand(actor_id="paperina", target_id="paperino"))
+        run(
+            session,
+            UseSkillCommand(
+                actor_id="paperina", skill_id="attack", target_id="paperino"
+            ),
+        )
     assert session.state == before
     assert session.history == []
     assert session.revision == 0
@@ -68,9 +72,15 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     session = DebugSession()
     for target in ["pippo", "pluto", "paperina", "paperino"]:
         actor = session.state.turn_state.unit_id
-        run(session, AttackCommand(actor_id=actor, target_id=target))
+        run(
+            session,
+            UseSkillCommand(actor_id=actor, skill_id="attack", target_id=target),
+        )
         run(session, EndTurnCommand(actor_id=actor))
-    assert run(session, AttackCommand(actor_id="paperina", target_id="pippo")) == (
+    assert run(
+        session,
+        UseSkillCommand(actor_id="paperina", skill_id="attack", target_id="pippo"),
+    ) == (
         DamagedEvent(
             source_id="paperina",
             target_id="pippo",
@@ -84,9 +94,12 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     assert BoardPosition(1, 1) not in session.destinations()
     assert "pippo" not in session.state.next_turn_time
     run(session, EndTurnCommand(actor_id="paperina"))
-    run(session, AttackCommand(actor_id="paperino", target_id="pluto"))
+    run(
+        session,
+        UseSkillCommand(actor_id="paperino", skill_id="attack", target_id="pluto"),
+    )
     assert session.state.defeated_team() == "pippo_pluto"
-    assert session.targets() == []
+    assert all(targets == [] for targets in session.skill_targets().values())
     assert session.destinations() == {}
     before = deepcopy(session.state)
     history = list(session.history)
@@ -102,6 +115,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
 def test_skill_targets_follow_each_skill_and_the_spent_action():
     session = DebugSession()
     assert session.skill_targets() == {
+        "attack": ["pippo"],
         "fireball": ["pippo", "pluto"],
         "heal_half": ["pippo", "pluto", "paperino", "paperina"],
     }
@@ -109,4 +123,4 @@ def test_skill_targets_follow_each_skill_and_the_spent_action():
         session,
         UseSkillCommand(actor_id="paperina", skill_id="heal_half", target_id="pippo"),
     )
-    assert session.skill_targets() == {"fireball": [], "heal_half": []}
+    assert session.skill_targets() == {"attack": [], "fireball": [], "heal_half": []}

@@ -6,7 +6,6 @@ from typing import Any
 
 from src.gui.session import CommandRecord
 from src.sim.commands import (
-    AttackCommand,
     EndTurnCommand,
     MoveCommand,
     UseSkillCommand,
@@ -107,8 +106,6 @@ def describe_command(record: CommandRecord) -> str:
     match record.command:
         case MoveCommand():
             name = "Move"
-        case AttackCommand():
-            name = "Attack"
         case EndTurnCommand():
             name = "End turn"
         case UseSkillCommand(skill_id=skill_id):

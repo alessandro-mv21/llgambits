@@ -19,7 +19,7 @@ from src.sim.effects import (
     SpendActionEffect,
     SpendMoveEffect,
 )
-from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef, basic_attack_for
+from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations, unit_targets
 
@@ -197,89 +197,17 @@ def skill_use_effects(skill: SkillDef, actor_id: str, target_id: str) -> list[Ef
 
 
 @dataclass(frozen=True, kw_only=True)
-class SkillCommand(Command):
-    """Base class for using a skill on a single unit, spending the turn's action.
-
-    Subclasses provide the skill through skill(); validation and resolution
-    are shared.
+class UseSkillCommand(Command):
+    """Use one of the actor's skills on a single unit, spending the turn's action.
 
     Attributes:
+        skill_id: ID of a skill in the battle's catalog; the actor must have it
+            in its skill_ids.
         target_id: ID of the chosen target.
     """
 
-    target_id: str
-
-    @abstractmethod
-    def skill(self, state: BattleState) -> SkillDef:
-        """Return the skill as the actor uses it.
-
-        Args:
-            state: The battle state.
-
-        Returns:
-            The skill definition to validate and resolve.
-
-        Raises:
-            IllegalCommandError: If the actor cannot use the skill.
-        """
-
-    def _validate(self, state: BattleState) -> None:
-        """Check the command is available, the skill usable and the target valid.
-
-        Raises:
-            IllegalCommandError: If the actor has already acted this turn,
-                cannot use the skill, or the target is unknown or not allowed
-                by the skill's targeting.
-        """
-        if state.turn_state.has_acted:
-            raise IllegalCommandError(
-                f"{self.actor_id} has already attacked or used a skill this turn."
-            )
-        skill = self.skill(state)
-        if self.target_id not in state.units:
-            raise IllegalCommandError(f"Unknown target unit: {self.target_id}.")
-        if self.target_id not in unit_targets(state, self.actor_id, skill.targeting):
-            raise IllegalCommandError(
-                f"Target {self.target_id} is not a valid target for {skill.id}."
-            )
-
-    def resolve(self, state: BattleState) -> list[Effect]:
-        """Return the skill's effects followed by a SpendActionEffect."""
-        return skill_use_effects(self.skill(state), self.actor_id, self.target_id)
-
-
-@dataclass(frozen=True, kw_only=True)
-class AttackCommand(SkillCommand):
-    """Use the basic attack, whose range is the actor's attack_range."""
-
-    @staticmethod
-    def targets_in_range(state: BattleState, unit_id: str) -> list[str]:
-        """List the units a unit could attack, ignoring turn resources.
-
-        Args:
-            state: The battle state.
-            unit_id: ID of the attacking unit.
-
-        Returns:
-            IDs of the living enemies within the unit's attack_range.
-        """
-        attack = basic_attack_for(state.unit(unit_id))
-        return unit_targets(state, unit_id, attack.targeting)
-
-    def skill(self, state: BattleState) -> SkillDef:
-        """Return the basic attack with the actor's attack_range."""
-        return basic_attack_for(state.unit(self.actor_id))
-
-
-@dataclass(frozen=True, kw_only=True)
-class UseSkillCommand(SkillCommand):
-    """Use one of the actor's skills from the battle's catalog.
-
-    Attributes:
-        skill_id: ID of the skill; the actor must have it in its skill_ids.
-    """
-
     skill_id: str
+    target_id: str
 
     @staticmethod
     def targets_in_range(state: BattleState, unit_id: str, skill_id: str) -> list[str]:
@@ -301,6 +229,12 @@ class UseSkillCommand(SkillCommand):
     def skill(self, state: BattleState) -> SkillDef:
         """Return the skill from the battle's catalog.
 
+        Args:
+            state: The battle state.
+
+        Returns:
+            The skill definition to validate and resolve.
+
         Raises:
             IllegalCommandError: If the actor does not have the skill.
         """
@@ -309,6 +243,30 @@ class UseSkillCommand(SkillCommand):
                 f"{self.actor_id} does not have the skill {self.skill_id}."
             )
         return state.skills[self.skill_id]
+
+    def _validate(self, state: BattleState) -> None:
+        """Check the command is available, the skill usable and the target valid.
+
+        Raises:
+            IllegalCommandError: If the actor has already acted this turn,
+                does not have the skill, or the target is unknown or not
+                allowed by the skill's targeting.
+        """
+        if state.turn_state.has_acted:
+            raise IllegalCommandError(
+                f"{self.actor_id} has already used a skill this turn."
+            )
+        skill = self.skill(state)
+        if self.target_id not in state.units:
+            raise IllegalCommandError(f"Unknown target unit: {self.target_id}.")
+        if self.target_id not in unit_targets(state, self.actor_id, skill.targeting):
+            raise IllegalCommandError(
+                f"Target {self.target_id} is not a valid target for {skill.id}."
+            )
+
+    def resolve(self, state: BattleState) -> list[Effect]:
+        """Return the skill's effects followed by a SpendActionEffect."""
+        return skill_use_effects(self.skill(state), self.actor_id, self.target_id)
 
 
 @dataclass(frozen=True, kw_only=True)

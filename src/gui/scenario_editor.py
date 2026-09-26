@@ -20,30 +20,31 @@ NEW_UNIT_STATS = {
     "max_hp": 10,
     "movement_range": 3,
     "attack": 2,
-    "attack_range": 1,
     "speed": 100,
 }
 """Statistics of a unit added to a new scenario."""
+
+NEW_UNIT_SKILLS = ("attack",)
+"""Skills of a unit added to a new scenario."""
 
 STAT_LABELS = {
     "max_hp": "Max HP",
     "movement_range": "Move",
     "attack": "Attack",
-    "attack_range": "Attack range",
     "speed": "Speed",
 }
 """Label of each statistic in the unit form, in display order."""
 
 
 def _new_unit(unit_id: str, team: str, x: int, y: int) -> dict[str, Any]:
-    """Draft of a unit at full health with NEW_UNIT_STATS and no skills."""
+    """Draft of a unit at full health with NEW_UNIT_STATS and NEW_UNIT_SKILLS."""
     return {
         "id": unit_id,
         "team": team,
         "position": {"x": x, "y": y},
         "stats": dict(NEW_UNIT_STATS),
         "current_hp": NEW_UNIT_STATS["max_hp"],
-        "skills": [],
+        "skills": list(NEW_UNIT_SKILLS),
     }
 
 

@@ -4,7 +4,6 @@ import string
 
 from src.sim.board import BoardPosition
 from src.sim.commands import (
-    AttackCommand,
     Command,
     EndTurnCommand,
     MoveCommand,
@@ -110,8 +109,8 @@ def print_event(event: Event) -> None:
 def read_human_command(state: BattleState, actor_id: str) -> Command:
     """Ask the player for the command of a unit on the terminal.
 
-    Shows the units in attack range and the unit's skills, then reads one of:
-    move X Y, attack ID, skill SKILL_ID ID, end. The command word is
+    Shows the unit's skills, then reads one of: move X Y, attack ID (short for
+    skill attack ID), skill SKILL_ID ID, end. The command word is
     case-insensitive; skill and unit IDs are not.
 
     Args:
@@ -127,8 +126,6 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
         EOFError: If the input ends.
     """
     print(f"Turno di {actor_id}")
-    targets = AttackCommand.targets_in_range(state, actor_id)
-    print(f"Bersagli in portata: {', '.join(targets) or '-'}")
     print(f"Abilità: {', '.join(state.unit(actor_id).skill_ids) or '-'}")
     parts = input(_INPUT_MESSAGE).split()
     if parts:
@@ -143,7 +140,9 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
                 ) from error
             return MoveCommand(actor_id=actor_id, target_position=position)
         case ["attack", target_id]:
-            return AttackCommand(actor_id=actor_id, target_id=target_id)
+            return UseSkillCommand(
+                actor_id=actor_id, skill_id="attack", target_id=target_id
+            )
         case ["end"]:
             return EndTurnCommand(actor_id=actor_id)
         case ["skill", skill_id, target_id]:

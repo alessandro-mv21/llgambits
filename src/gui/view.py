@@ -23,24 +23,21 @@ from src.gui.session import DebugSession, StaleInputError
 from src.gui.widgets import button, hp_bar, stat
 from src.sim.board import BoardPosition
 from src.sim.commands import (
-    AttackCommand,
     Command,
     EndTurnCommand,
     IllegalCommandError,
     MoveCommand,
-    SkillCommand,
     UseSkillCommand,
 )
 from src.sim.timeline import preview_turns, turn_delay
 from src.sim.unit import BattleUnit
 
-Mode = Literal["inspect", "move", "attack", "skill"]
+Mode = Literal["inspect", "move", "skill"]
 """Command mode: what a click on the board does."""
 
 MODE_HINTS: dict[Mode, str] = {
     "inspect": "Select a unit to inspect it. Commands always act on the unit whose turn it is.",
     "move": "Choose a highlighted cell: the number is the steps needed.",
-    "attack": "Choose a highlighted enemy to attack it.",
     "skill": "Choose a highlighted unit as the target.",
 }
 
@@ -55,7 +52,7 @@ class ViewState:
         skill_id: ID of the skill used in skill mode; empty in other modes.
         error: Message of the last rejected command, empty if none.
         open_sections: Keys of the JSON sections the user has expanded.
-        combat_only: Whether the command log shows only attacks and skills.
+        combat_only: Whether the command log shows only skill uses.
     """
 
     selected_id: str = ""
@@ -74,7 +71,6 @@ class BattleView:
         ui_state: Presentation state of the page.
         destinations: Cells the current unit can move to now, with steps;
             computed at every render.
-        targets: Units the current unit can attack now; computed at every render.
         skill_targets: Units the current unit can target now with each of its
             skills, by skill ID; computed at every render.
         mode_buttons: The mode buttons of the last render, by mode and skill ID
@@ -96,7 +92,6 @@ class BattleView:
         self.session = session
         self.ui_state = self._fresh_view()
         self.destinations: dict[BoardPosition, int] = {}
-        self.targets: list[str] = []
         self.skill_targets: dict[str, list[str]] = {}
         self.mode_buttons: dict[tuple[Mode, str], ui.element] = {}
         self.cells: dict[BoardPosition, ui.element] = {}
@@ -176,9 +171,9 @@ class BattleView:
     def cell_clicked(self, position: BoardPosition, revision: int) -> None:
         """Handle a click on a board cell according to the active mode.
 
-        In move mode a highlighted cell moves the current unit there; in attack
-        and skill mode a highlighted unit becomes the target; otherwise
-        clicking a unit selects it. Clicking an empty, non-highlighted cell outside inspect mode shows an
+        In move mode a highlighted cell moves the current unit there; in skill
+        mode a highlighted unit becomes the target; otherwise clicking a unit
+        selects it. Clicking an empty, non-highlighted cell outside inspect mode shows an
         error.
 
         Args:
@@ -248,7 +243,7 @@ class BattleView:
         )
 
     def toggle_combat_filter(self) -> None:
-        """Switch the command log between all commands and attacks only."""
+        """Switch the command log between all commands and skill uses only."""
         self.ui_state.combat_only = not self.ui_state.combat_only
         self.render.refresh()
 
@@ -274,30 +269,25 @@ class BattleView:
         self.render.refresh()
 
     def _active_targets(self) -> list[str]:
-        """IDs of the units the active mode can target: attack or skill targets."""
-        match self.ui_state.mode:
-            case "attack":
-                return self.targets
-            case "skill":
-                return self.skill_targets.get(self.ui_state.skill_id, [])
-            case _:
-                return []
+        """IDs of the units the active skill can target; empty in other modes."""
+        if self.ui_state.mode != "skill":
+            return []
+        return self.skill_targets.get(self.ui_state.skill_id, [])
 
     def _targeted_command(self, target_id: str) -> Command:
-        """Build the command of the active attack or skill mode on a target.
+        """Build the command that uses the active skill on a target.
 
         Args:
             target_id: ID of the chosen target.
 
         Returns:
-            An AttackCommand in attack mode, a UseSkillCommand in skill mode.
+            A UseSkillCommand of the current unit.
         """
-        actor_id = self.session.current_unit_id
-        if self.ui_state.mode == "skill":
-            return UseSkillCommand(
-                actor_id=actor_id, skill_id=self.ui_state.skill_id, target_id=target_id
-            )
-        return AttackCommand(actor_id=actor_id, target_id=target_id)
+        return UseSkillCommand(
+            actor_id=self.session.current_unit_id,
+            skill_id=self.ui_state.skill_id,
+            target_id=target_id,
+        )
 
     def _hint(self) -> str:
         """Explanation of the active mode; in skill mode it names the skill."""
@@ -317,7 +307,7 @@ class BattleView:
 
         Returns:
             ["reachable"] for a destination in move mode, ["targetable"] for a
-            target in attack or skill mode, otherwise an empty list.
+            target in skill mode, otherwise an empty list.
         """
         if self.ui_state.mode == "move" and position in self.destinations:
             return ["reachable"]
@@ -345,7 +335,6 @@ class BattleView:
         self.cells.clear()
         self.empty_labels.clear()
         self.destinations = self.session.destinations()
-        self.targets = self.session.targets()
         self.skill_targets = self.session.skill_targets()
         state = self.session.state
         defeated = state.defeated_team()
@@ -506,14 +495,13 @@ class BattleView:
     def command_bar(self) -> None:
         """Draw the mode buttons, with the number of choices, and the end turn button.
 
-        Besides inspect, move and attack there is one button per skill of the
-        current unit.
+        Besides inspect and move there is one button per skill of the current
+        unit, in the unit's order.
         """
         skills = self.session.state.skills
         modes: list[tuple[str, Mode, str, int]] = [
             ("Inspect", "inspect", "", 1),
             ("Move", "move", "", len(self.destinations)),
-            ("Attack", "attack", "", len(self.targets)),
             *(
                 (skills[skill_id].name, "skill", skill_id, len(targets))
                 for skill_id, targets in self.skill_targets.items()
@@ -649,12 +637,12 @@ class BattleView:
             records = [
                 record
                 for record in reversed(self.session.history)
-                if not combat_only or isinstance(record.command, SkillCommand)
+                if not combat_only or isinstance(record.command, UseSkillCommand)
             ]
             with ui.element("div").classes("log-entries"):
                 if not records:
                     ui.label(
-                        "No attacks or skills yet."
+                        "No skills used yet."
                         if combat_only
                         else "Waiting for the first command."
                     ).classes("empty-log")
@@ -689,7 +677,6 @@ class BattleView:
                         {**asdict(p), "steps": steps}
                         for p, steps in self.destinations.items()
                     ],
-                    "targets": self.targets,
                     "skill_targets": self.skill_targets,
                     "can_end_turn": not state.is_over,
                 },
