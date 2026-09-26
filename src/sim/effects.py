@@ -19,6 +19,7 @@ from src.sim.events import (
     StatusAppliedEvent,
     TurnEndedEvent,
 )
+from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef
 from src.sim.state import BattleState, TurnState
 from src.sim.timeline import next_unit_id, turn_delay
 
@@ -78,12 +79,17 @@ class DamageEffect(Effect):
     def apply(self, state: BattleState) -> EffectResult:
         """Lower the target's HP, never below 0, and emit a DamagedEvent.
 
+        A knocked out target is not affected, so a hit queued before its
+        knockout does nothing.
+
         Returns:
             A KOEffect as child when the target reaches 0 HP, and the
-            DamagedEvent.
+            DamagedEvent; nothing if the target was already knocked out.
         """
-        result = compute_damage(state, self.hit)
         target = state.unit(self.hit.target_id)
+        if not target.is_alive:
+            return [], []
+        result = compute_damage(state, self.hit)
         hp_before = target.current_hp
         target.current_hp = max(0, target.current_hp - result.final)
         damaged = DamagedEvent(
@@ -253,3 +259,39 @@ class ApplyStatusEffect(Effect):
             status_id=self.status_id,
         )
         return [], [event]
+
+
+def effects_from_def(
+    effect_def: EffectDef, actor_id: str, target_id: str
+) -> list[Effect]:
+    """Turn one effect description of a skill into effects for a specific use.
+
+    Args:
+        effect_def: The effect description from the skill definition.
+        actor_id: ID of the unit using the skill.
+        target_id: ID of the chosen target.
+
+    Returns:
+        The effects that apply the description to these units.
+
+    Raises:
+        TypeError: If the type of effect_def is not supported.
+    """
+    match effect_def:
+        case DamageDef(amount=amount):
+            hit = DamageHit(source_id=actor_id, target_id=target_id, base=amount)
+            return [DamageEffect(hit=hit)]
+        case HealDef(max_hp_percent=percent):
+            heal = HealEffect(
+                source_id=actor_id, target_id=target_id, max_hp_percent=percent
+            )
+            return [heal]
+        case ApplyStatusDef(status_id=status_id):
+            apply_status = ApplyStatusEffect(
+                source_id=actor_id, target_id=target_id, status_id=status_id
+            )
+            return [apply_status]
+        case _:
+            raise TypeError(
+                f"Unsupported effect definition: {type(effect_def).__name__}"
+            )

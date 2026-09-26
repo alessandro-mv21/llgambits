@@ -9,19 +9,16 @@ from dataclasses import dataclass
 from typing import final
 
 from src.sim.board import BoardPosition
-from src.sim.damage import DamageHit
 from src.sim.effects import (
-    ApplyStatusEffect,
-    DamageEffect,
     Effect,
     EndTurnEffect,
-    HealEffect,
     MoveEffect,
     SpendActionEffect,
     SpendMoveEffect,
+    effects_from_def,
 )
 from src.sim.modifiers import Stat
-from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef, SkillDef
+from src.sim.skills import SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations, unit_targets
 
@@ -148,42 +145,6 @@ class MoveCommand(Command):
             MoveEffect(unit_id=self.actor_id, destination=self.target_position),
             SpendMoveEffect(unit_id=self.actor_id),
         ]
-
-
-def effects_from_def(
-    effect_def: EffectDef, actor_id: str, target_id: str
-) -> list[Effect]:
-    """Turn one effect description of a skill into effects for a specific use.
-
-    Args:
-        effect_def: The effect description from the skill definition.
-        actor_id: ID of the unit using the skill.
-        target_id: ID of the chosen target.
-
-    Returns:
-        The effects that apply the description to these units.
-
-    Raises:
-        TypeError: If the type of effect_def is not supported.
-    """
-    match effect_def:
-        case DamageDef(amount=amount):
-            hit = DamageHit(source_id=actor_id, target_id=target_id, base=amount)
-            return [DamageEffect(hit=hit)]
-        case HealDef(max_hp_percent=percent):
-            heal = HealEffect(
-                source_id=actor_id, target_id=target_id, max_hp_percent=percent
-            )
-            return [heal]
-        case ApplyStatusDef(status_id=status_id):
-            apply_status = ApplyStatusEffect(
-                source_id=actor_id, target_id=target_id, status_id=status_id
-            )
-            return [apply_status]
-        case _:
-            raise TypeError(
-                f"Unsupported effect definition: {type(effect_def).__name__}"
-            )
 
 
 def skill_use_effects(skill: SkillDef, actor_id: str, target_id: str) -> list[Effect]:

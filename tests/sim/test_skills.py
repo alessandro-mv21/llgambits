@@ -87,6 +87,18 @@ def test_skill_can_knock_out(state: BattleState) -> None:
     assert KOEvent(unit_id="b") in events
 
 
+def test_hits_after_a_knockout_do_nothing(state: BattleState) -> None:
+    # the first shot (1 damage) knocks "b" out; the second finds a body
+    state.unit("b").current_hp = 1
+
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="double_shot", target_id="b")
+    )
+
+    assert [type(event) for event in events] == [DamagedEvent, KOEvent]
+    assert state.unit("b").current_hp == 0
+
+
 @pytest.mark.parametrize(
     ("skill_id", "target_id"),
     [
