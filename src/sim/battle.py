@@ -8,8 +8,9 @@ from src.sim.commands import Command
 from src.sim.controller import Controller
 from src.sim.effects import Effect, EndTurnEffect
 from src.sim.events import BattleEndedEvent, Event
-from src.sim.skills import SkillDef
+from src.sim.skills import ApplyStatusDef, SkillDef
 from src.sim.state import BattleOutcome, BattleState, TurnState
+from src.sim.statuses import StatusDef
 from src.sim.timeline import next_unit_id, turn_delay
 from src.sim.unit import BattleUnit, Team
 
@@ -43,8 +44,39 @@ def _skill_catalog(
     return catalog
 
 
+def _status_catalog(
+    statuses: list[StatusDef], skills: dict[str, SkillDef]
+) -> dict[str, StatusDef]:
+    """Index statuses by ID and check that every status the skills apply is among them.
+
+    Args:
+        statuses: The status definitions of the battle.
+        skills: The skills of the battle, by ID.
+
+    Returns:
+        The statuses by ID.
+
+    Raises:
+        ValueError: If two statuses share an ID or a skill applies a status
+            that is not in the list.
+    """
+    catalog = {status.id: status for status in statuses}
+    if len(catalog) != len(statuses):
+        raise ValueError("Status IDs must be unique.")
+    for skill in skills.values():
+        for effect in skill.effects:
+            if isinstance(effect, ApplyStatusDef) and effect.status_id not in catalog:
+                raise ValueError(
+                    f"Skill {skill.id} applies unknown status {effect.status_id}."
+                )
+    return catalog
+
+
 def new_battle_state(
-    board: Board, units: list[BattleUnit], skills: list[SkillDef] | None = None
+    board: Board,
+    units: list[BattleUnit],
+    skills: list[SkillDef] | None = None,
+    statuses: list[StatusDef] | None = None,
 ) -> BattleState:
     """Build the initial state of a battle.
 
@@ -55,15 +87,18 @@ def new_battle_state(
         board: The grid of the battle.
         units: The units taking part; the state keeps these same objects.
         skills: The skill catalog of the battle.
+        statuses: The status catalog of the battle.
 
     Returns:
         The state at the start of the first turn.
 
     Raises:
         ValueError: If units is empty, a team is already defeated (see
-            is_team_defeated), two skills share an ID or a unit has a skill
-            that is not in the catalog.
+            is_team_defeated), two skills or two statuses share an ID, a unit
+            has a skill that is not in the catalog, or a skill applies a
+            status that is not in the catalog.
     """
+    skill_catalog = _skill_catalog(skills or [], units)
     units_by_id = {unit.id: unit for unit in units}
     next_turn_time = {unit.id: turn_delay(unit) for unit in units}
     state = BattleState(
@@ -71,7 +106,8 @@ def new_battle_state(
         units=units_by_id,
         next_turn_time=next_turn_time,
         turn_state=TurnState(unit_id=next_unit_id(units_by_id, next_turn_time)),
-        skills=_skill_catalog(skills or [], units),
+        skills=skill_catalog,
+        statuses=_status_catalog(statuses or [], skill_catalog),
     )
     for team in Team:
         if is_team_defeated(state, team):
@@ -201,6 +237,7 @@ class Battle:
         units: list[BattleUnit],
         controllers: dict[str, Controller],
         skills: list[SkillDef] | None = None,
+        statuses: list[StatusDef] | None = None,
     ):
         """Build the initial state of the battle.
 
@@ -209,13 +246,14 @@ class Battle:
             units: The units taking part.
             controllers: The controller of each unit, by unit ID.
             skills: The skill catalog of the battle.
+            statuses: The status catalog of the battle.
 
         Raises:
             ValueError: If units is empty, a team is already defeated, two
-                skills share an ID or a unit has a skill that is not in the
-                catalog.
+                skills or two statuses share an ID, a unit has a skill that
+                is not in the catalog, or a skill applies an unknown status.
         """
-        self.state = new_battle_state(board, units, skills)
+        self.state = new_battle_state(board, units, skills, statuses)
         self.controllers = controllers
 
     def run(self) -> Iterator[list[Event]]:

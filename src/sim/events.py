@@ -101,3 +101,18 @@ class BattleEndedEvent(Event):
     """
 
     winner: Team | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class StatusAppliedEvent(Event):
+    """A unit received a status, replacing any previous one of the same kind.
+
+    Attributes:
+        source_id: ID of the unit that applied the status.
+        target_id: ID of the unit that received it.
+        status_id: ID of the status definition.
+    """
+
+    source_id: str
+    target_id: str
+    status_id: str

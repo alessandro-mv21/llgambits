@@ -13,9 +13,17 @@ from src.sim.events import (
     HealedEvent,
     KOEvent,
     MovedEvent,
+    StatusAppliedEvent,
     TurnEndedEvent,
 )
-from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef, TargetSide
+from src.sim.skills import (
+    ApplyStatusDef,
+    DamageDef,
+    EffectDef,
+    HealDef,
+    SkillDef,
+    TargetSide,
+)
 from src.sim.state import BattleOutcome
 from src.sim.unit import Team
 
@@ -82,6 +90,8 @@ def describe_event(event: Event) -> str:
             return f"{uid} is knocked out. The body stays on the grid."
         case TurnEndedEvent(unit_id=uid):
             return f"{uid} ends the turn."
+        case StatusAppliedEvent(source_id=uid, target_id=target, status_id=status):
+            return f"{uid} applies {status} to {target}."
         case BattleEndedEvent(winner=winner):
             return f"Battle over. {describe_outcome(BattleOutcome(winner=winner))}"
         case _:
@@ -103,6 +113,8 @@ def describe_effect(effect: EffectDef) -> str:
             return f"{amount} damage"
         case HealDef(max_hp_percent=percent):
             return f"heals {percent}% of max HP"
+        case ApplyStatusDef(status_id=status_id):
+            return f"applies {status_id}"
         case _:
             return f"{type(effect).__name__}: {asdict(effect)}"
 

@@ -11,6 +11,7 @@ from typing import final
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageHit
 from src.sim.effects import (
+    ApplyStatusEffect,
     DamageEffect,
     Effect,
     EndTurnEffect,
@@ -20,7 +21,7 @@ from src.sim.effects import (
     SpendMoveEffect,
 )
 from src.sim.modifiers import Stat
-from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef
+from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef, SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations, unit_targets
 
@@ -174,6 +175,11 @@ def effects_from_def(
                 source_id=actor_id, target_id=target_id, max_hp_percent=percent
             )
             return [heal]
+        case ApplyStatusDef(status_id=status_id):
+            apply_status = ApplyStatusEffect(
+                source_id=actor_id, target_id=target_id, status_id=status_id
+            )
+            return [apply_status]
         case _:
             raise TypeError(
                 f"Unsupported effect definition: {type(effect_def).__name__}"

@@ -50,6 +50,9 @@ class BattleState:
         turn_state: The turn in progress.
         skills: Skill definitions available in this battle, by ID. They do
             not change once the battle has started.
+        statuses: Status definitions available in this battle, by ID; the
+            skills can only apply these. They do not change once the battle
+            has started.
         outcome: How the battle ended; None while it is still going on.
     """
 
@@ -102,6 +105,20 @@ class BattleState:
         return {
             unit.id for unit in self.units.values() if unit.team == team and unit.boss
         }
+
+    def status_def(self, status_id: str) -> StatusDef:
+        """Return the status definition with the given ID.
+
+        Args:
+            status_id: ID of a status in the catalog.
+
+        Returns:
+            The definition.
+
+        Raises:
+            KeyError: If the status is not in the catalog.
+        """
+        return self.statuses[status_id]
 
     @property
     def is_over(self) -> bool:

@@ -16,6 +16,7 @@ from src.sim.events import (
     HealedEvent,
     KOEvent,
     MovedEvent,
+    StatusAppliedEvent,
     TurnEndedEvent,
 )
 from src.sim.state import BattleState, TurnState
@@ -140,7 +141,7 @@ class HealEffect(Effect):
 
 @dataclass(frozen=True, kw_only=True)
 class KOEffect(Effect):
-    """Take a knocked out unit out of the turn order.
+    """Take a knocked out unit out of the turn order and clear its statuses.
 
     The unit stays on the board and keeps occupying its cell.
 
@@ -151,8 +152,9 @@ class KOEffect(Effect):
     unit_id: str
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Remove the unit from next_turn_time and emit a KOEvent."""
+        """Remove the unit from next_turn_time and its statuses; emit a KOEvent."""
         state.next_turn_time.pop(self.unit_id, None)
+        state.unit(self.unit_id).statuses.clear()
         return [], [KOEvent(unit_id=self.unit_id)]
 
 
@@ -214,3 +216,40 @@ class EndTurnEffect(Effect):
         next_id = next_unit_id(state.units, state.next_turn_time)
         state.turn_state = TurnState(unit_id=next_id)
         return [], [TurnEndedEvent(unit_id=self.unit_id)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ApplyStatusEffect(Effect):
+    """Put a status on a unit.
+
+    Attributes:
+        source_id: ID of the unit applying the status.
+        target_id: ID of the unit receiving it.
+        status_id: ID of a status in the battle's catalog.
+    """
+
+    source_id: str
+    target_id: str
+    status_id: str
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Give the target a fresh instance of the status.
+
+        A status of the same kind already on the target is replaced. A knocked
+        out target receives nothing.
+
+        Returns:
+            No child effects, and a StatusAppliedEvent unless the target is
+            knocked out.
+        """
+        target = state.unit(self.target_id)
+        if not target.is_alive:
+            return [], []
+        status = state.status_def(self.status_id).new_status(self.source_id)
+        target.statuses[self.status_id] = status
+        event = StatusAppliedEvent(
+            source_id=self.source_id,
+            target_id=self.target_id,
+            status_id=self.status_id,
+        )
+        return [], [event]

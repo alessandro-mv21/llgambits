@@ -98,6 +98,17 @@ class HealDef(EffectDef):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ApplyStatusDef(EffectDef):
+    """Put a status on the chosen target, replacing one of the same kind.
+
+    Attributes:
+        status_id: ID of a status in the battle's status catalog.
+    """
+
+    status_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class SkillDef:
     """Definition of a skill.
 
