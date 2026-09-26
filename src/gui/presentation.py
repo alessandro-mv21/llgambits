@@ -23,12 +23,6 @@ UNIT_COLORS = {
 FALLBACK_COLORS = ("#9fc5f8", "#d7a8f0", "#f7e08a", "#8fe3d0", "#f4a6b8", "#b8d98f")
 """Colors of units without an entry in UNIT_COLORS."""
 
-TEAM_NAMES = {
-    "pippo_pluto": "Pippo & Pluto",
-    "paperino_paperina": "Paperino & Paperina",
-}
-"""Display name of each team of the 2v2 scenario, by team ID."""
-
 
 def unit_color(unit: BattleUnit) -> str:
     """Return the display color of a unit.
@@ -43,18 +37,6 @@ def unit_color(unit: BattleUnit) -> str:
     if unit.id in UNIT_COLORS:
         return UNIT_COLORS[unit.id]
     return FALLBACK_COLORS[zlib.crc32(unit.id.encode()) % len(FALLBACK_COLORS)]
-
-
-def team_name(team: str) -> str:
-    """Return the display name of a team.
-
-    Args:
-        team: The team identifier.
-
-    Returns:
-        The display name, or the identifier itself when none is defined.
-    """
-    return TEAM_NAMES.get(team, team)
 
 
 def describe_command(record: CommandRecord) -> str:

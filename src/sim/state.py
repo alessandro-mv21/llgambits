@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from src.sim.board import Board, BoardPosition
 from src.sim.skills import SkillDef
-from src.sim.unit import BattleUnit
+from src.sim.unit import BattleUnit, Team
 
 
 @dataclass
@@ -25,6 +25,18 @@ class TurnState:
     has_acted: bool = False
 
 
+@dataclass(frozen=True)
+class BattleOutcome:
+    """How a battle ended.
+
+    Attributes:
+        winner: The only team left undefeated, or None for a draw, when the
+            last teams were defeated by the same command.
+    """
+
+    winner: Team | None
+
+
 @dataclass
 class BattleState:
     """Everything that describes a battle at a given moment.
@@ -37,6 +49,7 @@ class BattleState:
         turn_state: The turn in progress.
         skills: Skill definitions available in this battle, by ID. They do
             not change once the battle has started.
+        outcome: How the battle ended; None while it is still going on.
     """
 
     board: Board
@@ -44,6 +57,7 @@ class BattleState:
     next_turn_time: dict[str, int]
     turn_state: TurnState
     skills: dict[str, SkillDef] = field(default_factory=dict)
+    outcome: BattleOutcome | None = None
 
     def unit(self, unit_id: str) -> BattleUnit:
         """Return the unit with the given ID.
@@ -73,18 +87,21 @@ class BattleState:
                 return unit
         return None
 
-    def defeated_team(self) -> str | None:
-        """Find a team whose units are all knocked out.
+    def bosses_for_team(self, team: Team) -> set[str]:
+        """Return the IDs of the bosses of a team.
+
+        Args:
+            team: The team.
 
         Returns:
-            The first such team, in the order teams appear in units, or None
-            if every team still has a unit alive.
+            The IDs of the team's units marked as boss, knocked out ones
+            included; empty if the team has no bosses.
         """
-        teams = dict.fromkeys(unit.team for unit in self.units.values())
-        teams_alive = {unit.team for unit in self.units.values() if unit.is_alive}
-        return next((team for team in teams if team not in teams_alive), None)
+        return {
+            unit.id for unit in self.units.values() if unit.team == team and unit.boss
+        }
 
     @property
     def is_over(self) -> bool:
-        """True once a team has been defeated."""
-        return self.defeated_team() is not None
+        """True once the battle has an outcome."""
+        return self.outcome is not None

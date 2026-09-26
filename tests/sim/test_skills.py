@@ -14,6 +14,7 @@ from src.sim.events import DamagedEvent, KOEvent
 from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.state import BattleState
 from src.sim.testing import create_test_unit
+from src.sim.unit import Team
 
 STRIKE = SkillDef(
     id="strike",
@@ -32,14 +33,14 @@ DOUBLE_SHOT = SkillDef(
 @pytest.fixture
 def state() -> BattleState:
     # "a" is the fastest, so it acts first
-    a = create_test_unit(BoardPosition(0, 0), unit_id="a", team="A", speed=110)
+    a = create_test_unit(BoardPosition(0, 0), unit_id="a", team=Team.PLAYER, speed=110)
     return new_battle_state(
         Board(5, 5),
         [
             replace(a, skill_ids=("strike", "double_shot")),
-            create_test_unit(BoardPosition(1, 0), unit_id="b", team="B"),
-            create_test_unit(BoardPosition(0, 1), unit_id="ally", team="A"),
-            create_test_unit(BoardPosition(3, 0), unit_id="far", team="B"),
+            create_test_unit(BoardPosition(1, 0), unit_id="b", team=Team.OPPONENT),
+            create_test_unit(BoardPosition(0, 1), unit_id="ally", team=Team.PLAYER),
+            create_test_unit(BoardPosition(3, 0), unit_id="far", team=Team.OPPONENT),
         ],
         [STRIKE, DOUBLE_SHOT],
     )

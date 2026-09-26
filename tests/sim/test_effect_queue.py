@@ -8,6 +8,7 @@ from src.sim.effects import Effect
 from src.sim.events import Event
 from src.sim.state import BattleState
 from src.sim.testing import create_test_unit
+from src.sim.unit import Team
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,7 +34,15 @@ class LoopEffect(Effect):
 
 @pytest.fixture
 def state() -> BattleState:
-    return new_battle_state(Board(3, 3), [create_test_unit(BoardPosition(0, 0))])
+    return new_battle_state(
+        Board(3, 3),
+        [
+            create_test_unit(BoardPosition(0, 0)),
+            create_test_unit(
+                BoardPosition(2, 2), unit_id="opponent", team=Team.OPPONENT
+            ),
+        ],
+    )
 
 
 def test_children_run_after_parent_and_before_siblings(state: BattleState) -> None:

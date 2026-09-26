@@ -28,6 +28,7 @@ def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
             "speed": 100,
         },
         "current_hp": 10,
+        "boss": False,
         "skills": [],
     }
     return data | changes
@@ -39,7 +40,7 @@ def valid_data(scenario_id: str = "duel") -> dict[str, Any]:
         "id": scenario_id,
         "name": "Duello",
         "board": {"width": 4, "height": 2},
-        "units": [unit("red", "a", 0), unit("blue", "b", 3)],
+        "units": [unit("red", "player", 0), unit("blue", "opponent", 3)],
     }
 
 
@@ -107,7 +108,7 @@ def changed(change) -> dict[str, Any]:
         (changed(lambda d: d.pop("board")), "board"),
         (changed(lambda d: d["board"].update(width=0)), "board"),
         (changed(lambda d: d.update(units=[])), "units"),
-        (changed(lambda d: d["units"][1].update(team="a")), "units"),
+        (changed(lambda d: d["units"][1].update(team="player")), "units"),
         (changed(lambda d: d["units"][1].update(id="red")), "units[1].id"),
         (changed(lambda d: d["units"][1].update(id="Blue")), "units[1].id"),
         (changed(lambda d: d["units"][1]["position"].update(x=4)), "units[1].position"),

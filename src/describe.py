@@ -7,6 +7,7 @@ scenarios change. Nothing here depends on an interface.
 from dataclasses import asdict
 
 from src.sim.events import (
+    BattleEndedEvent,
     DamagedEvent,
     Event,
     HealedEvent,
@@ -15,6 +16,11 @@ from src.sim.events import (
     TurnEndedEvent,
 )
 from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef, TargetSide
+from src.sim.state import BattleOutcome
+from src.sim.unit import Team
+
+TEAM_NAMES = {Team.PLAYER: "Player", Team.OPPONENT: "Opponent"}
+"""Display name of each team."""
 
 _SIDE_TEXTS = {
     TargetSide.ENEMY: "an enemy",
@@ -23,6 +29,32 @@ _SIDE_TEXTS = {
     TargetSide.ANY: "any unit",
 }
 """How each targeting side is named in a skill description."""
+
+
+def team_name(team: Team) -> str:
+    """Return the display name of a team.
+
+    Args:
+        team: The team.
+
+    Returns:
+        The display name.
+    """
+    return TEAM_NAMES[team]
+
+
+def describe_outcome(outcome: BattleOutcome) -> str:
+    """Describe how a battle ended.
+
+    Args:
+        outcome: The outcome of the battle.
+
+    Returns:
+        A sentence naming the winning team, or announcing a draw.
+    """
+    if outcome.winner is None:
+        return "Draw: both teams are defeated."
+    return f"{team_name(outcome.winner)} wins."
 
 
 def describe_event(event: Event) -> str:
@@ -50,6 +82,8 @@ def describe_event(event: Event) -> str:
             return f"{uid} is knocked out. The body stays on the grid."
         case TurnEndedEvent(unit_id=uid):
             return f"{uid} ends the turn."
+        case BattleEndedEvent(winner=winner):
+            return f"Battle over. {describe_outcome(BattleOutcome(winner=winner))}"
         case _:
             return f"{type(event).__name__}: {asdict(event)}"
 

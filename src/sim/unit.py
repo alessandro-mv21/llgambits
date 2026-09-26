@@ -1,9 +1,19 @@
 """Units taking part in a battle and their fixed statistics."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from src.sim.board import BoardPosition
 from src.sim.config import BASE_DELAY
+
+
+class Team(StrEnum):
+    """The side a unit fights on; every battle has exactly these two teams."""
+
+    PLAYER = "player"
+    """The side of the player."""
+    OPPONENT = "opponent"
+    """The side the player fights against."""
 
 
 @dataclass(frozen=True)
@@ -42,18 +52,21 @@ class BattleUnit:
     Attributes:
         id: Unique identifier of the unit within the battle.
         position: The cell the unit occupies.
-        team: Identifier of the unit's team; units with the same team are allies.
+        team: The unit's team; units with the same team are allies.
         stats: The unit's fixed statistics.
         current_hp: Remaining hit points, between 0 and stats.max_hp.
+        boss: Whether the unit is a boss of its team: a team with bosses is
+            defeated once all of them are knocked out.
         skill_ids: IDs of the skills the unit can use, all present in the
             battle's skill catalog.
     """
 
     id: str
     position: BoardPosition
-    team: str
+    team: Team
     stats: UnitStats
     current_hp: int
+    boss: bool = False
     skill_ids: tuple[str, ...] = ()
 
     @property

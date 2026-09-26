@@ -26,7 +26,7 @@ from src.content.files import (
 )
 from src.content.scenarios import ScenarioDef, UnitSetup, scenario_problems
 from src.sim.board import Board, BoardPosition
-from src.sim.unit import UnitStats
+from src.sim.unit import Team, UnitStats
 
 SCHEMA_VERSION = 1
 """Version of the scenario file format written and accepted by this module."""
@@ -73,14 +73,16 @@ class StatsFile(_FileModel):
 class UnitFile(_FileModel):
     """An object of the "units" list; see UnitSetup.
 
-    current_hp may be absent, and then equals stats.max_hp.
+    current_hp may be absent, and then equals stats.max_hp; boss may be
+    absent, and then is false.
     """
 
     id: str = Field(pattern=ID_PATTERN)
-    team: str = Field(pattern=ID_PATTERN)
+    team: Team
     position: PositionFile
     stats: StatsFile
     current_hp: int | None = None
+    boss: bool = False
     skills: list[str] = []
 
     @classmethod
@@ -98,6 +100,7 @@ class UnitFile(_FileModel):
                 speed=stats.speed,
             ),
             current_hp=unit.current_hp,
+            boss=unit.boss,
             skills=list(unit.skill_ids),
         )
 
@@ -192,6 +195,7 @@ def _scenario_from_text(
                 position=BoardPosition(unit.position.x, unit.position.y),
                 stats=stats,
                 current_hp=stats.max_hp if unit.current_hp is None else unit.current_hp,
+                boss=unit.boss,
                 skill_ids=tuple(unit.skills),
             )
         )

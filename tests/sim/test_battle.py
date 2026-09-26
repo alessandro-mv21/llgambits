@@ -5,15 +5,21 @@ from src.sim.board import Board, BoardPosition
 from src.sim.commands import Command, MoveCommand, UseSkillCommand
 from src.sim.controller import HumanController
 from src.sim.damage import DamageResult, DamageStep
-from src.sim.events import DamagedEvent, KOEvent, MovedEvent
+from src.sim.events import BattleEndedEvent, DamagedEvent, KOEvent, MovedEvent
+from src.sim.state import BattleOutcome
 from src.sim.testing import ATTACK, create_test_unit
+from src.sim.unit import Team
 
 
 def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
     attacker = create_test_unit(
-        BoardPosition(0, 0), unit_id="a", team="A", speed=110, skill_ids=("attack",)
+        BoardPosition(0, 0),
+        unit_id="a",
+        team=Team.PLAYER,
+        speed=110,
+        skill_ids=("attack",),
     )
-    target = create_test_unit(BoardPosition(2, 0), unit_id="b", team="B")
+    target = create_test_unit(BoardPosition(2, 0), unit_id="b", team=Team.OPPONENT)
     target.current_hp = 2
     commands: list[Command] = [
         MoveCommand(actor_id="a", target_position=BoardPosition(1, 0)),
@@ -37,7 +43,7 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
     ]
     assert attacker.position == BoardPosition(1, 0)
     assert target.current_hp == 2
-    assert battle.state.defeated_team() is None
+    assert battle.state.outcome is None
 
     assert next(run) == [
         DamagedEvent(
@@ -48,8 +54,9 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
             result=DamageResult(steps=(DamageStep(label="base", total=2),)),
         ),
         KOEvent(unit_id="b"),
+        BattleEndedEvent(winner=Team.PLAYER),
     ]
-    assert battle.state.defeated_team() == "B"
+    assert battle.state.outcome == BattleOutcome(winner=Team.PLAYER)
     with pytest.raises(StopIteration):
         next(run)
     assert list(battle.run()) == []

@@ -12,11 +12,10 @@ from typing import Any, Literal
 from nicegui import ui
 
 from src.content.scenarios import ScenarioError
-from src.describe import describe_event
+from src.describe import describe_event, describe_outcome, team_name
 from src.gui.presentation import (
     describe_command,
     record_to_json,
-    team_name,
     unit_color,
 )
 from src.gui.session import DebugSession, StaleInputError
@@ -337,7 +336,6 @@ class BattleView:
         self.destinations = self.session.destinations()
         self.skill_targets = self.session.skill_targets()
         state = self.session.state
-        defeated = state.defeated_team()
         current = state.unit(self.session.current_unit_id)
         selected = state.unit(self.ui_state.selected_id)
         with ui.element("main").classes("lab-main"):
@@ -353,8 +351,8 @@ class BattleView:
                 .props("role=alert")
             )
             self.error_label.set_visibility(bool(self.ui_state.error))
-            if defeated:
-                ui.label(f"Battle over · defeated team: {team_name(defeated)}").classes(
+            if state.outcome:
+                ui.label(f"Battle over · {describe_outcome(state.outcome)}").classes(
                     "notice victory"
                 ).props("role=status")
             self.turn_bar(current)
@@ -664,7 +662,10 @@ class BattleView:
             ui.label("Engine state").classes("panel-title")
             stat("Commands executed", len(self.session.history))
             stat("Units alive / KO", f"{alive} / {len(state.units) - alive}")
-            stat("Defeated team", state.defeated_team())
+            stat(
+                "Outcome",
+                describe_outcome(state.outcome) if state.outcome else "in progress",
+            )
             stat("has_moved", state.turn_state.has_moved)
             stat("has_acted", state.turn_state.has_acted)
             self.debug_json("state", "Full state · JSON", asdict(state))

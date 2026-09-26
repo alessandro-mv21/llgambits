@@ -11,10 +11,11 @@ from src.sim.commands import (
 )
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
-from src.sim.state import BattleState
+from src.sim.state import BattleOutcome, BattleState
 from src.sim.targeting import reachable_destinations
 from src.sim.testing import ATTACK, create_test_unit
 from src.sim.timeline import preview_turns
+from src.sim.unit import Team
 
 
 @pytest.fixture
@@ -26,12 +27,14 @@ def state() -> BattleState:
             create_test_unit(
                 BoardPosition(0, 0),
                 unit_id="a",
-                team="A",
+                team=Team.PLAYER,
                 speed=110,
                 skill_ids=("attack",),
             ),
-            create_test_unit(BoardPosition(1, 0), unit_id="b", team="B"),
-            create_test_unit(BoardPosition(4, 4), unit_id="c", team="B", speed=90),
+            create_test_unit(BoardPosition(1, 0), unit_id="b", team=Team.OPPONENT),
+            create_test_unit(
+                BoardPosition(4, 4), unit_id="c", team=Team.OPPONENT, speed=90
+            ),
         ],
         [ATTACK],
     )
@@ -109,21 +112,21 @@ def test_knocked_out_unit_no_longer_takes_turns(state: BattleState) -> None:
     assert played == preview
 
 
-def test_no_team_is_defeated_while_one_unit_stands(state: BattleState) -> None:
-    assert state.defeated_team() is None
+def test_battle_goes_on_while_one_unit_stands(state: BattleState) -> None:
+    assert state.outcome is None
 
     execute_command(
         state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
     )
 
-    assert state.defeated_team() is None  # "c" is still alive
+    assert state.outcome is None  # "c" is still alive
 
 
-def test_team_with_every_unit_knocked_out_is_defeated(state: BattleState) -> None:
+def test_team_with_every_unit_knocked_out_loses(state: BattleState) -> None:
     state.unit("c").current_hp = 0
 
     execute_command(
         state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
     )
 
-    assert state.defeated_team() == "B"
+    assert state.outcome == BattleOutcome(winner=Team.PLAYER)

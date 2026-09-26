@@ -6,12 +6,12 @@ from collections.abc import Iterator
 from src.sim.board import Board
 from src.sim.commands import Command
 from src.sim.controller import Controller
-from src.sim.effects import Effect
-from src.sim.events import Event
+from src.sim.effects import Effect, EndTurnEffect
+from src.sim.events import BattleEndedEvent, Event
 from src.sim.skills import SkillDef
-from src.sim.state import BattleState, TurnState
+from src.sim.state import BattleOutcome, BattleState, TurnState
 from src.sim.timeline import next_unit_id, turn_delay
-from src.sim.unit import BattleUnit
+from src.sim.unit import BattleUnit, Team
 
 MAX_EFFECTS_PER_COMMAND = 1000
 """Most effects one command may apply; exceeding it signals effects triggering each other in a loop."""
@@ -60,37 +60,94 @@ def new_battle_state(
         The state at the start of the first turn.
 
     Raises:
-        ValueError: If units is empty, two skills share an ID or a unit has a
-            skill that is not in the catalog.
+        ValueError: If units is empty, a team is already defeated (see
+            is_team_defeated), two skills share an ID or a unit has a skill
+            that is not in the catalog.
     """
     units_by_id = {unit.id: unit for unit in units}
     next_turn_time = {unit.id: turn_delay(unit) for unit in units}
-    return BattleState(
+    state = BattleState(
         board=board,
         units=units_by_id,
         next_turn_time=next_turn_time,
         turn_state=TurnState(unit_id=next_unit_id(units_by_id, next_turn_time)),
         skills=_skill_catalog(skills or [], units),
     )
+    for team in Team:
+        if is_team_defeated(state, team):
+            raise ValueError(f"Team {team} is defeated before the battle starts.")
+    return state
+
+
+def is_team_defeated(state: BattleState, team: Team) -> bool:
+    """Check whether a team is defeated.
+
+    A team with bosses is defeated once all its bosses are knocked out; a team
+    without bosses once all its units are.
+
+    Args:
+        state: The battle state.
+        team: The team to check.
+
+    Returns:
+        True if the team is defeated.
+    """
+    leader_ids = state.bosses_for_team(team) or {
+        unit.id for unit in state.units.values() if unit.team == team
+    }
+    return not any(state.unit(unit_id).is_alive for unit_id in leader_ids)
+
+
+def resolve_consequences(state: BattleState) -> list[Event]:
+    """Apply the consequences of a completed chain of effects.
+
+    Checked in order, after all the effects of a command:
+
+    1. If at most one team is left undefeated, the battle ends: that team
+       wins, or it is a draw if none is left. The turn does not change.
+    2. Otherwise, if the unit whose turn it is has been knocked out, its turn
+       ends and the next unit's turn starts.
+
+    Args:
+        state: The battle state to modify in place.
+
+    Returns:
+        A BattleEndedEvent, the events of the forced end of turn, or nothing.
+    """
+    teams = dict.fromkeys(unit.team for unit in state.units.values())
+    standing = [team for team in teams if not is_team_defeated(state, team)]
+    if len(standing) <= 1:
+        winner = standing[0] if standing else None
+        state.outcome = BattleOutcome(winner=winner)
+        return [BattleEndedEvent(winner=winner)]
+    current_id = state.turn_state.unit_id
+    if not state.unit(current_id).is_alive:
+        return apply_effects(state, [EndTurnEffect(unit_id=current_id)])
+    return []
 
 
 def execute_command(state: BattleState, command: Command) -> list[Event]:
     """Validate a command, then apply the effects it resolves into.
 
-    Does not check whether the battle is already over.
+    Once the effects are applied, resolve_consequences checks whether the
+    battle has ended or the current unit has to lose its turn.
 
     Args:
         state: The battle state to modify in place.
         command: The command to execute.
 
     Returns:
-        The events emitted by the effects, in order.
+        The events emitted by the effects, in order, followed by those of
+        their consequences.
 
     Raises:
-        IllegalCommandError: If the command is illegal; the state is unchanged.
+        IllegalCommandError: If the battle is over or the command is illegal;
+            the state is unchanged.
     """
     command.validate(state)
-    return apply_effects(state, command.resolve(state))
+    events = apply_effects(state, command.resolve(state))
+    events.extend(resolve_consequences(state))
+    return events
 
 
 def apply_effects(state: BattleState, effects: list[Effect]) -> list[Event]:
@@ -154,14 +211,15 @@ class Battle:
             skills: The skill catalog of the battle.
 
         Raises:
-            ValueError: If units is empty, two skills share an ID or a unit has
-                a skill that is not in the catalog.
+            ValueError: If units is empty, a team is already defeated, two
+                skills share an ID or a unit has a skill that is not in the
+                catalog.
         """
         self.state = new_battle_state(board, units, skills)
         self.controllers = controllers
 
     def run(self) -> Iterator[list[Event]]:
-        """Run the battle until a team is defeated.
+        """Run the battle until it has an outcome.
 
         The battle advances only while the caller iterates: each iteration
         asks the current unit's controller for a command and executes it.

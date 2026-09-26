@@ -6,7 +6,7 @@ from src.sim.battle import execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import EndTurnCommand, IllegalCommandError, MoveCommand
 from src.sim.state import BattleState
-from src.sim.unit import BattleUnit, UnitStats
+from src.sim.unit import BattleUnit, Team, UnitStats
 
 
 @pytest.fixture
@@ -17,14 +17,14 @@ def state() -> BattleState:
             BattleUnit(
                 id="pippo",
                 position=BoardPosition(0, 0),
-                team="A",
+                team=Team.PLAYER,
                 stats=UnitStats(max_hp=10, movement_range=2, attack=5, speed=110),
                 current_hp=10,
             ),
             BattleUnit(
                 id="paperino",
                 position=BoardPosition(4, 4),
-                team="B",
+                team=Team.OPPONENT,
                 stats=UnitStats(max_hp=10, movement_range=2, attack=5, speed=100),
                 current_hp=10,
             ),

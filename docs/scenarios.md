@@ -34,12 +34,12 @@ dallo stesso stato iniziale.
   "board": {"width": 5, "height": 4},
   "units": [
     {
-      "id": "pippo", "team": "pippo_pluto", "position": {"x": 1, "y": 1},
+      "id": "pippo", "team": "player", "position": {"x": 1, "y": 1},
       "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "speed": 100},
       "current_hp": 4, "skills": ["attack", "fireball", "heal_half"]
     },
     {
-      "id": "paperina", "team": "paperino_paperina", "position": {"x": 2, "y": 1},
+      "id": "paperina", "team": "opponent", "position": {"x": 2, "y": 1},
       "stats": {"max_hp": 4, "movement_range": 2, "attack": 2, "speed": 100},
       "current_hp": 4, "skills": ["attack", "fireball", "heal_half"]
     }
@@ -51,9 +51,10 @@ dallo stesso stato iniziale.
 |---|---|
 | `schema`, `id`, `name` | Come per le abilità: `schema` 1, `id` uguale al nome del file |
 | `board.width`, `board.height` | Interi ≥ 1 |
-| `units` | Almeno un'unità, di almeno due squadre diverse |
+| `units` | Almeno un'unità per ciascuna delle due squadre |
 | `units[].id` | `a-z`, `0-9`, `_`; unico nello scenario |
-| `units[].team` | `a-z`, `0-9`, `_`; unità con la stessa squadra sono alleate |
+| `units[].team` | `player` oppure `opponent`; unità con la stessa squadra sono alleate |
+| `units[].boss` | Facoltativo, `false` se assente. Una squadra con boss perde quando sono KO tutti i suoi boss; una squadra senza boss quando sono KO tutte le sue unità |
 | `units[].position` | Dentro la board; una sola unità per cella |
 | `units[].stats` | I cinque campi di `UnitStats`, con le sue regole (per esempio `speed` > 0) |
 | `units[].current_hp` | Tra 1 e `max_hp`; se assente vale `max_hp` |
@@ -72,7 +73,7 @@ dall'editor, per esempio:
 user/scenarios/duel.json: units[1].position: same cell as units[0]
 user/scenarios/duel.json: units[0].current_hp: must be between 1 and max_hp (10), got 11
 user/scenarios/duel.json: units[1].skills[0]: unknown skill 'meteor'
-user/scenarios/duel.json: units: units of at least two teams are needed
+user/scenarios/duel.json: units: units of both teams are needed
 ```
 
 Le abilità sconosciute sono controllate quando il catalogo è noto: leggendo il
@@ -92,5 +93,6 @@ nella scheda Battle rigioca lo scenario in corso rileggendo le abilità.
 
 Il passo 2.2 chiede anche di "ripetere la stessa sequenza": salvare i comandi di
 una partita e rigiocarli. Non è implementato; riguarda il consolidamento (2.6).
-Anche nomi e colori delle squadre non fanno parte del formato: la GUI usa l'ID
-della squadra e un colore ricavato dall'ID dell'unità.
+Anche i colori delle unità non fanno parte del formato: la GUI ne ricava uno
+dall'ID dell'unità. Le squadre sono sempre due, con i nomi fissi "Player" e
+"Opponent".

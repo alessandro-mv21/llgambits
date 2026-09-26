@@ -14,6 +14,7 @@ from src.sim.commands import (
 from src.sim.skills import DamageDef
 from src.sim.state import BattleState
 from src.sim.testing import ATTACK, create_test_unit
+from src.sim.unit import Team
 
 ATTACK_DAMAGE = 2
 REACH_ATTACK = replace(
@@ -36,13 +37,13 @@ def state() -> BattleState:
             create_test_unit(
                 BoardPosition(0, 0),
                 unit_id="a",
-                team="A",
+                team=Team.PLAYER,
                 speed=110,
                 skill_ids=("attack",),
             ),
-            create_test_unit(BoardPosition(1, 0), unit_id="b", team="B"),
-            create_test_unit(BoardPosition(0, 2), unit_id="ally", team="A"),
-            create_test_unit(BoardPosition(4, 4), unit_id="far", team="B"),
+            create_test_unit(BoardPosition(1, 0), unit_id="b", team=Team.OPPONENT),
+            create_test_unit(BoardPosition(0, 2), unit_id="ally", team=Team.PLAYER),
+            create_test_unit(BoardPosition(4, 4), unit_id="far", team=Team.OPPONENT),
         ],
         [REACH_ATTACK],
     )

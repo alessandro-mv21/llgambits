@@ -36,6 +36,5 @@ try:
         for event in events:
             print(describe_event(event))
         print(render_state(battle.state))
-    print(f"\nTeam {battle.state.defeated_team()} is defeated.")
 except EOFError, KeyboardInterrupt:
     print("\nBattle interrupted.")

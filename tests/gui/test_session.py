@@ -12,6 +12,8 @@ from src.sim.commands import (
 )
 from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
+from src.sim.state import BattleOutcome
+from src.sim.unit import Team
 
 
 def run(session, command):
@@ -90,7 +92,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
         ),
         KOEvent(unit_id="pippo"),
     )
-    assert session.state.defeated_team() is None
+    assert session.state.outcome is None
     assert BoardPosition(1, 1) not in session.destinations()
     assert "pippo" not in session.state.next_turn_time
     run(session, EndTurnCommand(actor_id="paperina"))
@@ -98,7 +100,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
         session,
         UseSkillCommand(actor_id="paperino", skill_id="attack", target_id="pluto"),
     )
-    assert session.state.defeated_team() == "pippo_pluto"
+    assert session.state.outcome == BattleOutcome(winner=Team.OPPONENT)
     assert all(targets == [] for targets in session.skill_targets().values())
     assert session.destinations() == {}
     before = deepcopy(session.state)
@@ -109,7 +111,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     assert session.history == history
     session.reset()
     assert all(unit.is_alive for unit in session.state.units.values())
-    assert session.state.defeated_team() is None
+    assert session.state.outcome is None
 
 
 def test_skill_targets_follow_each_skill_and_the_spent_action():

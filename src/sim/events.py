@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageResult
+from src.sim.unit import Team
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -89,3 +90,14 @@ class TurnEndedEvent(Event):
     """
 
     unit_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class BattleEndedEvent(Event):
+    """The battle ended: at most one team is left undefeated.
+
+    Attributes:
+        winner: The team left undefeated, or None for a draw.
+    """
+
+    winner: Team | None

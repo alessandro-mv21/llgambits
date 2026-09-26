@@ -13,8 +13,7 @@ def test_skill_description_lists_targeting_and_effects() -> None:
     )
 
     assert describe_skill(skill) == (
-        "Drain (drain): an enemy within 2, KO included · 3 damage"
-        " · heals 25% of max HP"
+        "Drain (drain): an enemy within 2, KO included · 3 damage · heals 25% of max HP"
     )
 
 

@@ -13,8 +13,10 @@ from nicegui import ui
 
 from src.content.files import ContentFileError
 from src.content.scenario_files import scenario_to_data
+from src.describe import team_name
 from src.gui.draft_editor import ContentItem, DraftEditor
 from src.gui.widgets import button
+from src.sim.unit import Team
 
 NEW_UNIT_STATS = {
     "max_hp": 10,
@@ -36,11 +38,12 @@ STAT_LABELS = {
 """Label of each statistic in the unit form, in display order."""
 
 
-def _new_unit(unit_id: str, team: str, x: int, y: int) -> dict[str, Any]:
-    """Draft of a unit at full health with NEW_UNIT_STATS and NEW_UNIT_SKILLS."""
+def _new_unit(unit_id: str, team: Team, x: int, y: int) -> dict[str, Any]:
+    """Draft of a unit at full health, not a boss, with NEW_UNIT_STATS and NEW_UNIT_SKILLS."""
     return {
         "id": unit_id,
-        "team": team,
+        "team": team.value,
+        "boss": False,
         "position": {"x": x, "y": y},
         "stats": dict(NEW_UNIT_STATS),
         "current_hp": NEW_UNIT_STATS["max_hp"],
@@ -67,7 +70,10 @@ class ScenarioEditor(DraftEditor):
             "id": "",
             "name": "",
             "board": {"width": 5, "height": 4},
-            "units": [_new_unit("red", "red", 1, 1), _new_unit("blue", "blue", 3, 2)],
+            "units": [
+                _new_unit("hero", Team.PLAYER, 1, 1),
+                _new_unit("rival", Team.OPPONENT, 3, 2),
+            ],
         }
 
     def catalog(self) -> Mapping[str, ContentItem]:
@@ -95,7 +101,7 @@ class ScenarioEditor(DraftEditor):
         self.session.start_scenario(self.session.scenario_from_draft(self.state.draft))
 
     def add_unit(self) -> None:
-        """Append a copy of the last unit, on the first free cell of the board."""
+        """Append a copy of the last unit, not a boss, on the first free cell of the board."""
         units = self.state.draft["units"]
         taken = {(u["position"].get("x"), u["position"].get("y")) for u in units}
         board = self.state.draft["board"]
@@ -108,13 +114,14 @@ class ScenarioEditor(DraftEditor):
             ),
             (0, 0),
         )
-        unit = deepcopy(units[-1]) if units else _new_unit("unit", "red", 0, 0)
+        unit = deepcopy(units[-1]) if units else _new_unit("unit", Team.PLAYER, 0, 0)
         existing = {u["id"] for u in units}
         number = len(units) + 1
         while f"unit_{number}" in existing:
             number += 1
         unit["id"] = f"unit_{number}"
         unit["position"] = {"x": free[0], "y": free[1]}
+        unit["boss"] = False
         units.append(unit)
         self.render.refresh()
 
@@ -223,17 +230,37 @@ class ScenarioEditor(DraftEditor):
                         css="small",
                     ).props(f'aria-label="Remove unit {index + 1}"')
             with ui.element("div").classes("form-row"):
-                for key, label in (("id", "Unit ID"), ("team", "Team")):
-                    self.mark(
-                        ui.input(
-                            label,
-                            value=unit.get(key, ""),
-                            on_change=lambda e, key=key: self.set_field(
-                                ("units", index, key), e.value
-                            ),
+                self.mark(
+                    ui.input(
+                        "Unit ID",
+                        value=unit.get("id", ""),
+                        on_change=lambda e: self.set_field(
+                            ("units", index, "id"), e.value
                         ),
-                        f"{prefix}.{key}",
-                    )
+                    ),
+                    f"{prefix}.id",
+                )
+                self.mark(
+                    ui.select(
+                        {team.value: team_name(team) for team in Team},
+                        label="Team",
+                        value=unit.get("team"),
+                        on_change=lambda e: self.set_field(
+                            ("units", index, "team"), e.value
+                        ),
+                    ),
+                    f"{prefix}.team",
+                )
+                self.mark(
+                    ui.checkbox(
+                        "Boss",
+                        value=bool(unit.get("boss", False)),
+                        on_change=lambda e: self.set_field(
+                            ("units", index, "boss"), bool(e.value)
+                        ),
+                    ),
+                    f"{prefix}.boss",
+                )
                 for axis in ("x", "y"):
                     self.mark(
                         ui.number(

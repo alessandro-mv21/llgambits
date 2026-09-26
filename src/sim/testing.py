@@ -2,7 +2,7 @@
 
 from src.sim.board import BoardPosition
 from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
-from src.sim.unit import BattleUnit, UnitStats
+from src.sim.unit import BattleUnit, Team, UnitStats
 
 ATTACK = SkillDef(
     id="attack",
@@ -16,7 +16,7 @@ ATTACK = SkillDef(
 def create_test_unit(
     position: BoardPosition,
     unit_id: str = "test_unit",
-    team: str = "test_team",
+    team: Team = Team.PLAYER,
     max_hp: int = 10,
     movement_range: int = 3,
     attack: int = 5,

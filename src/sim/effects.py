@@ -202,13 +202,15 @@ class EndTurnEffect(Effect):
         """Schedule the unit's next turn, then start the turn of the next unit.
 
         The unit's next turn comes turn_delay ticks after its current
-        scheduled time; the new turn starts with no resources spent.
+        scheduled time; a knocked out unit, already out of the timeline, is
+        not scheduled again. The new turn starts with no resources spent.
 
         Returns:
             No child effects and a TurnEndedEvent.
         """
         unit = state.unit(self.unit_id)
-        state.next_turn_time[self.unit_id] += turn_delay(unit)
+        if unit.is_alive:
+            state.next_turn_time[self.unit_id] += turn_delay(unit)
         next_id = next_unit_id(state.units, state.next_turn_time)
         state.turn_state = TurnState(unit_id=next_id)
         return [], [TurnEndedEvent(unit_id=self.unit_id)]

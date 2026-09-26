@@ -20,7 +20,9 @@ _RULES = (
     "  Each turn a unit may move once and use one skill, in any order.",
     "  'end' passes the turn, also after acting.",
     "  A knocked out unit stays on the grid and keeps blocking its cell.",
-    "  The battle ends when every unit of a team is knocked out.",
+    "  A team loses when all its bosses are knocked out, or all its units if it",
+    "  has no boss; if both teams lose with the same command, it is a draw.",
+    "  A unit knocked out during its own turn loses the rest of the turn.",
 )
 """Fixed rules of the engine, printed at the end of the intro."""
 
@@ -87,8 +89,9 @@ def render_intro(state: BattleState, title: str) -> str:
     rows = [title, "", "Units:"]
     for unit in state.units.values():
         skills = ", ".join(unit.skill_ids) or "-"
+        boss = ", boss" if unit.boss else ""
         rows.append(
-            f"  {unit.id} (team {unit.team}): "
+            f"  {unit.id} (team {unit.team}{boss}): "
             f"{unit.current_hp}/{unit.stats.max_hp} HP, skills {skills}"
         )
     alive = sum(unit.is_alive for unit in state.units.values())

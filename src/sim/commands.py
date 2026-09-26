@@ -58,8 +58,8 @@ class Command(ABC):
     def validate(self, state: BattleState) -> None:
         """Check that the command can be executed now, without modifying the state.
 
-        The actor must exist and be the unit whose turn it is; then the rules
-        of the specific command apply.
+        The battle must not be over, and the actor must exist and be the unit
+        whose turn it is; then the rules of the specific command apply.
 
         Args:
             state: The battle state.
@@ -67,6 +67,8 @@ class Command(ABC):
         Raises:
             IllegalCommandError: If any rule is violated; the message says which.
         """
+        if state.is_over:
+            raise IllegalCommandError("The battle is over.")
         if self.actor_id not in state.units:
             raise IllegalCommandError(f"Unknown unit: {self.actor_id}.")
         if self.actor_id != state.turn_state.unit_id:

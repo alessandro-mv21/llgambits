@@ -22,7 +22,6 @@ from src.sim.battle import execute_command
 from src.sim.board import BoardPosition
 from src.sim.commands import (
     Command,
-    IllegalCommandError,
     UseSkillCommand,
 )
 from src.sim.events import Event
@@ -134,8 +133,6 @@ class DebugSession:
                 state, history and revision are unchanged.
         """
         self.check_revision(revision)
-        if self.state.is_over:
-            raise IllegalCommandError("The battle is over: restart the scenario.")
         time = self.state.next_turn_time[self.current_unit_id]
         events = tuple(execute_command(self.state, command))
         self.history.append(CommandRecord(len(self.history) + 1, time, command, events))

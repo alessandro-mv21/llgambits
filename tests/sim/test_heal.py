@@ -12,6 +12,7 @@ from src.sim.events import HealedEvent
 from src.sim.skills import HealDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.state import BattleState
 from src.sim.testing import create_test_unit
+from src.sim.unit import Team
 
 HEAL = SkillDef(
     id="heal",
@@ -24,14 +25,14 @@ HEAL = SkillDef(
 @pytest.fixture
 def state() -> BattleState:
     # "a" is the fastest, so it acts first; every unit has 10 max HP
-    a = create_test_unit(BoardPosition(0, 0), unit_id="a", team="A", speed=110)
+    a = create_test_unit(BoardPosition(0, 0), unit_id="a", team=Team.PLAYER, speed=110)
     return new_battle_state(
         Board(5, 5),
         [
             replace(a, skill_ids=("heal",)),
-            create_test_unit(BoardPosition(1, 0), unit_id="ally", team="A"),
-            create_test_unit(BoardPosition(0, 1), unit_id="enemy", team="B"),
-            create_test_unit(BoardPosition(4, 4), unit_id="far", team="B"),
+            create_test_unit(BoardPosition(1, 0), unit_id="ally", team=Team.PLAYER),
+            create_test_unit(BoardPosition(0, 1), unit_id="enemy", team=Team.OPPONENT),
+            create_test_unit(BoardPosition(4, 4), unit_id="far", team=Team.OPPONENT),
         ],
         [HEAL],
     )

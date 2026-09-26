@@ -1,8 +1,8 @@
 """Scenarios: how a battle starts, independent of any file format.
 
 A scenario definition is immutable; every battle started from it gets fresh
-units. Its rules (units on the board, distinct cells and ids, at least two
-teams, valid starting HP, known skills) are reported with the path of the
+units. Its rules (units on the board, distinct cells and ids, both teams
+present, valid starting HP, known skills) are reported with the path of the
 field involved, so files and editors can show them in place.
 """
 
@@ -13,7 +13,7 @@ from src.sim.battle import new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.skills import SkillDef
 from src.sim.state import BattleState
-from src.sim.unit import BattleUnit, UnitStats
+from src.sim.unit import BattleUnit, Team, UnitStats
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -22,18 +22,20 @@ class UnitSetup:
 
     Attributes:
         id: Unique identifier of the unit within the scenario.
-        team: Identifier of the unit's team.
+        team: The unit's team.
         position: The cell the unit starts on.
         stats: The unit's statistics.
         current_hp: Hit points at the start, between 1 and stats.max_hp.
+        boss: Whether the unit is a boss of its team.
         skill_ids: IDs of the skills the unit can use, in display order.
     """
 
     id: str
-    team: str
+    team: Team
     position: BoardPosition
     stats: UnitStats
     current_hp: int
+    boss: bool = False
     skill_ids: tuple[str, ...] = ()
 
     def new_unit(self) -> BattleUnit:
@@ -44,6 +46,7 @@ class UnitSetup:
             team=self.team,
             stats=self.stats,
             current_hp=self.current_hp,
+            boss=self.boss,
             skill_ids=self.skill_ids,
         )
 
@@ -147,10 +150,8 @@ def scenario_problems(
                         f"{field}.skills[{skill_index}]", f"unknown skill {skill_id!r}"
                     )
                 )
-    if len({unit.team for unit in scenario.units}) < 2:
-        problems.append(
-            ScenarioError("units", "units of at least two teams are needed")
-        )
+    if {unit.team for unit in scenario.units} != set(Team):
+        problems.append(ScenarioError("units", "units of both teams are needed"))
     return problems
 
 

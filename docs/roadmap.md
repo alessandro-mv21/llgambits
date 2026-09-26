@@ -37,14 +37,21 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 
 ## Decisioni per 2.3
 
-- **KO dell'attore nel proprio turno:** il turno finisce subito.
+- ✓ **Esito nel motore:** squadre fisse `Team.PLAYER`/`Team.OPPONENT`; una
+  squadra perde quando sono KO tutti i suoi boss (`boss` nello scenario), o
+  tutte le sue unità se non ne ha. Dopo la catena di effetti di un comando,
+  `resolve_consequences` controlla prima l'esito (`BattleOutcome`,
+  `BattleEndedEvent`; pareggio se perdono entrambe insieme), poi il KO
+  dell'attore. A battaglia finita ogni comando è illegale; una battaglia già
+  decisa non può iniziare.
+- ✓ **KO dell'attore nel proprio turno:** il turno finisce subito, con un
+  `TurnEndedEvent`.
 - **Danni periodici:** si applicano all'inizio del turno di chi li subisce.
   I dettagli (ordine tra più effetti nello stesso momento, KO causato
-  all'inizio del turno) si decidono quando si implementano.
+  all'inizio del turno) si decidono quando si implementano; il controllo di
+  fine catena va riusato anche lì.
 - **Da decidere:** durata degli stati in turni di chi li porta o in tick della
-  timeline; riapplicazione (rinnovo, somma o nessun effetto); esito uniforme
-  della battaglia, compreso il doppio KO, dentro il motore invece che nelle
-  interfacce.
+  timeline; riapplicazione (rinnovo, somma o nessun effetto).
 
 ## Incrementi proposti
 

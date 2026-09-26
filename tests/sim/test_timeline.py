@@ -3,6 +3,7 @@ from src.sim.board import Board, BoardPosition
 from src.sim.commands import EndTurnCommand
 from src.sim.testing import create_test_unit
 from src.sim.timeline import preview_turns
+from src.sim.unit import Team
 
 
 def test_preview_matches_real_turns() -> None:
@@ -11,7 +12,9 @@ def test_preview_matches_real_turns() -> None:
         [
             create_test_unit(BoardPosition(0, 0), unit_id="a", speed=95),
             create_test_unit(BoardPosition(1, 0), unit_id="b", speed=100),
-            create_test_unit(BoardPosition(2, 0), unit_id="c", speed=110),
+            create_test_unit(
+                BoardPosition(2, 0), unit_id="c", team=Team.OPPONENT, speed=110
+            ),
         ],
     )
     n = 30  # long enough for the faster units to gain extra turns
