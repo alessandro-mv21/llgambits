@@ -1,0 +1,111 @@
+"""Stat modifiers: how temporary effects change a unit's statistics.
+
+A statistic has a base value, which never changes, and an effective value
+computed on demand from the base and the modifiers currently active. Nothing
+is undone when a modifier ends: it simply stops being passed in.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from enum import StrEnum
+
+from src.sim.config import BASE_DELAY
+
+
+class Stat(StrEnum):
+    """A statistic that modifiers can change.
+
+    Every value except DAMAGE_TAKEN is the name of a field of UnitStats.
+    """
+
+    # MAX_HP = "max_hp" TODO: next step
+    ATTACK = "attack"
+    SPEED = "speed"
+    MOVEMENT_RANGE = "movement_range"
+    DAMAGE_TAKEN = "damage_taken"
+    """Percentage of incoming damage actually taken; its base is always 100."""
+
+
+STAT_LIMITS: dict[Stat, tuple[int, int | None]] = {
+    Stat.ATTACK: (0, None),
+    Stat.SPEED: (1, BASE_DELAY),
+    Stat.MOVEMENT_RANGE: (0, None),
+    Stat.DAMAGE_TAKEN: (0, None),
+}
+"""Lowest and highest effective value of each statistic; None means no maximum.
+
+SPEED is capped at BASE_DELAY because a higher speed would give a turn delay
+of zero.
+"""
+
+
+class ModifierOp(StrEnum):
+    """How a modifier combines with the value of a statistic."""
+
+    ADD = "add"
+    """Add value to the base, before any multiplication."""
+    MULTIPLY = "multiply"
+    """Multiply by value percent: 200 doubles, 50 halves."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class StatModifier:
+    """A change to one statistic.
+
+    Attributes:
+        stat: The statistic changed.
+        op: How value is combined with the statistic.
+        value: For ADD, the amount added, negative for a penalty; for
+            MULTIPLY, a percentage, where 100 leaves the value unchanged.
+
+    Raises:
+        ValueError: If op is MULTIPLY and value is negative.
+    """
+
+    stat: Stat
+    op: ModifierOp
+    value: int
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        if self.op == ModifierOp.MULTIPLY and self.value < 0:
+            raise ValueError(
+                f"a multiplicative modifier cannot be negative, got {self.value}"
+            )
+
+
+def apply_modifiers(stat: Stat, base: int, modifiers: Iterable[StatModifier]) -> int:
+    """Compute the effective value of a statistic.
+
+    The additions are summed to the base first, then every multiplication is
+    applied, whatever their order in modifiers. The calculation uses integers
+    only and rounds down once, at the end, so it stays exact for any size;
+    the result is then clamped to STAT_LIMITS.
+
+    Args:
+        stat: The statistic to compute.
+        base: Its base value.
+        modifiers: Any modifiers; those of other statistics are ignored.
+            Iterated only once.
+
+    Returns:
+        The effective value, within the limits of stat.
+    """
+    total = base
+    product = 1
+    multiplications = 0
+    for modifier in modifiers:
+        if modifier.stat != stat:
+            continue
+        match modifier.op:
+            case ModifierOp.ADD:
+                total += modifier.value
+            case ModifierOp.MULTIPLY:
+                product *= modifier.value
+                multiplications += 1
+    value = total * product // 100**multiplications
+    lowest, highest = STAT_LIMITS[stat]
+    value = max(value, lowest)
+    if highest is not None:
+        value = min(value, highest)
+    return value
