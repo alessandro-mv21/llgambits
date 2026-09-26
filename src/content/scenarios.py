@@ -24,8 +24,8 @@ class UnitSetup:
         id: Unique identifier of the unit within the scenario.
         team: The unit's team.
         position: The cell the unit starts on.
-        stats: The unit's statistics.
-        current_hp: Hit points at the start, between 1 and stats.max_hp.
+        base_stats: The unit's statistics, before any modifier.
+        current_hp: Hit points at the start, between 1 and base_stats.max_hp.
         boss: Whether the unit is a boss of its team.
         skill_ids: IDs of the skills the unit can use, in display order.
     """
@@ -33,7 +33,7 @@ class UnitSetup:
     id: str
     team: Team
     position: BoardPosition
-    stats: UnitStats
+    base_stats: UnitStats
     current_hp: int
     boss: bool = False
     skill_ids: tuple[str, ...] = ()
@@ -44,7 +44,7 @@ class UnitSetup:
             id=self.id,
             position=self.position,
             team=self.team,
-            stats=self.stats,
+            base_stats=self.base_stats,
             current_hp=self.current_hp,
             boss=self.boss,
             skill_ids=self.skill_ids,
@@ -133,11 +133,11 @@ def scenario_problems(
                 )
             )
         first_on_cell.setdefault(unit.position, index)
-        if not 1 <= unit.current_hp <= unit.stats.max_hp:
+        if not 1 <= unit.current_hp <= unit.base_stats.max_hp:
             problems.append(
                 ScenarioError(
                     f"{field}.current_hp",
-                    f"must be between 1 and max_hp ({unit.stats.max_hp}), "
+                    f"must be between 1 and max_hp ({unit.base_stats.max_hp}), "
                     f"got {unit.current_hp}",
                 )
             )

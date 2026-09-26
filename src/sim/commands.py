@@ -19,6 +19,7 @@ from src.sim.effects import (
     SpendActionEffect,
     SpendMoveEffect,
 )
+from src.sim.modifiers import Stat
 from src.sim.skills import DamageDef, EffectDef, HealDef, SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations, unit_targets
@@ -136,7 +137,7 @@ class MoveCommand(Command):
             raise IllegalCommandError("Destination is occupied by another unit.")
         if self.target_position not in reachable_destinations(state, self.actor_id):
             raise IllegalCommandError(
-                f"Destination cannot be reached within {unit.stats.movement_range} "
+                f"Destination cannot be reached within {unit.stat(Stat.MOVEMENT_RANGE)} "
                 "steps without crossing occupied cells."
             )
 

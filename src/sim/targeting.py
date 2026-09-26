@@ -7,6 +7,7 @@ it is and which turn resources are already spent; commands check those.
 from typing import assert_never
 
 from src.sim.board import BoardPosition, distance, reachable_positions
+from src.sim.modifiers import Stat
 from src.sim.skills import TargetSide, UnitTargeting
 from src.sim.state import BattleState
 from src.sim.unit import BattleUnit
@@ -31,7 +32,7 @@ def reachable_destinations(
     unit = state.unit(unit_id)
     blocked_positions = {u.position for u in state.units.values() if u.id != unit_id}
     destinations = reachable_positions(
-        state.board, unit.position, unit.stats.movement_range, blocked_positions
+        state.board, unit.position, unit.stat(Stat.MOVEMENT_RANGE), blocked_positions
     )
     del destinations[unit.position]
     return destinations

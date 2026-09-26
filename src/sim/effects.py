@@ -127,8 +127,8 @@ class HealEffect(Effect):
         if not target.is_alive:
             return [], []
         hp_before = target.current_hp
-        amount = self.max_hp_percent * target.stats.max_hp // 100
-        target.current_hp = min(target.stats.max_hp, hp_before + amount)
+        amount = self.max_hp_percent * target.base_stats.max_hp // 100
+        target.current_hp = min(target.base_stats.max_hp, hp_before + amount)
         healed = HealedEvent(
             source_id=self.source_id,
             target_id=self.target_id,

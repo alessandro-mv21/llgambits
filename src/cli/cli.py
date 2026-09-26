@@ -66,7 +66,7 @@ def render_state(state: BattleState) -> str:
         next_turn = f"next {state.next_turn_time[unit_id]}" if unit.is_alive else "KO"
         rows.append(
             f"  {symbols[unit_id]} {unit_id}  team {unit.team}"
-            f"  hp {unit.current_hp}/{unit.stats.max_hp}"
+            f"  hp {unit.current_hp}/{unit.base_stats.max_hp}"
             f"  pos ({unit.position.x},{unit.position.y})"
             f"  {next_turn}{marker}"
         )
@@ -92,7 +92,7 @@ def render_intro(state: BattleState, title: str) -> str:
         boss = ", boss" if unit.boss else ""
         rows.append(
             f"  {unit.id} (team {unit.team}{boss}): "
-            f"{unit.current_hp}/{unit.stats.max_hp} HP, skills {skills}"
+            f"{unit.current_hp}/{unit.base_stats.max_hp} HP, skills {skills}"
         )
     alive = sum(unit.is_alive for unit in state.units.values())
     rows.append(f"Turn order: {', '.join(preview_turns(state, alive))}")

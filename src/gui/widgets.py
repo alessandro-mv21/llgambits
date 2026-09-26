@@ -53,6 +53,6 @@ def hp_bar(unit: BattleUnit) -> None:
     """
     with ui.element("div").classes("hp-track"):
         ui.element("div").style(
-            f"width: {100 * unit.current_hp / unit.stats.max_hp}%; "
+            f"width: {100 * unit.current_hp / unit.base_stats.max_hp}%; "
             f"background: {unit_color(unit)}; height: 100%"
         )

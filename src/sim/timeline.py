@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 
 from src.sim.config import BASE_DELAY
+from src.sim.modifiers import Stat
 from src.sim.state import BattleState
 from src.sim.unit import BattleUnit
 
@@ -10,13 +11,17 @@ from src.sim.unit import BattleUnit
 def turn_delay(unit: BattleUnit) -> int:
     """Compute how many ticks a unit waits between two of its turns.
 
+    Uses the effective speed at the moment of the call. The delay is computed
+    when a turn ends, so a change of speed affects the next turn scheduled,
+    not the one already scheduled.
+
     Args:
         unit: The unit.
 
     Returns:
         BASE_DELAY // speed, always at least 1.
     """
-    return BASE_DELAY // unit.stats.speed
+    return BASE_DELAY // unit.stat(Stat.SPEED)
 
 
 def next_unit_id(
@@ -24,8 +29,8 @@ def next_unit_id(
 ) -> str:
     """Choose the unit that acts next.
 
-    The earliest scheduled time wins; ties go to the higher speed, then to
-    the smaller ID.
+    The earliest scheduled time wins; ties go to the higher effective speed,
+    then to the smaller ID.
 
     Args:
         units: Units by ID; must contain every ID in next_turn_time.
@@ -41,7 +46,7 @@ def next_unit_id(
         next_turn_time,
         key=lambda unit_id: (
             next_turn_time[unit_id],
-            -units[unit_id].stats.speed,
+            -units[unit_id].stat(Stat.SPEED),
             unit_id,
         ),
     )

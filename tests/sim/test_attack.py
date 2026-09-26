@@ -94,9 +94,9 @@ def test_cannot_attack_twice_in_a_turn(state: BattleState) -> None:
 
 def test_can_move_then_attack(state: BattleState) -> None:
     # "far" is at (4, 4): move next to it, then hit it
-    state.unit("a").stats = create_test_unit(
+    state.unit("a").base_stats = create_test_unit(
         BoardPosition(0, 0), movement_range=10, speed=110
-    ).stats
+    ).base_stats
 
     execute_command(
         state, MoveCommand(actor_id="a", target_position=BoardPosition(4, 3))

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from src.sim.board import Board, BoardPosition
 from src.sim.skills import SkillDef
+from src.sim.statuses import StatusDef
 from src.sim.unit import BattleUnit, Team
 
 
@@ -57,6 +58,7 @@ class BattleState:
     next_turn_time: dict[str, int]
     turn_state: TurnState
     skills: dict[str, SkillDef] = field(default_factory=dict)
+    statuses: dict[str, StatusDef] = field(default_factory=dict)
     outcome: BattleOutcome | None = None
 
     def unit(self, unit_id: str) -> BattleUnit:

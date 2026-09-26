@@ -88,7 +88,7 @@ class UnitFile(_FileModel):
     @classmethod
     def from_setup(cls, unit: UnitSetup) -> Self:
         """Describe a unit setup, with every field."""
-        stats = unit.stats
+        stats = unit.base_stats
         return cls(
             id=unit.id,
             team=unit.team,
@@ -193,7 +193,7 @@ def _scenario_from_text(
                 id=unit.id,
                 team=unit.team,
                 position=BoardPosition(unit.position.x, unit.position.y),
-                stats=stats,
+                base_stats=stats,
                 current_hp=stats.max_hp if unit.current_hp is None else unit.current_hp,
                 boss=unit.boss,
                 skill_ids=tuple(unit.skills),

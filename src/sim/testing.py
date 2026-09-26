@@ -43,7 +43,7 @@ def create_test_unit(
         id=unit_id,
         team=team,
         position=position,
-        stats=UnitStats(
+        base_stats=UnitStats(
             max_hp=max_hp,
             movement_range=movement_range,
             attack=attack,

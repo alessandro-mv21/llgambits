@@ -28,6 +28,7 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
+from src.sim.modifiers import Stat
 from src.sim.timeline import preview_turns, turn_delay
 from src.sim.unit import BattleUnit
 
@@ -450,13 +451,13 @@ class BattleView:
             with ui.element("div").classes("unit-card-line"):
                 ui.label(unit.id).classes("unit-name")
                 ui.label(
-                    f"{unit.current_hp}/{unit.stats.max_hp} HP"
+                    f"{unit.current_hp}/{unit.base_stats.max_hp} HP"
                     if unit.is_alive
                     else "KO"
                 ).classes("mono")
             hp_bar(unit)
             ui.label(
-                f"({unit.position.x}, {unit.position.y}) · speed {unit.stats.speed}"
+                f"({unit.position.x}, {unit.position.y}) · speed {unit.stat(Stat.SPEED)}"
             ).classes("muted small")
 
     def arena(self) -> None:
@@ -557,7 +558,7 @@ class BattleView:
                 )
                 ui.label(unit.id).classes("piece-name")
                 hp_bar(unit)
-                ui.label(f"{unit.current_hp}/{unit.stats.max_hp} HP").classes(
+                ui.label(f"{unit.current_hp}/{unit.base_stats.max_hp} HP").classes(
                     "piece-hp"
                 )
             else:
@@ -580,10 +581,11 @@ class BattleView:
             ui.label("ON THE FIELD" if unit.is_alive else "KO · OBSTACLE").classes(
                 "badge"
             )
-            stat("Current / max HP", f"{unit.current_hp} / {unit.stats.max_hp}")
+            stat("Current / max HP", f"{unit.current_hp} / {unit.base_stats.max_hp}")
             stat("Position", f"({unit.position.x}, {unit.position.y})")
-            for name, value in asdict(unit.stats).items():
-                stat(name, value)
+            for name, base in asdict(unit.base_stats).items():
+                value = unit.stat(Stat(name)) if name in Stat else base
+                stat(name, base if value == base else f"{base} → {value}")
             stat(
                 "Skills",
                 ", ".join(state.skills[skill_id].name for skill_id in unit.skill_ids)

@@ -18,6 +18,8 @@ CLI / controller oppure click NiceGUI
 | `src/sim/board.py` | Geometria, distanza Manhattan e celle raggiungibili |
 | `src/sim/unit.py`, `state.py` | Statistiche, HP/posizioni, turno e tempi pianificati |
 | `src/sim/skills.py` | Definizioni delle abilità (dati) |
+| `src/sim/modifiers.py` | Statistiche modificabili e calcolo del valore effettivo (`apply_modifiers`) |
+| `src/sim/statuses.py` | Definizioni degli stati (`StatusDef`) e loro istanze sulle unità (`Status`) |
 | `src/sim/targeting.py` | Destinazioni e bersagli possibili, senza risorse del turno |
 | `src/sim/commands.py` | Legalità dei comandi e costruzione degli effetti |
 | `src/sim/damage.py` | Calcolo puro del danno, usato da `DamageEffect` |
