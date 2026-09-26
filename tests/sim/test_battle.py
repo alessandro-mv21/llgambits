@@ -5,7 +5,13 @@ from src.sim.board import Board, BoardPosition
 from src.sim.commands import Command, MoveCommand, UseSkillCommand
 from src.sim.controller import HumanController
 from src.sim.damage import DamageResult, DamageStep
-from src.sim.events import BattleEndedEvent, DamagedEvent, KOEvent, MovedEvent
+from src.sim.events import (
+    BattleEndedEvent,
+    DamagedEvent,
+    KOEvent,
+    MovedEvent,
+    TurnStartedEvent,
+)
 from src.sim.state import BattleOutcome
 from src.sim.testing import ATTACK, create_test_unit
 from src.sim.unit import Team
@@ -35,6 +41,8 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
 
     run = battle.run()
     assert attacker.position == BoardPosition(0, 0)
+
+    assert next(run) == [TurnStartedEvent(unit_id="a")]
 
     assert next(run) == [
         MovedEvent(

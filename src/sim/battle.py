@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from src.sim.board import Board
 from src.sim.commands import Command
 from src.sim.controller import Controller
-from src.sim.effects import Effect, EndTurnEffect
+from src.sim.effects import Effect, EndTurnEffect, StartTurnEffect
 from src.sim.events import BattleEndedEvent, Event
 from src.sim.skills import ApplyStatusDef, SkillDef
 from src.sim.state import BattleOutcome, BattleState, TurnState
@@ -70,6 +70,23 @@ def _status_catalog(
                     f"Skill {skill.id} applies unknown status {effect.status_id}."
                 )
     return catalog
+
+
+def begin_battle(state: BattleState) -> list[Event]:
+    """Start the first turn of a battle built with new_battle_state.
+
+    Call it once, before the first command: the first unit's turn starts like
+    any other, so its statuses act and count down.
+
+    Args:
+        state: The battle state to modify in place.
+
+    Returns:
+        The events of the first turn's start and of its consequences.
+    """
+    events = apply_effects(state, [StartTurnEffect(unit_id=state.turn_state.unit_id)])
+    events.extend(resolve_consequences(state))
+    return events
 
 
 def new_battle_state(
@@ -137,29 +154,35 @@ def is_team_defeated(state: BattleState, team: Team) -> bool:
 def resolve_consequences(state: BattleState) -> list[Event]:
     """Apply the consequences of a completed chain of effects.
 
-    Checked in order, after all the effects of a command:
+    Repeated, after all the effects of a command, until neither applies:
 
     1. If at most one team is left undefeated, the battle ends: that team
        wins, or it is a draw if none is left. The turn does not change.
     2. Otherwise, if the unit whose turn it is has been knocked out, its turn
-       ends and the next unit's turn starts.
+       ends and the next unit's turn starts. That start can knock out the
+       next unit too, for example through a periodic effect, so both checks
+       run again.
 
     Args:
         state: The battle state to modify in place.
 
     Returns:
-        A BattleEndedEvent, the events of the forced end of turn, or nothing.
+        The events of every forced end of turn, followed by a
+        BattleEndedEvent if the battle ended; empty if nothing applied.
     """
+    events: list[Event] = []
     teams = dict.fromkeys(unit.team for unit in state.units.values())
-    standing = [team for team in teams if not is_team_defeated(state, team)]
-    if len(standing) <= 1:
-        winner = standing[0] if standing else None
-        state.outcome = BattleOutcome(winner=winner)
-        return [BattleEndedEvent(winner=winner)]
-    current_id = state.turn_state.unit_id
-    if not state.unit(current_id).is_alive:
-        return apply_effects(state, [EndTurnEffect(unit_id=current_id)])
-    return []
+    while True:
+        standing = [team for team in teams if not is_team_defeated(state, team)]
+        if len(standing) <= 1:
+            winner = standing[0] if standing else None
+            state.outcome = BattleOutcome(winner=winner)
+            events.append(BattleEndedEvent(winner=winner))
+            return events
+        current_id = state.turn_state.unit_id
+        if state.unit(current_id).is_alive:
+            return events
+        events.extend(apply_effects(state, [EndTurnEffect(unit_id=current_id)]))
 
 
 def execute_command(state: BattleState, command: Command) -> list[Event]:
@@ -226,10 +249,12 @@ class Battle:
     Attributes:
         state: The battle state, modified as the battle runs.
         controllers: The controller choosing the commands of each unit, by unit ID.
+        started: Whether the first turn has started.
     """
 
     state: BattleState
     controllers: dict[str, Controller]
+    started: bool
 
     def __init__(
         self,
@@ -255,16 +280,22 @@ class Battle:
         """
         self.state = new_battle_state(board, units, skills, statuses)
         self.controllers = controllers
+        self.started = False
 
     def run(self) -> Iterator[list[Event]]:
         """Run the battle until it has an outcome.
 
-        The battle advances only while the caller iterates: each iteration
+        The battle advances only while the caller iterates. The first
+        iteration of the first run starts the first turn; each following one
         asks the current unit's controller for a command and executes it.
 
         Yields:
-            The events of each executed command.
+            The events of the first turn's start, then those of each executed
+            command.
         """
+        if not self.started:
+            self.started = True
+            yield begin_battle(self.state)
         while not self.state.is_over:
             yield self.step()
 

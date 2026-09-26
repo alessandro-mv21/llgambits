@@ -46,12 +46,24 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
   decisa non può iniziare.
 - ✓ **KO dell'attore nel proprio turno:** il turno finisce subito, con un
   `TurnEndedEvent`.
-- **Danni periodici:** si applicano all'inizio del turno di chi li subisce.
-  I dettagli (ordine tra più effetti nello stesso momento, KO causato
-  all'inizio del turno) si decidono quando si implementano; il controllo di
-  fine catena va riusato anche lì.
-- **Da decidere:** durata degli stati in turni di chi li porta o in tick della
-  timeline; riapplicazione (rinnovo, somma o nessun effetto).
+- ✓ **Statistiche effettive:** `UnitStats` è la base (`unit.base_stats`), mai
+  modificata; il valore effettivo è `unit.stat(Stat.X)`, da `apply_modifiers`
+  (addizioni, poi moltiplicazioni percentuali in sequenza, arrotondamento una
+  volta sola, limiti per statistica). `DAMAGE_TAKEN` ha base fissa 100 ed esiste
+  solo come effetto temporaneo; le differenze permanenti di danno andranno su
+  una statistica come `DEFENCE`.
+- ✓ **Stati:** un'unica `StatusDef` composita (modificatori, effetti periodici,
+  `turns`, `consumed_by`), catalogo per ID; al massimo uno stato per tipo
+  sull'unità, e riapplicarlo lo sostituisce. Il KO svuota gli stati; un'unità
+  KO non ne riceve.
+- ✓ **Durata in turni di chi porta lo stato:** all'inizio del suo turno
+  (`StartTurnEffect`, anche per il primo turno con `begin_battle`) prima gli
+  effetti periodici, poi il conteggio; a 0 lo stato scade. Uno stato con
+  `consumed_by` vale per l'evento che lo consuma e poi viene rimosso.
+- ✓ **KO all'inizio del turno:** `resolve_consequences` ripete esito e fine
+  turno forzata finché l'unità di turno è viva o la battaglia è finita.
+- **Da fare:** formula del danno che usi `DAMAGE_TAKEN` (Marchio, Guardia);
+  file, editor e GUI degli stati; cooldown.
 
 ## Incrementi proposti
 

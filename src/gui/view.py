@@ -655,6 +655,11 @@ class BattleView:
                             "Command and event details",
                             record_to_json(record),
                         )
+                if not skills_only:
+                    with ui.element("div").classes("log-record"):
+                        ui.label("#000 · Battle start · t 0").classes("log-heading")
+                        for event in self.session.start_events:
+                            ui.label(describe_event(event)).classes("log-message")
 
     def state_panel(self) -> None:
         """Draw a summary of the engine state and its full JSON."""

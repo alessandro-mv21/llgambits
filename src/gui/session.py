@@ -18,7 +18,7 @@ from src.content.scenario_files import (
 )
 from src.content.scenarios import ScenarioDef, start_battle
 from src.content.skill_files import load_skill_catalog, save_skill, skill_from_data
-from src.sim.battle import execute_command
+from src.sim.battle import begin_battle, execute_command
 from src.sim.board import BoardPosition
 from src.sim.commands import (
     Command,
@@ -67,6 +67,8 @@ class DebugSession:
         scenario_errors: Problems of the scenario files left out of the catalog.
         scenario: The scenario being played, possibly an unsaved draft.
         state: The battle state.
+        start_events: The events of the start of the first turn, emitted
+            before any command.
         history: The executed commands, oldest first.
         revision: Incremented after every executed command and every reset;
             commands carry the revision they were created with.
@@ -93,6 +95,7 @@ class DebugSession:
         self._read_content()
         self.scenario = self.scenarios[DEFAULT_SCENARIO_ID]
         self.state = start_battle(self.scenario, self.skills)
+        self.start_events = tuple(begin_battle(self.state))
         self.history: list[CommandRecord] = []
         self.revision = 0
 
@@ -164,6 +167,7 @@ class DebugSession:
         self._read_content()
         state = start_battle(self.scenario, self.skills)
         self.state = state
+        self.start_events = tuple(begin_battle(state))
         self.history.clear()
         self.revision += 1
 

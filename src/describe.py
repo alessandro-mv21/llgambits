@@ -14,7 +14,9 @@ from src.sim.events import (
     KOEvent,
     MovedEvent,
     StatusAppliedEvent,
+    StatusRemovedEvent,
     TurnEndedEvent,
+    TurnStartedEvent,
 )
 from src.sim.skills import (
     ApplyStatusDef,
@@ -90,8 +92,12 @@ def describe_event(event: Event) -> str:
             return f"{uid} is knocked out. The body stays on the grid."
         case TurnEndedEvent(unit_id=uid):
             return f"{uid} ends the turn."
+        case TurnStartedEvent(unit_id=uid):
+            return f"{uid}'s turn starts."
         case StatusAppliedEvent(source_id=uid, target_id=target, status_id=status):
             return f"{uid} applies {status} to {target}."
+        case StatusRemovedEvent(unit_id=uid, status_id=status, reason=reason):
+            return f"{status} on {uid} is {reason.value}."
         case BattleEndedEvent(winner=winner):
             return f"Battle over. {describe_outcome(BattleOutcome(winner=winner))}"
         case _:
