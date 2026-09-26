@@ -11,6 +11,7 @@ from src.sim.events import (
     DamagedEvent,
     KOEvent,
     TurnEndedEvent,
+    TurnStartedEvent,
 )
 from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.state import BattleOutcome, BattleState
@@ -56,7 +57,12 @@ def test_actor_knocked_out_in_its_turn_loses_the_turn() -> None:
 
     events = execute_command(state, boom("a"))
 
-    assert event_types(events) == [DamagedEvent, KOEvent, TurnEndedEvent]
+    assert event_types(events) == [
+        DamagedEvent,
+        KOEvent,
+        TurnEndedEvent,
+        TurnStartedEvent,
+    ]
     assert state.outcome is None
     assert state.turn_state.unit_id != "a"
     assert state.unit(state.turn_state.unit_id).is_alive

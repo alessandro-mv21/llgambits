@@ -6,6 +6,7 @@ reads them back to change the state.
 
 from abc import ABC
 from dataclasses import dataclass
+from enum import StrEnum
 
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageResult
@@ -116,3 +117,40 @@ class StatusAppliedEvent(Event):
     source_id: str
     target_id: str
     status_id: str
+
+
+class RemovalReason(StrEnum):
+    """Why a status was removed from a unit."""
+
+    EXPIRED = "expired"
+    """Its turns ran out."""
+    CONSUMED = "consumed"
+    """The event in its consumed_by happened."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class TurnStartedEvent(Event):
+    """A unit's turn started, before its statuses act.
+
+    Attributes:
+        unit_id: ID of the unit whose turn started.
+    """
+
+    unit_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class StatusRemovedEvent(Event):
+    """A status was removed from a unit.
+
+    A knockout clears statuses without this event.
+
+    Attributes:
+        unit_id: ID of the unit that carried the status.
+        status_id: ID of the status definition.
+        reason: Why it was removed.
+    """
+
+    unit_id: str
+    status_id: str
+    reason: RemovalReason

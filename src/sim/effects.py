@@ -6,7 +6,7 @@ reporting what it did.
 """
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageHit, compute_damage
@@ -16,11 +16,15 @@ from src.sim.events import (
     HealedEvent,
     KOEvent,
     MovedEvent,
+    RemovalReason,
     StatusAppliedEvent,
+    StatusRemovedEvent,
     TurnEndedEvent,
+    TurnStartedEvent,
 )
 from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef
 from src.sim.state import BattleState, TurnState
+from src.sim.statuses import Trigger
 from src.sim.timeline import next_unit_id, turn_delay
 
 type EffectResult = tuple[list[Effect], list[Event]]
@@ -80,11 +84,14 @@ class DamageEffect(Effect):
         """Lower the target's HP, never below 0, and emit a DamagedEvent.
 
         A knocked out target is not affected, so a hit queued before its
-        knockout does nothing.
+        knockout does nothing. The hit consumes the target's statuses whose
+        consumed_by is DAMAGE_TAKEN, after the damage has been computed with
+        them, even when the damage is 0.
 
         Returns:
-            A KOEffect as child when the target reaches 0 HP, and the
-            DamagedEvent; nothing if the target was already knocked out.
+            A KOEffect as child when the target reaches 0 HP; the DamagedEvent
+            followed by a StatusRemovedEvent per consumed status. Nothing if
+            the target was already knocked out.
         """
         target = state.unit(self.hit.target_id)
         if not target.is_alive:
@@ -92,17 +99,29 @@ class DamageEffect(Effect):
         result = compute_damage(state, self.hit)
         hp_before = target.current_hp
         target.current_hp = max(0, target.current_hp - result.final)
-        damaged = DamagedEvent(
-            source_id=self.hit.source_id,
-            target_id=self.hit.target_id,
-            damage=hp_before - target.current_hp,
-            remaining_hp=target.current_hp,
-            result=result,
-        )
+        events: list[Event] = [
+            DamagedEvent(
+                source_id=self.hit.source_id,
+                target_id=self.hit.target_id,
+                damage=hp_before - target.current_hp,
+                remaining_hp=target.current_hp,
+                result=result,
+            )
+        ]
+        for status_id, status in list(target.statuses.items()):
+            if status.definition.consumed_by == Trigger.DAMAGE_TAKEN:
+                del target.statuses[status_id]
+                events.append(
+                    StatusRemovedEvent(
+                        unit_id=self.hit.target_id,
+                        status_id=status_id,
+                        reason=RemovalReason.CONSUMED,
+                    )
+                )
         children: list[Effect] = []
         if not target.is_alive:
             children.append(KOEffect(unit_id=self.hit.target_id))
-        return children, [damaged]
+        return children, events
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -198,7 +217,7 @@ class SpendActionEffect(Effect):
 
 @dataclass(frozen=True, kw_only=True)
 class EndTurnEffect(Effect):
-    """End a unit's turn and start the next one.
+    """End a unit's turn and choose the next unit, whose turn then starts.
 
     Attributes:
         unit_id: ID of the unit ending its turn.
@@ -207,21 +226,23 @@ class EndTurnEffect(Effect):
     unit_id: str
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Schedule the unit's next turn, then start the turn of the next unit.
+        """Schedule the unit's next turn, then pass the turn to the next unit.
 
         The unit's next turn comes turn_delay ticks after its current
         scheduled time; a knocked out unit, already out of the timeline, is
         not scheduled again. The new turn starts with no resources spent.
 
         Returns:
-            No child effects and a TurnEndedEvent.
+            A StartTurnEffect for the next unit, and a TurnEndedEvent.
         """
         unit = state.unit(self.unit_id)
         if unit.is_alive:
             state.next_turn_time[self.unit_id] += turn_delay(unit)
         next_id = next_unit_id(state.units, state.next_turn_time)
         state.turn_state = TurnState(unit_id=next_id)
-        return [], [TurnEndedEvent(unit_id=self.unit_id)]
+        return [StartTurnEffect(unit_id=next_id)], [
+            TurnEndedEvent(unit_id=self.unit_id)
+        ]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -259,6 +280,77 @@ class ApplyStatusEffect(Effect):
             status_id=self.status_id,
         )
         return [], [event]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AdvanceStatusesEffect(Effect):
+    """Count one turn off a unit's statuses, removing those that run out.
+
+    Attributes:
+        unit_id: ID of the unit whose turn is starting.
+    """
+
+    unit_id: str
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Lower remaining_turns of every status with a turn limit.
+
+        Statuses without a turn limit are left as they are. A knocked out
+        unit has no statuses, so nothing happens.
+
+        Returns:
+            No child effects, and a StatusRemovedEvent with reason EXPIRED for
+            every status that reached 0 turns.
+        """
+        unit = state.unit(self.unit_id)
+        events: list[Event] = []
+        for status_id, status in list(unit.statuses.items()):
+            if status.remaining_turns is None:
+                continue
+            remaining = status.remaining_turns - 1
+            if remaining <= 0:
+                del unit.statuses[status_id]
+                events.append(
+                    StatusRemovedEvent(
+                        unit_id=self.unit_id,
+                        status_id=status_id,
+                        reason=RemovalReason.EXPIRED,
+                    )
+                )
+            else:
+                unit.statuses[status_id] = replace(status, remaining_turns=remaining)
+        return [], events
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartTurnEffect(Effect):
+    """Start a unit's turn: its statuses act, then count down.
+
+    Attributes:
+        unit_id: ID of the unit whose turn starts.
+    """
+
+    unit_id: str
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Queue the periodic effects of the unit's statuses, then the countdown.
+
+        The periodic effects come from each status in status order, with the
+        unit that applied the status as source and the bearer as target.
+
+        Returns:
+            The periodic effects followed by an AdvanceStatusesEffect, and a
+            TurnStartedEvent.
+        """
+        unit = state.unit(self.unit_id)
+        effects: list[Effect] = []
+        for status in unit.statuses.values():
+            for definition in status.definition.periodic:
+                effects.extend(
+                    effects_from_def(definition, status.source_id, self.unit_id)
+                )
+        effects.append(AdvanceStatusesEffect(unit_id=self.unit_id))
+        return effects, [TurnStartedEvent(unit_id=self.unit_id)]
 
 
 def effects_from_def(
