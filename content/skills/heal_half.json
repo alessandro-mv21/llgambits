@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "heal_half",
   "name": "Heal",
-  "targeting": {"type": "unit", "side": ["self", "ally", "enemy"], "max_distance": 10, "requires_alive": true},
+  "targeting": {"type": "cell", "side": ["self", "ally", "enemy"], "max_distance": 10, "requires_alive": true},
   "effects": [
     {"type": "heal", "max_hp_percent": 50}
   ]

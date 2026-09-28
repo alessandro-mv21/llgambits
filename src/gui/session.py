@@ -38,7 +38,7 @@ from src.sim.damage import DamageHit, DamageKind, compute_damage
 from src.sim.events import Event
 from src.sim.skills import DamageDef, MaxHpDamageDef, SkillDef
 from src.sim.statuses import StatusDef
-from src.sim.targeting import reachable_destinations
+from src.sim.targeting import area_cells, reachable_destinations, recipients
 
 
 class StaleInputError(ValueError):
@@ -418,6 +418,26 @@ class DebugSession:
         if self.state.is_over or self.state.turn_state.has_moved:
             return {}
         return reachable_destinations(self.state, self.current_unit_id)
+
+    def area_preview(
+        self, skill_id: str, cell: BoardPosition
+    ) -> tuple[list[BoardPosition], list[str]]:
+        """Show what the current unit's skill would affect if aimed at a cell.
+
+        Args:
+            skill_id: ID of a skill in the battle's catalog.
+            cell: The cell the skill would be aimed at; its validity as an aim
+                is not checked.
+
+        Returns:
+            The cells of the skill's area around cell, and the IDs of the
+            units the skill would affect there, both in the engine's order.
+        """
+        rule = self.state.skills[skill_id].targeting
+        return (
+            area_cells(self.state, rule, cell),
+            recipients(self.state, self.current_unit_id, rule, cell),
+        )
 
     def damage_preview(self, skill_id: str, target_id: str) -> int | None:
         """Predict the damage the current unit would deal with a skill.

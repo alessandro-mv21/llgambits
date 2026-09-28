@@ -26,6 +26,7 @@ from src.sim.skills import (
     HealDef,
     MaxHpDamageDef,
     SkillDef,
+    TargetingShape,
     TargetSide,
 )
 from src.sim.state import BattleOutcome
@@ -185,7 +186,9 @@ def describe_skill(skill: SkillDef) -> str:
         skill: The skill definition.
 
     Returns:
-        A line such as "Attack (attack): an enemy within 1 · 2 damage".
+        A line such as "Attack (attack): an enemy within 1 · 2 damage"; an
+        area skill adds its shape, as in "any unit within 4, ball of radius 1
+        around the aimed cell".
     """
     targeting = skill.targeting
     target = describe_side(targeting.side)
@@ -193,5 +196,8 @@ def describe_skill(skill: SkillDef) -> str:
         target += f" within {targeting.max_distance}"
     if not targeting.requires_alive:
         target += ", KO included"
+    area = targeting.targeting_area
+    if area.shape != TargetingShape.POINT:
+        target += f", {area.shape} of radius {area.radius} around the aimed cell"
     parts = [target, *(describe_effect(effect) for effect in skill.effects)]
     return f"{skill.name} ({skill.id}): {' · '.join(parts)}"

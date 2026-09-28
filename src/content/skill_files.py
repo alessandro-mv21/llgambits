@@ -32,7 +32,9 @@ from src.sim.skills import (
     HealDef,
     MaxHpDamageDef,
     SkillDef,
+    TargetingArea,
     TargetingRule,
+    TargetingShape,
     TargetSide,
 )
 
@@ -66,24 +68,49 @@ SIDE_NAMES: dict[TargetSide, SideName] = {
 """Format name of each TargetSide member, in the order files list them."""
 
 
-class UnitTargetingFile(_FileModel):
-    """A targeting object of type "unit"; see TargetingRule.
+class AreaFile(_FileModel):
+    """The "area" object of a targeting; see TargetingArea.
 
-    side lists the relations the skill affects, each at most once; in the
-    engine they are combined into one TargetSide.
+    radius may be absent, and then is 0, as a point area needs.
     """
 
-    type: Literal["unit"] = "unit"
+    shape: TargetingShape
+    radius: int = 0
+
+    def to_def(self) -> TargetingArea:
+        """Build the engine's area.
+
+        Raises:
+            ValueError: If the radius does not suit the shape.
+        """
+        return TargetingArea(shape=self.shape, radius=self.radius)
+
+    @classmethod
+    def from_def(cls, area: TargetingArea) -> Self:
+        """Describe an engine area."""
+        return cls(shape=area.shape, radius=area.radius)
+
+
+class TargetingFile(_FileModel):
+    """A targeting object of type "cell"; see TargetingRule.
+
+    side lists the relations the skill affects, each at most once; in the
+    engine they are combined into one TargetSide. area may be absent, and
+    then the skill affects only the aimed cell.
+    """
+
+    type: Literal["cell"] = "cell"
     side: list[SideName] = Field(min_length=1)
     max_distance: int
     requires_alive: bool = True
+    area: AreaFile = AreaFile(shape=TargetingShape.POINT)
 
     def to_def(self) -> TargetingRule:
         """Build the engine's targeting rule.
 
         Raises:
             ValueError: If side repeats a relation, or the values are rejected
-                by TargetingRule.
+                by TargetingRule or TargetingArea.
         """
         if len(set(self.side)) != len(self.side):
             raise ValueError("side repeats a relation")
@@ -95,6 +122,7 @@ class UnitTargetingFile(_FileModel):
             side=side,
             max_distance=self.max_distance,
             requires_alive=self.requires_alive,
+            targeting_area=self.area.to_def(),
         )
 
     @classmethod
@@ -106,6 +134,7 @@ class UnitTargetingFile(_FileModel):
             ],
             max_distance=targeting.max_distance,
             requires_alive=targeting.requires_alive,
+            area=AreaFile.from_def(targeting.targeting_area),
         )
 
 
@@ -202,7 +231,7 @@ class SkillFile(_FileModel):
     schema_version: Literal[1] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1)
-    targeting: UnitTargetingFile
+    targeting: TargetingFile
     effects: list[EffectFile] = Field(min_length=1)
 
     @classmethod
@@ -216,7 +245,7 @@ class SkillFile(_FileModel):
             schema=SCHEMA_VERSION,
             id=skill.id,
             name=skill.name,
-            targeting=UnitTargetingFile.from_def(skill.targeting),
+            targeting=TargetingFile.from_def(skill.targeting),
             effects=[effect_file(effect) for effect in skill.effects],
         )
 

@@ -6,7 +6,8 @@ effects each time a unit uses it.
 
 from abc import ABC
 from dataclasses import dataclass
-from enum import Flag, auto
+from enum import Flag, StrEnum, auto
+from typing import assert_never
 
 
 class TargetSide(Flag):
@@ -24,19 +25,68 @@ class TargetSide(Flag):
     """Units of the other team."""
 
 
+class TargetingShape(StrEnum):
+    """Shape of the cells a skill affects around the aimed cell."""
+
+    POINT = "point"
+    """Only the aimed cell."""
+    BALL = "ball"
+    """Every cell within a Manhattan distance of the aimed cell: a diamond."""
+    CROSS = "cross"
+    """The cells in the same row or column as the aimed cell, up to a distance."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class TargetingArea:
+    """The cells a skill affects around the aimed cell.
+
+    Attributes:
+        shape: The shape of the area.
+        radius: How far the area reaches from the aimed cell; 0 for POINT,
+            at least 1 for the other shapes.
+
+    Raises:
+        ValueError: If radius does not suit the shape.
+    """
+
+    shape: TargetingShape = TargetingShape.POINT
+    radius: int = 0
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        match self.shape:
+            case TargetingShape.POINT:
+                if self.radius != 0:
+                    raise ValueError(f"a point area has radius 0, got {self.radius}")
+            case TargetingShape.BALL | TargetingShape.CROSS:
+                if self.radius < 1:
+                    raise ValueError(
+                        f"a {self.shape} area needs radius >= 1, got {self.radius}"
+                    )
+            case _:
+                assert_never(self.shape)
+
+
+POINT_AREA = TargetingArea()
+"""The area of a skill that affects only the aimed cell."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class TargetingRule:
     """Rule deciding which cells a skill can be aimed at and whom it affects.
 
     A skill is always aimed at a cell within max_distance of its user; the
-    units on that cell that match side are the ones the skill affects. A
-    cell is a valid aim only if the skill affects someone there.
+    units in the area around that cell that match side are the ones the skill
+    affects. A cell is a valid aim only if the skill affects someone there.
 
     Attributes:
-        side: Which units are affected, relative to the user.
+        side: Which units are affected, relative to the user; the user is
+            affected by its own area only if side includes SELF.
         max_distance: Maximum Manhattan distance between the user and the
             aimed cell; 0 allows only the user's own cell.
         requires_alive: Whether knocked out units are left out.
+        targeting_area: The cells affected around the aimed cell; by default
+            only the aimed cell.
 
     Raises:
         ValueError: If side is empty or max_distance is negative.
@@ -45,6 +95,7 @@ class TargetingRule:
     side: TargetSide
     max_distance: int
     requires_alive: bool = True
+    targeting_area: TargetingArea = POINT_AREA
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""

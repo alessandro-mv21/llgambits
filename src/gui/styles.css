@@ -60,6 +60,7 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .cell.selected-cell::after { content: ''; position: absolute; inset: 4px; border: 1px dashed #d3e2d48c; border-radius: 2px; pointer-events: none; }
 .cell.reachable { background: #285241; border-color: #6fb78f; }
 .cell.targetable { background: #533b2e; border-color: #eea184; }
+.cell.in-area, .cell.in-area:hover:not(:disabled) { background: #6b4a26; border-color: #f2c078; box-shadow: inset 0 0 0 1px #f2c078; }
 .cell.obstacle-cell { background: repeating-linear-gradient(135deg, #2b3533 0 6px, #1c2424 6px 12px); border-color: #4a5553; }
 .obstacle-label { text-align: center; color: #8d9a96; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
 .cell .coordinate { position: absolute; top: 4px; left: 5px; color: #9bb7a9; font: 8px ui-monospace, monospace; }

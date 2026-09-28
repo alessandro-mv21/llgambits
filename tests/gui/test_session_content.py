@@ -18,7 +18,7 @@ def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
         "id": skill_id,
         "name": "Scintilla",
         "targeting": {
-            "type": "unit",
+            "type": "cell",
             "side": ["enemy"],
             "max_distance": 3,
             "requires_alive": True,

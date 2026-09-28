@@ -38,7 +38,7 @@ la partita. Ogni pagina ha una sessione indipendente.
 
 ## Cosa arriverà nel traguardo 2
 
-Abilità definite come dati, cure, stati, cooldown, aree, terreno, spinta,
+Abilità definite come dati, cure, stati, cooldown, aree, terreno,
 composizione e salvataggio nell'editor sono **proposte da implementare**.
 Non sono presenti mana, resurrezione, replay persistente o controller casuale.
 Il piano è nella [roadmap](roadmap.md).

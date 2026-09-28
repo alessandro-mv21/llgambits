@@ -63,15 +63,16 @@ def describe_command(record: CommandRecord) -> str:
         record: The executed command.
 
     Returns:
-        Number, command name, actor and timeline tick.
+        Number, command name (with the aimed cell for a skill), actor and
+        timeline tick.
     """
     match record.command:
         case MoveCommand():
             name = "Move"
         case EndTurnCommand():
             name = "End turn"
-        case UseSkillCommand(skill_id=skill_id):
-            name = f"Skill {skill_id}"
+        case UseSkillCommand(skill_id=skill_id, target_position=cell):
+            name = f"Skill {skill_id} at ({cell.x}, {cell.y})"
         case _:
             name = type(record.command).__name__
     return f"#{record.number:03} · {name} · {record.command.actor_id} · t {record.time}"
@@ -104,6 +105,13 @@ SIDE_LABELS = {
 }
 """Display name of each relation a targeting side can include, by format value,
 in the order of the format."""
+
+AREA_SHAPE_LABELS = {
+    "point": "Aimed cell only",
+    "ball": "Diamond (ball)",
+    "cross": "Cross",
+}
+"""Display name of each area shape of the skill format, by format value."""
 
 EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
     "damage": ("Damage", {"power": ("% of attack", 100)}),

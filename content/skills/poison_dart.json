@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "poison_dart",
   "name": "Poison dart",
-  "targeting": {"type": "unit", "side": ["enemy"], "max_distance": 3, "requires_alive": true},
+  "targeting": {"type": "cell", "side": ["enemy"], "max_distance": 3, "requires_alive": true},
   "effects": [
     {"type": "damage", "power": 50},
     {"type": "apply_status", "status_id": "poison"}

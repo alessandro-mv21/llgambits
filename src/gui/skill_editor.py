@@ -9,7 +9,7 @@ from src.content.files import ContentFileError
 from src.content.skill_files import skill_to_data
 from src.gui.draft_editor import ContentItem
 from src.gui.effect_list import NEW_EFFECT, EffectListEditor
-from src.gui.presentation import SIDE_LABELS
+from src.gui.presentation import AREA_SHAPE_LABELS, SIDE_LABELS
 
 
 class SkillEditor(EffectListEditor):
@@ -33,10 +33,11 @@ class SkillEditor(EffectListEditor):
             "id": "",
             "name": "",
             "targeting": {
-                "type": "unit",
+                "type": "cell",
                 "side": ["enemy"],
                 "max_distance": 1,
                 "requires_alive": True,
+                "area": {"shape": "point", "radius": 0},
             },
             "effects": [dict(NEW_EFFECT)],
         }
@@ -89,6 +90,23 @@ class SkillEditor(EffectListEditor):
             chosen.discard(name)
         targeting["side"] = [n for n in SIDE_LABELS if n in chosen]
 
+    def set_area_shape(self, shape: str) -> None:
+        """Change the area shape of the draft and redraw the form.
+
+        A point has radius 0; switching to another shape from a point sets
+        the radius to 1, the smallest it allows.
+
+        Args:
+            shape: Format name of the shape, such as "ball".
+        """
+        area = self.state.draft["targeting"].setdefault("area", {})
+        area["shape"] = shape
+        if shape == "point":
+            area["radius"] = 0
+        elif not area.get("radius"):
+            area["radius"] = 1
+        self.render.refresh()
+
     def form(self) -> None:
         """Draw the target and the effects of the draft."""
         draft = self.state.draft
@@ -118,6 +136,19 @@ class SkillEditor(EffectListEditor):
                 ),
                 "targeting.requires_alive",
             )
+        area = targeting.setdefault("area", {"shape": "point", "radius": 0})
+        with ui.element("div").classes("form-row"):
+            self.mark(
+                ui.select(
+                    AREA_SHAPE_LABELS,
+                    label="Area",
+                    value=area.get("shape"),
+                    on_change=lambda e: self.set_area_shape(e.value),
+                ),
+                "targeting.area.shape",
+            )
+            if area.get("shape") != "point":
+                self.number("Area radius", ("targeting", "area", "radius"), min=1)
         self.field_error("targeting")
         ui.label("Effects, applied in order").classes("form-heading")
         self.effect_list("effects", min_count=1)

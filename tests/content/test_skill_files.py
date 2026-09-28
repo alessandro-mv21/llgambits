@@ -13,10 +13,13 @@ from src.content.skill_files import (
     save_skill,
 )
 from src.sim.skills import (
+    POINT_AREA,
     DamageDef,
     HealDef,
     SkillDef,
+    TargetingArea,
     TargetingRule,
+    TargetingShape,
     TargetSide,
 )
 
@@ -27,10 +30,11 @@ def valid_data(skill_id: str = "strike") -> dict[str, Any]:
         "id": skill_id,
         "name": "Colpo",
         "targeting": {
-            "type": "unit",
+            "type": "cell",
             "side": ["enemy"],
             "max_distance": 1,
             "requires_alive": True,
+            "area": {"shape": "point", "radius": 0},
         },
         "effects": [{"type": "damage", "power": 3}],
     }
@@ -51,6 +55,7 @@ def test_project_skills_load() -> None:
     catalog = {skill.id: skill for skill in skills}
     assert set(catalog) == {
         "attack",
+        "blast",
         "fireball",
         "heal_half",
         "poison_dart",
@@ -141,6 +146,13 @@ def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
         (with_change(["name"], ""), "name"),
         (with_change(["targeting"], "unit"), "targeting"),
         (with_change(["targeting", "type"], "area"), "targeting.type"),
+        (with_change(["targeting", "type"], "unit"), "targeting.type"),
+        (with_change(["targeting", "area", "shape"], "cone"), "targeting.area.shape"),
+        (with_change(["targeting", "area", "radius"], 1), "targeting"),  # point
+        (
+            with_change(["targeting", "area"], {"shape": "ball", "radius": 0}),
+            "targeting",
+        ),
         (with_change(["targeting", "side"], "enemy"), "targeting.side"),
         (with_change(["targeting", "side"], []), "targeting.side"),
         (with_change(["targeting", "side"], ["friends"]), "targeting.side[0]"),
@@ -231,3 +243,22 @@ def test_side_is_saved_in_the_order_of_the_format(tmp_path: Path) -> None:
 
     assert skill.targeting.side == TargetSide.SELF | TargetSide.ENEMY
     assert json.loads(path.read_text())["targeting"]["side"] == ["self", "enemy"]
+
+
+def test_area_defaults_to_the_aimed_cell(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["targeting"]["area"]
+
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    assert skill.targeting.targeting_area == POINT_AREA
+
+
+def test_area_is_loaded(tmp_path: Path) -> None:
+    data = with_change(["targeting", "area"], {"shape": "cross", "radius": 2})
+
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    assert skill.targeting.targeting_area == TargetingArea(
+        shape=TargetingShape.CROSS, radius=2
+    )

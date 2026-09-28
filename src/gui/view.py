@@ -32,6 +32,7 @@ from src.sim.commands import (
 )
 from src.sim.config import BASE_DAMAGE_MULTIPLIER
 from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat
+from src.sim.skills import TargetingShape
 from src.sim.timeline import preview_turns, turn_delay
 from src.sim.unit import BattleUnit
 
@@ -43,6 +44,12 @@ MODE_HINTS: dict[Mode, str] = {
     "move": "Choose a highlighted cell: the number is the steps needed.",
     "skill": "Choose a highlighted unit as the target.",
 }
+
+AREA_HINT = (
+    "Choose a highlighted cell; hover it to see the area and the damage on "
+    "each unit hit."
+)
+"""Hint of skill mode for a skill with an area."""
 
 
 def _json_default(value: Any) -> Any:
@@ -95,6 +102,8 @@ class BattleView:
             computed at every render.
         skill_targets: Cells the current unit can aim each of its skills at
             now, by skill ID; computed at every render.
+        hovered_aim: The valid aim under the mouse in skill mode, whose area
+            is previewed; None otherwise.
         mode_buttons: The mode buttons of the last render, by mode and skill ID
             (empty for modes other than skill).
         cells: The board cells of the last render, by position.
@@ -117,6 +126,7 @@ class BattleView:
         self.ui_state = self._fresh_view()
         self.destinations: dict[BoardPosition, int] = {}
         self.skill_targets: dict[str, list[BoardPosition]] = {}
+        self.hovered_aim: BoardPosition | None = None
         self.mode_buttons: dict[tuple[Mode, str], ui.element] = {}
         self.cells: dict[BoardPosition, ui.element] = {}
         self.empty_labels: dict[BoardPosition, ui.label] = {}
@@ -157,9 +167,28 @@ class BattleView:
             control.classes(remove="active")
             if key == (mode, skill_id):
                 control.classes(add="active")
+        self.hovered_aim = None
+        self._update_cells()
+
+    def hover_cell(self, position: BoardPosition | None) -> None:
+        """Preview the area of the active skill around the cell under the mouse.
+
+        Only valid aims in skill mode are previewed; any other cell, or None
+        when the mouse leaves a cell, clears the preview.
+
+        Args:
+            position: The cell under the mouse, or None.
+        """
+        aim = position if position in self._active_targets() else None
+        if aim != self.hovered_aim:
+            self.hovered_aim = aim
+            self._update_cells()
+
+    def _update_cells(self) -> None:
+        """Update highlights, labels and damage previews of the drawn cells."""
         for position, cell in self.cells.items():
             unit = self.session.state.unit_at(position)
-            cell.classes(remove="reachable targetable")
+            cell.classes(remove="reachable targetable in-area")
             if option_classes := self._option_classes(position):
                 cell.classes(add=" ".join(option_classes))
             if position in self.empty_labels:
@@ -322,6 +351,8 @@ class BattleView:
         """Explanation of the active mode; in skill mode it names the skill."""
         if self.ui_state.mode == "skill":
             skill = self.session.state.skills[self.ui_state.skill_id]
+            if skill.targeting.targeting_area.shape != TargetingShape.POINT:
+                return f"{skill.name}: {AREA_HINT}"
             return f"{skill.name}: {MODE_HINTS['skill']}"
         return MODE_HINTS[self.ui_state.mode]
 
@@ -332,26 +363,50 @@ class BattleView:
             position: The cell.
 
         Returns:
-            ["reachable"] for a destination in move mode, ["targetable"] for a
-            valid aim in skill mode, otherwise an empty list.
+            ["reachable"] for a destination in move mode; in skill mode
+            "targetable" for a valid aim and "in-area" for a cell of the
+            previewed area; otherwise an empty list.
         """
         if self.ui_state.mode == "move" and position in self.destinations:
             return ["reachable"]
+        classes = []
         if position in self._active_targets():
-            return ["targetable"]
-        return []
+            classes.append("targetable")
+        if position in self._previewed_area()[0]:
+            classes.append("in-area")
+        return classes
+
+    def _previewed_area(self) -> tuple[list[BoardPosition], list[str]]:
+        """Cells and recipients of the active skill around the hovered aim.
+
+        Returns:
+            Both empty when no valid aim is hovered in skill mode.
+        """
+        if self.ui_state.mode != "skill" or self.hovered_aim is None:
+            return [], []
+        return self.session.area_preview(self.ui_state.skill_id, self.hovered_aim)
 
     def _damage_preview(self, unit: BattleUnit) -> str:
-        """Predicted damage of the active skill on a unit, if it is a target.
+        """Predicted damage of the active skill on a unit it would affect.
+
+        A skill that affects only the aimed cell shows the damage on every
+        unit it can be aimed at; an area skill only on the units in the area
+        around the hovered aim.
 
         Args:
             unit: The unit on the cell.
 
         Returns:
-            Text such as "−15", or empty when the unit is not a target of the
-            active skill or the skill deals no damage.
+            Text such as "−15", or empty when the skill would not affect the
+            unit or deals no damage.
         """
-        if unit.position not in self._active_targets():
+        if self.ui_state.mode != "skill":
+            return ""
+        skill = self.session.state.skills[self.ui_state.skill_id]
+        if skill.targeting.targeting_area.shape == TargetingShape.POINT:
+            if unit.position not in self._active_targets():
+                return ""
+        elif unit.id not in self._previewed_area()[1]:
             return ""
         damage = self.session.damage_preview(self.ui_state.skill_id, unit.id)
         return "" if damage is None else f"−{damage}"
@@ -378,6 +433,7 @@ class BattleView:
         self.preview_labels.clear()
         self.destinations = self.session.destinations()
         self.skill_targets = self.session.skill_targets()
+        self.hovered_aim = None
         state = self.session.state
         current = state.unit(self.session.current_unit_id)
         selected = state.unit(self.ui_state.selected_id)
@@ -598,6 +654,8 @@ class BattleView:
                 css=" ".join(classes),
             )
             .props(f'aria-label="{label}" data-testid=cell-{x}-{y}')
+            .on("mouseenter", partial(self.hover_cell, position))
+            .on("mouseleave", partial(self.hover_cell, None))
             .style(f"--unit-color: {unit_color(unit) if unit else '#91cdb0'}")
         ) as cell:
             self.cells[position] = cell

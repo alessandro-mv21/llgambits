@@ -114,6 +114,36 @@ class Board:
             key=lambda c: (distance(center, c), c.y, c.x),
         )
 
+    def cross(self, center: BoardPosition, radius: int) -> list[BoardPosition]:
+        """List the cells of the board in the row or column of a cell, up to a distance.
+
+        Pure geometry, like ball: obstacles and units are ignored, cells
+        outside the board are left out.
+
+        Args:
+            center: The cell at the middle of the cross.
+            radius: How many cells each arm reaches; 0 gives only the center.
+
+        Returns:
+            The cells, ordered by distance from the center, then by row (y),
+            then by column (x).
+
+        Raises:
+            ValueError: If radius is negative.
+        """
+        if radius < 0:
+            raise ValueError(f"radius must be >= 0, got {radius}")
+        cells = {
+            BoardPosition(center.x + d, center.y) for d in range(-radius, radius + 1)
+        }
+        cells |= {
+            BoardPosition(center.x, center.y + d) for d in range(-radius, radius + 1)
+        }
+        return sorted(
+            (c for c in cells if self.in_bounds(c)),
+            key=lambda c: (distance(center, c), c.y, c.x),
+        )
+
 
 def distance(p1: BoardPosition, p2: BoardPosition) -> int:
     """Compute the Manhattan distance between two cells.

@@ -13,27 +13,30 @@ qualcosa. Il laboratorio diventa parte dello sviluppo del motore.
 “Motore completo” significa completo per questo insieme di meccaniche e per
 questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 
-## Stato al 25 settembre 2026
+## Stato al 29 settembre 2026
 
 - **2.1 chiuso.** Danno e cura, abilità su file ([formato](skills.md)), editor
   nella scheda Skills, uso in battaglia.
 - **2.2 chiuso, tranne il replay.** Scenari su file ([formato](scenarios.md)),
   editor nella scheda Scenarios, abilità assegnate nello scenario. "Ripetere la
   stessa sequenza" (salvare e rigiocare i comandi) passa al 2.6.
+- **2.3 chiuso, tranne il cooldown** (rimandato). Stati, inizio turno, formula
+  del danno, stati come contenuti; vedi *Decisioni per 2.3*.
+- **2.4 chiuso.** Ostacoli, mira su cella, aree; la spinta è rimandata. Vedi
+  *Decisioni per 2.4*.
 
 ## Prossimi passi concordati
 
-1. **Piccoli debiti**, prima di 2.3:
-   - ✓ CLI: introduzione generata dai dati (`render_intro`); descrizioni di
-     eventi e skill condivise con la GUI in `src/describe.py`; tutto in inglese.
-   - ✓ Attacco base: ora è la skill `attack` del catalogo; `attack_range` e
-     `AttackCommand` sono stati rimossi. La differenza con le altre skill
-     (posizione nella GUI, costi) arriverà con i costi in 2.3.
-   - ✓ GUI: il filtro del registro è diventato "Skills only"; tolta la nota
-     sulla statistica `attack`, che resta non usata dalla formula del danno.
-   - Resta com'è `effects_from_def` con il suo `match`; si riconsidera con i
-     destinatari degli effetti (2.4).
-2. **2.3 Stati e tempo**, con le regole decise sotto.
+1. **2.5 Interazioni**, in quest'ordine, ogni punto da concordare prima
+   (regola, esempio numerico, casi limite):
+   1. percorsi espliciti: il movimento attraversa celle in ordine;
+   2. una superficie pericolosa (il fuoco): creata da una skill sulle celle,
+      con durata ed effetto su chi entra o sosta;
+   3. una combo con stato consumabile (Marchio + Detonazione).
+2. **2.6 Consolidamento:** catalogo a incontri tematici, scenari di
+   regressione, replay dei comandi, limite di durata della battaglia, test del
+   browser da aggiornare.
+3. Poi i gambit (vedi il [percorso a lungo termine](scratchpad/Note.md)).
 
 ## Decisioni per 2.3
 
@@ -88,13 +91,13 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 - ✓ **HP massimi modificabili:** gli HP attuali non vengono riscalati, solo
   abbassati al nuovo massimo (`HpCappedEvent`).
 - **Da fare:** limite di durata della battaglia (tra le ultime cose).
-- **Rimandato:** cooldown.
+- **Rimandato:** cooldown (vedi *Rimandati*).
 
 ## Decisioni per 2.4
 
-Ordine interno: ostacoli → bersaglio cella (bersaglio scelto distinto dai
-destinatari degli effetti) → aree → spinta → percorsi espliciti (possono
-slittare al 2.5, dove servono per i pericoli attraversati).
+**2.4 chiuso il 29 settembre 2026** con ostacoli, mira su cella e aree. Il
+movimento forzato (spinta) è rimandato a dopo il traguardo (vedi *Rimandati*);
+i percorsi espliciti passano al 2.5, dove servono per le superfici attraversate.
 
 - ✓ **Ostacoli:** celle fisse dello scenario (`board.obstacles`), in `Board`
   perché non cambiano mai; il terreno che cambia in battaglia (superfici del
@@ -104,12 +107,13 @@ slittare al 2.5, dove servono per i pericoli attraversati).
   Niente ostacoli distruttibili o creati in battaglia nel 2.4. Nella GUI:
   celle tratteggiate in Battle, clic sull'anteprima in Scenarios, `#` nella CLI.
 - **Mira e area (2.4b e 2.4c insieme):** nel motore si mira sempre una cella.
-  Una sola regola, `TargetingRule(side, max_distance, radius, requires_alive)`:
-  - `radius` 0 (skill "su unità", come oggi): i destinatari sono l'unità sulla
-    cella mirata, se rispetta `side`.
-  - `radius` > 0 (skill ad area): le unità nel rombo attorno alla cella che
-    rispettano `side`, quindi il fuoco amico è un dato della skill. In futuro
-    anche effetti sulla cella stessa (superfici). Solo il rombo per ora.
+  ✓ Una sola regola, `TargetingRule(side, max_distance, requires_alive,
+  targeting_area)`; l'area (`TargetingArea`) ha una forma e un raggio:
+  - `point` (predefinita, raggio 0, skill "su unità", come prima): i
+    destinatari sono l'unità sulla cella mirata, se rispetta `side`.
+  - `ball` (rombo) e `cross` (riga e colonna), raggio ≥ 1: le unità nell'area
+    che rispettano `side`, quindi il fuoco amico è un dato della skill. In
+    futuro anche effetti sulla cella stessa (superfici).
 
   Per il giocatore i due casi si presentano in modo diverso (unità o celle
   evidenziate, secondo il raggio); per il motore sono lo stesso percorso.
@@ -133,9 +137,24 @@ slittare al 2.5, dove servono per i pericoli attraversati).
     quando serviranno, tag dell'unità e `side` in un filtro comune (tipo
     `UnitFilter`). Non ora.
   - `effects_from_def` resta per destinatario; cambia solo chi la chiama.
-  - Passi: prima la rifattorizzazione senza cambiamenti visibili (Flag, comando
-    con cella, `candidate_aims` e `recipients` in `targeting.py`), poi
-    `radius` nella regola e ciclo su `Board.ball` in `recipients`.
+  - ✓ Fatto in due passi: rifattorizzazione (Flag, comando con cella,
+    `candidate_aims`/`recipients`/`valid_aims`), poi aree (`area_cells`,
+    `Board.ball`/`Board.cross`). Nel laboratorio: forma e raggio nell'editor,
+    anteprima dell'area e dei danni al passaggio del mouse, skill `blast`.
+
+## Rimandati
+
+Fuori dal percorso attuale, da riprendere alla fine del traguardo o dopo:
+
+- **Movimento forzato (spinta):** collisioni con bordo, ostacoli e unità, KO,
+  destinatari ricalcolati o no dopo lo spostamento. Non serve ora.
+- **Cooldown.**
+- **Forma `line`:** linea dritta che parte da chi usa la skill in una delle
+  quattro direzioni, con campi dedicati (lunghezza…). Nel motore una mira per
+  direzione (per esempio la cella adiacente), così le scelte distinte restano
+  quattro; nella GUI il clic su qualunque cella della direzione vale come quella
+  mira, e l'anteprima mostra l'intera linea.
+- **Filtro per caratteristiche dell'unità** (tag come "volante", `UnitFilter`).
 
 ## Incrementi proposti
 
@@ -144,8 +163,8 @@ slittare al 2.5, dove servono per i pericoli attraversati).
 | 2.1 Abilità minime ✓ | Definizione, assegnazione alle unità, uso, danno e cura su un bersaglio | Creare due varianti, cambiare potenza/portata, salvarle e provarle senza modificare Python |
 | 2.2 Scenari ✓ (replay in 2.6) | Configurazione validata di board, squadre, unità, statistiche e abilità | Creare, salvare, ricaricare e riavviare un incontro; ripetere la stessa sequenza |
 | 2.3 Stati e tempo | Applicazione/rimozione, durata, rinnovo; Guardia e danno periodico come primi casi; cooldown | Vedere origine, valore, durata residua e scadenza; tararli nell'editor |
-| 2.4 Spazio | Ostacoli, bersagli cella, aree e spinta; percorsi espliciti prima dei pericoli di attraversamento | Vedere area, percorso e destinazione forzata; provare collisioni e KO |
-| 2.5 Interazioni | Una superficie pericolosa e una combo con stato consumabile | Comporre, ad esempio, Marchio + Detonazione e Spinta + Fuoco; leggere la catena di conseguenze |
+| 2.4 Spazio ✓ | Ostacoli, mira su cella, aree (punto, rombo, croce) | Vedere ostacoli, mire e area colpita; provare fuoco amico |
+| 2.5 Interazioni | Percorsi espliciti; una superficie pericolosa; una combo con stato consumabile | Comporre, ad esempio, Marchio + Detonazione e Fuoco sul percorso; leggere la catena di conseguenze |
 | 2.6 Consolidamento | Piccolo catalogo, scenari di regressione e riproduzione delle prove | Giocare incontri completi, confrontare varianti e condividere un caso riproducibile |
 
 Nessun passo attende un editor universale. In 2.1 bastano form per i tipi già
@@ -162,7 +181,7 @@ Anche manipolare speed e ritardo richiede una decisione esplicita sulla timeline
 
 - Attacco, colpo a distanza e cura: targeting e parametri.
 - Guardia e Bruciatura: modificatori e durata.
-- Spinta e abilità ad area: posizione e bersagli multipli.
+- Abilità ad area: posizione e bersagli multipli, fuoco amico.
 - Marchio e Detonazione: preparazione e consumo di una condizione.
 - Creazione di fuoco: interazione con board e movimento.
 

@@ -4,9 +4,11 @@ These queries apply geometry and targeting rules only. They ignore whose turn
 it is and which turn resources are already spent; commands check those.
 """
 
+from typing import assert_never
+
 from src.sim.board import BoardPosition, reachable_positions
 from src.sim.modifiers import Stat
-from src.sim.skills import TargetingRule, TargetSide
+from src.sim.skills import TargetingRule, TargetingShape, TargetSide
 from src.sim.state import BattleState
 from src.sim.unit import BattleUnit
 
@@ -75,6 +77,58 @@ def candidate_aims(
     return state.board.ball(unit.position, rule.max_distance)
 
 
+def area_cells(
+    state: BattleState, rule: TargetingRule, cell: BoardPosition
+) -> list[BoardPosition]:
+    """List the cells a skill aimed at a cell would affect.
+
+    Pure geometry: units are not considered, obstacles are included.
+
+    Args:
+        state: The battle state.
+        rule: The skill's targeting rule.
+        cell: The aimed cell.
+
+    Returns:
+        The cells of rule.targeting_area around cell that lie on the board,
+        ordered by distance from cell, then by row (y), then by column (x).
+    """
+    area = rule.targeting_area
+    match area.shape:
+        case TargetingShape.POINT:
+            return [cell] if state.board.in_bounds(cell) else []
+        case TargetingShape.BALL:
+            return state.board.ball(cell, area.radius)
+        case TargetingShape.CROSS:
+            return state.board.cross(cell, area.radius)
+        case _:
+            assert_never(area.shape)
+
+
+def _affected_unit_id(
+    state: BattleState, unit_id: str, rule: TargetingRule, cell: BoardPosition
+) -> str | None:
+    """Return the unit on a cell if the skill affects it, else None.
+
+    Args:
+        state: The battle state.
+        unit_id: ID of the unit using the skill.
+        rule: The skill's targeting rule.
+        cell: A cell of the area.
+
+    Returns:
+        The ID of the unit on the cell when it matches rule.side and, if
+        rule.requires_alive, is alive; otherwise None.
+    """
+    actor = state.unit(unit_id)
+    other = state.unit_at(cell)
+    if other is None or relation(actor, other) not in rule.side:
+        return None
+    if rule.requires_alive and not other.is_alive:
+        return None
+    return other.id
+
+
 def recipients(
     state: BattleState, unit_id: str, rule: TargetingRule, cell: BoardPosition
 ) -> list[str]:
@@ -89,16 +143,15 @@ def recipients(
         cell: The aimed cell.
 
     Returns:
-        IDs of the affected units: the unit on the cell, if it matches
-        rule.side and, when rule.requires_alive, is alive; otherwise empty.
+        IDs of the units in the area (see area_cells) that match rule.side
+        and, when rule.requires_alive, are alive; in the order of the area,
+        so the closest to the aimed cell come first. Empty if there are none.
     """
-    actor = state.unit(unit_id)
-    other = state.unit_at(cell)
-    if other is None or relation(actor, other) not in rule.side:
-        return []
-    if rule.requires_alive and not other.is_alive:
-        return []
-    return [other.id]
+    return [
+        affected
+        for area_cell in area_cells(state, rule, cell)
+        if (affected := _affected_unit_id(state, unit_id, rule, area_cell)) is not None
+    ]
 
 
 def valid_aims(

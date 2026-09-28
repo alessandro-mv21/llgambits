@@ -98,7 +98,7 @@ battaglia con quel contenuto.
   "schema": 1,
   "id": "heal_half",
   "name": "Heal",
-  "targeting": {"type": "unit", "side": ["self", "ally", "enemy"], "max_distance": 10, "requires_alive": true},
+  "targeting": {"type": "cell", "side": ["self", "ally", "enemy"], "max_distance": 10, "requires_alive": true},
   "effects": [
     {"type": "heal", "max_hp_percent": 50}
   ]
@@ -121,17 +121,35 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 
 | `"type"` | Dove | Classe | Campi |
 |---|---|---|---|
-| `unit` | `targeting` | `TargetingRule` | `side`: lista non vuota, senza ripetizioni, di `self`, `ally` (stessa squadra, escluso chi usa la skill), `enemy`; salvata in quest'ordine. `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true` |
+| `cell` | `targeting` | `TargetingRule` | `side`: lista non vuota, senza ripetizioni, di `self`, `ally` (stessa squadra, escluso chi usa la skill), `enemy`; salvata in quest'ordine. `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true`; `area`: facoltativa, vedi sotto |
 | `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill |
 | `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
 | `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
 
-La skill si mira sempre a una cella entro `max_distance`: colpisce l'unità su
-quella cella se rispetta `side` (e, con `requires_alive`, è viva). Le celle dove
-non colpirebbe nessuno non sono mire valide. Il `"type": "unit"` resta per ora;
-con le aree (2.4, vedi [roadmap](roadmap.md)) il targeting diventerà uno solo
-con un raggio.
+La skill si mira sempre a una cella entro `max_distance` e colpisce le unità
+nell'**area** attorno a quella cella che rispettano `side` (e, con
+`requires_alive`, sono vive). Le celle dove non colpirebbe nessuno non sono mire
+valide. Il fuoco amico dipende da `side`: con `self`, chi usa la skill è colpito
+dalla propria area.
+
+| `area.shape` | `area.radius` | Celle colpite |
+|---|---|---|
+| `point` (predefinita) | 0 (predefinito) | Solo la cella mirata: la skill "su unità" |
+| `ball` | ≥ 1 | Le celle entro `radius` passi (distanza Manhattan): un rombo |
+| `cross` | ≥ 1 | Le celle nella stessa riga o colonna, fino a `radius` passi |
+
+Le celle fuori dalla board sono escluse; gli ostacoli no (non bloccano le
+skill). I destinatari sono ordinati per distanza dalla cella mirata, poi per
+riga e colonna, e ogni effetto colpisce tutti prima del successivo. Esempio,
+`content/skills/blast.json`:
+
+```json
+"targeting": {
+  "type": "cell", "side": ["self", "ally", "enemy"], "max_distance": 4,
+  "requires_alive": true, "area": {"shape": "ball", "radius": 1}
+}
+```
 
 Un nuovo tipo di effetto o di targeting aggiunge una riga a questa tabella: i file
 esistenti restano validi.
@@ -187,7 +205,7 @@ La lettura e la scrittura stanno fuori dalle regole, nel pacchetto `src/content/
 insieme agli scenari. Il motore riceve `SkillDef` già costruite e non conosce i
 file.
 
-Il formato è descritto da modelli pydantic (`SkillFile`, `UnitTargetingFile`,
+Il formato è descritto da modelli pydantic (`SkillFile`, `TargetingFile`, `AreaFile`,
 `DamageFile`, `HealFile`), separati dalle classi del motore: così un rename in
 Python non cambia i file salvati. Ogni modello converte da e verso la sua classe
 (`to_def`, `from_def`). Campi sconosciuti e conversioni implicite sono rifiutati

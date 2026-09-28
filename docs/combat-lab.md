@@ -45,7 +45,7 @@ intervalli/probabilità o un risultato determinato da uno stato RNG copiato.
 
 Il registro deve raggruppare per comando: attore, abilità e versione, selezione,
 costi, conseguenze e valori effettivi. Quando arrivano catene complesse,
-collegare effetti figli alla causa: “Spinta → ingresso nel fuoco → danno → KO”.
+collegare effetti figli alla causa: “Movimento → ingresso nel fuoco → danno → KO”.
 I testi leggibili restano nella presentazione; i fatti strutturati nel motore.
 
 ## Salvare e riprodurre una prova
@@ -74,8 +74,8 @@ successive: introdurrebbero ulteriori modi di cambiare o sospendere lo stato.
 4. Partita più ampia per capire se crea una scelta utile.
 
 Scheda di playtest: domanda → configurazione → comandi → risultato atteso →
-risultato osservato → decisione. Per esempio: “La Spinta permette di proteggere
-un alleato senza infliggere più danno dell'attacco?” La GUI agevola il confronto;
+risultato osservato → decisione. Per esempio: “Un'area con fuoco amico
+costringe a separare gli alleati senza rendere inutile l'attacco singolo?” La GUI agevola il confronto;
 non occorre introdurre subito statistiche aggregate o ottimizzazione automatica.
 
 Test del motore per legalità, ordine, casi limite e invarianti; test della

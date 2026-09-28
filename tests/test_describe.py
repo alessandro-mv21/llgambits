@@ -1,7 +1,15 @@
 import pytest
 
 from src.describe import describe_side, describe_skill
-from src.sim.skills import DamageDef, HealDef, SkillDef, TargetingRule, TargetSide
+from src.sim.skills import (
+    DamageDef,
+    HealDef,
+    SkillDef,
+    TargetingArea,
+    TargetingRule,
+    TargetingShape,
+    TargetSide,
+)
 
 
 def test_skill_description_lists_targeting_and_effects() -> None:
@@ -44,3 +52,21 @@ def test_self_skill_has_no_range() -> None:
 )
 def test_side_names_follow_the_combination(side: TargetSide, text: str) -> None:
     assert describe_side(side) == text
+
+
+def test_area_skill_names_its_shape() -> None:
+    skill = SkillDef(
+        id="blast",
+        name="Blast",
+        targeting=TargetingRule(
+            side=TargetSide.ENEMY,
+            max_distance=4,
+            targeting_area=TargetingArea(shape=TargetingShape.BALL, radius=1),
+        ),
+        effects=(DamageDef(power=100),),
+    )
+
+    assert describe_skill(skill) == (
+        "Blast (blast): an enemy within 4, ball of radius 1 around the aimed cell"
+        " · damage 100% of attack"
+    )
