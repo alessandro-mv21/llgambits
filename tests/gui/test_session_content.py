@@ -67,7 +67,8 @@ def session(tmp_path: Path) -> DebugSession:
 def test_session_starts_the_default_scenario(session: DebugSession) -> None:
     assert session.scenario.id == "two_vs_two"
     assert list(session.state.units) == ["pippo", "pluto", "paperino", "paperina"]
-    assert set(session.skills) == {"attack", "fireball", "heal_half"}
+    assert {"attack", "fireball", "heal_half", "poison_dart"} <= set(session.skills)
+    assert set(session.statuses) == {"poison", "guard", "mark", "focus"}
 
 
 # Skills
@@ -246,3 +247,72 @@ def test_deleting_the_played_scenario_keeps_the_battle(
 
     assert "duel" not in session.scenarios
     assert session.scenario.id == "duel"
+
+
+# Statuses
+
+
+def status_draft(status_id: str = "burn", **changes: Any) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "schema": 1,
+        "id": status_id,
+        "name": "Burn",
+        "modifiers": [],
+        "periodic": [{"type": "max_hp_damage", "max_hp_percent": 5}],
+        "turns": 2,
+        "consumed_by": None,
+    }
+    return data | changes
+
+
+def test_saved_status_can_be_applied_by_a_saved_skill(session: DebugSession) -> None:
+    session.save_status_draft(status_draft(), is_new=True)
+    session.save_skill_draft(
+        skill_draft(effects=[{"type": "apply_status", "status_id": "burn"}]),
+        is_new=True,
+    )
+
+    assert "burn" in session.statuses
+    assert "spark" in session.skills
+
+
+def test_skill_applying_an_unknown_status_is_rejected(session: DebugSession) -> None:
+    draft = skill_draft(effects=[{"type": "apply_status", "status_id": "ghost"}])
+
+    with pytest.raises(ContentFileError) as caught:
+        session.save_skill_draft(draft, is_new=True)
+
+    assert caught.value.field == "effects[0].status_id"
+    assert "spark" not in session.skills
+
+
+def test_deleting_a_status_leaves_out_the_skills_applying_it(
+    session: DebugSession,
+) -> None:
+    session.save_status_draft(status_draft(), is_new=True)
+    session.save_skill_draft(
+        skill_draft(effects=[{"type": "apply_status", "status_id": "burn"}]),
+        is_new=True,
+    )
+
+    session.delete_status("burn")
+
+    assert "spark" not in session.skills
+    [error] = session.skill_errors
+    assert error.field == "effects[0].status_id"
+
+
+def test_project_statuses_cannot_be_changed_or_deleted(
+    session: DebugSession,
+) -> None:
+    with pytest.raises(ContentFileError):
+        session.save_status_draft(status_draft("poison"), is_new=False)
+    with pytest.raises(ValueError):
+        session.delete_status("poison")
+
+
+def test_damage_preview_matches_the_hit(session: DebugSession) -> None:
+    # paperina (ATTACK 20) on pippo (DEFENCE 5): attack 15, fireball 50 - 5 = 45
+    assert session.damage_preview("attack", "pippo") == 15
+    assert session.damage_preview("fireball", "pippo") == 45
+    assert session.damage_preview("mark", "pippo") is None

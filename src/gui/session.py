@@ -17,15 +17,27 @@ from src.content.scenario_files import (
     scenario_from_data,
 )
 from src.content.scenarios import ScenarioDef, start_battle
-from src.content.skill_files import load_skill_catalog, save_skill, skill_from_data
+from src.content.skill_files import (
+    load_skill_catalog,
+    save_skill,
+    skill_from_data,
+    unknown_status_error,
+)
+from src.content.status_files import (
+    load_status_catalog,
+    save_status,
+    status_from_data,
+)
 from src.sim.battle import begin_battle, execute_command
 from src.sim.board import BoardPosition
 from src.sim.commands import (
     Command,
     UseSkillCommand,
 )
+from src.sim.damage import DamageHit, DamageKind, compute_damage
 from src.sim.events import Event
-from src.sim.skills import SkillDef
+from src.sim.skills import DamageDef, MaxHpDamageDef, SkillDef
+from src.sim.statuses import StatusDef
 from src.sim.targeting import reachable_destinations
 
 
@@ -53,15 +65,18 @@ class CommandRecord:
 class DebugSession:
     """One battle, its command history and the lab's content catalogs.
 
-    Skills and scenarios are read from a project directory and a user
-    directory, each with a "skills" and a "scenarios" subdirectory; the
-    editors write only in the user one. Content changes apply to the next
+    Statuses, skills and scenarios are read from a project directory and a
+    user directory, each with a "statuses", a "skills" and a "scenarios"
+    subdirectory; the editors write only in the user one. Content changes apply to the next
     battle: reset restarts the same scenario, start_scenario changes it.
 
     Attributes:
         content_root: Directory of the project's content, never written.
         user_root: Directory where the editors save content.
-        skills: Valid skills of both directories, by ID.
+        statuses: Valid statuses of both directories, by ID.
+        status_errors: Problems of the status files left out of the catalog.
+        skills: Valid skills of both directories, by ID; every status they
+            apply is in the status catalog.
         skill_errors: Problems of the skill files left out of the catalog.
         scenarios: Valid scenarios of both directories, by ID.
         scenario_errors: Problems of the scenario files left out of the catalog.
@@ -88,32 +103,67 @@ class DebugSession:
         """
         self.content_root = content_root
         self.user_root = user_root
+        self.statuses: dict[str, StatusDef] = {}
+        self.status_errors: list[ContentFileError] = []
         self.skills: dict[str, SkillDef] = {}
         self.skill_errors: list[ContentFileError] = []
         self.scenarios: dict[str, ScenarioDef] = {}
         self.scenario_errors: list[ContentFileError] = []
         self._read_content()
         self.scenario = self.scenarios[DEFAULT_SCENARIO_ID]
-        self.state = start_battle(self.scenario, self.skills)
+        self.state = start_battle(self.scenario, self.skills, self.statuses)
         self.start_events = tuple(begin_battle(self.state))
         self.history: list[CommandRecord] = []
         self.revision = 0
 
     def user_dir(self, kind: str) -> Path:
-        """Directory where the editors save content of a kind ("skills", "scenarios")."""
+        """Directory where the editors save content of a kind, such as "skills"."""
         return self.user_root / kind
 
     def _read_content(self) -> None:
-        """Read both catalogs; scenarios are checked against the skills read."""
+        """Read the catalogs, each checked against the ones it depends on.
+
+        Statuses are read first, then skills: a skill that applies an unknown
+        status is left out, with its error. Scenarios are checked against the
+        skills read.
+        """
+        statuses, self.status_errors = load_status_catalog(
+            [self.content_root / "statuses", self.user_dir("statuses")]
+        )
+        self.statuses = {status.id: status for status in statuses}
+        for status in statuses:
+            path = self._file_of("statuses", status.id)
+            if error := unknown_status_error(
+                status.periodic, "periodic", self.statuses.keys(), path
+            ):
+                self.status_errors.append(error)
+                del self.statuses[status.id]
         skills, self.skill_errors = load_skill_catalog(
             [self.content_root / "skills", self.user_dir("skills")]
         )
-        self.skills = {skill.id: skill for skill in skills}
+        self.skills = {}
+        for skill in skills:
+            path = self._file_of("skills", skill.id)
+            if error := unknown_status_error(
+                skill.effects, "effects", self.statuses.keys(), path
+            ):
+                self.skill_errors.append(error)
+            else:
+                self.skills[skill.id] = skill
         scenarios, self.scenario_errors = load_scenario_catalog(
             [self.content_root / "scenarios", self.user_dir("scenarios")],
             self.skills.keys(),
         )
         self.scenarios = {scenario.id: scenario for scenario in scenarios}
+
+    def _file_of(self, kind: str, item_id: str) -> Path:
+        """Path of the file an item was read from: the user one if it exists."""
+        user_path = self.user_dir(kind) / f"{item_id}.json"
+        return (
+            user_path
+            if user_path.is_file()
+            else self.content_root / kind / f"{item_id}.json"
+        )
 
     @property
     def current_unit_id(self) -> str:
@@ -165,7 +215,7 @@ class DebugSession:
                 for instance because one of its skills was deleted.
         """
         self._read_content()
-        state = start_battle(self.scenario, self.skills)
+        state = start_battle(self.scenario, self.skills, self.statuses)
         self.state = state
         self.start_events = tuple(begin_battle(state))
         self.history.clear()
@@ -193,7 +243,7 @@ class DebugSession:
         """Tell whether a skill or scenario comes from the user directory.
 
         Args:
-            kind: "skills" or "scenarios".
+            kind: "statuses", "skills" or "scenarios".
             item_id: ID of the item.
         """
         return (self.user_dir(kind) / f"{item_id}.json").is_file()
@@ -228,12 +278,17 @@ class DebugSession:
             The saved skill definition.
 
         Raises:
-            ContentFileError: If the draft does not follow the format, a new
-                skill reuses an existing id, or an existing skill is not a
-                user skill.
+            ContentFileError: If the draft does not follow the format,
+                applies an unknown status, a new skill reuses an existing id,
+                or an existing skill is not a user skill.
         """
         directory = self.user_dir("skills")
-        skill = skill_from_data(data, directory / f"{data.get('id', '')}.json")
+        path = directory / f"{data.get('id', '')}.json"
+        skill = skill_from_data(data, path)
+        if error := unknown_status_error(
+            skill.effects, "effects", self.statuses.keys(), path
+        ):
+            raise error
         self._check_can_save("skills", skill.id, self.skills, is_new=is_new)
         save_skill(skill, directory)
         self._read_content()
@@ -253,6 +308,53 @@ class DebugSession:
         if not self.is_user_file("skills", skill_id):
             raise ValueError(f"{skill_id} is not a user skill")
         (self.user_dir("skills") / f"{skill_id}.json").unlink()
+        self._read_content()
+
+    def save_status_draft(self, data: dict[str, Any], *, is_new: bool) -> StatusDef:
+        """Check a status draft and save it in the user directory.
+
+        The catalogs are read again, so the status is available at once; the
+        running battle keeps its own definitions until the next reset.
+
+        Args:
+            data: The draft, as content of a status file.
+            is_new: Whether the draft creates a status rather than changing an
+                existing user status.
+
+        Returns:
+            The saved status definition.
+
+        Raises:
+            ContentFileError: If the draft does not follow the format, applies
+                an unknown status periodically, a new status reuses an existing
+                id, or an existing status is not a user status.
+        """
+        directory = self.user_dir("statuses")
+        path = directory / f"{data.get('id', '')}.json"
+        status = status_from_data(data, path)
+        known = {*self.statuses.keys(), status.id}
+        if error := unknown_status_error(status.periodic, "periodic", known, path):
+            raise error
+        self._check_can_save("statuses", status.id, self.statuses, is_new=is_new)
+        save_status(status, directory)
+        self._read_content()
+        return status
+
+    def delete_status(self, status_id: str) -> None:
+        """Delete a user status file.
+
+        Skills that apply the status are left out of the catalog until they
+        are changed, and scenarios that use those skills become invalid.
+
+        Args:
+            status_id: ID of a user status.
+
+        Raises:
+            ValueError: If the status is not a user status.
+        """
+        if not self.is_user_file("statuses", status_id):
+            raise ValueError(f"{status_id} is not a user status")
+        (self.user_dir("statuses") / f"{status_id}.json").unlink()
         self._read_content()
 
     def scenario_from_draft(self, data: dict[str, Any]) -> ScenarioDef:
@@ -316,6 +418,32 @@ class DebugSession:
         if self.state.is_over or self.state.turn_state.has_moved:
             return {}
         return reachable_destinations(self.state, self.current_unit_id)
+
+    def damage_preview(self, skill_id: str, target_id: str) -> int | None:
+        """Predict the damage the current unit would deal with a skill.
+
+        Each damage effect of the skill is computed on the current state and
+        the results are summed; changes made by earlier effects of the same
+        skill, such as a status it applies, are not taken into account.
+
+        Args:
+            skill_id: ID of a skill in the battle's catalog.
+            target_id: ID of the target.
+
+        Returns:
+            The predicted damage, or None if the skill deals no damage.
+        """
+        total = None
+        for effect in self.state.skills[skill_id].effects:
+            if isinstance(effect, DamageDef | MaxHpDamageDef):
+                hit = DamageHit(
+                    source_id=self.current_unit_id,
+                    target_id=target_id,
+                    kind=DamageKind.DIRECT,
+                    damage_definition=effect,
+                )
+                total = (total or 0) + compute_damage(self.state, hit).final
+        return total
 
     def skill_targets(self) -> dict[str, list[str]]:
         """List whom the current unit can target now with each of its skills.

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "guard",
+  "name": "Guard",
+  "targeting": {"type": "unit", "side": "self", "max_distance": 0, "requires_alive": true},
+  "effects": [
+    {"type": "apply_status", "status_id": "guard"}
+  ]
+}

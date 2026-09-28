@@ -122,10 +122,16 @@ def test_skill_targets_follow_each_skill_and_the_spent_action():
     assert session.skill_targets() == {
         "attack": ["pippo"],
         "fireball": ["pippo", "pluto"],
+        "mark": ["pippo", "pluto"],
         "heal_half": ["pippo", "pluto", "paperino", "paperina"],
     }
     run(
         session,
         UseSkillCommand(actor_id="paperina", skill_id="heal_half", target_id="pippo"),
     )
-    assert session.skill_targets() == {"attack": [], "fireball": [], "heal_half": []}
+    assert session.skill_targets() == {
+        "attack": [],
+        "fireball": [],
+        "mark": [],
+        "heal_half": [],
+    }

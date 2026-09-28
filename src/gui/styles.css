@@ -119,6 +119,7 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .field-error { color: #ffb59c; font-size: 11px; }
 .form-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
 .skill-form .q-field__label, .skill-form .q-field__native, .skill-form .q-toggle__label { color: var(--text); }
+.status-form .q-field__label, .status-form .q-field__native { color: var(--text); }
 @media(max-width: 1100px) {
   .lab-main { padding: 20px; }
   .workspace { grid-template-columns: 190px minmax(370px, 1fr); }
@@ -159,3 +160,6 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
   .editor-grid { grid-template-columns: minmax(0, 1fr); }
   .lab-tabs .q-tab { padding: 0 8px; min-width: 0; }
 }
+.piece-statuses { font-size: 9px; color: #f3cc70; letter-spacing: .4px; }
+.damage-preview { position: absolute; top: 4px; right: 6px; font: 700 12px/1 var(--mono, monospace); color: #ffb59c; }
+.status-line { font-size: 11px; color: #f3cc70; }

@@ -28,6 +28,7 @@ from src.sim.skills import (
     TargetSide,
 )
 from src.sim.state import BattleOutcome
+from src.sim.statuses import Status, Trigger
 from src.sim.unit import Team
 
 TEAM_NAMES = {Team.PLAYER: "Player", Team.OPPONENT: "Opponent"}
@@ -103,6 +104,32 @@ def describe_event(event: Event) -> str:
             return f"Battle over. {describe_outcome(BattleOutcome(winner=winner))}"
         case _:
             return f"{type(event).__name__}: {asdict(event)}"
+
+
+_TRIGGER_TEXTS = {
+    Trigger.HIT_RECEIVED: "until hit",
+    Trigger.HIT_DEALT: "until it hits",
+}
+"""How each consumption trigger is named in a status description."""
+
+
+def describe_status(status: Status) -> str:
+    """Describe a status on a unit: name, how long it lasts, who applied it.
+
+    Args:
+        status: The status.
+
+    Returns:
+        A line such as "Poison · 2 turns left · from paperino".
+    """
+    parts = [status.definition.name]
+    if status.remaining_turns is not None:
+        turns = status.remaining_turns
+        parts.append(f"{turns} turn{'s' if turns != 1 else ''} left")
+    if status.definition.consumed_by is not None:
+        parts.append(_TRIGGER_TEXTS[status.definition.consumed_by])
+    parts.append(f"from {status.source_id}")
+    return " · ".join(parts)
 
 
 def describe_effect(effect: EffectDef) -> str:

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "mark",
+  "name": "Mark",
+  "targeting": {"type": "unit", "side": "enemy", "max_distance": 4, "requires_alive": true},
+  "effects": [
+    {"type": "apply_status", "status_id": "mark"}
+  ]
+}

@@ -13,6 +13,7 @@ from src.sim.battle import new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.skills import SkillDef
 from src.sim.state import BattleState
+from src.sim.statuses import StatusDef
 from src.sim.unit import BattleUnit, Team, UnitStats
 
 
@@ -155,12 +156,18 @@ def scenario_problems(
     return problems
 
 
-def start_battle(scenario: ScenarioDef, skills: Mapping[str, SkillDef]) -> BattleState:
+def start_battle(
+    scenario: ScenarioDef,
+    skills: Mapping[str, SkillDef],
+    statuses: Mapping[str, StatusDef] | None = None,
+) -> BattleState:
     """Start a new battle from a scenario, with fresh units.
 
     Args:
         scenario: The scenario.
         skills: The skill catalog of the battle, by ID.
+        statuses: The status catalog of the battle, by ID; it must contain
+            every status the skills apply.
 
     Returns:
         The state at the start of the first turn.
@@ -175,4 +182,5 @@ def start_battle(scenario: ScenarioDef, skills: Mapping[str, SkillDef]) -> Battl
         scenario.board,
         [unit.new_unit() for unit in scenario.units],
         list(skills.values()),
+        list((statuses or {}).values()),
     )

@@ -29,7 +29,8 @@ CLI / controller oppure click NiceGUI
 | `src/sim/timeline.py` | Ritardi, scelta del prossimo attore e anteprima |
 | `src/sim/controller.py` | Scelta dell'azione; controller umano con input iniettato |
 | `src/content/files.py` | Regole comuni dei file di contenuto: errori con campo, ID uguale al nome, catalogo su due cartelle |
-| `src/content/skill_files.py` | Formato dei file delle abilità (`content/skills/`, `user/skills/`) |
+| `src/content/skill_files.py` | Formato dei file delle abilità (`content/skills/`, `user/skills/`) e degli oggetti effetto |
+| `src/content/status_files.py` | Formato dei file degli stati (`content/statuses/`, `user/statuses/`) |
 | `src/content/scenarios.py` | Modello degli scenari (`ScenarioDef`), loro regole e avvio della battaglia |
 | `src/content/scenario_files.py` | Formato dei file degli scenari (`content/scenarios/`, `user/scenarios/`) |
 | `src/sim/testing.py` | `create_test_unit` e una skill `ATTACK` per i test |
@@ -37,7 +38,7 @@ CLI / controller oppure click NiceGUI
 | `src/cli/cli.py` | Input, introduzione generata dai dati (`render_intro`) e griglia ASCII (`render_state`) |
 | `src/gui/session.py` | Sessione, storico, reset e protezione dai click obsoleti |
 | `src/gui/view.py`, `widgets.py`, `presentation.py` | Pannelli, widget di base e descrizioni leggibili |
-| `src/gui/draft_editor.py`, `scenario_editor.py`, `skill_editor.py` | Schede Scenarios e Skills: base comune degli editor e form specifici |
+| `src/gui/draft_editor.py`, `effect_list.py`, `scenario_editor.py`, `skill_editor.py`, `status_editor.py` | Schede Scenarios, Skills e Statuses: base comune degli editor, liste di effetti e form specifici |
 
 `Battle.run()` è un generatore sincrono che guida i controller e restituisce gli
 eventi di un'azione alla volta. La GUI riceve invece i click nel proprio ciclo

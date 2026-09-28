@@ -10,10 +10,15 @@ from src.content.scenario_files import (
     load_scenario,
 )
 from src.content.skill_files import CONTENT_SKILLS_DIR, load_skill_catalog_or_raise
+from src.content.status_files import (
+    CONTENT_STATUSES_DIR,
+    load_status_catalog_or_raise,
+)
 from src.describe import describe_event
 from src.sim.battle import Battle
 from src.sim.controller import HumanController
 
+statuses = load_status_catalog_or_raise([CONTENT_STATUSES_DIR])
 skills = load_skill_catalog_or_raise([CONTENT_SKILLS_DIR])
 scenario = load_scenario(
     CONTENT_SCENARIOS_DIR / f"{DEFAULT_SCENARIO_ID}.json",
@@ -25,6 +30,7 @@ battle = Battle(
     units=units,
     controllers={unit.id: HumanController(read_human_command) for unit in units},
     skills=skills,
+    statuses=statuses,
 )
 
 print(render_intro(battle.state, scenario.name))

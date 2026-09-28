@@ -12,7 +12,7 @@ from typing import Any, Literal
 from nicegui import ui
 
 from src.content.scenarios import ScenarioError
-from src.describe import describe_event, describe_outcome, team_name
+from src.describe import describe_event, describe_outcome, describe_status, team_name
 from src.gui.presentation import (
     describe_command,
     record_to_json,
@@ -28,7 +28,8 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
-from src.sim.modifiers import Stat
+from src.sim.config import BASE_DAMAGE_MULTIPLIER
+from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat
 from src.sim.timeline import preview_turns, turn_delay
 from src.sim.unit import BattleUnit
 
@@ -77,6 +78,8 @@ class BattleView:
             (empty for modes other than skill).
         cells: The board cells of the last render, by position.
         empty_labels: The labels of the empty cells of the last render.
+        preview_labels: The damage preview labels of the unit cells of the last
+            render, shown on the targets of the active skill.
         error_label: The error notice of the last render.
         hint: The label explaining the active mode, from the last render.
         render: Refreshable that draws the whole page; call render.refresh()
@@ -96,6 +99,7 @@ class BattleView:
         self.mode_buttons: dict[tuple[Mode, str], ui.element] = {}
         self.cells: dict[BoardPosition, ui.element] = {}
         self.empty_labels: dict[BoardPosition, ui.label] = {}
+        self.preview_labels: dict[BoardPosition, ui.label] = {}
         self.render = ui.refreshable(self._render)
 
     def _fresh_view(self) -> ViewState:
@@ -143,6 +147,10 @@ class BattleView:
                 label.classes(remove="move-hint empty-cell")
                 label.set_text(text)
                 label.classes(add=css)
+            if position in self.preview_labels and unit:
+                preview = self._damage_preview(unit)
+                self.preview_labels[position].set_text(preview)
+                self.preview_labels[position].set_visibility(bool(preview))
 
     def run_command(self, command: Command, revision: int) -> None:
         """Execute a command through the session and redraw the page.
@@ -315,6 +323,21 @@ class BattleView:
             return ["targetable"]
         return []
 
+    def _damage_preview(self, unit: BattleUnit) -> str:
+        """Predicted damage of the active skill on a unit, if it is a target.
+
+        Args:
+            unit: The unit on the cell.
+
+        Returns:
+            Text such as "−15", or empty when the unit is not a target of the
+            active skill or the skill deals no damage.
+        """
+        if unit.id not in self._active_targets():
+            return ""
+        damage = self.session.damage_preview(self.ui_state.skill_id, unit.id)
+        return "" if damage is None else f"−{damage}"
+
     def _empty_cell(self, position: BoardPosition) -> tuple[str, str]:
         """Text and CSS class of the label of a cell without units.
 
@@ -334,6 +357,7 @@ class BattleView:
         self.mode_buttons.clear()
         self.cells.clear()
         self.empty_labels.clear()
+        self.preview_labels.clear()
         self.destinations = self.session.destinations()
         self.skill_targets = self.session.skill_targets()
         state = self.session.state
@@ -459,6 +483,8 @@ class BattleView:
             ui.label(
                 f"({unit.position.x}, {unit.position.y}) · speed {unit.stat(Stat.SPEED)}"
             ).classes("muted small")
+            for status in unit.statuses.values():
+                ui.label(describe_status(status)).classes("status-line")
 
     def arena(self) -> None:
         """Draw the board panel: mode commands, hint and cells."""
@@ -561,6 +587,14 @@ class BattleView:
                 ui.label(f"{unit.current_hp}/{unit.base_stats.max_hp} HP").classes(
                     "piece-hp"
                 )
+                if unit.statuses:
+                    ui.label(
+                        " ".join(s.definition.name for s in unit.statuses.values())
+                    ).classes("piece-statuses")
+                preview = self._damage_preview(unit)
+                preview_label = ui.label(preview).classes("damage-preview")
+                preview_label.set_visibility(bool(preview))
+                self.preview_labels[position] = preview_label
             else:
                 text, css = self._empty_cell(position)
                 self.empty_labels[position] = ui.label(text).classes(css)
@@ -586,6 +620,13 @@ class BattleView:
             for name, base in asdict(unit.base_stats).items():
                 value = unit.stat(Stat(name)) if name in Stat else base
                 stat(name, base if value == base else f"{base} → {value}")
+            for multiplier in DAMAGE_MULTIPLIERS:
+                if (value := unit.stat(multiplier)) != BASE_DAMAGE_MULTIPLIER:
+                    stat(multiplier.value, f"{value}%")
+            for status in unit.statuses.values():
+                stat("Status", describe_status(status))
+            if not unit.statuses:
+                stat("Statuses", "—")
             stat(
                 "Skills",
                 ", ".join(state.skills[skill_id].name for skill_id in unit.skill_ids)

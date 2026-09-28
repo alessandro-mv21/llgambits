@@ -82,8 +82,10 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
   buff al prossimo colpo con quelli inflitti (`HIT_DEALT`). Il gradino (danno 1 quando la difesa supera il
   colpo) è voluto: le contromosse sono contenuti da provare nel laboratorio.
   Casualità, critici ed elementi verranno dopo, come passaggi aggiunti.
-- **Da fare:** file, editor e GUI degli stati; limite di durata della battaglia
-  (tra le ultime cose).
+- ✓ **Stati nei contenuti:** file in `content/statuses/`, effetto `apply_status`
+  nelle skill, scheda Statuses, stati e anteprima del danno nella scheda Battle
+  (vedi [Stati](statuses.md)).
+- **Da fare:** limite di durata della battaglia (tra le ultime cose).
 - **Rimandato:** cooldown.
 
 ## Incrementi proposti

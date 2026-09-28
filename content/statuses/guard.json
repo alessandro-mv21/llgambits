@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "guard",
+  "name": "Guard",
+  "modifiers": [
+    {"stat": "incoming_damage", "op": "multiply", "value": 50}
+  ],
+  "periodic": [],
+  "turns": 1,
+  "consumed_by": null
+}

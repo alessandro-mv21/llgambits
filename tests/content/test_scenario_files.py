@@ -13,6 +13,10 @@ from src.content.scenario_files import (
 )
 from src.content.scenarios import ScenarioError, start_battle
 from src.content.skill_files import CONTENT_SKILLS_DIR, load_skill_catalog_or_raise
+from src.content.status_files import (
+    CONTENT_STATUSES_DIR,
+    load_status_catalog_or_raise,
+)
 from src.sim.board import BoardPosition
 
 
@@ -45,6 +49,11 @@ def valid_data(scenario_id: str = "duel") -> dict[str, Any]:
     }
 
 
+def project_statuses() -> dict:
+    statuses = load_status_catalog_or_raise([CONTENT_STATUSES_DIR])
+    return {status.id: status for status in statuses}
+
+
 def write(directory: Path, name: str, data: Any) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / name
@@ -60,10 +69,15 @@ def test_project_scenario_starts_the_2v2_battle() -> None:
 
     assert errors == []
     [scenario] = scenarios
-    state = start_battle(scenario, skills)
+    state = start_battle(scenario, skills, project_statuses())
     assert state.turn_state.unit_id == "paperina"
     assert state.unit("pippo").position == BoardPosition(1, 1)
-    assert state.unit("pippo").skill_ids == ("attack", "fireball", "heal_half")
+    assert state.unit("pippo").skill_ids == (
+        "attack",
+        "poison_dart",
+        "guard",
+        "heal_half",
+    )
 
 
 def test_every_battle_gets_fresh_units() -> None:
@@ -72,10 +86,13 @@ def test_every_battle_gets_fresh_units() -> None:
     }
     scenario = load_scenario(CONTENT_SCENARIOS_DIR / "two_vs_two.json")
 
-    first = start_battle(scenario, skills)
+    first = start_battle(scenario, skills, project_statuses())
     first.unit("pippo").current_hp = 1
 
-    assert start_battle(scenario, skills).unit("pippo").current_hp == 100
+    assert (
+        start_battle(scenario, skills, project_statuses()).unit("pippo").current_hp
+        == 100
+    )
 
 
 def test_saved_scenario_loads_back_unchanged(tmp_path: Path) -> None:

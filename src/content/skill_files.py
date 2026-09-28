@@ -7,7 +7,7 @@ whose values are stable names of the format.
 """
 
 import json
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
@@ -26,6 +26,7 @@ from src.content.files import (
     write_text,
 )
 from src.sim.skills import (
+    ApplyStatusDef,
     DamageDef,
     EffectDef,
     HealDef,
@@ -129,13 +130,30 @@ class HealFile(_FileModel):
         return HealDef(max_hp_percent=self.max_hp_percent)
 
 
-EffectFile = Annotated[
-    DamageFile | MaxHpDamageFile | HealFile, Field(discriminator="type")
-]
-"""Any effect object; its "type" field selects the model."""
+class ApplyStatusFile(_FileModel):
+    """An effect object of type "apply_status"; see ApplyStatusDef.
+
+    The status must exist in the status catalog; the catalogs check it, not
+    this model.
+    """
+
+    type: Literal["apply_status"] = "apply_status"
+    status_id: str = Field(pattern=ID_PATTERN)
+
+    def to_def(self) -> ApplyStatusDef:
+        """Build the engine's effect definition."""
+        return ApplyStatusDef(status_id=self.status_id)
 
 
-def _effect_file(effect: EffectDef) -> DamageFile | MaxHpDamageFile | HealFile:
+AnyEffectFile = DamageFile | MaxHpDamageFile | HealFile | ApplyStatusFile
+"""Every effect model of the format."""
+
+EffectFile = Annotated[AnyEffectFile, Field(discriminator="type")]
+"""Any effect object; its "type" field selects the model. Also used by the
+periodic effects of status files."""
+
+
+def effect_file(effect: EffectDef) -> AnyEffectFile:
     """Describe an engine effect definition.
 
     Raises:
@@ -148,6 +166,8 @@ def _effect_file(effect: EffectDef) -> DamageFile | MaxHpDamageFile | HealFile:
             return MaxHpDamageFile(max_hp_percent=percent)
         case HealDef(max_hp_percent=percent):
             return HealFile(max_hp_percent=percent)
+        case ApplyStatusDef(status_id=status_id):
+            return ApplyStatusFile(status_id=status_id)
         case _:
             raise TypeError(f"Unsupported effect definition: {type(effect).__name__}")
 
@@ -173,12 +193,13 @@ class SkillFile(_FileModel):
             id=skill.id,
             name=skill.name,
             targeting=UnitTargetingFile.from_def(skill.targeting),
-            effects=[_effect_file(effect) for effect in skill.effects],
+            effects=[effect_file(effect) for effect in skill.effects],
         )
 
 
-_TAGGED_LISTS = ("effects",)
-"""Lists of objects with a "type": pydantic adds the type to error locations."""
+TAGGED_LISTS = ("effects", "periodic")
+"""Lists of objects with a "type" in skill and status files: pydantic adds the
+type to error locations."""
 
 
 def load_skill(path: Path) -> SkillDef:
@@ -221,7 +242,7 @@ def _skill_from_text(text: str, path: Path) -> SkillDef:
     try:
         file = SkillFile.model_validate_json(text)
     except ValidationError as error:
-        raise validation_error(path, error, _TAGGED_LISTS) from error
+        raise validation_error(path, error, TAGGED_LISTS) from error
     check_id_matches_file(path, file.id)
 
     try:
@@ -237,6 +258,31 @@ def _skill_from_text(text: str, path: Path) -> SkillDef:
     return SkillDef(
         id=file.id, name=file.name, targeting=targeting, effects=tuple(effects)
     )
+
+
+def unknown_status_error(
+    effects: Iterable[EffectDef], field: str, status_ids: Collection[str], path: Path
+) -> ContentFileError | None:
+    """Find the first effect that applies a status missing from the catalog.
+
+    Args:
+        effects: The effects to check, such as a skill's effects or a status's
+            periodic effects.
+        field: Name of their list in the file, such as "effects".
+        status_ids: IDs of the available statuses.
+        path: The file the effects come from.
+
+    Returns:
+        The error at the field of the status ID, or None if every status exists.
+    """
+    for index, effect in enumerate(effects):
+        if isinstance(effect, ApplyStatusDef) and effect.status_id not in status_ids:
+            return ContentFileError(
+                path,
+                f"{field}[{index}].status_id",
+                f"unknown status {effect.status_id!r}",
+            )
+    return None
 
 
 def skill_to_data(skill: SkillDef) -> dict[str, Any]:
@@ -272,7 +318,7 @@ def save_skill(skill: SkillDef, directory: Path) -> Path:
     try:
         file = SkillFile.from_def(skill)
     except ValidationError as error:
-        raise validation_error(path, error, _TAGGED_LISTS) from error
+        raise validation_error(path, error, TAGGED_LISTS) from error
     write_text(path, file.model_dump_json(by_alias=True, indent=2))
     return path
 

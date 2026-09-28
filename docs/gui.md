@@ -38,8 +38,8 @@ prima. **Ricaricare la pagina ricomincia la battaglia**; non ci sono salvataggi.
 NiceGUI può recuperare una connessione temporaneamente interrotta entro il proprio
 intervallo di riconnessione, ma questo non sostituisce la persistenza.
 
-Scenario: Pippo e Pluto contro Paperino e Paperina, griglia 5 × 4, 4 HP per unità,
-danno fisso 2 e velocità 100. I pareggi della timeline sono risolti dal motore per ID:
+Scenario: Pippo e Pluto contro Paperino e Paperina, griglia 5 × 4, 100 HP per unità,
+ATTACK 20, DEFENCE 5 e velocità 100; ognuno ha abilità diverse. I pareggi della timeline sono risolti dal motore per ID:
 inizia Paperina.
 
 - **Inspect**: seleziona qualsiasi unità dalla griglia, dall'elenco o dalla timeline.
@@ -48,9 +48,12 @@ inizia Paperina.
   Clicca una destinazione per eseguire il movimento.
 - **Un pulsante per abilità** (per esempio *Attack*, *Fireball*, *Heal*), nell'ordine
   dell'unità: evidenzia i bersagli
-  consentiti dal targeting della skill; il click la usa e consuma l'azione del turno.
+  consentiti dal targeting della skill, con il danno previsto su ogni bersaglio; il
+  click la usa e consuma l'azione del turno.
 - **End turn**: avanza la timeline. Movimento e attacco non terminano da soli il turno.
-- **Inspector**: statistiche dell'unità, posizione, HP, ritardo e prossimo tempo d'azione.
+- **Stati**: sotto le unità nella griglia e nell'elenco, con turni rimasti e fonte.
+- **Inspector**: statistiche dell'unità (base → effettiva quando uno stato le cambia),
+  stati attivi, posizione, HP, ritardo e prossimo tempo d'azione.
   Espandi il JSON per leggere tutti i dati. Le risorse `has_moved` e `has_acted`
   appartengono al turno corrente.
 - **Command log**: azioni dalla più recente, con eventi e dettagli espandibili; filtro
@@ -62,9 +65,9 @@ Ogni unità ha un colore proprio: Pippo verde, Pluto turchese, Paperino ambra e
 Paperina pesca; le unità di altri scenari ricevono un colore ricavato dal loro ID. Il bordo pieno identifica chi è
 di turno; il tratteggio la selezione. Il corpo KO resta un ostacolo.
 
-## Schede Scenarios e Skills
+## Schede Scenarios, Skills e Statuses
 
-La pagina ha tre schede, **Battle**, **Scenarios** e **Skills**, che condividono la
+La pagina ha quattro schede, **Battle**, **Scenarios**, **Skills** e **Statuses**, che condividono la
 stessa sessione. Le due schede di contenuto funzionano allo stesso modo:
 
 - **Catalog:** gli elementi di `content/…` (del progetto) e di `user/…` (tuoi). I
@@ -86,8 +89,12 @@ Specifico di **Skills**: bersaglio ed effetti in ordine. *Try in battle* rigioca
 scenario in corso con le abilità rilette dai file; per dare un'abilità a
 un'unità si usa la scheda Scenarios. Formato in [Abilità](skills.md).
 
+Specifico di **Statuses**: durata, consumo, modificatori di statistica ed effetti a
+inizio turno. Le skill li applicano con l'effetto *Apply status*. Formato in
+[Stati](statuses.md).
+
 *Restart scenario* nella scheda Battle rigioca lo scenario in corso rileggendo i
-file delle abilità. La battaglia in corso non cambia mai le sue definizioni.
+file di stati e abilità. La battaglia in corso non cambia mai le sue definizioni.
 
 ## Struttura e responsabilità
 
@@ -98,6 +105,8 @@ src/gui/
   draft_editor.py  base degli editor: catalogo, bozza, salva/duplica/elimina, errori
   scenario_editor.py  scheda Scenarios: board, anteprima, unità e loro abilità
   skill_editor.py  scheda Skills: bersaglio ed effetti
+  status_editor.py scheda Statuses: durata, modificatori ed effetti periodici
+  effect_list.py   liste di effetti condivise da Skills e Statuses
   widgets.py       widget di base: pulsante, riga statistica, barra HP
   styles.css       aspetto e layout responsive
   session.py       collegamento al motore, storico, cataloghi di abilità e

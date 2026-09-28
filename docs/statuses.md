@@ -1,0 +1,83 @@
+# Stati
+
+Aggiornata il 28 settembre 2026. **Implementato:** motore, formato dei file,
+editor nella scheda Statuses e visualizzazione nella scheda Battle. Le regole
+decise sono in [roadmap](roadmap.md), sezione *Decisioni per 2.3*.
+
+## Cosa è uno stato
+
+Una condizione temporanea su un'unità, descritta come dati (`StatusDef`). Ogni
+parte è facoltativa e si combina con le altre:
+
+- **modificatori di statistica**, attivi finché lo stato dura: `ADD` somma un
+  valore, `MULTIPLY` moltiplica per una percentuale (200 raddoppia, 50 dimezza);
+  prima tutte le addizioni, poi le moltiplicazioni in sequenza, arrotondando
+  una sola volta;
+- **effetti periodici**, applicati a chi porta lo stato all'inizio di ogni suo
+  turno, prima del conteggio; usano gli stessi oggetti effetto delle skill;
+- **durata** in turni di chi lo porta (`turns`), e/o **consumo** da un evento
+  (`consumed_by`): lo stato vale ancora per l'evento che lo consuma.
+
+Uno stato senza modificatori né effetti è un'etichetta che altre regole possono
+leggere. Un'unità ha al massimo uno stato per tipo: riapplicarlo lo sostituisce,
+con durata piena e nuova fonte. Il KO svuota gli stati; un'unità KO non ne riceve.
+
+Le skill applicano uno stato con l'effetto `apply_status`.
+
+## Formato dei file
+
+Un file JSON per stato: `content/statuses/<id>.json` (progetto, versionato) e
+`user/statuses/<id>.json` (editor, ignorato da git), come per le skill.
+
+Esempio, `content/statuses/mark.json`:
+
+```json
+{
+  "schema": 1,
+  "id": "mark",
+  "name": "Mark",
+  "modifiers": [
+    {"stat": "incoming_damage", "op": "multiply", "value": 200}
+  ],
+  "periodic": [],
+  "turns": 2,
+  "consumed_by": "hit_received"
+}
+```
+
+| Campo | Tipo | Regola |
+|---|---|---|
+| `schema` | intero | Versione del formato; oggi solo `1` |
+| `id` | stringa | Solo `a-z`, `0-9` e `_`; uguale al nome del file senza `.json` |
+| `name` | stringa | Nome visibile, non vuoto |
+| `modifiers` | lista | Oggetti `{stat, op, value}`; facoltativa |
+| `periodic` | lista | Oggetti effetto del formato delle skill; facoltativa |
+| `turns` | intero o `null` | ≥ 1; `null` per nessun limite |
+| `consumed_by` | stringa o `null` | `hit_received`, `hit_dealt`, oppure `null` |
+
+Valori di `stat`: `attack`, `defence`, `speed`, `movement_range`,
+`outgoing_damage`, `incoming_damage` (questi ultimi due in percentuale, base
+100). Valori di `op`: `add`, `multiply` (percentuale, non negativa).
+
+`hit_received` e `hit_dealt` contano solo i **colpi diretti** delle skill: i
+danni indiretti, come il veleno, non consumano gli stati.
+
+## Riferimenti tra file
+
+Un effetto `apply_status` deve nominare uno stato del catalogo. Una skill che
+applica uno stato inesistente è esclusa dal catalogo delle skill, con l'errore
+sul campo (`effects[0].status_id: unknown status 'ghost'`), e gli scenari che la
+usano diventano non validi. Lo stesso vale per un `apply_status` negli effetti
+periodici di uno stato. Eliminare uno stato dall'editor esclude le skill che lo
+applicano finché non vengono modificate.
+
+## Contenuti del progetto
+
+| Stato | Effetto | Durata |
+|---|---|---|
+| `poison` | 5% degli HP massimi a inizio turno | 3 turni |
+| `guard` | danno ricevuto ×50% | 1 turno |
+| `mark` | danno ricevuto ×200% | consumato dal prossimo colpo ricevuto, al massimo 2 turni |
+| `focus` | danno inflitto ×200% | consumato dal prossimo colpo inflitto, al massimo 2 turni |
+
+Le skill `poison_dart`, `guard`, `mark` e `focus` li applicano.

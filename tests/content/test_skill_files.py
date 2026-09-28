@@ -48,7 +48,19 @@ def test_project_skills_load() -> None:
     skills, errors = load_skill_catalog([CONTENT_SKILLS_DIR])
 
     assert errors == []
-    assert {skill.id: skill for skill in skills} == {
+    catalog = {skill.id: skill for skill in skills}
+    assert set(catalog) == {
+        "attack",
+        "fireball",
+        "heal_half",
+        "poison_dart",
+        "guard",
+        "mark",
+        "focus",
+    }
+    assert {
+        skill_id: catalog[skill_id] for skill_id in ("attack", "fireball", "heal_half")
+    } == {
         "attack": SkillDef(
             id="attack",
             name="Attack",

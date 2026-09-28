@@ -125,6 +125,7 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 | `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill |
 | `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
+| `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
 
 Un nuovo tipo di effetto o di targeting aggiunge una riga a questa tabella: i file
 esistenti restano validi.

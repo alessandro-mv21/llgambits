@@ -88,16 +88,28 @@ SIDE_LABELS = {
 }
 """Display name of each targeting side of the skill format, by format value."""
 
-EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int]]]] = {
+EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
     "damage": ("Damage", {"power": ("% of attack", 100)}),
     "max_hp_damage": (
         "Damage by max HP",
         {"max_hp_percent": ("% of target max HP", 10)},
     ),
     "heal": ("Heal", {"max_hp_percent": ("% of max HP", 25)}),
+    "apply_status": ("Apply status", {"status_id": ("Status", "")}),
 }
 """Editor form of each effect type of the skill format.
 
-For each "type": its display name and, for each integer parameter, its label
-and the value of a new effect.
+For each "type": its display name and, for each parameter, its label and the
+value of a new effect. Integer parameters get a number input; "status_id"
+gets a choice among the statuses of the catalog.
 """
+
+MODIFIER_OPS = {"add": "+ add", "multiply": "× multiply %"}
+"""Display name of each modifier operation of the status format."""
+
+TRIGGER_LABELS = {
+    "": "Never",
+    "hit_received": "Next direct hit received",
+    "hit_dealt": "Next direct hit dealt",
+}
+"""Display name of each consumed_by value of the status format; "" is none."""
