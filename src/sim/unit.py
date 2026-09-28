@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from src.sim.board import BoardPosition
-from src.sim.config import BASE_DAMAGE_TAKEN, BASE_DELAY
-from src.sim.modifiers import Stat, StatModifier, apply_modifiers
+from src.sim.config import BASE_DAMAGE_MULTIPLIER, BASE_DELAY
+from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat, StatModifier, apply_modifiers
 from src.sim.statuses import Status
 
 
@@ -26,7 +26,8 @@ class UnitStats:
     Attributes:
         max_hp: Hit points of a unit at full health.
         movement_range: Maximum number of orthogonal steps in one move.
-        attack: Attack power; not read by the damage calculation.
+        attack: Attack power; a skill's damage is a percentage of it.
+        defence: Subtracted from every direct hit the unit receives.
         speed: Initiative; a unit waits BASE_DELAY // speed ticks between
             its turns, so higher speed means more frequent turns.
 
@@ -38,6 +39,7 @@ class UnitStats:
     max_hp: int
     movement_range: int
     attack: int
+    defence: int
     speed: int
 
     def __post_init__(self) -> None:
@@ -92,14 +94,14 @@ class BattleUnit:
 
         Args:
             stat: The statistic. Its base is the base_stats field of the same
-                name, or BASE_DAMAGE_TAKEN for Stat.DAMAGE_TAKEN.
+                name, or BASE_DAMAGE_MULTIPLIER for a damage multiplier.
 
         Returns:
             The base value with the modifiers of the active statuses applied,
             within the limits of the statistic.
         """
-        if stat == Stat.DAMAGE_TAKEN:
-            base = BASE_DAMAGE_TAKEN
+        if stat in DAMAGE_MULTIPLIERS:
+            base = BASE_DAMAGE_MULTIPLIER
         else:
             base = getattr(self.base_stats, stat.value)
         return apply_modifiers(stat, base, self.modifiers())

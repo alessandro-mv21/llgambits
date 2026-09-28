@@ -4,7 +4,7 @@ import pytest
 
 from src.sim.battle import new_battle_state
 from src.sim.board import Board, BoardPosition
-from src.sim.modifiers import ModifierOp, Stat, StatModifier
+from src.sim.modifiers import DAMAGE_MULTIPLIERS, ModifierOp, Stat, StatModifier
 from src.sim.statuses import StatusDef
 from src.sim.targeting import reachable_destinations
 from src.sim.testing import create_test_unit
@@ -26,10 +26,12 @@ def add(stat: Stat, value: int) -> StatModifier:
     return StatModifier(stat=stat, op=ModifierOp.ADD, value=value)
 
 
-def test_every_stat_but_damage_taken_is_a_base_stat() -> None:
+def test_every_stat_but_the_damage_multipliers_is_a_base_stat() -> None:
     base_fields = {field.name for field in fields(UnitStats)}
 
-    assert {stat.value for stat in Stat if stat != Stat.DAMAGE_TAKEN} <= base_fields
+    assert {
+        stat.value for stat in Stat if stat not in DAMAGE_MULTIPLIERS
+    } <= base_fields
 
 
 @pytest.mark.parametrize("turns", [0, -1])
@@ -51,20 +53,21 @@ def test_without_statuses_stats_are_the_base_ones() -> None:
 
     assert unit.stat(Stat.MOVEMENT_RANGE) == 3
     assert unit.stat(Stat.SPEED) == 100
-    assert unit.stat(Stat.DAMAGE_TAKEN) == 100
+    assert unit.stat(Stat.OUTGOING_DAMAGE) == 100
+    assert unit.stat(Stat.INCOMING_DAMAGE) == 100
 
 
 def test_statuses_combine_their_modifiers() -> None:
     unit = create_test_unit(BoardPosition(0, 0), movement_range=3)
     for definition in [
         status_def("haste", add(Stat.MOVEMENT_RANGE, 2)),
-        status_def("mark", multiply(Stat.DAMAGE_TAKEN, 200)),
-        status_def("guard", multiply(Stat.DAMAGE_TAKEN, 50)),
+        status_def("mark", multiply(Stat.INCOMING_DAMAGE, 200)),
+        status_def("guard", multiply(Stat.INCOMING_DAMAGE, 50)),
     ]:
         unit.statuses[definition.id] = definition.new_status("b")
 
     assert unit.stat(Stat.MOVEMENT_RANGE) == 5
-    assert unit.stat(Stat.DAMAGE_TAKEN) == 100
+    assert unit.stat(Stat.INCOMING_DAMAGE) == 100
     assert unit.base_stats.movement_range == 3
 
 

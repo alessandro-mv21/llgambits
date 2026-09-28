@@ -19,9 +19,10 @@ from src.gui.widgets import button
 from src.sim.unit import Team
 
 NEW_UNIT_STATS = {
-    "max_hp": 10,
+    "max_hp": 100,
     "movement_range": 3,
-    "attack": 2,
+    "attack": 20,
+    "defence": 0,
     "speed": 100,
 }
 """Statistics of a unit added to a new scenario."""
@@ -33,6 +34,7 @@ STAT_LABELS = {
     "max_hp": "Max HP",
     "movement_range": "Move",
     "attack": "Attack",
+    "defence": "Defence",
     "speed": "Speed",
 }
 """Label of each statistic in the unit form, in display order."""

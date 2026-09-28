@@ -23,7 +23,7 @@ BOOM = SkillDef(
     id="boom",
     name="Boom",
     targeting=UnitTargeting(side=TargetSide.ANY, max_distance=1),
-    effects=(DamageDef(amount=99),),
+    effects=(DamageDef(power=99),),
 )
 
 

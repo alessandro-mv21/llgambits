@@ -4,6 +4,6 @@
   "name": "Attack",
   "targeting": {"type": "unit", "side": "enemy", "max_distance": 1, "requires_alive": true},
   "effects": [
-    {"type": "damage", "amount": 2}
+    {"type": "damage", "power": 100}
   ]
 }

@@ -49,8 +49,9 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 - ✓ **Statistiche effettive:** `UnitStats` è la base (`unit.base_stats`), mai
   modificata; il valore effettivo è `unit.stat(Stat.X)`, da `apply_modifiers`
   (addizioni, poi moltiplicazioni percentuali in sequenza, arrotondamento una
-  volta sola, limiti per statistica). `DAMAGE_TAKEN` ha base fissa 100 ed esiste
-  solo come effetto temporaneo; le differenze permanenti di danno andranno su
+  volta sola, limiti per statistica). `OUTGOING_DAMAGE` (danno inflitto) e
+  `INCOMING_DAMAGE` (danno ricevuto) hanno base fissa 100 ed esistono solo come
+  effetti temporanei; le differenze permanenti di danno andranno su
   una statistica come `DEFENCE`.
 - ✓ **Stati:** un'unica `StatusDef` composita (modificatori, effetti periodici,
   `turns`, `consumed_by`), catalogo per ID; al massimo uno stato per tipo
@@ -62,8 +63,28 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
   `consumed_by` vale per l'evento che lo consuma e poi viene rimosso.
 - ✓ **KO all'inizio del turno:** `resolve_consequences` ripete esito e fine
   turno forzata finché l'unità di turno è viva o la battaglia è finita.
-- **Da fare:** formula del danno che usi `DAMAGE_TAKEN` (Marchio, Guardia);
-  file, editor e GUI degli stati; cooldown.
+- ✓ **Formula del danno:** pipeline di `DamageStep`,
+  arrotondando per difetto a ogni passaggio, con minimo 1:
+  1. `base`: `ATTACK` effettivo della fonte × `power`% della skill, oppure %
+     degli HP massimi del bersaglio (`MaxHpDamageDef`, usato dai veleni);
+  2. `defence`: − `DEFENCE` effettiva del bersaglio (sottrattiva, dopo la base),
+     solo per i colpi diretti. Posizione provvisoria: probabilmente cambierà;
+  3. `multiplier`: il moltiplicatore globale, `OUTGOING_DAMAGE`% della fonte ×
+     `INCOMING_DAMAGE`% del bersaglio insieme, arrotondato una volta. Gli
+     indiretti usano solo `INCOMING_DAMAGE`.
+
+  Colpi diretti e indiretti hanno formule separate in `damage.py`, per poterle
+  cambiare in modo indipendente.
+
+  Ogni colpo ha un `DamageKind`: `DIRECT` (skill) o `INDIRECT` (stati, in
+  futuro ambiente). Gli indiretti non scalano con `ATTACK` e ignorano la difesa;
+  il Marchio si consuma solo con i colpi diretti ricevuti (`HIT_RECEIVED`), un
+  buff al prossimo colpo con quelli inflitti (`HIT_DEALT`). Il gradino (danno 1 quando la difesa supera il
+  colpo) è voluto: le contromosse sono contenuti da provare nel laboratorio.
+  Casualità, critici ed elementi verranno dopo, come passaggi aggiunti.
+- **Da fare:** file, editor e GUI degli stati; limite di durata della battaglia
+  (tra le ultime cose).
+- **Rimandato:** cooldown.
 
 ## Incrementi proposti
 

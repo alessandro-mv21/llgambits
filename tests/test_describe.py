@@ -9,11 +9,12 @@ def test_skill_description_lists_targeting_and_effects() -> None:
         targeting=UnitTargeting(
             side=TargetSide.ENEMY, max_distance=2, requires_alive=False
         ),
-        effects=(DamageDef(amount=3), HealDef(max_hp_percent=25)),
+        effects=(DamageDef(power=3), HealDef(max_hp_percent=25)),
     )
 
     assert describe_skill(skill) == (
-        "Drain (drain): an enemy within 2, KO included · 3 damage · heals 25% of max HP"
+        "Drain (drain): an enemy within 2, KO included · damage 3% of attack"
+        " · heals 25% of max HP"
     )
 
 

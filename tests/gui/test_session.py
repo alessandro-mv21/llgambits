@@ -10,9 +10,9 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
-from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
 from src.sim.state import BattleOutcome
+from src.sim.testing import plain_hit_result
 from src.sim.unit import Team
 
 
@@ -71,7 +71,10 @@ def test_duplicate_callback_and_callbacks_before_reset_are_rejected():
 
 
 def test_full_battle_keeps_ko_body_and_stops_after_defeat():
+    # every attack deals 20 - 5 defence = 15: two attacks knock out a unit at 30 HP
     session = DebugSession()
+    for unit in session.state.units.values():
+        unit.current_hp = 30
     for target in ["pippo", "pluto", "paperina", "paperino"]:
         actor = session.state.turn_state.unit_id
         run(
@@ -86,9 +89,9 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
         DamagedEvent(
             source_id="paperina",
             target_id="pippo",
-            damage=2,
+            damage=15,
             remaining_hp=0,
-            result=DamageResult(steps=(DamageStep(label="base", total=2),)),
+            result=plain_hit_result(20, defence=5),
         ),
         KOEvent(unit_id="pippo"),
     )

@@ -4,7 +4,6 @@ from src.sim.battle import Battle
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import Command, MoveCommand, UseSkillCommand
 from src.sim.controller import HumanController
-from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import (
     BattleEndedEvent,
     DamagedEvent,
@@ -13,7 +12,7 @@ from src.sim.events import (
     TurnStartedEvent,
 )
 from src.sim.state import BattleOutcome
-from src.sim.testing import ATTACK, create_test_unit
+from src.sim.testing import ATTACK, create_test_unit, plain_hit_result
 from src.sim.unit import Team
 
 
@@ -59,7 +58,7 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
             target_id="b",
             damage=2,
             remaining_hp=0,
-            result=DamageResult(steps=(DamageStep(label="base", total=2),)),
+            result=plain_hit_result(2),
         ),
         KOEvent(unit_id="b"),
         BattleEndedEvent(winner=Team.PLAYER),

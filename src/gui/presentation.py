@@ -89,7 +89,11 @@ SIDE_LABELS = {
 """Display name of each targeting side of the skill format, by format value."""
 
 EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int]]]] = {
-    "damage": ("Damage", {"amount": ("Damage", 1)}),
+    "damage": ("Damage", {"power": ("% of attack", 100)}),
+    "max_hp_damage": (
+        "Damage by max HP",
+        {"max_hp_percent": ("% of target max HP", 10)},
+    ),
     "heal": ("Heal", {"max_hp_percent": ("% of max HP", 25)}),
 }
 """Editor form of each effect type of the skill format.

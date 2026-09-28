@@ -15,8 +15,10 @@ from src.sim.skills import EffectDef
 class Trigger(StrEnum):
     """An event that can consume a status."""
 
-    DAMAGE_TAKEN = "damage_taken"
-    """The bearer is hit by damage, even if the amount is 0."""
+    HIT_RECEIVED = "hit_received"
+    """The bearer receives a direct hit, whatever the damage."""
+    HIT_DEALT = "hit_dealt"
+    """The bearer deals a direct hit, whatever the damage."""
 
 
 @dataclass(frozen=True, kw_only=True)

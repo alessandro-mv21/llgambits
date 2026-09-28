@@ -11,16 +11,19 @@ from src.sim.events import (
     TurnEndedEvent,
     TurnStartedEvent,
 )
-from src.sim.skills import DamageDef
+from src.sim.modifiers import ModifierOp, Stat, StatModifier
+from src.sim.skills import MaxHpDamageDef
 from src.sim.state import BattleOutcome, BattleState
 from src.sim.statuses import StatusDef, Trigger
 from src.sim.testing import ATTACK, create_test_unit
 from src.sim.unit import Team
 
-POISON = StatusDef(id="poison", name="Poison", periodic=(DamageDef(amount=2),), turns=2)
+POISON = StatusDef(
+    id="poison", name="Poison", periodic=(MaxHpDamageDef(max_hp_percent=20),), turns=2
+)
 GUARD = StatusDef(id="guard", name="Guard", turns=1)
 BLESSING = StatusDef(id="blessing", name="Blessing")
-MARK = StatusDef(id="mark", name="Mark", consumed_by=Trigger.DAMAGE_TAKEN)
+MARK = StatusDef(id="mark", name="Mark", consumed_by=Trigger.HIT_RECEIVED)
 
 
 def battle(*opponents: str) -> BattleState:
@@ -163,3 +166,36 @@ def test_first_turn_starts_like_any_other() -> None:
     assert events[0] == TurnStartedEvent(unit_id="a")
     assert state.unit("a").current_hp == 8
     assert state.turn_state.unit_id == "a"
+
+
+def test_indirect_damage_does_not_consume_the_mark() -> None:
+    state = battle("b")
+    give(state, "b", POISON)
+    give(state, "b", MARK)
+
+    end_turn(state)  # a -> b: the poison hits "b"
+
+    assert "mark" in state.unit("b").statuses
+
+
+def test_next_hit_buff_is_consumed_by_the_hit_dealt() -> None:
+    focus = StatusDef(
+        id="focus",
+        name="Focus",
+        modifiers=(
+            StatModifier(stat=Stat.OUTGOING_DAMAGE, op=ModifierOp.MULTIPLY, value=200),
+        ),
+        consumed_by=Trigger.HIT_DEALT,
+    )
+    state = battle("b")
+    give(state, "a", focus)
+
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
+    )
+
+    damaged = events[0]
+    assert isinstance(damaged, DamagedEvent)
+    assert damaged.damage == 4  # ATTACK power 2, doubled
+    assert events[1] == removed("a", "focus", RemovalReason.CONSUMED)
+    assert "focus" not in state.unit("a").statuses

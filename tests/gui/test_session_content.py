@@ -23,7 +23,7 @@ def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
             "max_distance": 3,
             "requires_alive": True,
         },
-        "effects": [{"type": "damage", "amount": 1}],
+        "effects": [{"type": "damage", "power": 1}],
     }
     return data | changes
 
@@ -38,6 +38,7 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
                 "max_hp": 10,
                 "movement_range": 3,
                 "attack": 2,
+                "defence": 0,
                 "speed": 100,
             },
             "current_hp": 10,

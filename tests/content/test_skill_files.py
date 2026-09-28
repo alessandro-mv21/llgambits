@@ -32,7 +32,7 @@ def valid_data(skill_id: str = "strike") -> dict[str, Any]:
             "max_distance": 1,
             "requires_alive": True,
         },
-        "effects": [{"type": "damage", "amount": 3}],
+        "effects": [{"type": "damage", "power": 3}],
     }
 
 
@@ -53,13 +53,13 @@ def test_project_skills_load() -> None:
             id="attack",
             name="Attack",
             targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
-            effects=(DamageDef(amount=2),),
+            effects=(DamageDef(power=100),),
         ),
         "fireball": SkillDef(
             id="fireball",
             name="Fireball",
             targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=10),
-            effects=(DamageDef(amount=100),),
+            effects=(DamageDef(power=250),),
         ),
         "heal_half": SkillDef(
             id="heal_half",
@@ -77,7 +77,7 @@ def test_saved_skill_loads_back_unchanged(tmp_path: Path) -> None:
         targeting=UnitTargeting(
             side=TargetSide.ALLY_OR_SELF, max_distance=2, requires_alive=False
         ),
-        effects=(DamageDef(amount=1), HealDef(max_hp_percent=25)),
+        effects=(DamageDef(power=1), HealDef(max_hp_percent=25)),
     )
 
     path = save_skill(skill, tmp_path / "skills")
@@ -132,8 +132,8 @@ def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
         (with_change(["targeting", "max_distnce"], 1), "targeting.max_distnce"),
         (with_change(["effects"], []), "effects"),
         (with_change(["effects", 0, "type"], "burn"), "effects[0]"),
-        (with_change(["effects", 0, "amount"], ...), "effects[0].amount"),
-        (with_change(["effects", 0, "amount"], True), "effects[0].amount"),
+        (with_change(["effects", 0, "power"], ...), "effects[0].power"),
+        (with_change(["effects", 0, "power"], True), "effects[0].power"),
         (
             with_change(["effects", 0], {"type": "heal", "max_hp_percent": 150}),
             "effects[0]",

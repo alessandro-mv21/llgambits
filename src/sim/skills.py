@@ -61,18 +61,41 @@ class DamageDef(EffectDef):
     """Deal damage to the chosen target.
 
     Attributes:
-        amount: Base damage, before modifiers.
+        power: Percentage of the user's effective ATTACK dealt as base damage:
+            100 deals ATTACK, 250 deals two and a half times it.
 
     Raises:
-        ValueError: If amount is negative.
+        ValueError: If power is negative.
     """
 
-    amount: int
+    power: int
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
-        if self.amount < 0:
-            raise ValueError(f"amount must be >= 0, got {self.amount}")
+        if self.power < 0:
+            raise ValueError(f"power must be >= 0, got {self.power}")
+
+
+@dataclass(frozen=True, kw_only=True)
+class MaxHpDamageDef(EffectDef):
+    """Deal damage to the chosen target as a share of its maximum HP.
+
+    Attributes:
+        max_hp_percent: Percentage of the target's max_hp dealt as base
+            damage, rounded down.
+
+    Raises:
+        ValueError: If max_hp_percent is not between 0 and 100.
+    """
+
+    max_hp_percent: int
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        if self.max_hp_percent < 0 or self.max_hp_percent > 100:
+            raise ValueError(
+                f"max_hp_percent must be between 0 and 100, got {self.max_hp_percent}"
+            )
 
 
 @dataclass(frozen=True, kw_only=True)

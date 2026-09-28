@@ -122,7 +122,8 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 | `"type"` | Dove | Classe | Campi |
 |---|---|---|---|
 | `unit` | `targeting` | `UnitTargeting` | `side`: `enemy`, `ally_or_self`, `self`, `any`; `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true` |
-| `damage` | `effects` | `DamageDef` | `amount`: intero ≥ 0 |
+| `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill |
+| `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
 
 Un nuovo tipo di effetto o di targeting aggiunge una riga a questa tabella: i file
@@ -144,7 +145,7 @@ Ogni errore indica file, campo e motivo; i valori sono mostrati come nel file.
 Per esempio:
 
 ```text
-user/skills/fire.json: effects[0].amount: Input should be a valid integer, found true
+user/skills/fire.json: effects[0].power: Input should be a valid integer, found true
 user/skills/burn.json: effects[0]: Input tag 'burn' found using 'type' does not match any of the expected tags: 'damage', 'heal'
 user/skills/heal_x.json: effects[0]: max_hp_percent must be in [0, 100], got 150
 ```

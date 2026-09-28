@@ -1,24 +1,116 @@
 from copy import deepcopy
 
+import pytest
+
 from src.sim.battle import new_battle_state
 from src.sim.board import Board, BoardPosition
-from src.sim.damage import DamageHit, DamageStep, compute_damage
+from src.sim.damage import (
+    DamageHit,
+    DamageKind,
+    DamageStep,
+    DamageStepName,
+    compute_damage,
+)
+from src.sim.modifiers import ModifierOp, Stat, StatModifier
+from src.sim.skills import DamageDef, MaxHpDamageDef
+from src.sim.state import BattleState
+from src.sim.statuses import StatusDef
 from src.sim.testing import create_test_unit
 from src.sim.unit import Team
 
+BASE = DamageStepName.BASE
+DEFENCE = DamageStepName.DEFENCE
+MULTIPLIER = DamageStepName.MULTIPLIER
+MINIMUM = DamageStepName.MINIMUM
 
-def test_compute_damage_starts_from_base_and_does_not_change_state() -> None:
-    state = new_battle_state(
+
+@pytest.fixture
+def state() -> BattleState:
+    # "a" has ATTACK 20; "b" has DEFENCE 5 and 100 max HP
+    return new_battle_state(
         Board(3, 3),
         [
-            create_test_unit(BoardPosition(0, 0), unit_id="a", team=Team.PLAYER),
-            create_test_unit(BoardPosition(1, 0), unit_id="b", team=Team.OPPONENT),
+            create_test_unit(BoardPosition(0, 0), unit_id="a", attack=20),
+            create_test_unit(
+                BoardPosition(1, 0),
+                unit_id="b",
+                team=Team.OPPONENT,
+                max_hp=100,
+                defence=5,
+            ),
         ],
     )
+
+
+def hit(
+    definition: DamageDef | MaxHpDamageDef, kind: DamageKind = DamageKind.DIRECT
+) -> DamageHit:
+    return DamageHit(
+        source_id="a", target_id="b", kind=kind, damage_definition=definition
+    )
+
+
+def give(
+    state: BattleState, unit_id: str, stat: Stat, op: ModifierOp, value: int
+) -> None:
+    modifier = StatModifier(stat=stat, op=op, value=value)
+    status = StatusDef(id=f"{stat}_{value}", name="Test", modifiers=(modifier,))
+    state.unit(unit_id).statuses[status.id] = status.new_status("a")
+
+
+def totals(state: BattleState, damage_hit: DamageHit) -> list[tuple[str, int]]:
+    return [
+        (step.label, step.total) for step in compute_damage(state, damage_hit).steps
+    ]
+
+
+def test_direct_hit_goes_through_every_step(state: BattleState) -> None:
     before = deepcopy(state)
 
-    result = compute_damage(state, DamageHit(source_id="a", target_id="b", base=3))
+    result = compute_damage(state, hit(DamageDef(power=150)))
 
-    assert result.steps == (DamageStep(label="base", total=3),)
-    assert result.final == 3
+    assert result.steps == (
+        DamageStep(label=BASE, total=30),
+        DamageStep(label=DEFENCE, total=25),
+        DamageStep(label=MULTIPLIER, total=25),
+    )
+    assert result.final == 25
     assert state == before
+
+
+def test_outgoing_and_incoming_multiply_together_after_defence(
+    state: BattleState,
+) -> None:
+    # (20 - 5) x 150% x 150% = 33.75: rounded down once, not 22 then 33
+    give(state, "a", Stat.OUTGOING_DAMAGE, ModifierOp.MULTIPLY, 150)
+    give(state, "b", Stat.INCOMING_DAMAGE, ModifierOp.MULTIPLY, 150)
+
+    assert totals(state, hit(DamageDef(power=100))) == [
+        (BASE, 20),
+        (DEFENCE, 15),
+        (MULTIPLIER, 33),
+    ]
+
+
+def test_defence_above_the_hit_leaves_the_minimum(state: BattleState) -> None:
+    give(state, "b", Stat.DEFENCE, ModifierOp.ADD, 50)
+
+    assert totals(state, hit(DamageDef(power=100)))[-3:] == [
+        (DEFENCE, 0),
+        (MULTIPLIER, 0),
+        (MINIMUM, 1),
+    ]
+
+
+def test_indirect_damage_skips_outgoing_and_defence(state: BattleState) -> None:
+    give(state, "a", Stat.OUTGOING_DAMAGE, ModifierOp.MULTIPLY, 200)
+    give(state, "b", Stat.INCOMING_DAMAGE, ModifierOp.MULTIPLY, 50)
+    indirect = hit(MaxHpDamageDef(max_hp_percent=10), kind=DamageKind.INDIRECT)
+
+    assert totals(state, indirect) == [(BASE, 10), (MULTIPLIER, 5)]
+
+
+def test_base_reads_the_effective_attack(state: BattleState) -> None:
+    give(state, "a", Stat.ATTACK, ModifierOp.ADD, 10)
+
+    assert totals(state, hit(DamageDef(power=100)))[0] == (BASE, 30)

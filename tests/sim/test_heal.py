@@ -6,10 +6,10 @@ import pytest
 from src.sim.battle import apply_effects, execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import IllegalCommandError, UseSkillCommand
-from src.sim.damage import DamageHit
+from src.sim.damage import DamageHit, DamageKind
 from src.sim.effects import DamageEffect, HealEffect
 from src.sim.events import HealedEvent
-from src.sim.skills import HealDef, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, HealDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.state import BattleState
 from src.sim.testing import create_test_unit
 from src.sim.unit import Team
@@ -74,7 +74,12 @@ def test_heal_amount_is_rounded_down(state: BattleState) -> None:
 
 
 def test_heal_does_not_revive_knocked_out_units(state: BattleState) -> None:
-    hit = DamageHit(source_id="enemy", target_id="ally", base=10)
+    hit = DamageHit(
+        source_id="enemy",
+        target_id="ally",
+        kind=DamageKind.DIRECT,
+        damage_definition=DamageDef(power=10),
+    )
     apply_effects(state, [DamageEffect(hit=hit)])
     before = deepcopy(state)
 

@@ -29,6 +29,7 @@ from src.sim.skills import (
     DamageDef,
     EffectDef,
     HealDef,
+    MaxHpDamageDef,
     SkillDef,
     TargetSide,
     UnitTargeting,
@@ -87,7 +88,7 @@ class DamageFile(_FileModel):
     """An effect object of type "damage"; see DamageDef."""
 
     type: Literal["damage"] = "damage"
-    amount: int
+    power: int
 
     def to_def(self) -> DamageDef:
         """Build the engine's effect definition.
@@ -95,7 +96,22 @@ class DamageFile(_FileModel):
         Raises:
             ValueError: If the values are rejected by DamageDef.
         """
-        return DamageDef(amount=self.amount)
+        return DamageDef(power=self.power)
+
+
+class MaxHpDamageFile(_FileModel):
+    """An effect object of type "max_hp_damage"; see MaxHpDamageDef."""
+
+    type: Literal["max_hp_damage"] = "max_hp_damage"
+    max_hp_percent: int
+
+    def to_def(self) -> MaxHpDamageDef:
+        """Build the engine's effect definition.
+
+        Raises:
+            ValueError: If the values are rejected by MaxHpDamageDef.
+        """
+        return MaxHpDamageDef(max_hp_percent=self.max_hp_percent)
 
 
 class HealFile(_FileModel):
@@ -113,19 +129,23 @@ class HealFile(_FileModel):
         return HealDef(max_hp_percent=self.max_hp_percent)
 
 
-EffectFile = Annotated[DamageFile | HealFile, Field(discriminator="type")]
+EffectFile = Annotated[
+    DamageFile | MaxHpDamageFile | HealFile, Field(discriminator="type")
+]
 """Any effect object; its "type" field selects the model."""
 
 
-def _effect_file(effect: EffectDef) -> DamageFile | HealFile:
+def _effect_file(effect: EffectDef) -> DamageFile | MaxHpDamageFile | HealFile:
     """Describe an engine effect definition.
 
     Raises:
         TypeError: If the effect type has no representation in the format.
     """
     match effect:
-        case DamageDef(amount=amount):
-            return DamageFile(amount=amount)
+        case DamageDef(power=power):
+            return DamageFile(power=power)
+        case MaxHpDamageDef(max_hp_percent=percent):
+            return MaxHpDamageFile(max_hp_percent=percent)
         case HealDef(max_hp_percent=percent):
             return HealFile(max_hp_percent=percent)
         case _:

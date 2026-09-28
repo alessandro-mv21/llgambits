@@ -47,9 +47,9 @@ def test_value_is_clamped_to_the_limits(
 
 def test_huge_values_stay_exact() -> None:
     # 1000% is ×10; 10**32 is well beyond the integers a float holds exactly
-    modifiers = [mod(MULTIPLY, 1000, stat=Stat.DAMAGE_TAKEN)] * 30
+    modifiers = [mod(MULTIPLY, 1000, stat=Stat.INCOMING_DAMAGE)] * 30
 
-    assert apply_modifiers(Stat.DAMAGE_TAKEN, 100, modifiers) == 10**32
+    assert apply_modifiers(Stat.INCOMING_DAMAGE, 100, modifiers) == 10**32
 
 
 def test_modifiers_can_come_from_a_generator() -> None:

@@ -20,7 +20,7 @@ ATTACK_DAMAGE = 2
 REACH_ATTACK = replace(
     ATTACK,
     targeting=replace(ATTACK.targeting, max_distance=2),
-    effects=(DamageDef(amount=ATTACK_DAMAGE),),
+    effects=(DamageDef(power=ATTACK_DAMAGE),),
 )
 
 

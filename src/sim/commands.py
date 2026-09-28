@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import final
 
 from src.sim.board import BoardPosition
+from src.sim.damage import DamageKind
 from src.sim.effects import (
     Effect,
     EndTurnEffect,
@@ -161,7 +162,11 @@ def skill_use_effects(skill: SkillDef, actor_id: str, target_id: str) -> list[Ef
     """
     effects: list[Effect] = []
     for effect_def in skill.effects:
-        effects.extend(effects_from_def(effect_def, actor_id, target_id))
+        effects.extend(
+            effects_from_def(
+                effect_def, actor_id, target_id, damage_kind=DamageKind.DIRECT
+            )
+        )
     effects.append(SpendActionEffect(unit_id=actor_id))
     return effects
 

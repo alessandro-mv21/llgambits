@@ -9,11 +9,10 @@ from src.sim.commands import (
     IllegalCommandError,
     UseSkillCommand,
 )
-from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.state import BattleOutcome, BattleState
 from src.sim.targeting import reachable_destinations
-from src.sim.testing import ATTACK, create_test_unit
+from src.sim.testing import ATTACK, create_test_unit, plain_hit_result
 from src.sim.timeline import preview_turns
 from src.sim.unit import Team
 
@@ -53,7 +52,7 @@ def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
             target_id="b",
             damage=1,
             remaining_hp=0,
-            result=DamageResult(steps=(DamageStep(label="base", total=2),)),
+            result=plain_hit_result(2),
         ),
         KOEvent(unit_id="b"),
     ]

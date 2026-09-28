@@ -25,6 +25,7 @@ def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
             "max_hp": 10,
             "movement_range": 3,
             "attack": 2,
+            "defence": 0,
             "speed": 100,
         },
         "current_hp": 10,
@@ -74,7 +75,7 @@ def test_every_battle_gets_fresh_units() -> None:
     first = start_battle(scenario, skills)
     first.unit("pippo").current_hp = 1
 
-    assert start_battle(scenario, skills).unit("pippo").current_hp == 4
+    assert start_battle(scenario, skills).unit("pippo").current_hp == 100
 
 
 def test_saved_scenario_loads_back_unchanged(tmp_path: Path) -> None:

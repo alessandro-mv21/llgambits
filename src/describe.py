@@ -23,6 +23,7 @@ from src.sim.skills import (
     DamageDef,
     EffectDef,
     HealDef,
+    MaxHpDamageDef,
     SkillDef,
     TargetSide,
 )
@@ -111,12 +112,14 @@ def describe_effect(effect: EffectDef) -> str:
         effect: The effect definition.
 
     Returns:
-        A short phrase such as "2 damage"; effects without a dedicated text
+        A short phrase such as "damage 150% of attack"; effects without a dedicated text
         are shown with their class name and fields.
     """
     match effect:
-        case DamageDef(amount=amount):
-            return f"{amount} damage"
+        case DamageDef(power=power):
+            return f"damage {power}% of attack"
+        case MaxHpDamageDef(max_hp_percent=percent):
+            return f"damage {percent}% of max HP"
         case HealDef(max_hp_percent=percent):
             return f"heals {percent}% of max HP"
         case ApplyStatusDef(status_id=status_id):

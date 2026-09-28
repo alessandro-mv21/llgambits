@@ -29,7 +29,7 @@ FROST = SkillDef(
     id="frost",
     name="Frost",
     targeting=UnitTargeting(side=TargetSide.ANY, max_distance=5, requires_alive=False),
-    effects=(DamageDef(amount=1), ApplyStatusDef(status_id="slow")),
+    effects=(DamageDef(power=1), ApplyStatusDef(status_id="slow")),
 )
 
 

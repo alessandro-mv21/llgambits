@@ -15,22 +15,31 @@ from src.sim.config import BASE_DELAY
 class Stat(StrEnum):
     """A statistic that modifiers can change.
 
-    Every value except DAMAGE_TAKEN is the name of a field of UnitStats.
+    Every value except the damage multipliers (OUTGOING_DAMAGE and
+    INCOMING_DAMAGE) is the name of a field of UnitStats.
     """
 
     # MAX_HP = "max_hp" TODO: next step
     ATTACK = "attack"
     SPEED = "speed"
     MOVEMENT_RANGE = "movement_range"
-    DAMAGE_TAKEN = "damage_taken"
-    """Percentage of incoming damage actually taken; its base is always 100."""
+    DEFENCE = "defence"
+    OUTGOING_DAMAGE = "outgoing_damage"
+    """Percentage applied to the damage the unit deals; its base is always 100."""
+    INCOMING_DAMAGE = "incoming_damage"
+    """Percentage applied to the damage the unit receives; its base is always 100."""
 
+
+DAMAGE_MULTIPLIERS = frozenset({Stat.OUTGOING_DAMAGE, Stat.INCOMING_DAMAGE})
+"""Statistics with no field in UnitStats: their base is BASE_DAMAGE_MULTIPLIER."""
 
 STAT_LIMITS: dict[Stat, tuple[int, int | None]] = {
     Stat.ATTACK: (0, None),
     Stat.SPEED: (1, BASE_DELAY),
     Stat.MOVEMENT_RANGE: (0, None),
-    Stat.DAMAGE_TAKEN: (0, None),
+    Stat.DEFENCE: (0, None),
+    Stat.OUTGOING_DAMAGE: (0, None),
+    Stat.INCOMING_DAMAGE: (0, None),
 }
 """Lowest and highest effective value of each statistic; None means no maximum.
 

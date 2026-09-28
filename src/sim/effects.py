@@ -9,7 +9,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 
 from src.sim.board import BoardPosition
-from src.sim.damage import DamageHit, compute_damage
+from src.sim.damage import DamageHit, DamageKind, compute_damage
 from src.sim.events import (
     DamagedEvent,
     Event,
@@ -22,7 +22,7 @@ from src.sim.events import (
     TurnEndedEvent,
     TurnStartedEvent,
 )
-from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef
+from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef, MaxHpDamageDef
 from src.sim.state import BattleState, TurnState
 from src.sim.statuses import Trigger
 from src.sim.timeline import next_unit_id, turn_delay
@@ -84,9 +84,9 @@ class DamageEffect(Effect):
         """Lower the target's HP, never below 0, and emit a DamagedEvent.
 
         A knocked out target is not affected, so a hit queued before its
-        knockout does nothing. The hit consumes the target's statuses whose
-        consumed_by is DAMAGE_TAKEN, after the damage has been computed with
-        them, even when the damage is 0.
+        knockout does nothing. A direct hit then consumes the statuses of the
+        target whose consumed_by is HIT_RECEIVED and those of the source whose
+        consumed_by is HIT_DEALT: they still applied to this hit.
 
         Returns:
             A KOEffect as child when the target reaches 0 HP; the DamagedEvent
@@ -108,20 +108,43 @@ class DamageEffect(Effect):
                 result=result,
             )
         ]
-        for status_id, status in list(target.statuses.items()):
-            if status.definition.consumed_by == Trigger.DAMAGE_TAKEN:
-                del target.statuses[status_id]
-                events.append(
-                    StatusRemovedEvent(
-                        unit_id=self.hit.target_id,
-                        status_id=status_id,
-                        reason=RemovalReason.CONSUMED,
-                    )
-                )
+        if self.hit.kind == DamageKind.DIRECT:
+            events.extend(
+                _consume_statuses(state, self.hit.target_id, Trigger.HIT_RECEIVED)
+            )
+            events.extend(
+                _consume_statuses(state, self.hit.source_id, Trigger.HIT_DEALT)
+            )
         children: list[Effect] = []
         if not target.is_alive:
             children.append(KOEffect(unit_id=self.hit.target_id))
         return children, events
+
+
+def _consume_statuses(
+    state: BattleState, unit_id: str, trigger: Trigger
+) -> list[Event]:
+    """Remove a unit's statuses that the trigger consumes.
+
+    Args:
+        state: The battle state to modify in place.
+        unit_id: ID of the unit.
+        trigger: The event that just happened to the unit.
+
+    Returns:
+        A StatusRemovedEvent with reason CONSUMED per removed status.
+    """
+    unit = state.unit(unit_id)
+    events: list[Event] = []
+    for status_id, status in list(unit.statuses.items()):
+        if status.definition.consumed_by == trigger:
+            del unit.statuses[status_id]
+            events.append(
+                StatusRemovedEvent(
+                    unit_id=unit_id, status_id=status_id, reason=RemovalReason.CONSUMED
+                )
+            )
+    return events
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -347,21 +370,28 @@ class StartTurnEffect(Effect):
         for status in unit.statuses.values():
             for definition in status.definition.periodic:
                 effects.extend(
-                    effects_from_def(definition, status.source_id, self.unit_id)
+                    effects_from_def(
+                        definition,
+                        status.source_id,
+                        self.unit_id,
+                        damage_kind=DamageKind.INDIRECT,
+                    )
                 )
         effects.append(AdvanceStatusesEffect(unit_id=self.unit_id))
         return effects, [TurnStartedEvent(unit_id=self.unit_id)]
 
 
 def effects_from_def(
-    effect_def: EffectDef, actor_id: str, target_id: str
+    effect_def: EffectDef, actor_id: str, target_id: str, *, damage_kind: DamageKind
 ) -> list[Effect]:
-    """Turn one effect description of a skill into effects for a specific use.
+    """Turn one effect description into effects for a specific use.
 
     Args:
-        effect_def: The effect description from the skill definition.
-        actor_id: ID of the unit using the skill.
-        target_id: ID of the chosen target.
+        effect_def: The effect description, from a skill or a status.
+        actor_id: ID of the unit using the skill, or that applied the status.
+        target_id: ID of the chosen target, or the status's bearer.
+        damage_kind: The kind of the damage this use deals: DIRECT from a
+            skill, INDIRECT from a status. Ignored by effects that deal none.
 
     Returns:
         The effects that apply the description to these units.
@@ -370,8 +400,13 @@ def effects_from_def(
         TypeError: If the type of effect_def is not supported.
     """
     match effect_def:
-        case DamageDef(amount=amount):
-            hit = DamageHit(source_id=actor_id, target_id=target_id, base=amount)
+        case DamageDef() | MaxHpDamageDef():
+            hit = DamageHit(
+                source_id=actor_id,
+                target_id=target_id,
+                kind=damage_kind,
+                damage_definition=effect_def,
+            )
             return [DamageEffect(hit=hit)]
         case HealDef(max_hp_percent=percent):
             heal = HealEffect(

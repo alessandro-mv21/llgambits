@@ -39,7 +39,7 @@ class SkillEditor(DraftEditor):
                 "max_distance": 1,
                 "requires_alive": True,
             },
-            "effects": [{"type": "damage", "amount": 1}],
+            "effects": [{"type": "damage", "power": 100}],
         }
 
     def catalog(self) -> Mapping[str, ContentItem]:
@@ -121,7 +121,7 @@ class SkillEditor(DraftEditor):
 
     def add_effect(self) -> None:
         """Append a damage effect to the draft."""
-        self.state.draft["effects"].append({"type": "damage", "amount": 1})
+        self.state.draft["effects"].append({"type": "damage", "power": 100})
         self.render.refresh()
 
     def remove_effect(self, index: int) -> None:

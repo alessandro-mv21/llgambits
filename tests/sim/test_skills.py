@@ -9,24 +9,23 @@ from src.sim.commands import (
     IllegalCommandError,
     UseSkillCommand,
 )
-from src.sim.damage import DamageResult, DamageStep
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
 from src.sim.state import BattleState
-from src.sim.testing import create_test_unit
+from src.sim.testing import create_test_unit, plain_hit_result
 from src.sim.unit import Team
 
 STRIKE = SkillDef(
     id="strike",
     name="Colpo",
     targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
-    effects=(DamageDef(amount=3),),
+    effects=(DamageDef(power=3),),
 )
 DOUBLE_SHOT = SkillDef(
     id="double_shot",
     name="Doppio dardo",
     targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=3),
-    effects=(DamageDef(amount=1), DamageDef(amount=2)),
+    effects=(DamageDef(power=1), DamageDef(power=2)),
 )
 
 
@@ -64,7 +63,7 @@ def test_skill_damages_target_and_spends_action(state: BattleState) -> None:
             target_id="b",
             damage=3,
             remaining_hp=7,
-            result=DamageResult(steps=(DamageStep(label="base", total=3),)),
+            result=plain_hit_result(3),
         )
     ]
 
@@ -155,7 +154,7 @@ def test_duplicate_skill_ids_are_rejected() -> None:
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: DamageDef(amount=-1),
+        lambda: DamageDef(power=-1),
         lambda: UnitTargeting(side=TargetSide.ENEMY, max_distance=-1),
         lambda: SkillDef(
             id="empty",
