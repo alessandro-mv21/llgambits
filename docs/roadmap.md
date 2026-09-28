@@ -90,6 +90,20 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 - **Da fare:** limite di durata della battaglia (tra le ultime cose).
 - **Rimandato:** cooldown.
 
+## Decisioni per 2.4
+
+Ordine interno: ostacoli → bersaglio cella (bersaglio scelto distinto dai
+destinatari degli effetti) → aree → spinta → percorsi espliciti (possono
+slittare al 2.5, dove servono per i pericoli attraversati).
+
+- ✓ **Ostacoli:** celle fisse dello scenario (`board.obstacles`), in `Board`
+  perché non cambiano mai; il terreno che cambia in battaglia (superfici del
+  2.5) starà in `BattleState`. Non si attraversano e non ci si ferma, non sono
+  bersagli e **non bloccano le abilità** (niente linea di vista). Fuori board,
+  ripetuti o sotto un'unità sono errori del file; un'unità murata è ammessa.
+  Niente ostacoli distruttibili o creati in battaglia nel 2.4. Nella GUI:
+  celle tratteggiate in Battle, clic sull'anteprima in Scenarios, `#` nella CLI.
+
 ## Incrementi proposti
 
 | Passo | Motore e contenuti | Risultato nella GUI / criterio di uscita |

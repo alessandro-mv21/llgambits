@@ -1,4 +1,4 @@
-"""Grid geometry: positions, board bounds, distances and reachable cells."""
+"""Grid geometry: positions, board bounds, obstacles, distances and reachable cells."""
 
 from collections import deque
 from collections.abc import Set as AbstractSet
@@ -24,15 +24,29 @@ _ORTHOGONAL_OFFSETS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 
 @dataclass(frozen=True)
 class Board:
-    """A rectangular grid of cells with no terrain.
+    """A rectangular grid of cells with fixed obstacles.
+
+    Obstacles never change during a battle. Units cannot cross or stop on them,
+    but they do not block skills.
 
     Attributes:
         width: Number of columns; valid x values are 0 to width - 1.
         height: Number of rows; valid y values are 0 to height - 1.
+        obstacles: Cells that units cannot enter.
+
+    Raises:
+        ValueError: If an obstacle lies outside the board.
     """
 
     width: int
     height: int
+    obstacles: frozenset[BoardPosition] = frozenset()
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        for p in self.obstacles:
+            if not self.in_bounds(p):
+                raise ValueError(f"Obstacle outside the board: ({p.x}, {p.y})")
 
     def in_bounds(self, p: BoardPosition) -> bool:
         """Tell whether a position lies on the board.
@@ -60,6 +74,17 @@ class Board:
         ]
         return [c for c in candidates if self.in_bounds(c)]
 
+    def is_blocked(self, p: BoardPosition) -> bool:
+        """Tell whether a cell holds an obstacle.
+
+        Args:
+            p: The cell to check.
+
+        Returns:
+            True if p is one of the board's obstacles. Units are not considered.
+        """
+        return p in self.obstacles
+
 
 def distance(p1: BoardPosition, p2: BoardPosition) -> int:
     """Compute the Manhattan distance between two cells.
@@ -82,15 +107,16 @@ def reachable_positions(
 ) -> dict[BoardPosition, int]:
     """Find every cell reachable in at most max_steps orthogonal steps.
 
-    A breadth-first search from start: paths cannot enter blocked cells or
-    leave the board, so the step counts are shortest path lengths around
-    obstacles.
+    A breadth-first search from start: paths cannot enter the board's
+    obstacles or the blocked cells, nor leave the board, so the step counts
+    are shortest path lengths around them.
 
     Args:
-        board: The board that bounds the search.
+        board: The board that bounds the search and provides the obstacles.
         start: The cell where paths begin; it is never treated as blocked.
         max_steps: The maximum length of a path.
-        blocked: Cells that paths cannot enter or cross.
+        blocked: Cells that paths cannot enter or cross, in addition to the
+            board's obstacles; typically the cells of other units.
 
     Returns:
         A mapping from each reachable cell to the minimum number of steps
@@ -98,6 +124,7 @@ def reachable_positions(
     """
     reachable = {start: 0}
     frontier = deque([start])
+    blocked = blocked | board.obstacles
 
     while frontier:
         current_position = frontier.popleft()

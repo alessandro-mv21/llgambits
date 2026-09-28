@@ -1,9 +1,9 @@
 """Scenarios: how a battle starts, independent of any file format.
 
 A scenario definition is immutable; every battle started from it gets fresh
-units. Its rules (units on the board, distinct cells and ids, both teams
-present, valid starting HP, known skills) are reported with the path of the
-field involved, so files and editors can show them in place.
+units. Its rules (units on the board and off obstacles, distinct cells and
+ids, both teams present, valid starting HP, known skills) are reported with
+the path of the field involved, so files and editors can show them in place.
 """
 
 from collections.abc import Collection, Mapping
@@ -124,6 +124,13 @@ def scenario_problems(
                     f"{field}.position",
                     f"({unit.position.x}, {unit.position.y}) is outside the "
                     f"{board.width} x {board.height} board",
+                )
+            )
+        elif board.is_blocked(unit.position):
+            problems.append(
+                ScenarioError(
+                    f"{field}.position",
+                    f"({unit.position.x}, {unit.position.y}) is an obstacle",
                 )
             )
         elif unit.position in first_on_cell:

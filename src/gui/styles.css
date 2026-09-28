@@ -60,6 +60,8 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .cell.selected-cell::after { content: ''; position: absolute; inset: 4px; border: 1px dashed #d3e2d48c; border-radius: 2px; pointer-events: none; }
 .cell.reachable { background: #285241; border-color: #6fb78f; }
 .cell.targetable { background: #533b2e; border-color: #eea184; }
+.cell.obstacle-cell { background: repeating-linear-gradient(135deg, #2b3533 0 6px, #1c2424 6px 12px); border-color: #4a5553; }
+.obstacle-label { text-align: center; color: #8d9a96; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
 .cell .coordinate { position: absolute; top: 4px; left: 5px; color: #9bb7a9; font: 8px ui-monospace, monospace; }
 .unit-token { color: var(--unit-color); font: 650 20px ui-monospace, monospace; }
 .piece-name { font-size: 11px; font-weight: 600; text-transform: capitalize; }
@@ -106,6 +108,9 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .board-preview { display: grid; gap: 3px; max-width: 360px; }
 .preview-cell { aspect-ratio: 1; display: grid; place-items: center; background: #202d30; border-radius: 3px; color: #678473; font: 10px ui-monospace, monospace; }
 .preview-cell.occupied { background: #285241; color: var(--text); }
+.preview-cell.obstacle { background: repeating-linear-gradient(135deg, #34403e 0 4px, #1c2424 4px 8px); color: #8d9a96; }
+.preview-cell.editable { cursor: pointer; }
+.preview-cell.editable:hover { outline: 1px solid #82a18c; }
 .scenario-form .q-field__label, .scenario-form .q-field__native, .scenario-form .q-checkbox__label { color: var(--text); }
 .catalog-item { display: block; width: calc(100% - 20px); margin: 8px 10px 0; text-align: left; background: #202d30; border-color: transparent; --unit-color: var(--accent); }
 .catalog-item.selected { border-color: var(--accent); background: #283833; }

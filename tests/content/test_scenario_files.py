@@ -44,7 +44,7 @@ def valid_data(scenario_id: str = "duel") -> dict[str, Any]:
         "schema": 1,
         "id": scenario_id,
         "name": "Duello",
-        "board": {"width": 4, "height": 2},
+        "board": {"width": 4, "height": 2, "obstacles": []},
         "units": [unit("red", "player", 0), unit("blue", "opponent", 3)],
     }
 
@@ -104,6 +104,25 @@ def test_saved_scenario_loads_back_unchanged(tmp_path: Path) -> None:
     assert json.loads(path.read_text()) == valid_data()
 
 
+def test_obstacles_are_loaded_and_saved(tmp_path: Path) -> None:
+    data = changed(lambda d: d["board"].update(obstacles=[{"x": 1, "y": 1}]))
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    path = save_scenario(scenario, tmp_path / "out")
+
+    assert scenario.board.obstacles == {BoardPosition(1, 1)}
+    assert json.loads(path.read_text()) == data
+
+
+def test_obstacles_default_to_none(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["board"]["obstacles"]
+
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    assert scenario.board.obstacles == frozenset()
+
+
 def test_current_hp_defaults_to_max_hp(tmp_path: Path) -> None:
     data = valid_data()
     del data["units"][0]["current_hp"]
@@ -125,6 +144,22 @@ def changed(change) -> dict[str, Any]:
         ("{", ""),
         (changed(lambda d: d.pop("board")), "board"),
         (changed(lambda d: d["board"].update(width=0)), "board"),
+        (
+            changed(lambda d: d["board"].update(obstacles=[{"x": 4, "y": 0}])),
+            "board.obstacles[0]",
+        ),
+        (
+            changed(
+                lambda d: d["board"].update(
+                    obstacles=[{"x": 1, "y": 1}, {"x": 1, "y": 1}]
+                )
+            ),
+            "board.obstacles[1]",
+        ),
+        (
+            changed(lambda d: d["board"].update(obstacles=[{"x": 3, "y": 0}])),
+            "units[1].position",
+        ),
         (changed(lambda d: d.update(units=[])), "units"),
         (changed(lambda d: d["units"][1].update(team="player")), "units"),
         (changed(lambda d: d["units"][1].update(id="red")), "units[1].id"),

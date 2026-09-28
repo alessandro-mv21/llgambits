@@ -2,8 +2,9 @@
 
 The format is described in docs/scenarios.md (schema 1). Units reference
 skills by id; the skills themselves live in their own files. The pydantic
-models check the shape of a file; the rules between fields (units on the
-board, distinct cells, known skills...) are those of scenarios.scenario_problems.
+models check the shape of a file; obstacles are checked while building the
+board; the other rules between fields (units on the board, distinct cells,
+known skills...) are those of scenarios.scenario_problems.
 """
 
 import json
@@ -47,18 +48,22 @@ class _FileModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
 
-class BoardFile(_FileModel):
-    """The "board" object: the size of the grid."""
-
-    width: int
-    height: int
-
-
 class PositionFile(_FileModel):
     """A "position" object: a cell of the grid."""
 
     x: int
     y: int
+
+
+class BoardFile(_FileModel):
+    """The "board" object: the size of the grid and its obstacles.
+
+    obstacles may be absent, and then is empty.
+    """
+
+    width: int
+    height: int
+    obstacles: list[PositionFile] = []
 
 
 class StatsFile(_FileModel):
@@ -127,7 +132,14 @@ class ScenarioFile(_FileModel):
             schema=SCHEMA_VERSION,
             id=scenario.id,
             name=scenario.name,
-            board=BoardFile(width=scenario.board.width, height=scenario.board.height),
+            board=BoardFile(
+                width=scenario.board.width,
+                height=scenario.board.height,
+                obstacles=[
+                    PositionFile(x=p.x, y=p.y)
+                    for p in sorted(scenario.board.obstacles, key=lambda p: (p.y, p.x))
+                ],
+            ),
             units=[UnitFile.from_setup(unit) for unit in scenario.units],
         )
 
@@ -204,12 +216,45 @@ def _scenario_from_text(
     scenario = ScenarioDef(
         id=file.id,
         name=file.name,
-        board=Board(file.board.width, file.board.height),
+        board=_board_from_file(file.board, path),
         units=tuple(units),
     )
     if problems := scenario_problems(scenario, skill_ids):
         raise ContentFileError(path, problems[0].field, problems[0].reason)
     return scenario
+
+
+def _board_from_file(board: BoardFile, path: Path) -> Board:
+    """Build the board of a scenario file, checking its obstacles.
+
+    Args:
+        board: The "board" object of the file.
+        path: The file, for the error messages.
+
+    Returns:
+        The board.
+
+    Raises:
+        ContentFileError: If an obstacle lies outside the board or repeats
+            an earlier one.
+    """
+    first_at: dict[BoardPosition, int] = {}
+    for index, obstacle in enumerate(board.obstacles):
+        field = f"board.obstacles[{index}]"
+        position = BoardPosition(obstacle.x, obstacle.y)
+        if not (0 <= position.x < board.width and 0 <= position.y < board.height):
+            raise ContentFileError(
+                path,
+                field,
+                f"({position.x}, {position.y}) is outside the "
+                f"{board.width} x {board.height} board",
+            )
+        if position in first_at:
+            raise ContentFileError(
+                path, field, f"same cell as board.obstacles[{first_at[position]}]"
+            )
+        first_at[position] = index
+    return Board(board.width, board.height, frozenset(first_at))
 
 
 def scenario_to_data(scenario: ScenarioDef) -> dict[str, Any]:

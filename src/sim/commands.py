@@ -117,9 +117,9 @@ class MoveCommand(Command):
     def _validate(self, state: BattleState) -> None:
         """Check the move is still available and the destination is reachable.
 
-        Destinations outside the board, on the actor's cell or on an occupied
-        cell each get their own message; any other destination must be among
-        targeting.reachable_destinations.
+        Destinations outside the board, on the actor's cell, on an obstacle or
+        on an occupied cell each get their own message; any other destination
+        must be among targeting.reachable_destinations.
 
         Raises:
             IllegalCommandError: If the actor has already moved this turn or
@@ -132,12 +132,14 @@ class MoveCommand(Command):
         unit = state.unit(self.actor_id)
         if self.target_position == unit.position:
             raise IllegalCommandError("Destination is the unit's current position.")
+        if state.board.is_blocked(self.target_position):
+            raise IllegalCommandError("Destination is an obstacle.")
         if state.unit_at(self.target_position) is not None:
             raise IllegalCommandError("Destination is occupied by another unit.")
         if self.target_position not in reachable_destinations(state, self.actor_id):
             raise IllegalCommandError(
                 f"Destination cannot be reached within {unit.stat(Stat.MOVEMENT_RANGE)} "
-                "steps without crossing occupied cells."
+                "steps without crossing obstacles or occupied cells."
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:

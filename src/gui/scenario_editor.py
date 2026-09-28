@@ -71,7 +71,7 @@ class ScenarioEditor(DraftEditor):
             "schema": 1,
             "id": "",
             "name": "",
-            "board": {"width": 5, "height": 4},
+            "board": {"width": 5, "height": 4, "obstacles": []},
             "units": [
                 _new_unit("hero", Team.PLAYER, 1, 1),
                 _new_unit("rival", Team.OPPONENT, 3, 2),
@@ -103,10 +103,14 @@ class ScenarioEditor(DraftEditor):
         self.session.start_scenario(self.session.scenario_from_draft(self.state.draft))
 
     def add_unit(self) -> None:
-        """Append a copy of the last unit, not a boss, on the first free cell of the board."""
+        """Append a copy of the last unit, not a boss, on the first free cell of the board.
+
+        A free cell has neither a unit nor an obstacle.
+        """
         units = self.state.draft["units"]
-        taken = {(u["position"].get("x"), u["position"].get("y")) for u in units}
         board = self.state.draft["board"]
+        taken = {(u["position"].get("x"), u["position"].get("y")) for u in units}
+        taken |= self._obstacle_cells()
         free = next(
             (
                 (x, y)
@@ -167,6 +171,27 @@ class ScenarioEditor(DraftEditor):
         self.set_field(("units", index, "position", axis), value)
         self.board_preview.refresh()
 
+    def _obstacle_cells(self) -> set[tuple[Any, Any]]:
+        """The (x, y) of every obstacle of the draft."""
+        return {
+            (o.get("x"), o.get("y"))
+            for o in self.state.draft["board"].get("obstacles", [])
+        }
+
+    def toggle_obstacle(self, x: int, y: int) -> None:
+        """Add an obstacle on a cell of the draft, or remove the ones already there.
+
+        Args:
+            x: Column of the cell.
+            y: Row of the cell.
+        """
+        obstacles = self.state.draft["board"].setdefault("obstacles", [])
+        kept = [o for o in obstacles if (o.get("x"), o.get("y")) != (x, y)]
+        if len(kept) == len(obstacles):
+            kept.append({"x": x, "y": y})
+        obstacles[:] = kept
+        self.board_preview.refresh()
+
     def form(self) -> None:
         """Draw the board size, its preview and the units of the draft."""
         units = self.state.draft["units"]
@@ -177,6 +202,9 @@ class ScenarioEditor(DraftEditor):
         self.field_error("board")
         self.board_preview = ui.refreshable(self._board_preview)
         self.board_preview()
+        error = self.state.error
+        if error and error.field.startswith("board.obstacles"):
+            ui.label(error.reason).classes("field-error")
         ui.label(f"Units · {len(units)}").classes("form-heading")
         self.field_error("units")
         for index, unit in enumerate(units):
@@ -185,7 +213,11 @@ class ScenarioEditor(DraftEditor):
             button("+ Unit", self.add_unit, css="small")
 
     def _board_preview(self) -> None:
-        """Draw the board from the draft, with each unit's number on its cell."""
+        """Draw the board from the draft, with each unit's number on its cell.
+
+        Obstacles are hatched. Unless the form is read only, clicking a cell
+        without units adds or removes an obstacle there.
+        """
         board = self.state.draft["board"]
         width, height = board.get("width"), board.get("height")
         if not (isinstance(width, int) and isinstance(height, int)):
@@ -196,6 +228,11 @@ class ScenarioEditor(DraftEditor):
             (u["position"].get("x"), u["position"].get("y")): (index + 1, u["id"])
             for index, u in enumerate(self.state.draft["units"])
         }
+        obstacles = self._obstacle_cells()
+        if not self.read_only:
+            ui.label("Click an empty cell to add or remove an obstacle.").classes(
+                "muted small"
+            )
         with (
             ui.element("div")
             .classes("board-preview")
@@ -209,7 +246,17 @@ class ScenarioEditor(DraftEditor):
                             f'title="{unit_id} · {x}, {y}"'
                         )
                     else:
-                        ui.label("·").classes("preview-cell").props(f'title="{x}, {y}"')
+                        obstacle = (x, y) in obstacles
+                        cell = ui.label("▦" if obstacle else "·").classes(
+                            "preview-cell obstacle" if obstacle else "preview-cell"
+                        )
+                        cell.props(
+                            f'title="{x}, {y}' + (' · obstacle"' if obstacle else '"')
+                        )
+                        if not self.read_only:
+                            cell.classes("editable").on(
+                                "click", partial(self.toggle_obstacle, x, y)
+                            )
 
     def unit_card(self, index: int, unit: dict[str, Any]) -> None:
         """Draw the fields of one unit: identity, position, HP, stats and skills.

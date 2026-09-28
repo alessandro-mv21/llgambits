@@ -18,8 +18,8 @@ def reachable_destinations(
 ) -> dict[BoardPosition, int]:
     """List the cells a unit can move to.
 
-    Every other unit, knocked out ones included, blocks its cell: paths
-    cannot cross or end on it.
+    Obstacles and every other unit, knocked out ones included, block their
+    cell: paths cannot cross or end on it.
 
     Args:
         state: The battle state.

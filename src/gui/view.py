@@ -5,7 +5,7 @@ DebugSession.
 """
 
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 from functools import partial
 from typing import Any, Literal
 
@@ -42,6 +42,22 @@ MODE_HINTS: dict[Mode, str] = {
     "move": "Choose a highlighted cell: the number is the steps needed.",
     "skill": "Choose a highlighted unit as the target.",
 }
+
+
+def _json_default(value: Any) -> Any:
+    """Convert values json cannot encode, for the debug sections.
+
+    Sets become lists sorted by repr, so the output is stable; dataclasses
+    left inside them by asdict become dicts.
+
+    Raises:
+        TypeError: For any other value.
+    """
+    if isinstance(value, (set, frozenset)):
+        return sorted(value, key=repr)
+    if is_dataclass(value) and not isinstance(value, type):
+        return asdict(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
 @dataclass
@@ -400,16 +416,17 @@ class BattleView:
         Args:
             key: Identifier used to remember whether the section is expanded.
             title: Heading of the section.
-            data: JSON-serializable data to show.
+            data: Data to show: JSON-serializable, apart from sets and the
+                dataclasses inside them.
         """
         with ui.expansion(
             title,
             value=key in self.ui_state.open_sections,
             on_value_change=lambda e: self.remember_section(key, e.value),
         ).classes("debug-expansion"):
-            ui.label(json.dumps(data, indent=2, ensure_ascii=False)).classes(
-                "json-data"
-            )
+            ui.label(
+                json.dumps(data, indent=2, ensure_ascii=False, default=_json_default)
+            ).classes("json-data")
 
     def turn_bar(self, unit: BattleUnit) -> None:
         """Draw the bar with the current unit, its turn resources and its time.
@@ -551,14 +568,17 @@ class BattleView:
             )
 
     def cell(self, position: BoardPosition) -> None:
-        """Draw one board cell with its unit, highlights and click handler.
+        """Draw one board cell with its unit or obstacle, highlights and click handler.
 
         Args:
             position: The cell to draw.
         """
         state = self.session.state
         unit = state.unit_at(position)
+        obstacle = state.board.is_blocked(position)
         classes = ["cell", *self._option_classes(position, unit)]
+        if obstacle:
+            classes.append("obstacle-cell")
         if unit:
             if unit.id == self.session.current_unit_id and not state.is_over:
                 classes.append("current-cell")
@@ -567,7 +587,9 @@ class BattleView:
             if not unit.is_alive:
                 classes.append("ko-cell")
         x, y = position.x, position.y
-        label = f"Cell {x}, {y}" + (f": {unit.id}" if unit else "")
+        label = f"Cell {x}, {y}" + (
+            f": {unit.id}" if unit else ": obstacle" if obstacle else ""
+        )
         with (
             button(
                 "",
@@ -596,6 +618,8 @@ class BattleView:
                 preview_label = ui.label(preview).classes("damage-preview")
                 preview_label.set_visibility(bool(preview))
                 self.preview_labels[position] = preview_label
+            elif obstacle:
+                ui.label("Obstacle").classes("obstacle-label")
             else:
                 text, css = self._empty_cell(position)
                 self.empty_labels[position] = ui.label(text).classes(css)

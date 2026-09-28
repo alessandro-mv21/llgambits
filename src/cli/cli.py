@@ -21,6 +21,7 @@ _RULES = (
     "  Each turn a unit may move once and use one skill, in any order.",
     "  'end' passes the turn, also after acting.",
     "  A knocked out unit stays on the grid and keeps blocking its cell.",
+    "  Obstacles (#) block movement but not skills.",
     "  A team loses when all its bosses are knocked out, or all its units if it",
     "  has no boss; if both teams lose with the same command, it is a draw.",
     "  A unit knocked out during its own turn loses the rest of the turn.",
@@ -31,9 +32,10 @@ _RULES = (
 def render_state(state: BattleState) -> str:
     """Draw the battle state as text.
 
-    The board is a grid with one letter per unit and a dot per empty cell,
-    with column and row numbers; below it come the current turn and one line
-    per unit with team, HP, position and next turn time (or KO).
+    The board is a grid with one letter per unit, a # per obstacle and a dot
+    per empty cell, with column and row numbers; below it come the current
+    turn and one line per unit with team, HP, position and next turn time
+    (or KO).
 
     Args:
         state: The battle state.
@@ -53,8 +55,14 @@ def render_state(state: BattleState) -> str:
     for y in range(board.height):
         cells = []
         for x in range(board.width):
-            unit = state.unit_at(BoardPosition(x, y))
-            symbol = symbols[unit.id] if unit is not None else "."
+            position = BoardPosition(x, y)
+            unit = state.unit_at(position)
+            if unit is not None:
+                symbol = symbols[unit.id]
+            elif board.is_blocked(position):
+                symbol = "#"
+            else:
+                symbol = "."
             cells.append(f"{symbol:>{cell}}")
         rows.append(f"{y:>{cell}} " + " ".join(cells))
 

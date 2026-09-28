@@ -50,7 +50,7 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
         "schema": 1,
         "id": scenario_id,
         "name": "Duello",
-        "board": {"width": 4, "height": 1},
+        "board": {"width": 4, "height": 1, "obstacles": []},
         "units": [
             unit("red", "player", 0, ["fireball"]),
             unit("blue", "opponent", 3, []),

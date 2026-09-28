@@ -8,8 +8,8 @@ compatibilità e stesso formato degli errori.
 
 ## Cosa contiene uno scenario
 
-Board, unità con squadra, posizione, statistiche, HP iniziali e abilità
-possedute. Le abilità sono **richiamate per ID**, come una `ExtResource` di Godot:
+Board con eventuali ostacoli, unità con squadra, posizione, statistiche, HP
+iniziali e abilità possedute. Le abilità sono **richiamate per ID**, come una `ExtResource` di Godot:
 la loro definizione resta nel proprio file. Un'abilità assegnata in uno scenario
 deve quindi esistere nel catalogo quando la battaglia parte.
 
@@ -31,7 +31,7 @@ dallo stesso stato iniziale.
   "schema": 1,
   "id": "two_vs_two",
   "name": "Close quarters",
-  "board": {"width": 5, "height": 4},
+  "board": {"width": 5, "height": 4, "obstacles": [{"x": 3, "y": 0}]},
   "units": [
     {
       "id": "pippo", "team": "player", "position": {"x": 1, "y": 1},
@@ -51,6 +51,7 @@ dallo stesso stato iniziale.
 |---|---|
 | `schema`, `id`, `name` | Come per le abilità: `schema` 1, `id` uguale al nome del file |
 | `board.width`, `board.height` | Interi ≥ 1 |
+| `board.obstacles` | Facoltativo, `[]` se assente. Celle dentro la board, senza ripetizioni e senza unità sopra. Non si attraversano e non ci si ferma; non bloccano le abilità |
 | `units` | Almeno un'unità per ciascuna delle due squadre |
 | `units[].id` | `a-z`, `0-9`, `_`; unico nello scenario |
 | `units[].team` | `player` oppure `opponent`; unità con la stessa squadra sono alleate |
@@ -71,6 +72,8 @@ dall'editor, per esempio:
 
 ```text
 user/scenarios/duel.json: units[1].position: same cell as units[0]
+user/scenarios/duel.json: board.obstacles[1]: same cell as board.obstacles[0]
+user/scenarios/duel.json: units[0].position: (3, 0) is an obstacle
 user/scenarios/duel.json: units[0].current_hp: must be between 1 and max_hp (10), got 11
 user/scenarios/duel.json: units[1].skills[0]: unknown skill 'meteor'
 user/scenarios/duel.json: units: units of both teams are needed
@@ -85,7 +88,8 @@ battaglia in corso non viene toccata.
 ## Nel laboratorio
 
 La scheda **Scenarios** elenca gli scenari, li modifica come bozze e mostra
-un'anteprima della griglia. *Try in battle* gioca la bozza così com'è, anche
+un'anteprima della griglia; un clic su una cella vuota dell'anteprima aggiunge
+o toglie un ostacolo. *Try in battle* gioca la bozza così com'è, anche
 senza salvarla; *Save to user/scenarios* la scrive su file. *Restart scenario*
 nella scheda Battle rigioca lo scenario in corso rileggendo le abilità.
 
