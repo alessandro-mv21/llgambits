@@ -1,12 +1,14 @@
-from src.describe import describe_skill
-from src.sim.skills import DamageDef, HealDef, SkillDef, TargetSide, UnitTargeting
+import pytest
+
+from src.describe import describe_side, describe_skill
+from src.sim.skills import DamageDef, HealDef, SkillDef, TargetingRule, TargetSide
 
 
 def test_skill_description_lists_targeting_and_effects() -> None:
     skill = SkillDef(
         id="drain",
         name="Drain",
-        targeting=UnitTargeting(
+        targeting=TargetingRule(
             side=TargetSide.ENEMY, max_distance=2, requires_alive=False
         ),
         effects=(DamageDef(power=3), HealDef(max_hp_percent=25)),
@@ -22,8 +24,23 @@ def test_self_skill_has_no_range() -> None:
     skill = SkillDef(
         id="rest",
         name="Rest",
-        targeting=UnitTargeting(side=TargetSide.SELF, max_distance=0),
+        targeting=TargetingRule(side=TargetSide.SELF, max_distance=0),
         effects=(HealDef(max_hp_percent=10),),
     )
 
     assert describe_skill(skill) == "Rest (rest): self · heals 10% of max HP"
+
+
+@pytest.mark.parametrize(
+    ("side", "text"),
+    [
+        (TargetSide.ENEMY, "an enemy"),
+        (TargetSide.SELF, "self"),
+        (TargetSide.SELF | TargetSide.ALLY, "an ally or self"),
+        (TargetSide.ENEMY | TargetSide.SELF, "an enemy or self"),
+        (TargetSide.ALLY | TargetSide.ENEMY, "any other unit"),
+        (TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY, "any unit"),
+    ],
+)
+def test_side_names_follow_the_combination(side: TargetSide, text: str) -> None:
+    assert describe_side(side) == text

@@ -98,7 +98,7 @@ battaglia con quel contenuto.
   "schema": 1,
   "id": "heal_half",
   "name": "Heal",
-  "targeting": {"type": "unit", "side": "any", "max_distance": 10, "requires_alive": true},
+  "targeting": {"type": "unit", "side": ["self", "ally", "enemy"], "max_distance": 10, "requires_alive": true},
   "effects": [
     {"type": "heal", "max_hp_percent": 50}
   ]
@@ -121,11 +121,17 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 
 | `"type"` | Dove | Classe | Campi |
 |---|---|---|---|
-| `unit` | `targeting` | `UnitTargeting` | `side`: `enemy`, `ally_or_self`, `self`, `any`; `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true` |
+| `unit` | `targeting` | `TargetingRule` | `side`: lista non vuota, senza ripetizioni, di `self`, `ally` (stessa squadra, escluso chi usa la skill), `enemy`; salvata in quest'ordine. `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true` |
 | `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill |
 | `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
 | `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
+
+La skill si mira sempre a una cella entro `max_distance`: colpisce l'unità su
+quella cella se rispetta `side` (e, con `requires_alive`, è viva). Le celle dove
+non colpirebbe nessuno non sono mire valide. Il `"type": "unit"` resta per ora;
+con le aree (2.4, vedi [roadmap](roadmap.md)) il targeting diventerà uno solo
+con un raggio.
 
 Un nuovo tipo di effetto o di targeting aggiunge una riga a questa tabella: i file
 esistenti restano validi.

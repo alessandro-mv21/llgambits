@@ -98,12 +98,12 @@ def record_to_json(record: CommandRecord) -> dict[str, Any]:
 
 
 SIDE_LABELS = {
+    "self": "Self",
+    "ally": "Allies",
     "enemy": "Enemies",
-    "ally_or_self": "Allies, self included",
-    "self": "Self only",
-    "any": "Anyone",
 }
-"""Display name of each targeting side of the skill format, by format value."""
+"""Display name of each relation a targeting side can include, by format value,
+in the order of the format."""
 
 EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
     "damage": ("Damage", {"power": ("% of attack", 100)}),

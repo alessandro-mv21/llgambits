@@ -85,6 +85,35 @@ class Board:
         """
         return p in self.obstacles
 
+    def ball(self, center: BoardPosition, radius: int) -> list[BoardPosition]:
+        """List the cells of the board within a Manhattan distance of a cell.
+
+        Pure geometry: obstacles and units are ignored, cells outside the board
+        are left out. The center itself need not lie on the board.
+
+        Args:
+            center: The cell the distances are measured from.
+            radius: The maximum distance; 0 gives only the center.
+
+        Returns:
+            The cells, ordered by distance from the center, then by row (y),
+            then by column (x).
+
+        Raises:
+            ValueError: If radius is negative.
+        """
+        if radius < 0:
+            raise ValueError(f"radius must be >= 0, got {radius}")
+        cells = [
+            BoardPosition(center.x + dx, center.y + dy)
+            for dy in range(-radius, radius + 1)
+            for dx in range(-(radius - abs(dy)), radius - abs(dy) + 1)
+        ]
+        return sorted(
+            (c for c in cells if self.in_bounds(c)),
+            key=lambda c: (distance(center, c), c.y, c.x),
+        )
+
 
 def distance(p1: BoardPosition, p2: BoardPosition) -> int:
     """Compute the Manhattan distance between two cells.

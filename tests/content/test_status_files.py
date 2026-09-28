@@ -18,8 +18,8 @@ from src.sim.skills import (
     DamageDef,
     MaxHpDamageDef,
     SkillDef,
+    TargetingRule,
     TargetSide,
-    UnitTargeting,
 )
 from src.sim.statuses import StatusDef, Trigger
 
@@ -93,7 +93,7 @@ def test_skill_applying_a_status_loads_back_unchanged(tmp_path: Path) -> None:
     skill = SkillDef(
         id="dart",
         name="Dart",
-        targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=3),
+        targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=3),
         effects=(DamageDef(power=50), ApplyStatusDef(status_id="poison")),
     )
 

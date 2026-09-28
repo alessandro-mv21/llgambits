@@ -19,7 +19,7 @@ def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
         "name": "Scintilla",
         "targeting": {
             "type": "unit",
-            "side": "enemy",
+            "side": ["enemy"],
             "max_distance": 3,
             "requires_alive": True,
         },
@@ -87,7 +87,7 @@ def test_saved_skill_is_in_the_catalog_and_used_by_a_scenario(
     draft["units"][1]["skills"] = ["spark"]  # blue acts first: same speed, smaller id
     session.start_scenario(session.scenario_from_draft(draft))
 
-    assert session.skill_targets() == {"spark": ["red"]}
+    assert session.skill_targets() == {"spark": [session.state.unit("red").position]}
 
 
 def test_invalid_skill_draft_is_not_saved(

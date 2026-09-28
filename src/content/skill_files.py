@@ -32,8 +32,8 @@ from src.sim.skills import (
     HealDef,
     MaxHpDamageDef,
     SkillDef,
+    TargetingRule,
     TargetSide,
-    UnitTargeting,
 )
 
 SCHEMA_VERSION = 1
@@ -55,31 +55,55 @@ class _FileModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
 
+SideName = Literal["self", "ally", "enemy"]
+"""Name of one TargetSide member in the format."""
+
+SIDE_NAMES: dict[TargetSide, SideName] = {
+    TargetSide.SELF: "self",
+    TargetSide.ALLY: "ally",
+    TargetSide.ENEMY: "enemy",
+}
+"""Format name of each TargetSide member, in the order files list them."""
+
+
 class UnitTargetingFile(_FileModel):
-    """A targeting object of type "unit"; see UnitTargeting."""
+    """A targeting object of type "unit"; see TargetingRule.
+
+    side lists the relations the skill affects, each at most once; in the
+    engine they are combined into one TargetSide.
+    """
 
     type: Literal["unit"] = "unit"
-    side: TargetSide
+    side: list[SideName] = Field(min_length=1)
     max_distance: int
     requires_alive: bool = True
 
-    def to_def(self) -> UnitTargeting:
+    def to_def(self) -> TargetingRule:
         """Build the engine's targeting rule.
 
         Raises:
-            ValueError: If the values are rejected by UnitTargeting.
+            ValueError: If side repeats a relation, or the values are rejected
+                by TargetingRule.
         """
-        return UnitTargeting(
-            side=self.side,
+        if len(set(self.side)) != len(self.side):
+            raise ValueError("side repeats a relation")
+        side = TargetSide(0)
+        for member, name in SIDE_NAMES.items():
+            if name in self.side:
+                side |= member
+        return TargetingRule(
+            side=side,
             max_distance=self.max_distance,
             requires_alive=self.requires_alive,
         )
 
     @classmethod
-    def from_def(cls, targeting: UnitTargeting) -> Self:
-        """Describe an engine targeting rule."""
+    def from_def(cls, targeting: TargetingRule) -> Self:
+        """Describe an engine targeting rule, with side in the order of SIDE_NAMES."""
         return cls(
-            side=targeting.side,
+            side=[
+                name for member, name in SIDE_NAMES.items() if member in targeting.side
+            ],
             max_distance=targeting.max_distance,
             requires_alive=targeting.requires_alive,
         )

@@ -14,7 +14,9 @@ from src.sim.modifiers import Stat
 from src.sim.state import BattleState
 from src.sim.timeline import preview_turns
 
-_INPUT_MESSAGE = "Command (move X Y | attack ID | skill SKILL_ID ID | end): "
+_INPUT_MESSAGE = (
+    "Command (move X Y | attack ID | skill SKILL_ID ID | skill SKILL_ID X Y | end): "
+)
 
 _RULES = (
     "Rules:",
@@ -120,8 +122,9 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
     """Ask the player for the command of a unit on the terminal.
 
     Shows the unit's skills, then reads one of: move X Y, attack ID (short for
-    skill attack ID), skill SKILL_ID ID, end. The command word is
-    case-insensitive; skill and unit IDs are not.
+    skill attack ID), skill SKILL_ID ID, skill SKILL_ID X Y, end. A skill is
+    always aimed at a cell: a unit ID stands for the unit's cell. The command
+    word is case-insensitive; skill and unit IDs are not.
 
     Args:
         state: The battle state.
@@ -131,8 +134,8 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
         The command read; its legality is not checked.
 
     Raises:
-        ValueError: If the command is not recognized or the coordinates are
-            not integers.
+        ValueError: If the command is not recognized, the coordinates are not
+            integers or the unit ID is unknown.
         EOFError: If the input ends.
     """
     print(f"Turn of {actor_id}")
@@ -142,22 +145,50 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
         parts[0] = parts[0].lower()
     match parts:
         case ["move", x, y]:
-            try:
-                position = BoardPosition(int(x), int(y))
-            except ValueError as error:
-                raise ValueError("Coordinates must be integers.") from error
-            return MoveCommand(actor_id=actor_id, target_position=position)
-        case ["attack", target_id]:
+            return MoveCommand(actor_id=actor_id, target_position=_cell(x, y))
+        case ["attack", unit_id]:
             return UseSkillCommand(
-                actor_id=actor_id, skill_id="attack", target_id=target_id
+                actor_id=actor_id,
+                skill_id="attack",
+                target_position=_unit_cell(state, unit_id),
             )
         case ["end"]:
             return EndTurnCommand(actor_id=actor_id)
-        case ["skill", skill_id, target_id]:
+        case ["skill", skill_id, unit_id]:
             return UseSkillCommand(
-                actor_id=actor_id, skill_id=skill_id, target_id=target_id
+                actor_id=actor_id,
+                skill_id=skill_id,
+                target_position=_unit_cell(state, unit_id),
+            )
+        case ["skill", skill_id, x, y]:
+            return UseSkillCommand(
+                actor_id=actor_id, skill_id=skill_id, target_position=_cell(x, y)
             )
         case _:
             raise ValueError(
-                "Use 'move X Y', 'attack ID', 'skill SKILL_ID ID' or 'end'."
+                "Use 'move X Y', 'attack ID', 'skill SKILL_ID ID', "
+                "'skill SKILL_ID X Y' or 'end'."
             )
+
+
+def _cell(x: str, y: str) -> BoardPosition:
+    """Read a cell from its typed coordinates.
+
+    Raises:
+        ValueError: If a coordinate is not an integer.
+    """
+    try:
+        return BoardPosition(int(x), int(y))
+    except ValueError as error:
+        raise ValueError("Coordinates must be integers.") from error
+
+
+def _unit_cell(state: BattleState, unit_id: str) -> BoardPosition:
+    """Return the cell of a unit named in a command.
+
+    Raises:
+        ValueError: If no unit has that ID.
+    """
+    if unit_id not in state.units:
+        raise ValueError(f"Unknown unit: {unit_id}.")
+    return state.unit(unit_id).position

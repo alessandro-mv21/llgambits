@@ -13,22 +13,24 @@ from src.sim.events import (
     TurnEndedEvent,
     TurnStartedEvent,
 )
-from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
 from src.sim.state import BattleOutcome, BattleState
-from src.sim.testing import ATTACK, create_test_unit
+from src.sim.testing import ATTACK, create_test_unit, use_skill
 from src.sim.unit import BattleUnit, Team
 
 # Hits any unit within 1, the user included, hard enough to knock it out
 BOOM = SkillDef(
     id="boom",
     name="Boom",
-    targeting=UnitTargeting(side=TargetSide.ANY, max_distance=1),
+    targeting=TargetingRule(
+        side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY, max_distance=1
+    ),
     effects=(DamageDef(power=99),),
 )
 
 
-def boom(target_id: str) -> UseSkillCommand:
-    return UseSkillCommand(actor_id="a", skill_id="boom", target_id=target_id)
+def boom(state: BattleState, target_id: str) -> UseSkillCommand:
+    return use_skill(state, "a", "boom", target_id)
 
 
 def build(*, ally: bool = True, boss_ids: tuple[str, ...] = ()) -> BattleState:
@@ -55,7 +57,7 @@ def event_types(events: list) -> list[type]:
 def test_actor_knocked_out_in_its_turn_loses_the_turn() -> None:
     state = build()
 
-    events = execute_command(state, boom("a"))
+    events = execute_command(state, boom(state, "a"))
 
     assert event_types(events) == [
         DamagedEvent,
@@ -72,7 +74,7 @@ def test_actor_knocked_out_in_its_turn_loses_the_turn() -> None:
 def test_actor_knocking_out_its_own_team_ends_the_battle() -> None:
     state = build(ally=False)
 
-    events = execute_command(state, boom("a"))
+    events = execute_command(state, boom(state, "a"))
 
     assert events[-1] == BattleEndedEvent(winner=Team.OPPONENT)
     assert TurnEndedEvent not in event_types(events)
@@ -83,7 +85,7 @@ def test_actor_knocking_out_its_own_team_ends_the_battle() -> None:
 def test_team_loses_with_its_boss_even_if_others_stand() -> None:
     state = build(boss_ids=("a",))
 
-    execute_command(state, boom("a"))
+    execute_command(state, boom(state, "a"))
 
     assert state.unit("c").is_alive
     assert state.outcome == BattleOutcome(winner=Team.OPPONENT)
@@ -92,7 +94,7 @@ def test_team_loses_with_its_boss_even_if_others_stand() -> None:
 def test_team_goes_on_while_its_boss_stands() -> None:
     state = build(boss_ids=("c",))
 
-    execute_command(state, boom("a"))
+    execute_command(state, boom(state, "a"))
 
     assert state.outcome is None
 
@@ -110,12 +112,14 @@ def test_both_teams_defeated_together_is_a_draw() -> None:
     "command",
     [
         EndTurnCommand(actor_id="a"),
-        UseSkillCommand(actor_id="a", skill_id="attack", target_id="b"),
+        UseSkillCommand(
+            actor_id="a", skill_id="attack", target_position=BoardPosition(1, 0)
+        ),
     ],
 )
 def test_no_command_is_accepted_after_the_end(command) -> None:
     state = build(ally=False)
-    execute_command(state, boom("b"))
+    execute_command(state, boom(state, "b"))
     before = deepcopy(state)
 
     with pytest.raises(IllegalCommandError, match="over"):

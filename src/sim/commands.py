@@ -21,7 +21,12 @@ from src.sim.effects import (
 from src.sim.modifiers import Stat
 from src.sim.skills import SkillDef
 from src.sim.state import BattleState
-from src.sim.targeting import reachable_destinations, unit_targets
+from src.sim.targeting import (
+    candidate_aims,
+    reachable_destinations,
+    recipients,
+    valid_aims,
+)
 
 
 class IllegalCommandError(ValueError):
@@ -150,45 +155,54 @@ class MoveCommand(Command):
         ]
 
 
-def skill_use_effects(skill: SkillDef, actor_id: str, target_id: str) -> list[Effect]:
+def skill_use_effects(
+    skill: SkillDef, actor_id: str, recipient_ids: list[str]
+) -> list[Effect]:
     """Build every effect of one use of a skill.
+
+    Each effect of the skill is applied to every recipient before the next
+    effect starts.
 
     Args:
         skill: The skill being used.
         actor_id: ID of the unit using it.
-        target_id: ID of the chosen target.
+        recipient_ids: IDs of the units the skill affects, in order.
 
     Returns:
-        The effects of each definition in the skill's order, followed by a
-        SpendActionEffect.
+        For each definition in the skill's order, its effects on each
+        recipient in order; then a SpendActionEffect.
     """
     effects: list[Effect] = []
     for effect_def in skill.effects:
-        effects.extend(
-            effects_from_def(
-                effect_def, actor_id, target_id, damage_kind=DamageKind.DIRECT
+        for recipient_id in recipient_ids:
+            effects.extend(
+                effects_from_def(
+                    effect_def, actor_id, recipient_id, damage_kind=DamageKind.DIRECT
+                )
             )
-        )
     effects.append(SpendActionEffect(unit_id=actor_id))
     return effects
 
 
 @dataclass(frozen=True, kw_only=True)
 class UseSkillCommand(Command):
-    """Use one of the actor's skills on a single unit, spending the turn's action.
+    """Use one of the actor's skills aimed at a cell, spending the turn's action.
 
     Attributes:
         skill_id: ID of a skill in the battle's catalog; the actor must have it
             in its skill_ids.
-        target_id: ID of the chosen target.
+        target_position: The aimed cell; the skill's targeting rule decides
+            whom it affects there.
     """
 
     skill_id: str
-    target_id: str
+    target_position: BoardPosition
 
     @staticmethod
-    def targets_in_range(state: BattleState, unit_id: str, skill_id: str) -> list[str]:
-        """List the units a unit could target with a skill, ignoring turn resources.
+    def targets_in_range(
+        state: BattleState, unit_id: str, skill_id: str
+    ) -> list[BoardPosition]:
+        """List the cells a unit could aim a skill at, ignoring turn resources.
 
         Args:
             state: The battle state.
@@ -196,12 +210,13 @@ class UseSkillCommand(Command):
             skill_id: ID of a skill in the battle's catalog.
 
         Returns:
-            IDs of the units allowed by the skill's targeting.
+            The valid aims of the skill's targeting rule; see
+            targeting.valid_aims.
 
         Raises:
             KeyError: If the skill is not in the catalog.
         """
-        return unit_targets(state, unit_id, state.skills[skill_id].targeting)
+        return valid_aims(state, unit_id, state.skills[skill_id].targeting)
 
     def skill(self, state: BattleState) -> SkillDef:
         """Return the skill from the battle's catalog.
@@ -222,28 +237,36 @@ class UseSkillCommand(Command):
         return state.skills[self.skill_id]
 
     def _validate(self, state: BattleState) -> None:
-        """Check the command is available, the skill usable and the target valid.
+        """Check the command is available, the skill usable and the cell a valid aim.
 
         Raises:
             IllegalCommandError: If the actor has already acted this turn,
-                does not have the skill, or the target is unknown or not
-                allowed by the skill's targeting.
+                does not have the skill, or the cell is outside the board,
+                out of the skill's range or holds no unit the skill affects.
         """
         if state.turn_state.has_acted:
             raise IllegalCommandError(
                 f"{self.actor_id} has already used a skill this turn."
             )
         skill = self.skill(state)
-        if self.target_id not in state.units:
-            raise IllegalCommandError(f"Unknown target unit: {self.target_id}.")
-        if self.target_id not in unit_targets(state, self.actor_id, skill.targeting):
+        cell = self.target_position
+        if not state.board.in_bounds(cell):
+            raise IllegalCommandError("Target cell is outside the board.")
+        if cell not in candidate_aims(state, self.actor_id, skill.targeting):
             raise IllegalCommandError(
-                f"Target {self.target_id} is not a valid target for {skill.id}."
+                f"({cell.x}, {cell.y}) is out of range for {skill.id}."
+            )
+        if not recipients(state, self.actor_id, skill.targeting, cell):
+            raise IllegalCommandError(
+                f"{skill.id} would affect no unit at ({cell.x}, {cell.y})."
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        """Return the skill's effects followed by a SpendActionEffect."""
-        return skill_use_effects(self.skill(state), self.actor_id, self.target_id)
+        """Return the skill's effects on its recipients, then a SpendActionEffect."""
+        recipient_ids = recipients(
+            state, self.actor_id, self.skill(state).targeting, self.target_position
+        )
+        return skill_use_effects(self.skill(state), self.actor_id, recipient_ids)
 
 
 @dataclass(frozen=True, kw_only=True)

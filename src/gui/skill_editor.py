@@ -34,7 +34,7 @@ class SkillEditor(EffectListEditor):
             "name": "",
             "targeting": {
                 "type": "unit",
-                "side": "enemy",
+                "side": ["enemy"],
                 "max_distance": 1,
                 "requires_alive": True,
             },
@@ -72,21 +72,41 @@ class SkillEditor(EffectListEditor):
             "Give it to units in the Scenarios tab to use it."
         )
 
+    def toggle_side(self, name: str, included: bool) -> None:
+        """Add or remove a relation from the draft's targeting side.
+
+        The side keeps the order of SIDE_LABELS, the order of the format.
+
+        Args:
+            name: Format name of the relation, such as "ally".
+            included: Whether the side should include it.
+        """
+        targeting = self.state.draft["targeting"]
+        chosen = set(targeting.get("side", []))
+        if included:
+            chosen.add(name)
+        else:
+            chosen.discard(name)
+        targeting["side"] = [n for n in SIDE_LABELS if n in chosen]
+
     def form(self) -> None:
         """Draw the target and the effects of the draft."""
         draft = self.state.draft
         targeting = draft["targeting"]
         ui.label("Target").classes("form-heading")
+        with ui.element("div").classes("side-choice"):
+            ui.label("Affects").classes("muted small")
+            for name, label in SIDE_LABELS.items():
+                self.mark(
+                    ui.checkbox(
+                        label,
+                        value=name in targeting["side"],
+                        on_change=lambda e, n=name: self.toggle_side(n, bool(e.value)),
+                    ),
+                    "targeting.side",
+                )
+        self.field_error("targeting.side")
         with ui.element("div").classes("form-row"):
-            self.mark(
-                ui.select(
-                    SIDE_LABELS,
-                    label="Who",
-                    value=targeting["side"],
-                    on_change=lambda e: self.set_field(("targeting", "side"), e.value),
-                ),
-                "targeting.side",
-            )
             self.number("Max distance", ("targeting", "max_distance"), min=0)
             self.mark(
                 ui.switch(

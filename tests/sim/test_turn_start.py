@@ -1,6 +1,6 @@
 from src.sim.battle import begin_battle, execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
-from src.sim.commands import EndTurnCommand, UseSkillCommand
+from src.sim.commands import EndTurnCommand
 from src.sim.events import (
     BattleEndedEvent,
     DamagedEvent,
@@ -15,7 +15,7 @@ from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.skills import MaxHpDamageDef
 from src.sim.state import BattleOutcome, BattleState
 from src.sim.statuses import StatusDef, Trigger
-from src.sim.testing import ATTACK, create_test_unit
+from src.sim.testing import ATTACK, create_test_unit, use_skill
 from src.sim.unit import Team
 
 POISON = StatusDef(
@@ -148,9 +148,7 @@ def test_mark_is_consumed_by_the_next_hit() -> None:
     state = battle("b")
     give(state, "b", MARK)
 
-    events = execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    events = execute_command(state, use_skill(state, "a", "attack", "b"))
 
     assert isinstance(events[0], DamagedEvent)
     assert events[1] == removed("b", "mark", RemovalReason.CONSUMED)
@@ -190,9 +188,7 @@ def test_next_hit_buff_is_consumed_by_the_hit_dealt() -> None:
     state = battle("b")
     give(state, "a", focus)
 
-    events = execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    events = execute_command(state, use_skill(state, "a", "attack", "b"))
 
     damaged = events[0]
     assert isinstance(damaged, DamagedEvent)

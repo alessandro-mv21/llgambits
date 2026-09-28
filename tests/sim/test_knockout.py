@@ -12,7 +12,7 @@ from src.sim.commands import (
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.state import BattleOutcome, BattleState
 from src.sim.targeting import reachable_destinations
-from src.sim.testing import ATTACK, create_test_unit, plain_hit_result
+from src.sim.testing import ATTACK, create_test_unit, plain_hit_result, use_skill
 from src.sim.timeline import preview_turns
 from src.sim.unit import Team
 
@@ -42,9 +42,7 @@ def state() -> BattleState:
 
 
 def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
-    events = execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    events = execute_command(state, use_skill(state, "a", "attack", "b"))
 
     assert events == [
         DamagedEvent(
@@ -66,9 +64,7 @@ def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
 def test_non_lethal_hit_keeps_unit_in_timeline(state: BattleState) -> None:
     state.unit("b").current_hp = 10
 
-    execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    execute_command(state, use_skill(state, "a", "attack", "b"))
 
     assert state.unit("b").is_alive
     assert "b" in state.next_turn_time
@@ -80,24 +76,18 @@ def test_knocked_out_unit_is_not_a_target(state: BattleState) -> None:
 
     assert "b" not in UseSkillCommand.targets_in_range(state, "a", "attack")
     with pytest.raises(IllegalCommandError):
-        execute_command(
-            state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-        )
+        execute_command(state, use_skill(state, "a", "attack", "b"))
     assert state == before
 
 
 def test_body_blocks_movement(state: BattleState) -> None:
-    execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    execute_command(state, use_skill(state, "a", "attack", "b"))
 
     assert BoardPosition(1, 0) not in reachable_destinations(state, "a")
 
 
 def test_knocked_out_unit_no_longer_takes_turns(state: BattleState) -> None:
-    execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    execute_command(state, use_skill(state, "a", "attack", "b"))
     n = 10
 
     preview = preview_turns(state, n)
@@ -114,9 +104,7 @@ def test_knocked_out_unit_no_longer_takes_turns(state: BattleState) -> None:
 def test_battle_goes_on_while_one_unit_stands(state: BattleState) -> None:
     assert state.outcome is None
 
-    execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    execute_command(state, use_skill(state, "a", "attack", "b"))
 
     assert state.outcome is None  # "c" is still alive
 
@@ -124,8 +112,6 @@ def test_battle_goes_on_while_one_unit_stands(state: BattleState) -> None:
 def test_team_with_every_unit_knocked_out_loses(state: BattleState) -> None:
     state.unit("c").current_hp = 0
 
-    execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    execute_command(state, use_skill(state, "a", "attack", "b"))
 
     assert state.outcome == BattleOutcome(winner=Team.PLAYER)

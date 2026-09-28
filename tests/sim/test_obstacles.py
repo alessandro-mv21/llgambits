@@ -6,18 +6,17 @@ from src.sim.commands import (
     EndTurnCommand,
     IllegalCommandError,
     MoveCommand,
-    UseSkillCommand,
 )
-from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations
-from src.sim.testing import create_test_unit
+from src.sim.testing import create_test_unit, use_skill
 from src.sim.unit import Team
 
 SHOT = SkillDef(
     id="shot",
     name="Shot",
-    targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=2),
+    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=2),
     effects=(DamageDef(power=2),),
 )
 """A ranged skill that reaches two cells away."""
@@ -84,9 +83,7 @@ def test_obstacles_do_not_block_skills() -> None:
         {BoardPosition(1, 0)}, mover=BoardPosition(0, 0), enemy=BoardPosition(2, 0)
     )
 
-    execute_command(
-        state, UseSkillCommand(actor_id="mover", skill_id="shot", target_id="enemy")
-    )
+    execute_command(state, use_skill(state, "mover", "shot", "enemy"))
 
     assert state.unit("enemy").current_hp == 8
 

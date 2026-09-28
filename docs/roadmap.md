@@ -103,6 +103,39 @@ slittare al 2.5, dove servono per i pericoli attraversati).
   ripetuti o sotto un'unità sono errori del file; un'unità murata è ammessa.
   Niente ostacoli distruttibili o creati in battaglia nel 2.4. Nella GUI:
   celle tratteggiate in Battle, clic sull'anteprima in Scenarios, `#` nella CLI.
+- **Mira e area (2.4b e 2.4c insieme):** nel motore si mira sempre una cella.
+  Una sola regola, `TargetingRule(side, max_distance, radius, requires_alive)`:
+  - `radius` 0 (skill "su unità", come oggi): i destinatari sono l'unità sulla
+    cella mirata, se rispetta `side`.
+  - `radius` > 0 (skill ad area): le unità nel rombo attorno alla cella che
+    rispettano `side`, quindi il fuoco amico è un dato della skill. In futuro
+    anche effetti sulla cella stessa (superfici). Solo il rombo per ora.
+
+  Per il giocatore i due casi si presentano in modo diverso (unità o celle
+  evidenziate, secondo il raggio); per il motore sono lo stesso percorso.
+  - Destinatari: unità vive nell'area che corrispondono a `side`, calcolate
+    **una volta al lancio**; ordine per distanza dal centro, poi y, poi x.
+  - Effetti in ordine "per effetto": il primo effetto su tutti i destinatari,
+    poi il secondo. Chi va KO non riceve stati (regola già esistente).
+  - Legalità in due livelli: le *candidate* sono tutte le celle della board
+    entro `max_distance` (`Board.ball`, pura geometria); una candidata è una
+    mira valida se ha destinatari, o se la skill ha un effetto che agisce sulla
+    cella (nessuno per ora; superfici del 2.5). La logica di ogni tipo di mira
+    sta solo nel calcolo dei destinatari, che per una cella senza nulla da
+    colpire restituisce `[]`. Vale uguale per celle vuote e ostacoli.
+  - Il comando porta sempre una cella (`target_position`), anche per le skill
+    "su unità": una cella contiene al massimo un'unità.
+  - `TargetSide` diventa un `Flag` (`SELF`, `ALLY`, `ENEMY`, combinabili); nei
+    file una lista. Descrive solo il
+    rapporto con chi lancia: condizioni sullo stato del bersaglio (HP, stati)
+    sono vocabolario dei gambit o effetti condizionali, non filtri della mira.
+    Caratteristiche fisse dell'unità (per esempio "volante") invece sì:
+    quando serviranno, tag dell'unità e `side` in un filtro comune (tipo
+    `UnitFilter`). Non ora.
+  - `effects_from_def` resta per destinatario; cambia solo chi la chiama.
+  - Passi: prima la rifattorizzazione senza cambiamenti visibili (Flag, comando
+    con cella, `candidate_aims` e `recipients` in `targeting.py`), poi
+    `radius` nella regola e ciclo su `Board.ball` in `recipients`.
 
 ## Incrementi proposti
 

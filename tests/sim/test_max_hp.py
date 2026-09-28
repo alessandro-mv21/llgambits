@@ -2,7 +2,7 @@ import pytest
 
 from src.sim.battle import apply_effects, execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
-from src.sim.commands import EndTurnCommand, UseSkillCommand
+from src.sim.commands import EndTurnCommand
 from src.sim.effects import ApplyStatusEffect, HealEffect
 from src.sim.events import (
     HpCappedEvent,
@@ -13,7 +13,7 @@ from src.sim.events import (
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef, Trigger
-from src.sim.testing import ATTACK, create_test_unit
+from src.sim.testing import ATTACK, create_test_unit, use_skill
 from src.sim.unit import Team
 
 
@@ -105,9 +105,7 @@ def test_consumed_max_hp_bonus_caps_the_current_hp(state: BattleState) -> None:
     apply(state, "b", "blessing")
     state.unit("b").current_hp = 20
 
-    events = execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="attack", target_id="b")
-    )
+    events = execute_command(state, use_skill(state, "a", "attack", "b"))
 
     # the hit takes 2 (18 left), then the bonus ends: 18 is capped to 10
     assert events[-1] == HpCappedEvent(unit_id="b", hp_lost=8, remaining_hp=10)

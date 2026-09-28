@@ -1,4 +1,4 @@
-"""Skill definitions: immutable data describing who a skill targets and what it does.
+"""Skill definitions: immutable data describing where a skill is aimed and what it does.
 
 A definition holds no battle state and no concrete effects; commands turn it into
 effects each time a unit uses it.
@@ -6,34 +6,40 @@ effects each time a unit uses it.
 
 from abc import ABC
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Flag, auto
 
 
-class TargetSide(StrEnum):
-    """Which units a skill may target, relative to the unit using it."""
+class TargetSide(Flag):
+    """How a unit relates to the unit using a skill; members combine with |.
 
-    ENEMY = "enemy"
-    """Units of another team."""
-    ALLY_OR_SELF = "ally_or_self"
-    """Units of the same team, the user included."""
-    SELF = "self"
-    """Only the unit using the skill."""
-    ANY = "any"
-    """Every unit."""
+    For example ALLY | SELF selects the user's whole team, and
+    SELF | ALLY | ENEMY every unit.
+    """
+
+    SELF = auto()
+    """The unit using the skill."""
+    ALLY = auto()
+    """Units of the same team, the user excluded."""
+    ENEMY = auto()
+    """Units of the other team."""
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnitTargeting:
-    """Targeting rule that selects a single unit within a Manhattan range.
+class TargetingRule:
+    """Rule deciding which cells a skill can be aimed at and whom it affects.
+
+    A skill is always aimed at a cell within max_distance of its user; the
+    units on that cell that match side are the ones the skill affects. A
+    cell is a valid aim only if the skill affects someone there.
 
     Attributes:
-        side: Which units are eligible, relative to the user.
-        max_distance: Maximum Manhattan distance between user and target; 0 allows
-            only the user's own cell.
-        requires_alive: Whether knocked out units are excluded.
+        side: Which units are affected, relative to the user.
+        max_distance: Maximum Manhattan distance between the user and the
+            aimed cell; 0 allows only the user's own cell.
+        requires_alive: Whether knocked out units are left out.
 
     Raises:
-        ValueError: If max_distance is negative.
+        ValueError: If side is empty or max_distance is negative.
     """
 
     side: TargetSide
@@ -42,6 +48,8 @@ class UnitTargeting:
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
+        if not self.side:
+            raise ValueError("side must include at least one relation")
         if self.max_distance < 0:
             raise ValueError(f"max_distance must be >= 0, got {self.max_distance}")
 
@@ -140,7 +148,8 @@ class SkillDef:
     Attributes:
         id: Unique identifier, used to reference the skill from units.
         name: Display name.
-        targeting: Rule selecting the valid targets.
+        targeting: Rule selecting the cells the skill can be aimed at and the
+            units it affects.
         effects: Effects applied in order on each use.
 
     Raises:
@@ -149,7 +158,7 @@ class SkillDef:
 
     id: str
     name: str
-    targeting: UnitTargeting
+    targeting: TargetingRule
     effects: tuple[EffectDef, ...]
 
     def __post_init__(self) -> None:

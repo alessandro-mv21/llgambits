@@ -16,8 +16,8 @@ from src.sim.skills import (
     DamageDef,
     HealDef,
     SkillDef,
+    TargetingRule,
     TargetSide,
-    UnitTargeting,
 )
 
 
@@ -28,7 +28,7 @@ def valid_data(skill_id: str = "strike") -> dict[str, Any]:
         "name": "Colpo",
         "targeting": {
             "type": "unit",
-            "side": "enemy",
+            "side": ["enemy"],
             "max_distance": 1,
             "requires_alive": True,
         },
@@ -64,19 +64,22 @@ def test_project_skills_load() -> None:
         "attack": SkillDef(
             id="attack",
             name="Attack",
-            targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
+            targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
             effects=(DamageDef(power=100),),
         ),
         "fireball": SkillDef(
             id="fireball",
             name="Fireball",
-            targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=10),
+            targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=10),
             effects=(DamageDef(power=250),),
         ),
         "heal_half": SkillDef(
             id="heal_half",
             name="Heal",
-            targeting=UnitTargeting(side=TargetSide.ANY, max_distance=10),
+            targeting=TargetingRule(
+                side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY,
+                max_distance=10,
+            ),
             effects=(HealDef(max_hp_percent=50),),
         ),
     }
@@ -86,8 +89,8 @@ def test_saved_skill_loads_back_unchanged(tmp_path: Path) -> None:
     skill = SkillDef(
         id="drain",
         name="Risucchio",
-        targeting=UnitTargeting(
-            side=TargetSide.ALLY_OR_SELF, max_distance=2, requires_alive=False
+        targeting=TargetingRule(
+            side=TargetSide.SELF | TargetSide.ALLY, max_distance=2, requires_alive=False
         ),
         effects=(DamageDef(power=1), HealDef(max_hp_percent=25)),
     )
@@ -138,7 +141,10 @@ def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
         (with_change(["name"], ""), "name"),
         (with_change(["targeting"], "unit"), "targeting"),
         (with_change(["targeting", "type"], "area"), "targeting.type"),
-        (with_change(["targeting", "side"], "friends"), "targeting.side"),
+        (with_change(["targeting", "side"], "enemy"), "targeting.side"),
+        (with_change(["targeting", "side"], []), "targeting.side"),
+        (with_change(["targeting", "side"], ["friends"]), "targeting.side[0]"),
+        (with_change(["targeting", "side"], ["enemy", "enemy"]), "targeting"),
         (with_change(["targeting", "max_distance"], "3"), "targeting.max_distance"),
         (with_change(["targeting", "max_distance"], -1), "targeting"),
         (with_change(["targeting", "max_distnce"], 1), "targeting.max_distnce"),
@@ -207,7 +213,7 @@ def test_save_rejects_ids_that_are_not_file_names(tmp_path: Path) -> None:
     skill = SkillDef(
         id="../escape",
         name="Fuga",
-        targeting=UnitTargeting(side=TargetSide.SELF, max_distance=0),
+        targeting=TargetingRule(side=TargetSide.SELF, max_distance=0),
         effects=(HealDef(max_hp_percent=10),),
     )
 
@@ -215,3 +221,13 @@ def test_save_rejects_ids_that_are_not_file_names(tmp_path: Path) -> None:
         save_skill(skill, tmp_path)
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_side_is_saved_in_the_order_of_the_format(tmp_path: Path) -> None:
+    data = with_change(["targeting", "side"], ["enemy", "self"])
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    path = save_skill(skill, tmp_path / "out")
+
+    assert skill.targeting.side == TargetSide.SELF | TargetSide.ENEMY
+    assert json.loads(path.read_text())["targeting"]["side"] == ["self", "enemy"]

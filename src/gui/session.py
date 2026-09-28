@@ -445,13 +445,13 @@ class DebugSession:
                 total = (total or 0) + compute_damage(self.state, hit).final
         return total
 
-    def skill_targets(self) -> dict[str, list[str]]:
-        """List whom the current unit can target now with each of its skills.
+    def skill_targets(self) -> dict[str, list[BoardPosition]]:
+        """List where the current unit can aim each of its skills now.
 
         Returns:
-            For each skill of the unit, in the unit's order, the IDs of the
-            valid targets; empty lists if the unit has already acted or the
-            battle is over.
+            For each skill of the unit, in the unit's order, the valid aims
+            (cells); empty lists if the unit has already acted or the battle
+            is over.
         """
         skill_ids = self.state.unit(self.current_unit_id).skill_ids
         if self.state.is_over or self.state.turn_state.has_acted:

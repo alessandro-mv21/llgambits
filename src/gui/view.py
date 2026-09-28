@@ -6,6 +6,7 @@ DebugSession.
 
 import json
 from dataclasses import asdict, dataclass, field, is_dataclass
+from enum import Flag
 from functools import partial
 from typing import Any, Literal
 
@@ -48,11 +49,14 @@ def _json_default(value: Any) -> Any:
     """Convert values json cannot encode, for the debug sections.
 
     Sets become lists sorted by repr, so the output is stable; dataclasses
-    left inside them by asdict become dicts.
+    left inside them by asdict become dicts; flags, such as a TargetSide,
+    become the lowercase names of their members.
 
     Raises:
         TypeError: For any other value.
     """
+    if isinstance(value, Flag):
+        return [(member.name or "").lower() for member in value]
     if isinstance(value, (set, frozenset)):
         return sorted(value, key=repr)
     if is_dataclass(value) and not isinstance(value, type):
@@ -89,8 +93,8 @@ class BattleView:
         ui_state: Presentation state of the page.
         destinations: Cells the current unit can move to now, with steps;
             computed at every render.
-        skill_targets: Units the current unit can target now with each of its
-            skills, by skill ID; computed at every render.
+        skill_targets: Cells the current unit can aim each of its skills at
+            now, by skill ID; computed at every render.
         mode_buttons: The mode buttons of the last render, by mode and skill ID
             (empty for modes other than skill).
         cells: The board cells of the last render, by position.
@@ -112,7 +116,7 @@ class BattleView:
         self.session = session
         self.ui_state = self._fresh_view()
         self.destinations: dict[BoardPosition, int] = {}
-        self.skill_targets: dict[str, list[str]] = {}
+        self.skill_targets: dict[str, list[BoardPosition]] = {}
         self.mode_buttons: dict[tuple[Mode, str], ui.element] = {}
         self.cells: dict[BoardPosition, ui.element] = {}
         self.empty_labels: dict[BoardPosition, ui.label] = {}
@@ -156,7 +160,7 @@ class BattleView:
         for position, cell in self.cells.items():
             unit = self.session.state.unit_at(position)
             cell.classes(remove="reachable targetable")
-            if option_classes := self._option_classes(position, unit):
+            if option_classes := self._option_classes(position):
                 cell.classes(add=" ".join(option_classes))
             if position in self.empty_labels:
                 text, css = self._empty_cell(position)
@@ -197,7 +201,7 @@ class BattleView:
         """Handle a click on a board cell according to the active mode.
 
         In move mode a highlighted cell moves the current unit there; in skill
-        mode a highlighted unit becomes the target; otherwise clicking a unit
+        mode a highlighted cell becomes the aim; otherwise clicking a unit
         selects it. Clicking an empty, non-highlighted cell outside inspect mode shows an
         error.
 
@@ -217,8 +221,8 @@ class BattleView:
             self.run_command(
                 MoveCommand(actor_id=actor_id, target_position=position), revision
             )
-        elif unit and unit.id in self._active_targets():
-            self.run_command(self._targeted_command(unit.id), revision)
+        elif position in self._active_targets():
+            self.run_command(self._targeted_command(position), revision)
         elif unit:
             self.select(unit.id)
         elif mode != "inspect":
@@ -293,17 +297,17 @@ class BattleView:
         self.ui_state.error = message
         self.render.refresh()
 
-    def _active_targets(self) -> list[str]:
-        """IDs of the units the active skill can target; empty in other modes."""
+    def _active_targets(self) -> list[BoardPosition]:
+        """Cells the active skill can be aimed at; empty in other modes."""
         if self.ui_state.mode != "skill":
             return []
         return self.skill_targets.get(self.ui_state.skill_id, [])
 
-    def _targeted_command(self, target_id: str) -> Command:
-        """Build the command that uses the active skill on a target.
+    def _targeted_command(self, position: BoardPosition) -> Command:
+        """Build the command that aims the active skill at a cell.
 
         Args:
-            target_id: ID of the chosen target.
+            position: The chosen cell.
 
         Returns:
             A UseSkillCommand of the current unit.
@@ -311,7 +315,7 @@ class BattleView:
         return UseSkillCommand(
             actor_id=self.session.current_unit_id,
             skill_id=self.ui_state.skill_id,
-            target_id=target_id,
+            target_position=position,
         )
 
     def _hint(self) -> str:
@@ -321,22 +325,19 @@ class BattleView:
             return f"{skill.name}: {MODE_HINTS['skill']}"
         return MODE_HINTS[self.ui_state.mode]
 
-    def _option_classes(
-        self, position: BoardPosition, unit: BattleUnit | None
-    ) -> list[str]:
+    def _option_classes(self, position: BoardPosition) -> list[str]:
         """CSS classes that highlight a cell as a choice of the active mode.
 
         Args:
             position: The cell.
-            unit: The unit on the cell, if any.
 
         Returns:
             ["reachable"] for a destination in move mode, ["targetable"] for a
-            target in skill mode, otherwise an empty list.
+            valid aim in skill mode, otherwise an empty list.
         """
         if self.ui_state.mode == "move" and position in self.destinations:
             return ["reachable"]
-        if unit and unit.id in self._active_targets():
+        if position in self._active_targets():
             return ["targetable"]
         return []
 
@@ -350,7 +351,7 @@ class BattleView:
             Text such as "−15", or empty when the unit is not a target of the
             active skill or the skill deals no damage.
         """
-        if unit.id not in self._active_targets():
+        if unit.position not in self._active_targets():
             return ""
         damage = self.session.damage_preview(self.ui_state.skill_id, unit.id)
         return "" if damage is None else f"−{damage}"
@@ -576,7 +577,7 @@ class BattleView:
         state = self.session.state
         unit = state.unit_at(position)
         obstacle = state.board.is_blocked(position)
-        classes = ["cell", *self._option_classes(position, unit)]
+        classes = ["cell", *self._option_classes(position)]
         if obstacle:
             classes.append("obstacle-cell")
         if unit:

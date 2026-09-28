@@ -8,11 +8,10 @@ from src.sim.commands import (
     EndTurnCommand,
     IllegalCommandError,
     MoveCommand,
-    UseSkillCommand,
 )
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
 from src.sim.state import BattleOutcome
-from src.sim.testing import plain_hit_result
+from src.sim.testing import plain_hit_result, units_at, use_skill
 from src.sim.unit import Team
 
 
@@ -45,9 +44,7 @@ def test_illegal_action_changes_neither_state_nor_history():
     with pytest.raises(IllegalCommandError):
         run(
             session,
-            UseSkillCommand(
-                actor_id="paperina", skill_id="attack", target_id="paperino"
-            ),
+            use_skill(session.state, "paperina", "attack", "paperino"),
         )
     assert session.state == before
     assert session.history == []
@@ -79,12 +76,12 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
         actor = session.state.turn_state.unit_id
         run(
             session,
-            UseSkillCommand(actor_id=actor, skill_id="attack", target_id=target),
+            use_skill(session.state, actor, "attack", target),
         )
         run(session, EndTurnCommand(actor_id=actor))
     assert run(
         session,
-        UseSkillCommand(actor_id="paperina", skill_id="attack", target_id="pippo"),
+        use_skill(session.state, "paperina", "attack", "pippo"),
     ) == (
         DamagedEvent(
             source_id="paperina",
@@ -101,7 +98,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     run(session, EndTurnCommand(actor_id="paperina"))
     run(
         session,
-        UseSkillCommand(actor_id="paperino", skill_id="attack", target_id="pluto"),
+        use_skill(session.state, "paperino", "attack", "pluto"),
     )
     assert session.state.outcome == BattleOutcome(winner=Team.OPPONENT)
     assert all(targets == [] for targets in session.skill_targets().values())
@@ -117,17 +114,25 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     assert session.state.outcome is None
 
 
+def target_units(session: DebugSession) -> dict[str, list[str]]:
+    return {
+        skill_id: units_at(session.state, cells)
+        for skill_id, cells in session.skill_targets().items()
+    }
+
+
 def test_skill_targets_follow_each_skill_and_the_spent_action():
     session = DebugSession()
-    assert session.skill_targets() == {
+    assert target_units(session) == {
         "attack": ["pippo"],
         "fireball": ["pippo", "pluto"],
         "mark": ["pippo", "pluto"],
-        "heal_half": ["pippo", "pluto", "paperino", "paperina"],
+        # ordered by distance from paperina, then by row and column
+        "heal_half": ["paperina", "pippo", "paperino", "pluto"],
     }
     run(
         session,
-        UseSkillCommand(actor_id="paperina", skill_id="heal_half", target_id="pippo"),
+        use_skill(session.state, "paperina", "heal_half", "pippo"),
     )
     assert session.skill_targets() == {
         "attack": [],

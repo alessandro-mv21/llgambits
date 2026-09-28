@@ -11,12 +11,12 @@ from src.sim.skills import (
     ApplyStatusDef,
     DamageDef,
     SkillDef,
+    TargetingRule,
     TargetSide,
-    UnitTargeting,
 )
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
-from src.sim.testing import create_test_unit
+from src.sim.testing import create_test_unit, use_skill
 from src.sim.unit import Team
 
 SLOW = StatusDef(
@@ -28,13 +28,17 @@ SLOW = StatusDef(
 FROST = SkillDef(
     id="frost",
     name="Frost",
-    targeting=UnitTargeting(side=TargetSide.ANY, max_distance=5, requires_alive=False),
+    targeting=TargetingRule(
+        side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY,
+        max_distance=5,
+        requires_alive=False,
+    ),
     effects=(DamageDef(power=1), ApplyStatusDef(status_id="slow")),
 )
 
 
-def frost(actor_id: str, target_id: str) -> UseSkillCommand:
-    return UseSkillCommand(actor_id=actor_id, skill_id="frost", target_id=target_id)
+def frost(state: BattleState, actor_id: str, target_id: str) -> UseSkillCommand:
+    return use_skill(state, actor_id, "frost", target_id)
 
 
 @pytest.fixture
@@ -62,7 +66,7 @@ def state() -> BattleState:
 
 
 def test_skill_applies_its_status(state: BattleState) -> None:
-    events = execute_command(state, frost("a", "b"))
+    events = execute_command(state, frost(state, "a", "b"))
 
     assert events[-1] == StatusAppliedEvent(
         source_id="a", target_id="b", status_id="slow"
@@ -74,12 +78,12 @@ def test_skill_applies_its_status(state: BattleState) -> None:
 
 
 def test_applying_it_again_replaces_it(state: BattleState) -> None:
-    execute_command(state, frost("a", "c"))
+    execute_command(state, frost(state, "a", "c"))
     execute_command(state, EndTurnCommand(actor_id="a"))
     target = state.unit("c")
     target.statuses["slow"] = replace(target.statuses["slow"], remaining_turns=1)
 
-    execute_command(state, frost("b", "c"))
+    execute_command(state, frost(state, "b", "c"))
 
     assert list(target.statuses) == ["slow"]
     assert target.statuses["slow"].source_id == "b"
@@ -89,18 +93,18 @@ def test_applying_it_again_replaces_it(state: BattleState) -> None:
 def test_knocked_out_unit_receives_no_status(state: BattleState) -> None:
     state.unit("c").current_hp = 0
 
-    events = execute_command(state, frost("a", "c"))
+    events = execute_command(state, frost(state, "a", "c"))
 
     assert state.unit("c").statuses == {}
     assert not any(isinstance(event, StatusAppliedEvent) for event in events)
 
 
 def test_knockout_clears_the_statuses(state: BattleState) -> None:
-    execute_command(state, frost("a", "c"))
+    execute_command(state, frost(state, "a", "c"))
     execute_command(state, EndTurnCommand(actor_id="a"))
     state.unit("c").current_hp = 1
 
-    execute_command(state, frost("b", "c"))
+    execute_command(state, frost(state, "b", "c"))
 
     assert not state.unit("c").is_alive
     assert state.unit("c").statuses == {}

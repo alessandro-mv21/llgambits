@@ -36,12 +36,32 @@ TEAM_NAMES = {Team.PLAYER: "Player", Team.OPPONENT: "Opponent"}
 """Display name of each team."""
 
 _SIDE_TEXTS = {
-    TargetSide.ENEMY: "an enemy",
-    TargetSide.ALLY_OR_SELF: "an ally or self",
-    TargetSide.SELF: "self",
-    TargetSide.ANY: "any unit",
+    TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY: "any unit",
+    TargetSide.ALLY | TargetSide.ENEMY: "any other unit",
 }
-"""How each targeting side is named in a skill description."""
+"""Names of the side combinations that read better as a whole."""
+
+_SIDE_PARTS = {
+    TargetSide.ALLY: "an ally",
+    TargetSide.ENEMY: "an enemy",
+    TargetSide.SELF: "self",
+}
+"""Name of each relation in a skill description, in the order they are joined."""
+
+
+def describe_side(side: TargetSide) -> str:
+    """Name the units a targeting side selects, such as "an ally or self".
+
+    Args:
+        side: One relation or a combination of them.
+
+    Returns:
+        A name for the whole combination when there is one, otherwise the
+        names of its relations joined by "or".
+    """
+    if side in _SIDE_TEXTS:
+        return _SIDE_TEXTS[side]
+    return " or ".join(text for member, text in _SIDE_PARTS.items() if member in side)
 
 
 def team_name(team: Team) -> str:
@@ -168,7 +188,7 @@ def describe_skill(skill: SkillDef) -> str:
         A line such as "Attack (attack): an enemy within 1 · 2 damage".
     """
     targeting = skill.targeting
-    target = _SIDE_TEXTS[targeting.side]
+    target = describe_side(targeting.side)
     if targeting.side != TargetSide.SELF:
         target += f" within {targeting.max_distance}"
     if not targeting.requires_alive:

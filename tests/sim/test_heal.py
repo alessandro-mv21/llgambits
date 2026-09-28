@@ -9,15 +9,17 @@ from src.sim.commands import IllegalCommandError, UseSkillCommand
 from src.sim.damage import DamageHit, DamageKind
 from src.sim.effects import DamageEffect, HealEffect
 from src.sim.events import HealedEvent
-from src.sim.skills import DamageDef, HealDef, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, HealDef, SkillDef, TargetingRule, TargetSide
 from src.sim.state import BattleState
-from src.sim.testing import create_test_unit
+from src.sim.testing import create_test_unit, units_at, use_skill
 from src.sim.unit import Team
 
 HEAL = SkillDef(
     id="heal",
     name="Cura",
-    targeting=UnitTargeting(side=TargetSide.ANY, max_distance=2),
+    targeting=TargetingRule(
+        side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY, max_distance=2
+    ),
     effects=(HealDef(max_hp_percent=50),),
 )
 
@@ -93,9 +95,7 @@ def test_heal_does_not_revive_knocked_out_units(state: BattleState) -> None:
 def test_heal_skill_spends_action(state: BattleState) -> None:
     state.unit("a").current_hp = 4
 
-    events = execute_command(
-        state, UseSkillCommand(actor_id="a", skill_id="heal", target_id="a")
-    )
+    events = execute_command(state, use_skill(state, "a", "heal", "a"))
 
     assert state.unit("a").current_hp == 9
     assert state.turn_state.has_acted
@@ -107,7 +107,7 @@ def test_heal_skill_spends_action(state: BattleState) -> None:
 def test_heal_skill_with_any_side_targets_every_unit_in_range(
     state: BattleState,
 ) -> None:
-    assert UseSkillCommand.targets_in_range(state, "a", "heal") == [
+    assert units_at(state, UseSkillCommand.targets_in_range(state, "a", "heal")) == [
         "a",
         "ally",
         "enemy",
@@ -116,9 +116,7 @@ def test_heal_skill_with_any_side_targets_every_unit_in_range(
 
 def test_heal_skill_rejects_targets_out_of_range(state: BattleState) -> None:
     with pytest.raises(IllegalCommandError):
-        execute_command(
-            state, UseSkillCommand(actor_id="a", skill_id="heal", target_id="far")
-        )
+        execute_command(state, use_skill(state, "a", "heal", "far"))
 
 
 @pytest.mark.parametrize("percent", [-1, 101])

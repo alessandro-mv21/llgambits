@@ -1,14 +1,16 @@
 """Helpers for building battle objects in tests."""
 
 from src.sim.board import BoardPosition
+from src.sim.commands import UseSkillCommand
 from src.sim.damage import DamageResult, DamageStep, DamageStepName
-from src.sim.skills import DamageDef, SkillDef, TargetSide, UnitTargeting
+from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
+from src.sim.state import BattleState
 from src.sim.unit import BattleUnit, Team, UnitStats
 
 ATTACK = SkillDef(
     id="attack",
     name="Attack",
-    targeting=UnitTargeting(side=TargetSide.ENEMY, max_distance=1),
+    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
     effects=(DamageDef(power=2),),
 )
 """A melee attack for tests, independent of the skill files.
@@ -82,3 +84,38 @@ def plain_hit_result(base: int, defence: int = 0) -> DamageResult:
     if after_defence < 1:
         steps.append(DamageStep(label=DamageStepName.MINIMUM, total=1))
     return DamageResult(steps=tuple(steps))
+
+
+def use_skill(
+    state: BattleState, actor_id: str, skill_id: str, target_id: str
+) -> UseSkillCommand:
+    """Build the command that aims a skill at the cell of a unit.
+
+    Args:
+        state: The battle state, to find the unit's cell.
+        actor_id: ID of the unit using the skill.
+        skill_id: ID of the skill.
+        target_id: ID of the unit whose cell is aimed at.
+
+    Returns:
+        The command; its legality is not checked.
+    """
+    return UseSkillCommand(
+        actor_id=actor_id,
+        skill_id=skill_id,
+        target_position=state.unit(target_id).position,
+    )
+
+
+def units_at(state: BattleState, cells: list[BoardPosition]) -> list[str]:
+    """Name the units on some cells, such as the valid aims of a skill.
+
+    Args:
+        state: The battle state.
+        cells: The cells, in order.
+
+    Returns:
+        The IDs of the units on the cells, in the same order; cells without
+        units are left out.
+    """
+    return [unit.id for cell in cells if (unit := state.unit_at(cell)) is not None]

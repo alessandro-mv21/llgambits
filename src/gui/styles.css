@@ -105,6 +105,8 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .unit-form-top { display: flex; justify-content: space-between; align-items: center; }
 .unit-skills { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .unit-skills .q-checkbox { font-size: 12px; }
+.side-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.side-choice .q-checkbox { font-size: 12px; }
 .board-preview { display: grid; gap: 3px; max-width: 360px; }
 .preview-cell { aspect-ratio: 1; display: grid; place-items: center; background: #202d30; border-radius: 3px; color: #678473; font: 10px ui-monospace, monospace; }
 .preview-cell.occupied { background: #285241; color: var(--text); }
