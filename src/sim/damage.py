@@ -100,13 +100,14 @@ def _base_damage(state: BattleState, hit: DamageHit) -> int:
 
     Returns:
         The source's effective ATTACK times the definition's power, or the
-        target's max HP times the definition's percentage, rounded down.
+        target's effective max HP times the definition's percentage, rounded
+        down.
     """
     match hit.damage_definition:
         case DamageDef(power=power):
             return state.unit(hit.source_id).stat(Stat.ATTACK) * power // 100
         case MaxHpDamageDef(max_hp_percent=percent):
-            return state.unit(hit.target_id).base_stats.max_hp * percent // 100
+            return state.unit(hit.target_id).stat(Stat.MAX_HP) * percent // 100
 
 
 def _direct_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:

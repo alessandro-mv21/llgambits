@@ -11,6 +11,7 @@ from src.sim.events import (
     DamagedEvent,
     Event,
     HealedEvent,
+    HpCappedEvent,
     KOEvent,
     MovedEvent,
     StatusAppliedEvent,
@@ -90,6 +91,8 @@ def describe_event(event: Event) -> str:
             source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp
         ):
             return f"{uid} heals {target} for {healed} HP. HP now: {hp}."
+        case HpCappedEvent(unit_id=uid, hp_lost=lost, remaining_hp=hp):
+            return f"{uid} loses {lost} HP to a lower max HP. HP now: {hp}."
         case KOEvent(unit_id=uid):
             return f"{uid} is knocked out. The body stays on the grid."
         case TurnEndedEvent(unit_id=uid):

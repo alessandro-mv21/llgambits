@@ -19,7 +19,9 @@ class Stat(StrEnum):
     INCOMING_DAMAGE) is the name of a field of UnitStats.
     """
 
-    # MAX_HP = "max_hp" TODO: next step
+    MAX_HP = "max_hp"
+    """A change does not rescale the current HP; they are only lowered to a
+    new maximum below them."""
     ATTACK = "attack"
     SPEED = "speed"
     MOVEMENT_RANGE = "movement_range"
@@ -34,6 +36,7 @@ DAMAGE_MULTIPLIERS = frozenset({Stat.OUTGOING_DAMAGE, Stat.INCOMING_DAMAGE})
 """Statistics with no field in UnitStats: their base is BASE_DAMAGE_MULTIPLIER."""
 
 STAT_LIMITS: dict[Stat, tuple[int, int | None]] = {
+    Stat.MAX_HP: (1, None),
     Stat.ATTACK: (0, None),
     Stat.SPEED: (1, BASE_DELAY),
     Stat.MOVEMENT_RANGE: (0, None),

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from nicegui import ui
 
 from src.gui.presentation import unit_color
+from src.sim.modifiers import Stat
 from src.sim.unit import BattleUnit
 
 
@@ -53,6 +54,6 @@ def hp_bar(unit: BattleUnit) -> None:
     """
     with ui.element("div").classes("hp-track"):
         ui.element("div").style(
-            f"width: {100 * unit.current_hp / unit.base_stats.max_hp}%; "
+            f"width: {100 * unit.current_hp / unit.stat(Stat.MAX_HP)}%; "
             f"background: {unit_color(unit)}; height: 100%"
         )

@@ -85,6 +85,8 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 - ✓ **Stati nei contenuti:** file in `content/statuses/`, effetto `apply_status`
   nelle skill, scheda Statuses, stati e anteprima del danno nella scheda Battle
   (vedi [Stati](statuses.md)).
+- ✓ **HP massimi modificabili:** gli HP attuali non vengono riscalati, solo
+  abbassati al nuovo massimo (`HpCappedEvent`).
 - **Da fare:** limite di durata della battaglia (tra le ultime cose).
 - **Rimandato:** cooldown.
 

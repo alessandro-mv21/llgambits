@@ -10,6 +10,7 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
+from src.sim.modifiers import Stat
 from src.sim.unit import BattleUnit
 
 UNIT_COLORS = {
@@ -37,6 +38,22 @@ def unit_color(unit: BattleUnit) -> str:
     if unit.id in UNIT_COLORS:
         return UNIT_COLORS[unit.id]
     return FALLBACK_COLORS[zlib.crc32(unit.id.encode()) % len(FALLBACK_COLORS)]
+
+
+def max_hp_text(unit: BattleUnit) -> str:
+    """Return a unit's effective max HP, marked when a status changes it.
+
+    Args:
+        unit: The unit.
+
+    Returns:
+        The number, followed by "↑" when above the base max HP and "↓" when
+        below it.
+    """
+    effective = unit.stat(Stat.MAX_HP)
+    base = unit.base_stats.max_hp
+    mark = "↑" if effective > base else "↓" if effective < base else ""
+    return f"{effective}{mark}"
 
 
 def describe_command(record: CommandRecord) -> str:

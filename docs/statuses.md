@@ -20,7 +20,15 @@ parte è facoltativa e si combina con le altre:
 
 Uno stato senza modificatori né effetti è un'etichetta che altre regole possono
 leggere. Un'unità ha al massimo uno stato per tipo: riapplicarlo lo sostituisce,
-con durata piena e nuova fonte. Il KO svuota gli stati; un'unità KO non ne riceve.
+con durata piena e nuova fonte. Stati **diversi** sulla stessa statistica si
+combinano: Marchio (×200) e un secondo stato ×125 danno ×250. Il KO svuota gli
+stati; un'unità KO non ne riceve.
+
+**HP massimi.** Un modificatore di `max_hp` non riscala gli HP attuali: quando il
+massimo effettivo scende sotto gli HP attuali (stato applicato, scaduto o
+consumato), gli HP vengono abbassati al nuovo massimo con un `HpCappedEvent`.
+Non è danno: non passa dalla formula e non manda mai KO, perché il massimo è
+almeno 1. Cure e danni a percentuale usano il massimo effettivo.
 
 Le skill applicano uno stato con l'effetto `apply_status`.
 
@@ -55,7 +63,7 @@ Esempio, `content/statuses/mark.json`:
 | `turns` | intero o `null` | ≥ 1; `null` per nessun limite |
 | `consumed_by` | stringa o `null` | `hit_received`, `hit_dealt`, oppure `null` |
 
-Valori di `stat`: `attack`, `defence`, `speed`, `movement_range`,
+Valori di `stat`: `max_hp`, `attack`, `defence`, `speed`, `movement_range`,
 `outgoing_damage`, `incoming_damage` (questi ultimi due in percentuale, base
 100). Valori di `op`: `add`, `multiply` (percentuale, non negativa).
 

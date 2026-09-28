@@ -60,14 +60,16 @@ class BattleUnit:
         team: The unit's team; units with the same team are allies.
         base_stats: The unit's statistics before any modifier; they do not
             change during the battle. Read effective values with stat().
-        current_hp: Remaining hit points, between 0 and base_stats.max_hp.
+        current_hp: Remaining hit points, between 0 and the effective max HP.
         boss: Whether the unit is a boss of its team: a team with bosses is
             defeated once all of them are knocked out.
         skill_ids: IDs of the skills the unit can use, all present in the
             battle's skill catalog.
         statuses: The unit's active statuses, by status definition ID, in
             the order they were first applied; a unit has at most one status
-            per definition.
+            per definition. Change them only through add_status,
+            remove_status and clear_statuses, which keep current_hp within
+            the effective max HP.
     """
 
     id: str
@@ -83,6 +85,52 @@ class BattleUnit:
     def is_alive(self) -> bool:
         """True while the unit has hit points left; False once knocked out."""
         return self.current_hp > 0
+
+    def add_status(self, status: Status) -> int:
+        """Give the unit a status, replacing one of the same definition.
+
+        Args:
+            status: The status.
+
+        Returns:
+            HP lost because the effective max HP fell below current_hp.
+        """
+        self.statuses[status.definition.id] = status
+        return self._cap_hp()
+
+    def remove_status(self, status_id: str) -> int:
+        """Remove one of the unit's statuses.
+
+        Args:
+            status_id: ID of the definition of an active status.
+
+        Returns:
+            HP lost because the effective max HP fell below current_hp, as
+            when a status raising it ends.
+
+        Raises:
+            KeyError: If the unit has no such status.
+        """
+        del self.statuses[status_id]
+        return self._cap_hp()
+
+    def clear_statuses(self) -> None:
+        """Remove every status, as when the unit is knocked out."""
+        self.statuses.clear()
+        self._cap_hp()
+
+    def _cap_hp(self) -> int:
+        """Lower current_hp to the effective max HP when it is above it.
+
+        The max HP is at least 1, so a knocked out unit stays at 0 and a
+        living one stays alive.
+
+        Returns:
+            HP lost; 0 when current_hp was within the maximum.
+        """
+        excess = max(0, self.current_hp - self.stat(Stat.MAX_HP))
+        self.current_hp -= excess
+        return excess
 
     def modifiers(self) -> Iterator[StatModifier]:
         """Yield the stat modifiers of every active status, in status order."""

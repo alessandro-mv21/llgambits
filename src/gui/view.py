@@ -15,6 +15,7 @@ from src.content.scenarios import ScenarioError
 from src.describe import describe_event, describe_outcome, describe_status, team_name
 from src.gui.presentation import (
     describe_command,
+    max_hp_text,
     record_to_json,
     unit_color,
 )
@@ -475,7 +476,7 @@ class BattleView:
             with ui.element("div").classes("unit-card-line"):
                 ui.label(unit.id).classes("unit-name")
                 ui.label(
-                    f"{unit.current_hp}/{unit.base_stats.max_hp} HP"
+                    f"{unit.current_hp}/{max_hp_text(unit)} HP"
                     if unit.is_alive
                     else "KO"
                 ).classes("mono")
@@ -584,7 +585,7 @@ class BattleView:
                 )
                 ui.label(unit.id).classes("piece-name")
                 hp_bar(unit)
-                ui.label(f"{unit.current_hp}/{unit.base_stats.max_hp} HP").classes(
+                ui.label(f"{unit.current_hp}/{max_hp_text(unit)} HP").classes(
                     "piece-hp"
                 )
                 if unit.statuses:
@@ -615,7 +616,7 @@ class BattleView:
             ui.label("ON THE FIELD" if unit.is_alive else "KO · OBSTACLE").classes(
                 "badge"
             )
-            stat("Current / max HP", f"{unit.current_hp} / {unit.base_stats.max_hp}")
+            stat("Current / max HP", f"{unit.current_hp} / {max_hp_text(unit)}")
             stat("Position", f"({unit.position.x}, {unit.position.y})")
             for name, base in asdict(unit.base_stats).items():
                 value = unit.stat(Stat(name)) if name in Stat else base

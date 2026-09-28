@@ -14,6 +14,7 @@ from src.sim.events import (
     DamagedEvent,
     Event,
     HealedEvent,
+    HpCappedEvent,
     KOEvent,
     MovedEvent,
     RemovalReason,
@@ -22,10 +23,12 @@ from src.sim.events import (
     TurnEndedEvent,
     TurnStartedEvent,
 )
+from src.sim.modifiers import Stat
 from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef, MaxHpDamageDef
 from src.sim.state import BattleState, TurnState
 from src.sim.statuses import Trigger
 from src.sim.timeline import next_unit_id, turn_delay
+from src.sim.unit import BattleUnit
 
 type EffectResult = tuple[list[Effect], list[Event]]
 """Child effects to apply next, in order, and the events an effect emitted."""
@@ -121,6 +124,23 @@ class DamageEffect(Effect):
         return children, events
 
 
+def _capped_events(unit: BattleUnit, hp_lost: int) -> list[Event]:
+    """Report HP lost to a lower max HP, if any.
+
+    Args:
+        unit: The unit whose statuses just changed.
+        hp_lost: HP it lost, as returned by its status methods.
+
+    Returns:
+        An HpCappedEvent, or nothing when no HP was lost.
+    """
+    if hp_lost == 0:
+        return []
+    return [
+        HpCappedEvent(unit_id=unit.id, hp_lost=hp_lost, remaining_hp=unit.current_hp)
+    ]
+
+
 def _consume_statuses(
     state: BattleState, unit_id: str, trigger: Trigger
 ) -> list[Event]:
@@ -132,18 +152,21 @@ def _consume_statuses(
         trigger: The event that just happened to the unit.
 
     Returns:
-        A StatusRemovedEvent with reason CONSUMED per removed status.
+        A StatusRemovedEvent with reason CONSUMED per removed status, each
+        followed by an HpCappedEvent if the removal lowered the max HP below
+        the current HP.
     """
     unit = state.unit(unit_id)
     events: list[Event] = []
     for status_id, status in list(unit.statuses.items()):
         if status.definition.consumed_by == trigger:
-            del unit.statuses[status_id]
+            hp_lost = unit.remove_status(status_id)
             events.append(
                 StatusRemovedEvent(
                     unit_id=unit_id, status_id=status_id, reason=RemovalReason.CONSUMED
                 )
             )
+            events.extend(_capped_events(unit, hp_lost))
     return events
 
 
@@ -164,9 +187,10 @@ class HealEffect(Effect):
     max_hp_percent: int
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Raise the target's HP, never above max_hp, and emit a HealedEvent.
+        """Raise the target's HP, never above its max HP, and emit a HealedEvent.
 
-        The amount is max_hp_percent of max_hp, rounded down.
+        The amount is max_hp_percent of the target's effective max HP, rounded
+        down.
 
         Returns:
             No child effects; a HealedEvent, or no events when the target is
@@ -176,8 +200,9 @@ class HealEffect(Effect):
         if not target.is_alive:
             return [], []
         hp_before = target.current_hp
-        amount = self.max_hp_percent * target.base_stats.max_hp // 100
-        target.current_hp = min(target.base_stats.max_hp, hp_before + amount)
+        max_hp = target.stat(Stat.MAX_HP)
+        amount = self.max_hp_percent * max_hp // 100
+        target.current_hp = min(max_hp, hp_before + amount)
         healed = HealedEvent(
             source_id=self.source_id,
             target_id=self.target_id,
@@ -202,7 +227,7 @@ class KOEffect(Effect):
     def apply(self, state: BattleState) -> EffectResult:
         """Remove the unit from next_turn_time and its statuses; emit a KOEvent."""
         state.next_turn_time.pop(self.unit_id, None)
-        state.unit(self.unit_id).statuses.clear()
+        state.unit(self.unit_id).clear_statuses()
         return [], [KOEvent(unit_id=self.unit_id)]
 
 
@@ -289,20 +314,21 @@ class ApplyStatusEffect(Effect):
         out target receives nothing.
 
         Returns:
-            No child effects, and a StatusAppliedEvent unless the target is
-            knocked out.
+            No child effects; a StatusAppliedEvent, followed by an
+            HpCappedEvent if the status lowered the max HP below the current
+            HP. No events if the target is knocked out.
         """
         target = state.unit(self.target_id)
         if not target.is_alive:
             return [], []
         status = state.status_def(self.status_id).new_status(self.source_id)
-        target.statuses[self.status_id] = status
+        hp_lost = target.add_status(status)
         event = StatusAppliedEvent(
             source_id=self.source_id,
             target_id=self.target_id,
             status_id=self.status_id,
         )
-        return [], [event]
+        return [], [event, *_capped_events(target, hp_lost)]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -323,7 +349,8 @@ class AdvanceStatusesEffect(Effect):
 
         Returns:
             No child effects, and a StatusRemovedEvent with reason EXPIRED for
-            every status that reached 0 turns.
+            every status that reached 0 turns, each followed by an
+            HpCappedEvent if its end lowered the max HP below the current HP.
         """
         unit = state.unit(self.unit_id)
         events: list[Event] = []
@@ -332,7 +359,7 @@ class AdvanceStatusesEffect(Effect):
                 continue
             remaining = status.remaining_turns - 1
             if remaining <= 0:
-                del unit.statuses[status_id]
+                hp_lost = unit.remove_status(status_id)
                 events.append(
                     StatusRemovedEvent(
                         unit_id=self.unit_id,
@@ -340,8 +367,9 @@ class AdvanceStatusesEffect(Effect):
                         reason=RemovalReason.EXPIRED,
                     )
                 )
+                events.extend(_capped_events(unit, hp_lost))
             else:
-                unit.statuses[status_id] = replace(status, remaining_turns=remaining)
+                unit.add_status(replace(status, remaining_turns=remaining))
         return [], events
 
 

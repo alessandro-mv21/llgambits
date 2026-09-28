@@ -105,6 +105,23 @@ class BattleEndedEvent(Event):
 
 
 @dataclass(frozen=True, kw_only=True)
+class HpCappedEvent(Event):
+    """A unit lost HP because its effective max HP fell below its current HP.
+
+    It is not damage: nothing reduces it and it never knocks a unit out.
+
+    Attributes:
+        unit_id: ID of the unit.
+        hp_lost: HP removed.
+        remaining_hp: The unit's HP afterwards, equal to its max HP.
+    """
+
+    unit_id: str
+    hp_lost: int
+    remaining_hp: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class StatusAppliedEvent(Event):
     """A unit received a status, replacing any previous one of the same kind.
 
