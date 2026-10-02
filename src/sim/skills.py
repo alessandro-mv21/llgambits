@@ -202,17 +202,22 @@ class SkillDef:
         targeting: Rule selecting the cells the skill can be aimed at and the
             units it affects.
         effects: Effects applied in order on each use.
+        cost_ap: Action points spent on each use; the user must have at least
+            this many to use the skill.
 
     Raises:
-        ValueError: If effects is empty.
+        ValueError: If effects is empty or cost_ap is negative.
     """
 
     id: str
     name: str
     targeting: TargetingRule
     effects: tuple[EffectDef, ...]
+    cost_ap: int = 0
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
         if not self.effects:
             raise ValueError(f"skill {self.id} has no effects")
+        if self.cost_ap < 0:
+            raise ValueError(f"skill {self.id} has negative cost_ap {self.cost_ap}")

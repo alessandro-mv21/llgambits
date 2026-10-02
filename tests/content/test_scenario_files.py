@@ -18,6 +18,7 @@ from src.content.status_files import (
     load_status_catalog_or_raise,
 )
 from src.sim.board import BoardPosition
+from src.sim.config import DEFAULT_MAX_AP
 
 
 def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
@@ -31,6 +32,7 @@ def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
             "attack": 2,
             "defence": 0,
             "speed": 100,
+            "max_ap": 10,
         },
         "current_hp": 10,
         "boss": False,
@@ -132,6 +134,17 @@ def test_current_hp_defaults_to_max_hp(tmp_path: Path) -> None:
     assert scenario.units[0].current_hp == 10
 
 
+def test_max_ap_defaults_and_fills_the_units(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["units"][0]["stats"]["max_ap"]
+    data["units"][1]["stats"]["max_ap"] = 4
+
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    assert scenario.units[0].base_stats.max_ap == DEFAULT_MAX_AP
+    assert scenario.units[1].new_unit().current_ap == 4
+
+
 def changed(change) -> dict[str, Any]:
     data = valid_data()
     change(data)
@@ -173,6 +186,7 @@ def changed(change) -> dict[str, Any]:
             changed(lambda d: d["units"][0]["stats"].update(speed="fast")),
             "units[0].stats.speed",
         ),
+        (changed(lambda d: d["units"][0]["stats"].update(max_ap=-1)), "units[0].stats"),
         (changed(lambda d: d["units"][0].update(skills=["x", "x"])), "units[0].skills"),
         (changed(lambda d: d["units"][0].update(hp=3)), "units[0].hp"),
     ],

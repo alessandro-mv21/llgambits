@@ -22,6 +22,7 @@ def state() -> BattleState:
                     max_hp=10, movement_range=2, attack=5, defence=0, speed=110
                 ),
                 current_hp=10,
+                current_ap=10,
             ),
             BattleUnit(
                 id="paperino",
@@ -31,6 +32,7 @@ def state() -> BattleState:
                     max_hp=10, movement_range=2, attack=5, defence=0, speed=100
                 ),
                 current_hp=10,
+                current_ap=10,
             ),
         ],
     )

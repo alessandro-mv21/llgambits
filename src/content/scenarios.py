@@ -40,13 +40,14 @@ class UnitSetup:
     skill_ids: tuple[str, ...] = ()
 
     def new_unit(self) -> BattleUnit:
-        """Build a new battle unit in this starting state."""
+        """Build a new battle unit in this starting state, with full action points."""
         return BattleUnit(
             id=self.id,
             position=self.position,
             team=self.team,
             base_stats=self.base_stats,
             current_hp=self.current_hp,
+            current_ap=self.base_stats.max_ap,
             boss=self.boss,
             skill_ids=self.skill_ids,
         )

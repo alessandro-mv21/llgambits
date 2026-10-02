@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from src.sim.board import BoardPosition
-from src.sim.config import BASE_DAMAGE_MULTIPLIER, BASE_DELAY
+from src.sim.config import BASE_DAMAGE_MULTIPLIER, BASE_DELAY, DEFAULT_MAX_AP
 from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat, StatModifier, apply_modifiers
 from src.sim.statuses import Status
 
@@ -30,10 +30,12 @@ class UnitStats:
         defence: Subtracted from every direct hit the unit receives.
         speed: Initiative; a unit waits BASE_DELAY // speed ticks between
             its turns, so higher speed means more frequent turns.
+        max_ap: Action points of a unit at the start of the battle; skills
+            spend them.
 
     Raises:
         ValueError: If speed is not in (0, BASE_DELAY], which would give a
-            turn delay of zero.
+            turn delay of zero, or if max_ap is negative.
     """
 
     max_hp: int
@@ -41,11 +43,14 @@ class UnitStats:
     attack: int
     defence: int
     speed: int
+    max_ap: int = DEFAULT_MAX_AP
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
         if not 0 < self.speed <= BASE_DELAY:
             raise ValueError(f"speed must be in (0, {BASE_DELAY}], got {self.speed}")
+        if self.max_ap < 0:
+            raise ValueError(f"max_ap must be at least 0, got {self.max_ap}")
 
 
 @dataclass
@@ -61,6 +66,7 @@ class BattleUnit:
         base_stats: The unit's statistics before any modifier; they do not
             change during the battle. Read effective values with stat().
         current_hp: Remaining hit points, between 0 and the effective max HP.
+        current_ap: Remaining action points, between 0 and max_ap.
         boss: Whether the unit is a boss of its team: a team with bosses is
             defeated once all of them are knocked out.
         skill_ids: IDs of the skills the unit can use, all present in the
@@ -77,6 +83,7 @@ class BattleUnit:
     team: Team
     base_stats: UnitStats
     current_hp: int
+    current_ap: int
     boss: bool = False
     skill_ids: tuple[str, ...] = ()
     statuses: dict[str, Status] = field(default_factory=dict)

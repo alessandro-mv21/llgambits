@@ -7,6 +7,7 @@ scenarios change. Nothing here depends on an interface.
 from dataclasses import asdict
 
 from src.sim.events import (
+    APSpentEvent,
     BattleEndedEvent,
     DamagedEvent,
     Event,
@@ -114,6 +115,8 @@ def describe_event(event: Event) -> str:
             return f"{uid} heals {target} for {healed} HP. HP now: {hp}."
         case HpCappedEvent(unit_id=uid, hp_lost=lost, remaining_hp=hp):
             return f"{uid} loses {lost} HP to a lower max HP. HP now: {hp}."
+        case APSpentEvent(unit_id=uid, amount=amount, remaining_ap=ap):
+            return f"{uid} spends {amount} AP. AP left: {ap}."
         case KOEvent(unit_id=uid):
             return f"{uid} is knocked out. The body stays on the grid."
         case TurnEndedEvent(unit_id=uid):

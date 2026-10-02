@@ -2,6 +2,7 @@
 
 from src.sim.board import BoardPosition
 from src.sim.commands import UseSkillCommand
+from src.sim.config import DEFAULT_MAX_AP
 from src.sim.damage import DamageResult, DamageStep, DamageStepName
 from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
 from src.sim.state import BattleState
@@ -29,9 +30,10 @@ def create_test_unit(
     attack: int = 100,
     defence: int = 0,
     speed: int = 100,
+    max_ap: int = DEFAULT_MAX_AP,
     skill_ids: tuple[str, ...] = (),
 ) -> BattleUnit:
-    """Build a unit at full health.
+    """Build a unit at full health and action points.
 
     Args:
         position: The cell the unit occupies.
@@ -42,6 +44,7 @@ def create_test_unit(
         attack: Attack statistic; with 100, a skill's power equals its damage.
         defence: Defence statistic.
         speed: Initiative.
+        max_ap: Maximum action points, also used as current action points.
         skill_ids: IDs of the unit's skills, which the battle's catalog
             must contain.
 
@@ -58,8 +61,10 @@ def create_test_unit(
             attack=attack,
             defence=defence,
             speed=speed,
+            max_ap=max_ap,
         ),
         current_hp=max_hp,
+        current_ap=max_ap,
         skill_ids=skill_ids,
     )
 

@@ -57,7 +57,7 @@ dallo stesso stato iniziale.
 | `units[].team` | `player` oppure `opponent`; unità con la stessa squadra sono alleate |
 | `units[].boss` | Facoltativo, `false` se assente. Una squadra con boss perde quando sono KO tutti i suoi boss; una squadra senza boss quando sono KO tutte le sue unità |
 | `units[].position` | Dentro la board; una sola unità per cella |
-| `units[].stats` | I cinque campi di `UnitStats`, con le sue regole (per esempio `speed` > 0) |
+| `units[].stats` | I campi di `UnitStats`, con le sue regole (per esempio `speed` > 0). `max_ap` è facoltativo, `DEFAULT_MAX_AP` (10) se assente, ≥ 0; ogni unità inizia la battaglia con `max_ap` punti azione |
 | `units[].current_hp` | Tra 1 e `max_hp`; se assente vale `max_hp` |
 | `units[].skills` | ID di abilità del catalogo, senza ripetizioni; predefinito `[]` |
 

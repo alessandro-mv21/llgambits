@@ -9,7 +9,7 @@ from src.sim.commands import (
     IllegalCommandError,
     UseSkillCommand,
 )
-from src.sim.events import DamagedEvent, KOEvent
+from src.sim.events import APSpentEvent, DamagedEvent, KOEvent
 from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
 from src.sim.state import BattleState
 from src.sim.testing import create_test_unit, plain_hit_result, units_at, use_skill
@@ -20,6 +20,13 @@ STRIKE = SkillDef(
     name="Colpo",
     targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
     effects=(DamageDef(power=3),),
+)
+HEAVY_STRIKE = SkillDef(
+    id="heavy_strike",
+    name="Colpo pesante",
+    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
+    effects=(DamageDef(power=5),),
+    cost_ap=4,
 )
 DOUBLE_SHOT = SkillDef(
     id="double_shot",
@@ -36,12 +43,14 @@ def state() -> BattleState:
     return new_battle_state(
         Board(5, 5),
         [
-            replace(a, skill_ids=("strike", "double_shot")),
+            replace(
+                a, current_ap=6, skill_ids=("strike", "double_shot", "heavy_strike")
+            ),
             create_test_unit(BoardPosition(1, 0), unit_id="b", team=Team.OPPONENT),
             create_test_unit(BoardPosition(0, 1), unit_id="ally", team=Team.PLAYER),
             create_test_unit(BoardPosition(3, 0), unit_id="far", team=Team.OPPONENT),
         ],
-        [STRIKE, DOUBLE_SHOT],
+        [STRIKE, DOUBLE_SHOT, HEAVY_STRIKE],
     )
 
 
@@ -186,3 +195,32 @@ def test_duplicate_skill_ids_are_rejected() -> None:
 def test_invalid_definitions_are_rejected(build) -> None:
     with pytest.raises(ValueError):
         build()
+
+
+def test_skill_with_a_cost_spends_action_points(state: BattleState) -> None:
+    events = execute_command(state, use_skill(state, "a", "heavy_strike", "b"))
+
+    assert state.unit("a").current_ap == 6 - 4
+    assert events[-1] == APSpentEvent(unit_id="a", amount=4, remaining_ap=2)
+
+
+def test_free_skill_spends_no_action_points(state: BattleState) -> None:
+    events = execute_command(state, use_skill(state, "a", "strike", "b"))
+
+    assert state.unit("a").current_ap == 6
+    assert not any(isinstance(event, APSpentEvent) for event in events)
+
+
+def test_skill_costing_more_than_current_ap_is_rejected(state: BattleState) -> None:
+    state.unit("a").current_ap = 3
+    before = deepcopy(state)
+
+    with pytest.raises(IllegalCommandError, match="has 3 AP"):
+        execute_command(state, use_skill(state, "a", "heavy_strike", "b"))
+
+    assert state == before
+
+
+def test_negative_cost_ap_is_rejected() -> None:
+    with pytest.raises(ValueError, match="cost_ap"):
+        replace(STRIKE, cost_ap=-1)

@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageHit, DamageKind, compute_damage
 from src.sim.events import (
+    APSpentEvent,
     DamagedEvent,
     Event,
     HealedEvent,
@@ -407,6 +408,34 @@ class StartTurnEffect(Effect):
                 )
         effects.append(AdvanceStatusesEffect(unit_id=self.unit_id))
         return effects, [TurnStartedEvent(unit_id=self.unit_id)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpendAPEffect(Effect):
+    """Subtract action points from a unit.
+
+    Attributes:
+        unit_id: ID of the unit spending the action points.
+        amount: How many action points to spend; the unit must have at
+            least this many.
+    """
+
+    unit_id: str
+    amount: int
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Lower the unit's current_ap by amount.
+
+        Returns:
+            No effects, and an APSpentEvent.
+        """
+        unit = state.unit(self.unit_id)
+        unit.current_ap -= self.amount
+        return [], [
+            APSpentEvent(
+                unit_id=self.unit_id, amount=self.amount, remaining_ap=unit.current_ap
+            )
+        ]
 
 
 def effects_from_def(

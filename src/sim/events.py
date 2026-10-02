@@ -171,3 +171,18 @@ class StatusRemovedEvent(Event):
     unit_id: str
     status_id: str
     reason: RemovalReason
+
+
+@dataclass(frozen=True, kw_only=True)
+class APSpentEvent(Event):
+    """A unit spent action points.
+
+    Attributes:
+        unit_id: ID of the unit that spent AP.
+        amount: How many AP were spent.
+        remaining_ap: The unit's AP after the spend.
+    """
+
+    unit_id: str
+    amount: int
+    remaining_ap: int

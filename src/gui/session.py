@@ -471,14 +471,18 @@ class DebugSession:
         Returns:
             For each skill of the unit, in the unit's order, the valid aims
             (cells); empty lists if the unit has already acted or the battle
-            is over.
+            is over, and for the skills the unit cannot afford.
         """
-        skill_ids = self.state.unit(self.current_unit_id).skill_ids
+        unit = self.state.unit(self.current_unit_id)
         if self.state.is_over or self.state.turn_state.has_acted:
-            return {skill_id: [] for skill_id in skill_ids}
+            return {skill_id: [] for skill_id in unit.skill_ids}
         return {
-            skill_id: UseSkillCommand.targets_in_range(
-                self.state, self.current_unit_id, skill_id
+            skill_id: (
+                UseSkillCommand.targets_in_range(
+                    self.state, self.current_unit_id, skill_id
+                )
+                if self.state.skills[skill_id].cost_ap <= unit.current_ap
+                else []
             )
-            for skill_id in skill_ids
+            for skill_id in unit.skill_ids
         }

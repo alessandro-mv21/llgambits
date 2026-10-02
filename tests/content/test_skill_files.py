@@ -37,6 +37,7 @@ def valid_data(skill_id: str = "strike") -> dict[str, Any]:
             "area": {"shape": "point", "radius": 0},
         },
         "effects": [{"type": "damage", "power": 3}],
+        "cost_ap": 2,
     }
 
 
@@ -114,6 +115,15 @@ def test_save_writes_every_field(tmp_path: Path) -> None:
     assert saved == valid_data()
 
 
+def test_cost_ap_defaults_to_zero(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["cost_ap"]
+
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    assert skill.cost_ap == 0
+
+
 def test_requires_alive_defaults_to_true(tmp_path: Path) -> None:
     data = valid_data()
     del data["targeting"]["requires_alive"]
@@ -168,6 +178,7 @@ def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
             with_change(["effects", 0], {"type": "heal", "max_hp_percent": 150}),
             "effects[0]",
         ),
+        (with_change(["cost_ap"], -1), "cost_ap"),
         (with_change(["cooldown"], 2), "cooldown"),
     ],
 )

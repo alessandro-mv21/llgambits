@@ -226,13 +226,17 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
 
 
 class SkillFile(_FileModel):
-    """The content of a skill file; see SkillDef."""
+    """The content of a skill file; see SkillDef.
+
+    cost_ap may be absent, and then is 0.
+    """
 
     schema_version: Literal[1] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1)
     targeting: TargetingFile
     effects: list[EffectFile] = Field(min_length=1)
+    cost_ap: int = Field(default=0, ge=0)
 
     @classmethod
     def from_def(cls, skill: SkillDef) -> Self:
@@ -247,6 +251,7 @@ class SkillFile(_FileModel):
             name=skill.name,
             targeting=TargetingFile.from_def(skill.targeting),
             effects=[effect_file(effect) for effect in skill.effects],
+            cost_ap=skill.cost_ap,
         )
 
 
@@ -309,7 +314,11 @@ def _skill_from_text(text: str, path: Path) -> SkillDef:
         except ValueError as error:
             raise ContentFileError(path, f"effects[{index}]", str(error)) from error
     return SkillDef(
-        id=file.id, name=file.name, targeting=targeting, effects=tuple(effects)
+        id=file.id,
+        name=file.name,
+        targeting=targeting,
+        effects=tuple(effects),
+        cost_ap=file.cost_ap,
     )
 
 

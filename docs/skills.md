@@ -112,6 +112,7 @@ battaglia con quel contenuto.
 | `name` | stringa | Nome visibile, non vuoto; può cambiare senza rompere riferimenti |
 | `targeting` | oggetto | Un tipo di targeting, vedi sotto |
 | `effects` | lista | Almeno un effetto, applicati in ordine |
+| `cost_ap` | intero | Facoltativo, `0` se assente. ≥ 0; punti azione spesi a ogni uso, che l'unità deve avere |
 
 Ogni oggetto che può avere più varianti ha un campo `"type"`, anche quando oggi
 ne esiste una sola. I valori di `"type"` sono nomi stabili del formato, non i

@@ -15,6 +15,7 @@ from src.sim.effects import (
     EndTurnEffect,
     MoveEffect,
     SpendActionEffect,
+    SpendAPEffect,
     SpendMoveEffect,
     effects_from_def,
 )
@@ -170,7 +171,8 @@ def skill_use_effects(
 
     Returns:
         For each definition in the skill's order, its effects on each
-        recipient in order; then a SpendActionEffect.
+        recipient in order; then a SpendAPEffect if the skill costs any
+        action points, and a SpendActionEffect.
     """
     effects: list[Effect] = []
     for effect_def in skill.effects:
@@ -180,6 +182,8 @@ def skill_use_effects(
                     effect_def, actor_id, recipient_id, damage_kind=DamageKind.DIRECT
                 )
             )
+    if skill.cost_ap > 0:
+        effects.append(SpendAPEffect(unit_id=actor_id, amount=skill.cost_ap))
     effects.append(SpendActionEffect(unit_id=actor_id))
     return effects
 
@@ -241,14 +245,21 @@ class UseSkillCommand(Command):
 
         Raises:
             IllegalCommandError: If the actor has already acted this turn,
-                does not have the skill, or the cell is outside the board,
-                out of the skill's range or holds no unit the skill affects.
+                does not have the skill or enough action points for it, or
+                the cell is outside the board, out of the skill's range or
+                holds no unit the skill affects.
         """
         if state.turn_state.has_acted:
             raise IllegalCommandError(
                 f"{self.actor_id} has already used a skill this turn."
             )
         skill = self.skill(state)
+        current_ap = state.unit(self.actor_id).current_ap
+        if skill.cost_ap > current_ap:
+            raise IllegalCommandError(
+                f"{self.actor_id} has {current_ap} AP, "
+                f"but {skill.id} costs {skill.cost_ap} AP."
+            )
         cell = self.target_position
         if not state.board.in_bounds(cell):
             raise IllegalCommandError("Target cell is outside the board.")
@@ -262,7 +273,7 @@ class UseSkillCommand(Command):
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        """Return the skill's effects on its recipients, then a SpendActionEffect."""
+        """Return the skill's effects on its recipients, then its costs."""
         recipient_ids = recipients(
             state, self.actor_id, self.skill(state).targeting, self.target_position
         )
