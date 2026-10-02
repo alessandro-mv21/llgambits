@@ -13,6 +13,13 @@ qualcosa. Il laboratorio diventa parte dello sviluppo del motore.
 “Motore completo” significa completo per questo insieme di meccaniche e per
 questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
 
+L'obiettivo è il **motore**, non il game design: ogni incremento aggiunge
+meccaniche (primitive del motore e loro supporto in file ed editor). Le abilità
+nominate qui, come Marchio + Detonazione o il Fuoco, sono **esempi** di ciò che
+il motore deve permettere di comporre comodamente dal laboratorio, non
+contenuti da realizzare. Un incremento è chiuso quando l'esempio si può
+costruire, non quando esiste nel catalogo.
+
 ## Stato al 29 settembre 2026
 
 - **2.1 chiuso.** Danno e cura, abilità su file ([formato](skills.md)), editor
@@ -24,15 +31,23 @@ questo ciclo di lavoro. Il catalogo potrà continuare a crescere in seguito.
   del danno, stati come contenuti; vedi *Decisioni per 2.3*.
 - **2.4 chiuso.** Ostacoli, mira su cella, aree; la spinta è rimandata. Vedi
   *Decisioni per 2.4*.
+- **Punti azione (2 ottobre).** Costo in AP delle skill, `max_ap` fisso,
+  `ap_per_turn` modificabile dagli stati e recuperato a inizio turno prima dei
+  periodici, effetto `gain_ap`; `has_acted` resta.
 
 ## Prossimi passi concordati
 
-1. **2.5 Interazioni**, in quest'ordine, ogni punto da concordare prima
-   (regola, esempio numerico, casi limite):
-   1. percorsi espliciti: il movimento attraversa celle in ordine;
-   2. una superficie pericolosa (il fuoco): creata da una skill sulle celle,
-      con durata ed effetto su chi entra o sosta;
-   3. una combo con stato consumabile (Marchio + Detonazione).
+1. **2.5 Interazioni**: meccaniche del motore che reagiscono tra loro. Ogni
+   punto va prima deciso (se aggiungerlo, regola, esempio numerico, casi
+   limite):
+   1. percorsi espliciti: il movimento attraversa celle in ordine, e il motore
+      sa quali;
+   2. celle con effetti: terreno che cambia in battaglia, creato da skill o
+      presente nello scenario, con durata ed effetti su chi entra o sosta
+      (esempio: il fuoco sul percorso);
+   3. da valutare: condizioni e consumo di uno stato negli effetti, perché una
+      skill possa reagire a uno stato specifico (esempio: Detonazione che
+      consuma il Marchio). Oggi uno stato si consuma solo per trigger generici.
 2. **2.6 Consolidamento:** catalogo a incontri tematici, scenari di
    regressione, replay dei comandi, limite di durata della battaglia, test del
    browser da aggiornare.
@@ -164,7 +179,7 @@ Fuori dal percorso attuale, da riprendere alla fine del traguardo o dopo:
 | 2.2 Scenari ✓ (replay in 2.6) | Configurazione validata di board, squadre, unità, statistiche e abilità | Creare, salvare, ricaricare e riavviare un incontro; ripetere la stessa sequenza |
 | 2.3 Stati e tempo | Applicazione/rimozione, durata, rinnovo; Guardia e danno periodico come primi casi; cooldown | Vedere origine, valore, durata residua e scadenza; tararli nell'editor |
 | 2.4 Spazio ✓ | Ostacoli, mira su cella, aree (punto, rombo, croce) | Vedere ostacoli, mire e area colpita; provare fuoco amico |
-| 2.5 Interazioni | Percorsi espliciti; una superficie pericolosa; una combo con stato consumabile | Comporre, ad esempio, Marchio + Detonazione e Fuoco sul percorso; leggere la catena di conseguenze |
+| 2.5 Interazioni | Percorsi espliciti; celle con effetti; eventualmente condizioni/consumo di stato negli effetti | Poter comporre dal laboratorio, per esempio, Fuoco sul percorso o Marchio + Detonazione; leggere la catena di conseguenze |
 | 2.6 Consolidamento | Piccolo catalogo, scenari di regressione e riproduzione delle prove | Giocare incontri completi, confrontare varianti e condividere un caso riproducibile |
 
 Nessun passo attende un editor universale. In 2.1 bastano form per i tipi già
@@ -185,8 +200,9 @@ Anche manipolare speed e ritardo richiede una decisione esplicita sulla timeline
 - Marchio e Detonazione: preparazione e consumo di una condizione.
 - Creazione di fuoco: interazione con board e movimento.
 
-Non sono dieci classi di azione da implementare. Sono contenuti che dovrebbero
-riusare pochi effetti. Nomi, numeri e assegnazioni ai ruoli restano da scegliere.
+Non sono dieci classi di azione da implementare, né contenuti da realizzare
+ora: sono prove che il motore permette di comporli riusando pochi effetti.
+Nomi, numeri e assegnazioni ai ruoli restano da scegliere.
 
 ## Quando possiamo chiudere il traguardo
 
