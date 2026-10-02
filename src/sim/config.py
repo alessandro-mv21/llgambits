@@ -11,3 +11,7 @@ BASE_DAMAGE_MULTIPLIER = 100
 
 DEFAULT_MAX_AP = 10
 """Maximum action points of a unit whose statistics do not set them."""
+
+DEFAULT_AP_PER_TURN = 1
+"""Action points regained at the start of each turn by a unit whose statistics
+do not set them."""

@@ -121,6 +121,7 @@ EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
     ),
     "heal": ("Heal", {"max_hp_percent": ("% of max HP", 25)}),
     "apply_status": ("Apply status", {"status_id": ("Status", "")}),
+    "gain_ap": ("Gain AP", {"amount": ("AP", 1)}),
 }
 """Editor form of each effect type of the skill format.
 

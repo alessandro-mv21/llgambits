@@ -40,6 +40,7 @@ class SkillEditor(EffectListEditor):
                 "area": {"shape": "point", "radius": 0},
             },
             "effects": [dict(NEW_EFFECT)],
+            "cost_ap": 0,
         }
 
     def catalog(self) -> Mapping[str, ContentItem]:
@@ -108,7 +109,7 @@ class SkillEditor(EffectListEditor):
         self.render.refresh()
 
     def form(self) -> None:
-        """Draw the target and the effects of the draft."""
+        """Draw the target, the cost and the effects of the draft."""
         draft = self.state.draft
         targeting = draft["targeting"]
         ui.label("Target").classes("form-heading")
@@ -150,5 +151,8 @@ class SkillEditor(EffectListEditor):
             if area.get("shape") != "point":
                 self.number("Area radius", ("targeting", "area", "radius"), min=1)
         self.field_error("targeting")
+        ui.label("Cost").classes("form-heading")
+        with ui.element("div").classes("form-row"):
+            self.number("AP per use", ("cost_ap",), min=0)
         ui.label("Effects, applied in order").classes("form-heading")
         self.effect_list("effects", min_count=1)

@@ -186,3 +186,18 @@ class APSpentEvent(Event):
     unit_id: str
     amount: int
     remaining_ap: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class APGainedEvent(Event):
+    """A unit gained action points.
+
+    Attributes:
+        unit_id: ID of the unit that gained AP.
+        amount: How many AP were gained; never more than max_ap allowed.
+        remaining_ap: The unit's AP after the gain.
+    """
+
+    unit_id: str
+    amount: int
+    remaining_ap: int

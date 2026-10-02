@@ -40,7 +40,7 @@ Proposta per 2.1:
 
 | Aspetto | Proposta iniziale | Caso da verificare |
 |---|---|---|
-| Economia del turno | Una skill consuma `has_acted`; movimento separato | Seconda skill rifiutata senza modifiche |
+| Economia del turno | Una skill consuma `has_acted` e il suo `cost_ap`; movimento separato; a inizio turno si recuperano `ap_per_turn` AP fino a `max_ap`, prima dei periodici | Seconda skill rifiutata senza modifiche; skill troppo cara rifiutata |
 | Danno | Importo intero non negativo configurabile; scaling da statistiche in un passo successivo | Danno oltre HP residui, valore zero, valore negativo invalido |
 | Cura | Alleato vivo, includendo sé; cap a max HP; KO escluso | Cura eccedente, alleato a HP pieni, nemico e KO |
 | Cura a HP pieni | Proposta: comando illegale se la skill contiene soltanto cura | Nessuna spesa dell'azione |

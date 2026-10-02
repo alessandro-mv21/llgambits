@@ -27,7 +27,7 @@ from src.content.files import (
 )
 from src.content.scenarios import ScenarioDef, UnitSetup, scenario_problems
 from src.sim.board import Board, BoardPosition
-from src.sim.config import DEFAULT_MAX_AP
+from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
 from src.sim.unit import Team, UnitStats
 
 SCHEMA_VERSION = 1
@@ -70,7 +70,8 @@ class BoardFile(_FileModel):
 class StatsFile(_FileModel):
     """A "stats" object; see UnitStats.
 
-    max_ap may be absent, and then equals DEFAULT_MAX_AP.
+    max_ap may be absent, and then equals DEFAULT_MAX_AP; ap_per_turn may be
+    absent, and then equals DEFAULT_AP_PER_TURN.
     """
 
     max_hp: int
@@ -79,6 +80,7 @@ class StatsFile(_FileModel):
     defence: int
     speed: int
     max_ap: int = DEFAULT_MAX_AP
+    ap_per_turn: int = DEFAULT_AP_PER_TURN
 
 
 class UnitFile(_FileModel):
@@ -111,6 +113,7 @@ class UnitFile(_FileModel):
                 defence=stats.defence,
                 speed=stats.speed,
                 max_ap=stats.max_ap,
+                ap_per_turn=stats.ap_per_turn,
             ),
             current_hp=unit.current_hp,
             boss=unit.boss,

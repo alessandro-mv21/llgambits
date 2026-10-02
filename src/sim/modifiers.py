@@ -30,6 +30,8 @@ class Stat(StrEnum):
     """Percentage applied to the damage the unit deals; its base is always 100."""
     INCOMING_DAMAGE = "incoming_damage"
     """Percentage applied to the damage the unit receives; its base is always 100."""
+    AP_PER_TURN = "ap_per_turn"
+    """Action points regained at the start of each of the unit's turns."""
 
 
 DAMAGE_MULTIPLIERS = frozenset({Stat.OUTGOING_DAMAGE, Stat.INCOMING_DAMAGE})
@@ -43,6 +45,7 @@ STAT_LIMITS: dict[Stat, tuple[int, int | None]] = {
     Stat.DEFENCE: (0, None),
     Stat.OUTGOING_DAMAGE: (0, None),
     Stat.INCOMING_DAMAGE: (0, None),
+    Stat.AP_PER_TURN: (0, None),
 }
 """Lowest and highest effective value of each statistic; None means no maximum.
 

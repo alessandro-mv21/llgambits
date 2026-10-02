@@ -513,6 +513,9 @@ class BattleView:
                 ui.label(f"{label} · {'spent' if spent else 'available'}").classes(
                     "resource spent" if spent else "resource"
                 )
+            ui.label(f"AP · {unit.current_ap}/{unit.base_stats.max_ap}").classes(
+                "resource"
+            )
             time = state.next_turn_time.get(unit.id, "—")
             ui.label(f"t {time}").classes("turn-time")
 
@@ -532,7 +535,7 @@ class BattleView:
             ui.label("Knocked out bodies stay as obstacles.").classes("scenario-note")
 
     def unit_card(self, unit: BattleUnit) -> None:
-        """Draw a clickable card with a unit's HP, position and speed.
+        """Draw a clickable card with a unit's HP, position, speed and AP.
 
         Args:
             unit: The unit to show.
@@ -557,6 +560,7 @@ class BattleView:
             hp_bar(unit)
             ui.label(
                 f"({unit.position.x}, {unit.position.y}) · speed {unit.stat(Stat.SPEED)}"
+                f" · {unit.current_ap}/{unit.base_stats.max_ap} AP"
             ).classes("muted small")
             for status in unit.statuses.values():
                 ui.label(describe_status(status)).classes("status-line")
@@ -700,6 +704,7 @@ class BattleView:
                 "badge"
             )
             stat("Current / max HP", f"{unit.current_hp} / {max_hp_text(unit)}")
+            stat("Current / max AP", f"{unit.current_ap} / {unit.base_stats.max_ap}")
             stat("Position", f"({unit.position.x}, {unit.position.y})")
             for name, base in asdict(unit.base_stats).items():
                 value = unit.stat(Stat(name)) if name in Stat else base

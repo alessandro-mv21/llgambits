@@ -7,6 +7,7 @@ scenarios change. Nothing here depends on an interface.
 from dataclasses import asdict
 
 from src.sim.events import (
+    APGainedEvent,
     APSpentEvent,
     BattleEndedEvent,
     DamagedEvent,
@@ -24,6 +25,7 @@ from src.sim.skills import (
     ApplyStatusDef,
     DamageDef,
     EffectDef,
+    GainAPDef,
     HealDef,
     MaxHpDamageDef,
     SkillDef,
@@ -117,6 +119,8 @@ def describe_event(event: Event) -> str:
             return f"{uid} loses {lost} HP to a lower max HP. HP now: {hp}."
         case APSpentEvent(unit_id=uid, amount=amount, remaining_ap=ap):
             return f"{uid} spends {amount} AP. AP left: {ap}."
+        case APGainedEvent(unit_id=uid, amount=amount, remaining_ap=ap):
+            return f"{uid} gains {amount} AP. AP now: {ap}."
         case KOEvent(unit_id=uid):
             return f"{uid} is knocked out. The body stays on the grid."
         case TurnEndedEvent(unit_id=uid):
@@ -178,6 +182,8 @@ def describe_effect(effect: EffectDef) -> str:
             return f"heals {percent}% of max HP"
         case ApplyStatusDef(status_id=status_id):
             return f"applies {status_id}"
+        case GainAPDef(amount=amount):
+            return f"gives {amount} AP"
         case _:
             return f"{type(effect).__name__}: {asdict(effect)}"
 
@@ -191,7 +197,8 @@ def describe_skill(skill: SkillDef) -> str:
     Returns:
         A line such as "Attack (attack): an enemy within 1 · 2 damage"; an
         area skill adds its shape, as in "any unit within 4, ball of radius 1
-        around the aimed cell".
+        around the aimed cell"; a skill with a cost ends with it, as in
+        "costs 3 AP".
     """
     targeting = skill.targeting
     target = describe_side(targeting.side)
@@ -203,4 +210,6 @@ def describe_skill(skill: SkillDef) -> str:
     if area.shape != TargetingShape.POINT:
         target += f", {area.shape} of radius {area.radius} around the aimed cell"
     parts = [target, *(describe_effect(effect) for effect in skill.effects)]
+    if skill.cost_ap:
+        parts.append(f"costs {skill.cost_ap} AP")
     return f"{skill.name} ({skill.id}): {' · '.join(parts)}"

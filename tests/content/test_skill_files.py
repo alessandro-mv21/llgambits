@@ -15,6 +15,7 @@ from src.content.skill_files import (
 from src.sim.skills import (
     POINT_AREA,
     DamageDef,
+    GainAPDef,
     HealDef,
     SkillDef,
     TargetingArea,
@@ -124,6 +125,16 @@ def test_cost_ap_defaults_to_zero(tmp_path: Path) -> None:
     assert skill.cost_ap == 0
 
 
+def test_gain_ap_effect_is_loaded_and_saved(tmp_path: Path) -> None:
+    data = with_change(["effects", 0], {"type": "gain_ap", "amount": 2})
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
+
+    assert skill.effects == (GainAPDef(amount=2),)
+    assert saved == data
+
+
 def test_requires_alive_defaults_to_true(tmp_path: Path) -> None:
     data = valid_data()
     del data["targeting"]["requires_alive"]
@@ -179,6 +190,7 @@ def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
             "effects[0]",
         ),
         (with_change(["cost_ap"], -1), "cost_ap"),
+        (with_change(["effects", 0], {"type": "gain_ap", "amount": -1}), "effects[0]"),
         (with_change(["cooldown"], 2), "cooldown"),
     ],
 )

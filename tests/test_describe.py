@@ -3,6 +3,7 @@ import pytest
 from src.describe import describe_side, describe_skill
 from src.sim.skills import (
     DamageDef,
+    GainAPDef,
     HealDef,
     SkillDef,
     TargetingArea,
@@ -69,4 +70,18 @@ def test_area_skill_names_its_shape() -> None:
     assert describe_skill(skill) == (
         "Blast (blast): an enemy within 4, ball of radius 1 around the aimed cell"
         " · damage 100% of attack"
+    )
+
+
+def test_skill_with_a_cost_ends_with_it() -> None:
+    skill = SkillDef(
+        id="recharge",
+        name="Recharge",
+        targeting=TargetingRule(side=TargetSide.ALLY, max_distance=2),
+        effects=(GainAPDef(amount=3),),
+        cost_ap=2,
+    )
+
+    assert describe_skill(skill) == (
+        "Recharge (recharge): an ally within 2 · gives 3 AP · costs 2 AP"
     )

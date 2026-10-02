@@ -16,6 +16,7 @@ from src.content.scenario_files import scenario_to_data
 from src.describe import team_name
 from src.gui.draft_editor import ContentItem, DraftEditor
 from src.gui.widgets import button
+from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
 from src.sim.unit import Team
 
 NEW_UNIT_STATS = {
@@ -24,6 +25,8 @@ NEW_UNIT_STATS = {
     "attack": 20,
     "defence": 0,
     "speed": 100,
+    "max_ap": DEFAULT_MAX_AP,
+    "ap_per_turn": DEFAULT_AP_PER_TURN,
 }
 """Statistics of a unit added to a new scenario."""
 
@@ -36,6 +39,8 @@ STAT_LABELS = {
     "attack": "Attack",
     "defence": "Defence",
     "speed": "Speed",
+    "max_ap": "Max AP",
+    "ap_per_turn": "AP per turn",
 }
 """Label of each statistic in the unit form, in display order."""
 

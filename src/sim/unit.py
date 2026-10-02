@@ -5,7 +5,12 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from src.sim.board import BoardPosition
-from src.sim.config import BASE_DAMAGE_MULTIPLIER, BASE_DELAY, DEFAULT_MAX_AP
+from src.sim.config import (
+    BASE_DAMAGE_MULTIPLIER,
+    BASE_DELAY,
+    DEFAULT_AP_PER_TURN,
+    DEFAULT_MAX_AP,
+)
 from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat, StatModifier, apply_modifiers
 from src.sim.statuses import Status
 
@@ -30,12 +35,15 @@ class UnitStats:
         defence: Subtracted from every direct hit the unit receives.
         speed: Initiative; a unit waits BASE_DELAY // speed ticks between
             its turns, so higher speed means more frequent turns.
-        max_ap: Action points of a unit at the start of the battle; skills
-            spend them.
+        max_ap: Action points of a unit at the start of the battle, and the
+            most it can have; skills spend them. Unlike the other statistics,
+            no modifier changes it.
+        ap_per_turn: Action points regained at the start of each of the
+            unit's turns, up to max_ap.
 
     Raises:
         ValueError: If speed is not in (0, BASE_DELAY], which would give a
-            turn delay of zero, or if max_ap is negative.
+            turn delay of zero, or if max_ap or ap_per_turn is negative.
     """
 
     max_hp: int
@@ -44,6 +52,7 @@ class UnitStats:
     defence: int
     speed: int
     max_ap: int = DEFAULT_MAX_AP
+    ap_per_turn: int = DEFAULT_AP_PER_TURN
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
@@ -51,6 +60,8 @@ class UnitStats:
             raise ValueError(f"speed must be in (0, {BASE_DELAY}], got {self.speed}")
         if self.max_ap < 0:
             raise ValueError(f"max_ap must be at least 0, got {self.max_ap}")
+        if self.ap_per_turn < 0:
+            raise ValueError(f"ap_per_turn must be at least 0, got {self.ap_per_turn}")
 
 
 @dataclass

@@ -21,6 +21,8 @@ _INPUT_MESSAGE = (
 _RULES = (
     "Rules:",
     "  Each turn a unit may move once and use one skill, in any order.",
+    "  Skills may cost AP; at the start of its turn a unit regains its AP per",
+    "  turn, up to its max AP.",
     "  'end' passes the turn, also after acting.",
     "  A knocked out unit stays on the grid and keeps blocking its cell.",
     "  Obstacles (#) block movement but not skills.",
@@ -78,6 +80,7 @@ def render_state(state: BattleState) -> str:
         rows.append(
             f"  {symbols[unit_id]} {unit_id}  team {unit.team}"
             f"  hp {unit.current_hp}/{unit.stat(Stat.MAX_HP)}"
+            f"  ap {unit.current_ap}/{unit.base_stats.max_ap}"
             f"  pos ({unit.position.x},{unit.position.y})"
             f"  {next_turn}{marker}"
         )
@@ -87,7 +90,7 @@ def render_state(state: BattleState) -> str:
 def render_intro(state: BattleState, title: str) -> str:
     """Describe a battle before its first turn, from its data.
 
-    Lists the units with team, HP and skills, the predicted turn order, the
+    Lists the units with team, HP, AP and skills, the predicted turn order, the
     skills the units have and the fixed rules of the engine.
 
     Args:
@@ -103,7 +106,9 @@ def render_intro(state: BattleState, title: str) -> str:
         boss = ", boss" if unit.boss else ""
         rows.append(
             f"  {unit.id} (team {unit.team}{boss}): "
-            f"{unit.current_hp}/{unit.stat(Stat.MAX_HP)} HP, skills {skills}"
+            f"{unit.current_hp}/{unit.stat(Stat.MAX_HP)} HP, "
+            f"{unit.current_ap}/{unit.base_stats.max_ap} AP "
+            f"(+{unit.stat(Stat.AP_PER_TURN)} per turn), skills {skills}"
         )
     alive = sum(unit.is_alive for unit in state.units.values())
     rows.append(f"Turn order: {', '.join(preview_turns(state, alive))}")

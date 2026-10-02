@@ -191,6 +191,26 @@ class ApplyStatusDef(EffectDef):
 
 
 @dataclass(frozen=True, kw_only=True)
+class GainAPDef(EffectDef):
+    """Give action points to the chosen target.
+
+    Attributes:
+        amount: How many action points to give; the target never exceeds its
+            max_ap.
+
+    Raises:
+        ValueError: If amount is negative.
+    """
+
+    amount: int
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        if self.amount < 0:
+            raise ValueError(f"amount must be at least 0, got {self.amount}")
+
+
+@dataclass(frozen=True, kw_only=True)
 class SkillDef:
     """Definition of a skill.
 

@@ -127,6 +127,7 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 | `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
 | `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
+| `gain_ap` | `effects` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
 
 La skill si mira sempre a una cella entro `max_distance` e colpisce le unità
 nell'**area** attorno a quella cella che rispettano `side` (e, con

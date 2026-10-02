@@ -41,6 +41,7 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
                 "defence": 0,
                 "speed": 100,
                 "max_ap": 10,
+                "ap_per_turn": 1,
             },
             "current_hp": 10,
             "boss": False,

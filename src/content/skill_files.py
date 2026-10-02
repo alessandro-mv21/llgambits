@@ -29,6 +29,7 @@ from src.sim.skills import (
     ApplyStatusDef,
     DamageDef,
     EffectDef,
+    GainAPDef,
     HealDef,
     MaxHpDamageDef,
     SkillDef,
@@ -198,7 +199,22 @@ class ApplyStatusFile(_FileModel):
         return ApplyStatusDef(status_id=self.status_id)
 
 
-AnyEffectFile = DamageFile | MaxHpDamageFile | HealFile | ApplyStatusFile
+class GainAPFile(_FileModel):
+    """An effect object of type "gain_ap"; see GainAPDef."""
+
+    type: Literal["gain_ap"] = "gain_ap"
+    amount: int
+
+    def to_def(self) -> GainAPDef:
+        """Build the engine's effect definition.
+
+        Raises:
+            ValueError: If the values are rejected by GainAPDef.
+        """
+        return GainAPDef(amount=self.amount)
+
+
+AnyEffectFile = DamageFile | MaxHpDamageFile | HealFile | ApplyStatusFile | GainAPFile
 """Every effect model of the format."""
 
 EffectFile = Annotated[AnyEffectFile, Field(discriminator="type")]
@@ -221,6 +237,8 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
             return HealFile(max_hp_percent=percent)
         case ApplyStatusDef(status_id=status_id):
             return ApplyStatusFile(status_id=status_id)
+        case GainAPDef(amount=amount):
+            return GainAPFile(amount=amount)
         case _:
             raise TypeError(f"Unsupported effect definition: {type(effect).__name__}")
 

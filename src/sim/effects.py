@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageHit, DamageKind, compute_damage
 from src.sim.events import (
+    APGainedEvent,
     APSpentEvent,
     DamagedEvent,
     Event,
@@ -25,7 +26,14 @@ from src.sim.events import (
     TurnStartedEvent,
 )
 from src.sim.modifiers import Stat
-from src.sim.skills import ApplyStatusDef, DamageDef, EffectDef, HealDef, MaxHpDamageDef
+from src.sim.skills import (
+    ApplyStatusDef,
+    DamageDef,
+    EffectDef,
+    GainAPDef,
+    HealDef,
+    MaxHpDamageDef,
+)
 from src.sim.state import BattleState, TurnState
 from src.sim.statuses import Trigger
 from src.sim.timeline import next_unit_id, turn_delay
@@ -385,17 +393,21 @@ class StartTurnEffect(Effect):
     unit_id: str
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Queue the periodic effects of the unit's statuses, then the countdown.
+        """Queue the turn's action points, the periodic effects, then the countdown.
 
-        The periodic effects come from each status in status order, with the
-        unit that applied the status as source and the bearer as target.
+        The action points come first, so a unit knocked out by a periodic
+        effect has already received them. The periodic effects come from each
+        status in status order, with the unit that applied the status as
+        source and the bearer as target.
 
         Returns:
-            The periodic effects followed by an AdvanceStatusesEffect, and a
-            TurnStartedEvent.
+            A GainAPEffect for the unit's effective ap_per_turn, the periodic
+            effects and an AdvanceStatusesEffect; and a TurnStartedEvent.
         """
         unit = state.unit(self.unit_id)
-        effects: list[Effect] = []
+        effects: list[Effect] = [
+            GainAPEffect(unit_id=self.unit_id, amount=unit.stat(Stat.AP_PER_TURN))
+        ]
         for status in unit.statuses.values():
             for definition in status.definition.periodic:
                 effects.extend(
@@ -438,6 +450,37 @@ class SpendAPEffect(Effect):
         ]
 
 
+@dataclass(frozen=True, kw_only=True)
+class GainAPEffect(Effect):
+    """Give action points to a unit, up to its max_ap.
+
+    Attributes:
+        unit_id: ID of the unit receiving the action points.
+        amount: How many action points to give at most.
+    """
+
+    unit_id: str
+    amount: int
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Raise the unit's current_ap by amount, without exceeding max_ap.
+
+        Returns:
+            No effects; an APGainedEvent with the points actually gained, or
+            no event if the unit gained none.
+        """
+        unit = state.unit(self.unit_id)
+        gained = min(self.amount, unit.base_stats.max_ap - unit.current_ap)
+        if gained <= 0:
+            return [], []
+        unit.current_ap += gained
+        return [], [
+            APGainedEvent(
+                unit_id=self.unit_id, amount=gained, remaining_ap=unit.current_ap
+            )
+        ]
+
+
 def effects_from_def(
     effect_def: EffectDef, actor_id: str, target_id: str, *, damage_kind: DamageKind
 ) -> list[Effect]:
@@ -475,6 +518,9 @@ def effects_from_def(
                 source_id=actor_id, target_id=target_id, status_id=status_id
             )
             return [apply_status]
+        case GainAPDef(amount=amount):
+            gain_ap = GainAPEffect(unit_id=target_id, amount=amount)
+            return [gain_ap]
         case _:
             raise TypeError(
                 f"Unsupported effect definition: {type(effect_def).__name__}"
