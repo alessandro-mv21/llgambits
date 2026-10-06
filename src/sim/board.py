@@ -144,6 +144,54 @@ class Board:
             key=lambda c: (distance(center, c), c.y, c.x),
         )
 
+    def shortest_path(
+        self,
+        start: BoardPosition,
+        end: BoardPosition,
+        blocked: AbstractSet[BoardPosition] = frozenset(),
+    ) -> tuple[BoardPosition, ...] | None:
+        """Find a shortest path of orthogonal steps between two cells.
+
+        A breadth-first search from start that stops as soon as it reaches
+        end. Among paths of equal length it returns the one whose steps come
+        first in the order of neighbors (up, down, left, right), so the
+        result is always the same for the same board.
+
+        Args:
+            start: The cell where the path begins; it is never treated as
+                blocked.
+            end: The cell where the path ends.
+            blocked: Cells that the path cannot enter or cross, in addition to
+                the obstacles; typically the cells of other units.
+
+        Returns:
+            The cells entered in order, start excluded and end included; empty
+            if end is start. None if end is outside the board, blocked or
+            unreachable.
+        """
+        if end == start:
+            return ()
+        blocked = blocked | self.obstacles
+        if not self.in_bounds(end) or end in blocked:
+            return None
+
+        # parent of each visited cell, to walk back from end; start is its own
+        parents = {start: start}
+        frontier = deque([start])
+        while frontier:
+            current = frontier.popleft()
+            for neighbor in self.neighbors(current):
+                if neighbor in blocked or neighbor in parents:
+                    continue
+                parents[neighbor] = current
+                if neighbor == end:
+                    path = [end]
+                    while (cell := parents[path[-1]]) != start:
+                        path.append(cell)
+                    return tuple(reversed(path))
+                frontier.append(neighbor)
+        return None
+
 
 def distance(p1: BoardPosition, p2: BoardPosition) -> int:
     """Compute the Manhattan distance between two cells.

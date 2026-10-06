@@ -38,7 +38,12 @@ from src.sim.damage import DamageHit, DamageKind, compute_damage
 from src.sim.events import Event
 from src.sim.skills import DamageDef, MaxHpDamageDef, SkillDef
 from src.sim.statuses import StatusDef
-from src.sim.targeting import area_cells, reachable_destinations, recipients
+from src.sim.targeting import (
+    area_cells,
+    reachable_destinations,
+    recipients,
+    shortest_path,
+)
 
 
 class StaleInputError(ValueError):
@@ -418,6 +423,18 @@ class DebugSession:
         if self.state.is_over or self.state.turn_state.has_moved:
             return {}
         return reachable_destinations(self.state, self.current_unit_id)
+
+    def path_to(self, destination: BoardPosition) -> tuple[BoardPosition, ...]:
+        """Find the path the current unit would take to a cell.
+
+        Args:
+            destination: The cell to reach.
+
+        Returns:
+            The shortest path of targeting.shortest_path, which a move to
+            destination follows; empty if there is none.
+        """
+        return shortest_path(self.state, self.current_unit_id, destination) or ()
 
     def area_preview(
         self, skill_id: str, cell: BoardPosition

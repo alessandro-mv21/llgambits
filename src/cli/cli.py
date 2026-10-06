@@ -25,6 +25,7 @@ _RULES = (
     "  turn, up to its max AP.",
     "  'end' passes the turn, also after acting.",
     "  A knocked out unit stays on the grid and keeps blocking its cell.",
+    "  'move X Y' walks a shortest path, one cell at a time.",
     "  Obstacles (#) block movement but not skills.",
     "  A team loses when all its bosses are knocked out, or all its units if it",
     "  has no boss; if both teams lose with the same command, it is a draw.",
@@ -150,7 +151,7 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
         parts[0] = parts[0].lower()
     match parts:
         case ["move", x, y]:
-            return MoveCommand(actor_id=actor_id, target_position=_cell(x, y))
+            return MoveCommand.to(state, actor_id, _cell(x, y))
         case ["attack", unit_id]:
             return UseSkillCommand(
                 actor_id=actor_id,

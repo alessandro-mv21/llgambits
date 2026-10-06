@@ -62,20 +62,22 @@ def test_obstacles_reshape_the_reachable_cells() -> None:
 
 def test_cell_behind_an_obstacle_is_out_of_reach() -> None:
     state = battle({BoardPosition(1, 1)}, mover=BoardPosition(0, 1))
+    straight = MoveCommand(
+        actor_id="mover", path=(BoardPosition(1, 1), BoardPosition(2, 1))
+    )
 
-    with pytest.raises(IllegalCommandError, match="cannot be reached"):
-        execute_command(
-            state, MoveCommand(actor_id="mover", target_position=BoardPosition(2, 1))
-        )
+    # the way around is too long, the straight way is blocked
+    with pytest.raises(IllegalCommandError, match="4 steps long"):
+        execute_command(state, MoveCommand.to(state, "mover", BoardPosition(2, 1)))
+    with pytest.raises(IllegalCommandError, match="crosses an obstacle at"):
+        execute_command(state, straight)
 
 
 def test_cannot_move_onto_an_obstacle() -> None:
     state = battle({BoardPosition(1, 0)}, mover=BoardPosition(0, 0))
 
     with pytest.raises(IllegalCommandError, match="Destination is an obstacle"):
-        execute_command(
-            state, MoveCommand(actor_id="mover", target_position=BoardPosition(1, 0))
-        )
+        execute_command(state, MoveCommand.to(state, "mover", BoardPosition(1, 0)))
 
 
 def test_obstacles_do_not_block_skills() -> None:

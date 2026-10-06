@@ -31,6 +31,7 @@ from src.sim.commands import (
     UseSkillCommand,
 )
 from src.sim.config import BASE_DAMAGE_MULTIPLIER
+from src.sim.events import MovedEvent
 from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat
 from src.sim.skills import TargetingShape
 from src.sim.timeline import preview_turns, turn_delay
@@ -41,7 +42,7 @@ Mode = Literal["inspect", "move", "skill"]
 
 MODE_HINTS: dict[Mode, str] = {
     "inspect": "Select a unit to inspect it. Commands always act on the unit whose turn it is.",
-    "move": "Choose a highlighted cell: the number is the steps needed.",
+    "move": "Choose a highlighted cell: the number is the steps needed. Hover it to see the path.",
     "skill": "Choose a highlighted unit as the target.",
 }
 
@@ -50,6 +51,9 @@ AREA_HINT = (
     "each unit hit."
 )
 """Hint of skill mode for a skill with an area."""
+
+TRAIL_STEP_MS = 180
+"""Delay between two steps of the trail animation of a move, in milliseconds."""
 
 
 def _json_default(value: Any) -> Any:
@@ -104,6 +108,11 @@ class BattleView:
             now, by skill ID; computed at every render.
         hovered_aim: The valid aim under the mouse in skill mode, whose area
             is previewed; None otherwise.
+        hovered_path: The path to the destination under the mouse in move
+            mode, previewed step by step; empty otherwise.
+        trail: The cells entered by the last move, in order, animated by the
+            next render only; empty otherwise.
+        trail_color: Color of the unit that made the last move.
         mode_buttons: The mode buttons of the last render, by mode and skill ID
             (empty for modes other than skill).
         cells: The board cells of the last render, by position.
@@ -127,6 +136,9 @@ class BattleView:
         self.destinations: dict[BoardPosition, int] = {}
         self.skill_targets: dict[str, list[BoardPosition]] = {}
         self.hovered_aim: BoardPosition | None = None
+        self.hovered_path: tuple[BoardPosition, ...] = ()
+        self.trail: tuple[BoardPosition, ...] = ()
+        self.trail_color = ""
         self.mode_buttons: dict[tuple[Mode, str], ui.element] = {}
         self.cells: dict[BoardPosition, ui.element] = {}
         self.empty_labels: dict[BoardPosition, ui.label] = {}
@@ -168,33 +180,39 @@ class BattleView:
             if key == (mode, skill_id):
                 control.classes(add="active")
         self.hovered_aim = None
+        self.hovered_path = ()
         self._update_cells()
 
     def hover_cell(self, position: BoardPosition | None) -> None:
-        """Preview the area of the active skill around the cell under the mouse.
+        """Preview what a click on the cell under the mouse would do.
 
-        Only valid aims in skill mode are previewed; any other cell, or None
-        when the mouse leaves a cell, clears the preview.
+        In skill mode a valid aim previews the area of the active skill; in
+        move mode a destination previews the path to it. Any other cell, or
+        None when the mouse leaves a cell, clears the preview.
 
         Args:
             position: The cell under the mouse, or None.
         """
         aim = position if position in self._active_targets() else None
-        if aim != self.hovered_aim:
+        path = ()
+        if self.ui_state.mode == "move" and position in self.destinations:
+            path = self.session.path_to(position)
+        if aim != self.hovered_aim or path != self.hovered_path:
             self.hovered_aim = aim
+            self.hovered_path = path
             self._update_cells()
 
     def _update_cells(self) -> None:
         """Update highlights, labels and damage previews of the drawn cells."""
         for position, cell in self.cells.items():
             unit = self.session.state.unit_at(position)
-            cell.classes(remove="reachable targetable in-area")
+            cell.classes(remove="reachable on-path targetable in-area")
             if option_classes := self._option_classes(position):
                 cell.classes(add=" ".join(option_classes))
             if position in self.empty_labels:
                 text, css = self._empty_cell(position)
                 label = self.empty_labels[position]
-                label.classes(remove="move-hint empty-cell")
+                label.classes(remove="move-hint path-step empty-cell")
                 label.set_text(text)
                 label.classes(add=css)
             if position in self.preview_labels and unit:
@@ -215,10 +233,14 @@ class BattleView:
         """
         turn_before = self.session.current_unit_id
         try:
-            self.session.execute(command, revision=revision)
+            events = self.session.execute(command, revision=revision)
         except (IllegalCommandError, StaleInputError) as error:
             self.ui_state.error = str(error)
         else:
+            self.trail = tuple(
+                event.destination for event in events if isinstance(event, MovedEvent)
+            )
+            self.trail_color = unit_color(self.session.state.unit(command.actor_id))
             self.ui_state.mode = "inspect"
             self.ui_state.skill_id = ""
             self.ui_state.error = ""
@@ -229,7 +251,8 @@ class BattleView:
     def cell_clicked(self, position: BoardPosition, revision: int) -> None:
         """Handle a click on a board cell according to the active mode.
 
-        In move mode a highlighted cell moves the current unit there; in skill
+        In move mode a highlighted cell moves the current unit there along
+        the previewed shortest path; in skill
         mode a highlighted cell becomes the aim; otherwise clicking a unit
         selects it. Clicking an empty, non-highlighted cell outside inspect mode shows an
         error.
@@ -248,7 +271,7 @@ class BattleView:
         mode = self.ui_state.mode
         if mode == "move" and position in self.destinations:
             self.run_command(
-                MoveCommand(actor_id=actor_id, target_position=position), revision
+                MoveCommand.to(self.session.state, actor_id, position), revision
             )
         elif position in self._active_targets():
             self.run_command(self._targeted_command(position), revision)
@@ -363,13 +386,18 @@ class BattleView:
             position: The cell.
 
         Returns:
-            ["reachable"] for a destination in move mode; in skill mode
-            "targetable" for a valid aim and "in-area" for a cell of the
-            previewed area; otherwise an empty list.
+            In move mode "reachable" for a destination and "on-path" for a
+            cell of the previewed path; in skill mode "targetable" for a valid
+            aim and "in-area" for a cell of the previewed area; otherwise an
+            empty list.
         """
-        if self.ui_state.mode == "move" and position in self.destinations:
-            return ["reachable"]
         classes = []
+        if self.ui_state.mode == "move":
+            if position in self.destinations:
+                classes.append("reachable")
+            if position in self.hovered_path:
+                classes.append("on-path")
+            return classes
         if position in self._active_targets():
             classes.append("targetable")
         if position in self._previewed_area()[0]:
@@ -418,11 +446,15 @@ class BattleView:
             position: The empty cell.
 
         Returns:
-            The steps needed to reach the cell in move mode when it is a
-            destination, otherwise a dot; with the matching CSS class.
+            In move mode, the step number when the cell is on the previewed
+            path, else the steps needed when it is a destination; otherwise a
+            dot. With the matching CSS class.
         """
+        if position in self.hovered_path:
+            return f"step {self.hovered_path.index(position) + 1}", "path-step"
         if self.ui_state.mode == "move" and position in self.destinations:
-            return f"＋ {self.destinations[position]} steps", "move-hint"
+            steps = self.destinations[position]
+            return f"＋ {steps} step{'' if steps == 1 else 's'}", "move-hint"
         return "·", "empty-cell"
 
     def _render(self) -> None:
@@ -434,6 +466,7 @@ class BattleView:
         self.destinations = self.session.destinations()
         self.skill_targets = self.session.skill_targets()
         self.hovered_aim = None
+        self.hovered_path = ()
         state = self.session.state
         current = state.unit(self.session.current_unit_id)
         selected = state.unit(self.ui_state.selected_id)
@@ -466,6 +499,7 @@ class BattleView:
             ui.label(
                 "One independent session per page · reloading the page restarts the battle · Ctrl+C in the terminal to quit"
             ).classes("footer-note")
+        self.trail = ()
 
     def debug_json(self, key: str, title: str, data: Any) -> None:
         """Draw an expandable section showing data as indented JSON.
@@ -638,6 +672,16 @@ class BattleView:
         unit = state.unit_at(position)
         obstacle = state.board.is_blocked(position)
         classes = ["cell", *self._option_classes(position)]
+        style = f"--unit-color: {unit_color(unit) if unit else '#91cdb0'}"
+        if position in self.trail:
+            step = self.trail.index(position)
+            classes.append("trail")
+            style += (
+                f"; --trail-color: {self.trail_color}"
+                f"; --trail-delay: {step * TRAIL_STEP_MS}ms"
+            )
+            if step == len(self.trail) - 1:
+                classes.append("arrived")
         if obstacle:
             classes.append("obstacle-cell")
         if unit:
@@ -660,7 +704,7 @@ class BattleView:
             .props(f'aria-label="{label}" data-testid=cell-{x}-{y}')
             .on("mouseenter", partial(self.hover_cell, position))
             .on("mouseleave", partial(self.hover_cell, None))
-            .style(f"--unit-color: {unit_color(unit) if unit else '#91cdb0'}")
+            .style(style)
         ) as cell:
             self.cells[position] = cell
             ui.label(f"{x},{y}").classes("coordinate")

@@ -67,3 +67,43 @@ def test_cross_of_radius_zero_is_the_center() -> None:
 def test_cross_rejects_a_negative_radius() -> None:
     with pytest.raises(ValueError, match="radius"):
         BOARD.cross(BoardPosition(0, 0), -1)
+
+
+def cells(*coordinates: tuple[int, int]) -> tuple[BoardPosition, ...]:
+    return tuple(BoardPosition(x, y) for x, y in coordinates)
+
+
+def test_shortest_path_goes_around_obstacles_preferring_upward_steps() -> None:
+    path = BOARD.shortest_path(BoardPosition(1, 1), BoardPosition(3, 1))
+
+    assert path == cells((1, 0), (2, 0), (3, 0), (3, 1))
+
+
+def test_shortest_path_avoids_blocked_cells() -> None:
+    path = BOARD.shortest_path(
+        BoardPosition(1, 1), BoardPosition(3, 1), blocked={BoardPosition(2, 0)}
+    )
+
+    assert path == cells((1, 2), (2, 2), (3, 2), (3, 1))
+
+
+def test_shortest_path_to_the_start_is_empty() -> None:
+    assert BOARD.shortest_path(BoardPosition(0, 0), BoardPosition(0, 0)) == ()
+
+
+@pytest.mark.parametrize(
+    "end", [BoardPosition(2, 1), BoardPosition(5, 0), BoardPosition(4, 3)]
+)
+def test_shortest_path_to_an_unusable_cell_is_none(end: BoardPosition) -> None:
+    # an obstacle, a cell outside the board, a blocked cell
+    blocked = {BoardPosition(4, 3)}
+
+    assert BOARD.shortest_path(BoardPosition(0, 0), end, blocked) is None
+
+
+def test_shortest_path_to_a_walled_cell_is_none() -> None:
+    blocked = {BoardPosition(3, 3), BoardPosition(4, 2)}
+
+    assert (
+        BOARD.shortest_path(BoardPosition(0, 0), BoardPosition(4, 3), blocked) is None
+    )

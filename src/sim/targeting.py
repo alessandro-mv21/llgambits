@@ -38,6 +38,30 @@ def reachable_destinations(
     return destinations
 
 
+def shortest_path(
+    state: BattleState, unit_id: str, destination: BoardPosition
+) -> tuple[BoardPosition, ...] | None:
+    """Find a shortest path a unit could take to a cell, ignoring its range.
+
+    Obstacles and every other unit, knocked out ones included, block their
+    cell, as in reachable_destinations; ties are broken as in
+    Board.shortest_path.
+
+    Args:
+        state: The battle state.
+        unit_id: ID of the unit that would move.
+        destination: The cell to reach.
+
+    Returns:
+        The cells entered in order, the unit's cell excluded and destination
+        included; empty if destination is the unit's cell. None if there is
+        no path.
+    """
+    unit = state.unit(unit_id)
+    blocked_positions = {u.position for u in state.units.values() if u.id != unit_id}
+    return state.board.shortest_path(unit.position, destination, blocked_positions)
+
+
 def relation(actor: BattleUnit, other: BattleUnit) -> TargetSide:
     """Tell how a unit relates to another.
 

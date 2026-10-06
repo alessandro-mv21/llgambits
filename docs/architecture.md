@@ -15,7 +15,7 @@ CLI / controller oppure click NiceGUI
 
 | Parte | Responsabilità attuale |
 |---|---|
-| `src/sim/board.py` | Geometria, distanza Manhattan e celle raggiungibili |
+| `src/sim/board.py` | Geometria, distanza Manhattan, celle raggiungibili e percorso più corto |
 | `src/sim/unit.py`, `state.py` | Statistiche, HP/posizioni, turno e tempi pianificati |
 | `src/sim/skills.py` | Definizioni delle abilità (dati) |
 | `src/sim/modifiers.py` | Statistiche modificabili e calcolo del valore effettivo (`apply_modifiers`) |
@@ -54,7 +54,9 @@ e chiama `DebugSession.execute()`. Non aspetta input dal terminale.
 - Un evento racconta un fatto; non è un comando da ripassare al motore per
   provocare altre mutazioni. Le conseguenze sono effetti figli.
 - Spostamento e consumo del movimento sono effetti distinti. Lo stesso vale
-  per danno e consumo dell'azione.
+  per danno e consumo dell'azione. Un movimento è un `MoveEffect` per ogni
+  cella del percorso, seguito da un solo `SpendMoveEffect`: un'unità KO a metà
+  strada non si muove più e si ferma lì.
 - Controller e widget non appartengono a `BattleState`.
 
 ## Limiti attuali rilevanti per le estensioni

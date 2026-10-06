@@ -67,6 +67,8 @@ def describe_command(record: CommandRecord) -> str:
         timeline tick.
     """
     match record.command:
+        case MoveCommand(path=path) if path:
+            name = f"Move to ({path[-1].x}, {path[-1].y})"
         case MoveCommand():
             name = "Move"
         case EndTurnCommand():

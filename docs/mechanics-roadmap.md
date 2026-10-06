@@ -21,7 +21,7 @@ che stiamo implementando.
 | Categoria | Già presente | Estensione proposta |
 |---|---|---|
 | Comandi | `MoveCommand`, `UseSkillCommand`, `EndTurnCommand` | Selezione bersaglio oltre all'unità singola |
-| Movimento | `MoveEffect` | Percorso quando conta attraversare celle (2.5); movimento forzato rimandato |
+| Movimento | `MoveCommand` con percorso esplicito, un `MoveEffect` per passo | Costo di movimento per cella con le zone (2.5); movimento forzato rimandato |
 | HP | `DamageEffect`, `KOEffect` | Cura; modificatori del danno quando arriva Guardia |
 | Risorse | `SpendMoveEffect`, `SpendActionEffect` | Avvio cooldown; eventuale consumo risorsa aggiuntiva |
 | Stati | — | Applicazione, rimozione, scadenza e consumo di uno stato |

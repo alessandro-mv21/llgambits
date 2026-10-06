@@ -39,7 +39,7 @@ def state() -> BattleState:
 
 
 def test_legal_move_changes_position_and_consumes_movement(state: BattleState) -> None:
-    command = MoveCommand(actor_id="pippo", target_position=BoardPosition(2, 0))
+    command = MoveCommand.to(state, "pippo", BoardPosition(2, 0))
 
     execute_command(state, command)
 
@@ -48,7 +48,7 @@ def test_legal_move_changes_position_and_consumes_movement(state: BattleState) -
 
 
 def test_illegal_move_does_not_change_state(state: BattleState) -> None:
-    command = MoveCommand(actor_id="pippo", target_position=BoardPosition(3, 0))
+    command = MoveCommand.to(state, "pippo", BoardPosition(3, 0))
     before = deepcopy(state)
 
     with pytest.raises(IllegalCommandError):
@@ -58,27 +58,21 @@ def test_illegal_move_does_not_change_state(state: BattleState) -> None:
 
 
 def test_cannot_move_twice_in_a_turn(state: BattleState) -> None:
-    execute_command(
-        state, MoveCommand(actor_id="pippo", target_position=BoardPosition(1, 0))
-    )
+    execute_command(state, MoveCommand.to(state, "pippo", BoardPosition(1, 0)))
 
     with pytest.raises(IllegalCommandError):
-        execute_command(
-            state, MoveCommand(actor_id="pippo", target_position=BoardPosition(2, 0))
-        )
+        execute_command(state, MoveCommand.to(state, "pippo", BoardPosition(2, 0)))
 
 
 def test_cannot_act_out_of_turn(state: BattleState) -> None:
-    command = MoveCommand(actor_id="paperino", target_position=BoardPosition(3, 4))
+    command = MoveCommand.to(state, "paperino", BoardPosition(3, 4))
 
     with pytest.raises(IllegalCommandError):
         execute_command(state, command)
 
 
 def test_end_turn_selects_next_unit_and_resets_movement(state: BattleState) -> None:
-    execute_command(
-        state, MoveCommand(actor_id="pippo", target_position=BoardPosition(1, 0))
-    )
+    execute_command(state, MoveCommand.to(state, "pippo", BoardPosition(1, 0)))
 
     execute_command(state, EndTurnCommand(actor_id="pippo"))
 

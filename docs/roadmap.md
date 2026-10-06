@@ -20,7 +20,7 @@ il motore deve permettere di comporre comodamente dal laboratorio, non
 contenuti da realizzare. Un incremento è chiuso quando l'esempio si può
 costruire, non quando esiste nel catalogo.
 
-## Stato al 29 settembre 2026
+## Stato al 6 ottobre 2026
 
 - **2.1 chiuso.** Danno e cura, abilità su file ([formato](skills.md)), editor
   nella scheda Skills, uso in battaglia.
@@ -34,6 +34,9 @@ costruire, non quando esiste nel catalogo.
 - **Punti azione (2 ottobre).** Costo in AP delle skill, `max_ap` fisso,
   `ap_per_turn` modificabile dagli stati e recuperato a inizio turno prima dei
   periodici, effetto `gain_ap`; `has_acted` resta.
+- **Rimozione di stati (6 ottobre).** Effetto `remove_status`: toglie uno stato
+  al bersaglio con motivo `consumed`, nulla se non ce l'ha; vale anche nei
+  periodici. Il catalogo rifiuta gli stati sconosciuti anche nei periodici.
 
 ## Prossimi passi concordati
 
@@ -45,9 +48,8 @@ costruire, non quando esiste nel catalogo.
    2. celle con effetti: terreno che cambia in battaglia, creato da skill o
       presente nello scenario, con durata ed effetti su chi entra o sosta
       (esempio: il fuoco sul percorso);
-   3. da valutare: condizioni e consumo di uno stato negli effetti, perché una
-      skill possa reagire a uno stato specifico (esempio: Detonazione che
-      consuma il Marchio). Oggi uno stato si consuma solo per trigger generici.
+   3. ~~condizioni sugli stati~~: rimandate (vedi *Rimandati*); fatta solo la
+      rimozione esplicita (`remove_status`).
 2. **2.6 Consolidamento:** catalogo a incontri tematici, scenari di
    regressione, replay dei comandi, limite di durata della battaglia, test del
    browser da aggiornare.
@@ -157,6 +159,36 @@ i percorsi espliciti passano al 2.5, dove servono per le superfici attraversate.
     `Board.ball`/`Board.cross`). Nel laboratorio: forma e raggio nell'editor,
     anteprima dell'area e dei danni al passaggio del mouse, skill `blast`.
 
+## Decisioni per 2.5
+
+Ordine: prima i percorsi espliciti, poi le zone (celle con effetti), che li
+usano per l'entrata e il costo di movimento.
+
+- **Percorsi (decisi il 6 ottobre):** `MoveCommand` porta il percorso, le celle
+  attraversate in ordine dalla prima dopo la partenza alla destinazione.
+  Celle adiacenti in sequenza, dentro la board, senza ostacoli né unità, senza
+  ripetizioni (partenza compresa), lunghezza ≤ `MOVEMENT_RANGE`. Il motore
+  offre il percorso più corto con parità deterministica come default per GUI e
+  CLI; la GUI permette di cambiarlo. Il movimento si applica un passo alla
+  volta, con un `MovedEvent` per passo; un'unità KO a metà percorso si ferma lì.
+- **Zone, idee da riprendere dopo i percorsi:**
+  - `ZoneDef` come contenuto, gemello di `StatusDef`: `on_stay` (chi inizia il
+    turno sulla cella), `on_enter` (ogni cella del percorso in cui si entra,
+    destinazione compresa: tre celle di fuoco, tre volte il danno), durata;
+    effetti = gli stessi `EffectDef`, applicati come indiretti.
+  - Una zona per cella, la nuova sostituisce la vecchia; niente zone sugli
+    ostacoli; creata da un effetto di cella su ogni cella dell'area, anche
+    vuota (le mire valide vanno allargate). Crearla sotto un'unità non conta
+    come entrata.
+  - **Durata in turni di tutti:** un contatore globale dei turni iniziati; i
+    tick restano solo per la timeline. La durata non dipende dal creatore, che
+    può andare KO.
+  - **Costo di movimento** per cella (per esempio fango): la portata diventa
+    somma dei costi ≤ `MOVEMENT_RANGE`, e la ricerca dei percorsi passa da BFS
+    a Dijkstra.
+  - Da decidere: la fonte degli effetti di una zona (lo scenario non ha
+    creatore; `damage` usa l'ATTACK della fonte, gli stati hanno `source_id`).
+
 ## Rimandati
 
 Fuori dal percorso attuale, da riprendere alla fine del traguardo o dopo:
@@ -170,6 +202,17 @@ Fuori dal percorso attuale, da riprendere alla fine del traguardo o dopo:
   quattro; nella GUI il clic su qualunque cella della direzione vale come quella
   mira, e l'anteprima mostra l'intera linea.
 - **Filtro per caratteristiche dell'unità** (tag come "volante", `UnitFilter`).
+- **Condizioni sugli stati:** una skill che reagisce a uno stato specifico
+  (Detonazione che fa di più sui marcati). Un Marchio generico si compone già:
+  `incoming_damage` +100 e `consumed_by: hit_received`. Se servirà, decisi il
+  6 ottobre: condizione sul singolo effetto (non sulla legalità della skill),
+  `StatusCondition(subject TARGET/ACTOR, status_id)` vera per uno stato di
+  chiunque, valutata in `apply()`; colpo potenziato con `bonus_power` e
+  `bonus_condition` in `DamageDef`, non un secondo colpo. Da decidere: evento
+  per una condizione falsa, step `BONUS` nel dettaglio del danno.
+- **Stati multipli** (stack o istanze dello stesso stato): oggi uno per tipo,
+  la riapplicazione sostituisce. L'unico caso sensato visto finora sono i danni
+  periodici cumulabili (due veleni).
 
 ## Incrementi proposti
 
@@ -179,7 +222,7 @@ Fuori dal percorso attuale, da riprendere alla fine del traguardo o dopo:
 | 2.2 Scenari ✓ (replay in 2.6) | Configurazione validata di board, squadre, unità, statistiche e abilità | Creare, salvare, ricaricare e riavviare un incontro; ripetere la stessa sequenza |
 | 2.3 Stati e tempo | Applicazione/rimozione, durata, rinnovo; Guardia e danno periodico come primi casi; cooldown | Vedere origine, valore, durata residua e scadenza; tararli nell'editor |
 | 2.4 Spazio ✓ | Ostacoli, mira su cella, aree (punto, rombo, croce) | Vedere ostacoli, mire e area colpita; provare fuoco amico |
-| 2.5 Interazioni | Percorsi espliciti; celle con effetti; eventualmente condizioni/consumo di stato negli effetti | Poter comporre dal laboratorio, per esempio, Fuoco sul percorso o Marchio + Detonazione; leggere la catena di conseguenze |
+| 2.5 Interazioni | Percorsi espliciti; celle con effetti; rimozione esplicita di stati ✓ | Poter comporre dal laboratorio, per esempio, Fuoco sul percorso o Marchio + Detonazione; leggere la catena di conseguenze |
 | 2.6 Consolidamento | Piccolo catalogo, scenari di regressione e riproduzione delle prove | Giocare incontri completi, confrontare varianti e condividere un caso riproducibile |
 
 Nessun passo attende un editor universale. In 2.1 bastano form per i tipi già

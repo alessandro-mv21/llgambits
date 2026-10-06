@@ -27,7 +27,7 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
     target = create_test_unit(BoardPosition(2, 0), unit_id="b", team=Team.OPPONENT)
     target.current_hp = 2
     commands: list[Command] = [
-        MoveCommand(actor_id="a", target_position=BoardPosition(1, 0)),
+        MoveCommand(actor_id="a", path=(BoardPosition(1, 0),)),
         UseSkillCommand(
             actor_id="a", skill_id="attack", target_position=BoardPosition(2, 0)
         ),

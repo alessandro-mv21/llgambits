@@ -21,9 +21,7 @@ def run(session, command):
 
 def test_sessions_are_isolated_and_move_updates_availability():
     first, second = DebugSession(), DebugSession()
-    events = run(
-        first, MoveCommand(actor_id="paperina", target_position=BoardPosition(2, 0))
-    )
+    events = run(first, MoveCommand.to(first.state, "paperina", BoardPosition(2, 0)))
     assert events == (
         MovedEvent(
             unit_id="paperina",

@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import final
 
-from src.sim.board import BoardPosition
+from src.sim.board import BoardPosition, distance
 from src.sim.damage import DamageKind
 from src.sim.effects import (
     Effect,
@@ -24,8 +24,8 @@ from src.sim.skills import SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import (
     candidate_aims,
-    reachable_destinations,
     recipients,
+    shortest_path,
     valid_aims,
 )
 
@@ -112,48 +112,107 @@ class Command(ABC):
 
 @dataclass(frozen=True, kw_only=True)
 class MoveCommand(Command):
-    """Move the actor to a reachable cell, spending the turn's move.
+    """Move the actor along a path, spending the turn's move.
 
     Attributes:
-        target_position: The destination cell.
+        path: The cells the actor enters, in order: the first is next to its
+            current cell, the last is the destination.
     """
 
-    target_position: BoardPosition
+    path: tuple[BoardPosition, ...]
 
-    def _validate(self, state: BattleState) -> None:
-        """Check the move is still available and the destination is reachable.
+    @classmethod
+    def to(
+        cls, state: BattleState, actor_id: str, destination: BoardPosition
+    ) -> MoveCommand:
+        """Build the command that moves a unit to a cell by a shortest path.
 
-        Destinations outside the board, on the actor's cell, on an obstacle or
-        on an occupied cell each get their own message; any other destination
-        must be among targeting.reachable_destinations.
+        Args:
+            state: The battle state.
+            actor_id: ID of the unit to move.
+            destination: The cell to reach.
+
+        Returns:
+            The command along targeting.shortest_path. If no path exists, its
+            path is the destination alone, so validation reports why. Its
+            legality is not checked.
+        """
+        path = shortest_path(state, actor_id, destination)
+        return cls(actor_id=actor_id, path=path or (destination,))
+
+    @property
+    def destination(self) -> BoardPosition:
+        """The last cell of the path.
 
         Raises:
-            IllegalCommandError: If the actor has already moved this turn or
-                the destination cannot be reached.
+            IndexError: If the path is empty.
+        """
+        return self.path[-1]
+
+    def _validate(self, state: BattleState) -> None:
+        """Check the move is still available and the path can be walked.
+
+        The destination is checked first, with one message per problem; then
+        every step must enter a free cell next to the previous one, without
+        coming back to a cell already left, and the path must fit in the
+        actor's effective MOVEMENT_RANGE.
+
+        Raises:
+            IllegalCommandError: If the actor has already moved this turn, the
+                path is empty, its destination is outside the board, the
+                actor's cell, an obstacle or occupied, a step is not next to
+                the previous cell or enters a cell outside the board, an
+                obstacle, an occupied or an already visited cell, or the path
+                is longer than the movement range.
         """
         if state.turn_state.has_moved:
             raise IllegalCommandError(f"{self.actor_id} has already moved this turn.")
-        if not state.board.in_bounds(self.target_position):
-            raise IllegalCommandError("Destination is outside the board.")
+        if not self.path:
+            raise IllegalCommandError("The path is empty.")
         unit = state.unit(self.actor_id)
-        if self.target_position == unit.position:
+        if not state.board.in_bounds(self.destination):
+            raise IllegalCommandError("Destination is outside the board.")
+        if self.destination == unit.position:
             raise IllegalCommandError("Destination is the unit's current position.")
-        if state.board.is_blocked(self.target_position):
+        if state.board.is_blocked(self.destination):
             raise IllegalCommandError("Destination is an obstacle.")
-        if state.unit_at(self.target_position) is not None:
+        if state.unit_at(self.destination) is not None:
             raise IllegalCommandError("Destination is occupied by another unit.")
-        if self.target_position not in reachable_destinations(state, self.actor_id):
+
+        previous = unit.position
+        visited = {previous}
+        for cell in self.path:
+            where = f"({cell.x}, {cell.y})"
+            if distance(previous, cell) != 1:
+                raise IllegalCommandError(
+                    f"{where} is not next to ({previous.x}, {previous.y}): "
+                    "no path reaches the destination."
+                )
+            if cell in visited:
+                raise IllegalCommandError(f"The path enters {where} twice.")
+            if not state.board.in_bounds(cell):
+                raise IllegalCommandError(f"The path leaves the board at {where}.")
+            if state.board.is_blocked(cell):
+                raise IllegalCommandError(f"The path crosses an obstacle at {where}.")
+            if state.unit_at(cell) is not None:
+                raise IllegalCommandError(f"The path crosses a unit at {where}.")
+            visited.add(cell)
+            previous = cell
+
+        movement_range = unit.stat(Stat.MOVEMENT_RANGE)
+        if len(self.path) > movement_range:
             raise IllegalCommandError(
-                f"Destination cannot be reached within {unit.stat(Stat.MOVEMENT_RANGE)} "
-                "steps without crossing obstacles or occupied cells."
+                f"The path is {len(self.path)} steps long, but {self.actor_id} "
+                f"can move {movement_range}."
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        """Return a MoveEffect followed by a SpendMoveEffect."""
-        return [
-            MoveEffect(unit_id=self.actor_id, destination=self.target_position),
-            SpendMoveEffect(unit_id=self.actor_id),
+        """Return a MoveEffect per step of the path, then a SpendMoveEffect."""
+        effects: list[Effect] = [
+            MoveEffect(unit_id=self.actor_id, destination=cell) for cell in self.path
         ]
+        effects.append(SpendMoveEffect(unit_id=self.actor_id))
+        return effects
 
 
 def skill_use_effects(

@@ -100,9 +100,7 @@ def test_can_move_then_attack(state: BattleState) -> None:
         BoardPosition(0, 0), movement_range=10, speed=110
     ).base_stats
 
-    execute_command(
-        state, MoveCommand(actor_id="a", target_position=BoardPosition(4, 3))
-    )
+    execute_command(state, MoveCommand.to(state, "a", BoardPosition(4, 3)))
     execute_command(state, attack(state, "far"))
 
     assert state.turn_state.has_moved
@@ -111,9 +109,7 @@ def test_can_move_then_attack(state: BattleState) -> None:
 
 def test_can_attack_then_move(state: BattleState) -> None:
     execute_command(state, attack(state, "b"))
-    execute_command(
-        state, MoveCommand(actor_id="a", target_position=BoardPosition(0, 1))
-    )
+    execute_command(state, MoveCommand.to(state, "a", BoardPosition(0, 1)))
 
     assert state.turn_state.has_moved
     assert state.turn_state.has_acted

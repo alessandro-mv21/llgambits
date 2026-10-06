@@ -45,7 +45,9 @@ inizia Paperina.
 - **Inspect**: seleziona qualsiasi unità dalla griglia, dall'elenco o dalla timeline.
   La selezione non cambia l'unità di turno. I KO sono ancora ispezionabili.
 - **Move**: evidenzia le destinazioni legali, con il numero di passi della BFS.
-  Clicca una destinazione per eseguire il movimento.
+  Passando sopra una destinazione si vede il percorso più corto, cella per
+  cella; il clic muove l'unità lungo quel percorso. Dopo il movimento una scia
+  del colore dell'unità ripercorre i passi in ordine.
 - **Un pulsante per abilità** (per esempio *Attack*, *Fireball*, *Heal*), nell'ordine
   dell'unità: evidenzia i bersagli
   consentiti dal targeting della skill, con il danno previsto su ogni bersaglio; il

@@ -62,7 +62,9 @@ class Effect(ABC):
 
 @dataclass(frozen=True, kw_only=True)
 class MoveEffect(Effect):
-    """Place a unit on a cell, without checking the path.
+    """Place a unit on a cell, without checking how it gets there.
+
+    A move along a path is one MoveEffect per step.
 
     Attributes:
         unit_id: ID of the unit to move.
@@ -73,8 +75,18 @@ class MoveEffect(Effect):
     destination: BoardPosition
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Move the unit and emit a MovedEvent."""
+        """Move the unit and emit a MovedEvent.
+
+        A knocked out unit is not moved, so the rest of a path stops where
+        the unit was knocked out.
+
+        Returns:
+            No child effects; a MovedEvent, or nothing if the unit is knocked
+            out.
+        """
         unit = state.unit(self.unit_id)
+        if not unit.is_alive:
+            return [], []
         origin = unit.position
         unit.position = self.destination
         moved = MovedEvent(

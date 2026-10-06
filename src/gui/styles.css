@@ -59,6 +59,12 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .cell.current-cell { border: 2px solid var(--unit-color); }
 .cell.selected-cell::after { content: ''; position: absolute; inset: 4px; border: 1px dashed #d3e2d48c; border-radius: 2px; pointer-events: none; }
 .cell.reachable { background: #285241; border-color: #6fb78f; }
+.cell.on-path, .cell.on-path:hover:not(:disabled) { background: #2f6b52; border-color: #b8f0ce; box-shadow: inset 0 0 0 1px #b8f0ce; }
+.cell.trail::before { content: ''; position: absolute; inset: 32%; border-radius: 50%; background: var(--trail-color); pointer-events: none; opacity: 0; animation: trail-step 700ms ease-out var(--trail-delay) both; }
+.cell.arrived > * { animation: arrive 260ms ease-out var(--trail-delay) both; }
+@keyframes trail-step { 0% { opacity: 0; transform: scale(0.4); } 30% { opacity: 0.85; transform: scale(1); } 100% { opacity: 0; transform: scale(0.5); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cell.trail::before, .cell.arrived > * { animation: none; } }
 .cell.targetable { background: #533b2e; border-color: #eea184; }
 .cell.in-area, .cell.in-area:hover:not(:disabled) { background: #6b4a26; border-color: #f2c078; box-shadow: inset 0 0 0 1px #f2c078; }
 .cell.obstacle-cell { background: repeating-linear-gradient(135deg, #2b3533 0 6px, #1c2424 6px 12px); border-color: #4a5553; }
@@ -71,6 +77,7 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
 .ko-cell .piece-name { color: #a5b2a9; }
 .empty-cell { text-align: center; color: #678473; }
 .move-hint { text-align: center; color: #b8f0ce; font-size: 10px; }
+.path-step { text-align: center; color: #e6fff0; font-size: 10px; font-weight: 650; }
 .inspector { padding-bottom: 8px; }
 .inspector > .muted { padding: 0 16px; }
 .inspector-name { font-size: 24px; text-transform: capitalize; font-weight: 600; padding: 14px 16px 0; }
