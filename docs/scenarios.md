@@ -60,6 +60,7 @@ dallo stesso stato iniziale.
 | `units[].stats` | I campi di `UnitStats`, con le sue regole (per esempio `speed` > 0). `max_ap` è facoltativo, `DEFAULT_MAX_AP` (10) se assente, ≥ 0; ogni unità inizia la battaglia con `max_ap` punti azione. `ap_per_turn` è facoltativo, `DEFAULT_AP_PER_TURN` (1) se assente, ≥ 0: AP recuperati a inizio turno, senza superare `max_ap` |
 | `units[].current_hp` | Tra 1 e `max_hp`; se assente vale `max_hp` |
 | `units[].skills` | ID di abilità del catalogo, senza ripetizioni; predefinito `[]` |
+| `zones` | Facoltativo, `[]` se assente. Oggetti `{"position": {"x", "y"}, "zone": ID}`: celle dentro la board, non ostacoli, una zona per cella (anche sotto un'unità); `zone` è l'ID di una [zona](zones.md) del catalogo, senza effetti che richiedono una fonte |
 
 L'ordine di `units` è l'ordine di visualizzazione e, a parità di tempo e
 velocità, non conta: la timeline decide per ID.
@@ -77,9 +78,10 @@ user/scenarios/duel.json: units[0].position: (3, 0) is an obstacle
 user/scenarios/duel.json: units[0].current_hp: must be between 1 and max_hp (10), got 11
 user/scenarios/duel.json: units[1].skills[0]: unknown skill 'meteor'
 user/scenarios/duel.json: units: units of both teams are needed
+user/scenarios/duel.json: zones[0].zone: unknown zone 'lava'
 ```
 
-Le abilità sconosciute sono controllate quando il catalogo è noto: leggendo il
+Le abilità e le zone sconosciute sono controllate quando il catalogo è noto: leggendo il
 catalogo del laboratorio e all'avvio della battaglia (`start_battle` solleva
 `ScenarioError`). Se un'abilità usata viene eliminata, lo scenario resta nel
 catalogo come file valido ma non si avvia finché non viene corretto; la
@@ -88,8 +90,9 @@ battaglia in corso non viene toccata.
 ## Nel laboratorio
 
 La scheda **Scenarios** elenca gli scenari, li modifica come bozze e mostra
-un'anteprima della griglia; un clic su una cella vuota dell'anteprima aggiunge
-o toglie un ostacolo. *Try in battle* gioca la bozza così com'è, anche
+un'anteprima della griglia; il selettore *Click places* sceglie se un clic
+sull'anteprima aggiunge o toglie un ostacolo (celle vuote) o una zona
+(qualunque cella). *Try in battle* gioca la bozza così com'è, anche
 senza salvarla; *Save to user/scenarios* la scrive su file. *Restart scenario*
 nella scheda Battle rigioca lo scenario in corso rileggendo le abilità.
 

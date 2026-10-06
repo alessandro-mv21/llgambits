@@ -2,19 +2,21 @@
 
 A scenario definition is immutable; every battle started from it gets fresh
 units. Its rules (units on the board and off obstacles, distinct cells and
-ids, both teams present, valid starting HP, known skills) are reported with
-the path of the field involved, so files and editors can show them in place.
+ids, both teams present, valid starting HP, known skills, zones on distinct
+cells of the board off obstacles, known zones without effects that need a
+source) are reported with the path of the field involved, so files and editors can show them in place.
 """
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
-from src.sim.battle import new_battle_state
+from src.sim.battle import needs_source, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.skills import SkillDef
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
 from src.sim.unit import BattleUnit, Team, UnitStats
+from src.sim.zones import ZoneDef
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -54,6 +56,19 @@ class UnitSetup:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ZonePlacement:
+    """A zone on a cell at the start of a battle, without a source.
+
+    Attributes:
+        position: The cell of the zone.
+        zone_id: ID of a zone in the zone catalog.
+    """
+
+    position: BoardPosition
+    zone_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class ScenarioDef:
     """Definition of a battle's starting setup.
 
@@ -62,12 +77,14 @@ class ScenarioDef:
         name: Display name.
         board: The grid of the battle.
         units: The units taking part, in turn-order tie-break and display order.
+        zones: The zones on the board at the start, at most one per cell.
     """
 
     id: str
     name: str
     board: Board
     units: tuple[UnitSetup, ...]
+    zones: tuple[ZonePlacement, ...] = ()
 
 
 class ScenarioError(ValueError):
@@ -91,7 +108,9 @@ class ScenarioError(ValueError):
 
 
 def scenario_problems(
-    scenario: ScenarioDef, skill_ids: Collection[str] | None = None
+    scenario: ScenarioDef,
+    skill_ids: Collection[str] | None = None,
+    zone_ids: Collection[str] | None = None,
 ) -> list[ScenarioError]:
     """List every rule a scenario breaks.
 
@@ -99,6 +118,8 @@ def scenario_problems(
         scenario: The scenario to check.
         skill_ids: IDs of the available skills; when given, every skill of
             every unit must be among them.
+        zone_ids: IDs of the available zones; when given, every zone of the
+            scenario must be among them.
 
     Returns:
         The problems, in the order of the fields; empty for a valid scenario.
@@ -161,6 +182,73 @@ def scenario_problems(
                 )
     if {unit.team for unit in scenario.units} != set(Team):
         problems.append(ScenarioError("units", "units of both teams are needed"))
+    first_zone_on: dict[BoardPosition, int] = {}
+    for index, zone in enumerate(scenario.zones):
+        field = f"zones[{index}]"
+        cell = zone.position
+        if not board.in_bounds(cell):
+            problems.append(
+                ScenarioError(
+                    f"{field}.position",
+                    f"({cell.x}, {cell.y}) is outside the "
+                    f"{board.width} x {board.height} board",
+                )
+            )
+        elif board.is_blocked(cell):
+            problems.append(
+                ScenarioError(
+                    f"{field}.position", f"({cell.x}, {cell.y}) is an obstacle"
+                )
+            )
+        elif cell in first_zone_on:
+            problems.append(
+                ScenarioError(
+                    f"{field}.position", f"same cell as zones[{first_zone_on[cell]}]"
+                )
+            )
+        first_zone_on.setdefault(cell, index)
+        if zone_ids is not None and zone.zone_id not in zone_ids:
+            problems.append(
+                ScenarioError(f"{field}.zone", f"unknown zone {zone.zone_id!r}")
+            )
+    return problems
+
+
+def sourceless_zone_problems(
+    scenario: ScenarioDef,
+    zone_defs: Mapping[str, ZoneDef],
+    statuses: Mapping[str, StatusDef],
+) -> list[ScenarioError]:
+    """List the zones of a scenario with effects that need a source.
+
+    The zones of a scenario have no source, so they cannot have effects that
+    need one (see battle.needs_source). Zones missing from the catalog are
+    skipped: scenario_problems reports them.
+
+    Args:
+        scenario: The scenario to check.
+        zone_defs: The zone catalog, by ID.
+        statuses: The status catalog, by ID; it must contain every status the
+            zones apply.
+
+    Returns:
+        One problem per zone with such an effect, in the order of the zones.
+    """
+    problems = []
+    for index, zone in enumerate(scenario.zones):
+        definition = zone_defs.get(zone.zone_id)
+        if definition is None:
+            continue
+        for effect in definition.on_enter + definition.on_stay:
+            if needs_source(effect, statuses):
+                problems.append(
+                    ScenarioError(
+                        f"zones[{index}].zone",
+                        f"zone {zone.zone_id!r} has an effect that needs a "
+                        "source unit, such as damage based on attack",
+                    )
+                )
+                break
     return problems
 
 
@@ -168,6 +256,7 @@ def start_battle(
     scenario: ScenarioDef,
     skills: Mapping[str, SkillDef],
     statuses: Mapping[str, StatusDef] | None = None,
+    zone_defs: Mapping[str, ZoneDef] | None = None,
 ) -> BattleState:
     """Start a new battle from a scenario, with fresh units.
 
@@ -175,20 +264,28 @@ def start_battle(
         scenario: The scenario.
         skills: The skill catalog of the battle, by ID.
         statuses: The status catalog of the battle, by ID; it must contain
-            every status the skills apply.
+            every status the skills and zones apply.
+        zone_defs: The zone catalog of the battle, by ID.
 
     Returns:
         The state at the start of the first turn.
 
     Raises:
         ScenarioError: The first rule the scenario breaks, including skills
-            missing from the catalog.
+            and zones missing from the catalogs and zones with effects that
+            need a source.
     """
-    if problems := scenario_problems(scenario, skills.keys()):
+    statuses = statuses or {}
+    zone_defs = zone_defs or {}
+    if problems := scenario_problems(scenario, skills.keys(), zone_defs.keys()):
+        raise problems[0]
+    if problems := sourceless_zone_problems(scenario, zone_defs, statuses):
         raise problems[0]
     return new_battle_state(
         scenario.board,
         [unit.new_unit() for unit in scenario.units],
         list(skills.values()),
-        list((statuses or {}).values()),
+        list(statuses.values()),
+        list(zone_defs.values()),
+        {zone.position: zone.zone_id for zone in scenario.zones},
     )

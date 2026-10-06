@@ -171,6 +171,13 @@ usano per l'entrata e il costo di movimento.
   offre il percorso più corto con parità deterministica come default per GUI e
   CLI; la GUI permette di cambiarlo. Il movimento si applica un passo alla
   volta, con un `MovedEvent` per passo; un'unità KO a metà percorso si ferma lì.
+- ✓ **Z2 fatto il 6 ottobre:** `MoveEffect` restituisce come figli gli
+  `on_enter` della cella in cui entra; un KO ferma il percorso lì.
+- ✓ **Z1 fatto il 6 ottobre:** `ZoneDef`/`Zone`, `state.zones`, conteggio a
+  ogni inizio turno (`AdvanceZonesEffect`), `ZoneStayEffect` dopo gli stati,
+  zone senza fonte nello scenario, scheda Zones, pennello negli scenari; vedi
+  [Zone](zones.md). La zona tiene i turni rimasti (`remaining_turns`) invece di
+  una scadenza assoluta, con la stessa regola.
 - ✓ **Percorsi fatti il 6 ottobre** (`MoveCommand.to`, un `MoveEffect` per
   passo, anteprima e scia animata nella GUI).
 - **Zone (decise il 6 ottobre), in quattro passi:** Z1 definizione, stato,

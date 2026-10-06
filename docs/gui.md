@@ -67,10 +67,10 @@ Ogni unità ha un colore proprio: Pippo verde, Pluto turchese, Paperino ambra e
 Paperina pesca; le unità di altri scenari ricevono un colore ricavato dal loro ID. Il bordo pieno identifica chi è
 di turno; il tratteggio la selezione. Il corpo KO resta un ostacolo.
 
-## Schede Scenarios, Skills e Statuses
+## Schede Scenarios, Skills, Statuses e Zones
 
-La pagina ha quattro schede, **Battle**, **Scenarios**, **Skills** e **Statuses**, che condividono la
-stessa sessione. Le due schede di contenuto funzionano allo stesso modo:
+La pagina ha cinque schede, **Battle**, **Scenarios**, **Skills**, **Statuses** e
+**Zones**, che condividono la stessa sessione. Le due schede di contenuto funzionano allo stesso modo:
 
 - **Catalog:** gli elementi di `content/…` (del progetto) e di `user/…` (tuoi). I
   file non validi sono esclusi e il loro errore compare in cima alla scheda.
@@ -84,7 +84,8 @@ stessa sessione. Le due schede di contenuto funzionano allo stesso modo:
 
 Specifico di **Scenarios**: board con anteprima della griglia (il numero su ogni
 cella è quello dell'unità), unità con ID, squadra, posizione, HP iniziali,
-statistiche e abilità possedute. *Try in battle* gioca la bozza anche senza
+statistiche e abilità possedute; il selettore *Click places* sopra
+l'anteprima mette ostacoli o zone. *Try in battle* gioca la bozza anche senza
 salvarla. Formato e regole in [Scenari](scenarios.md).
 
 Specifico di **Skills**: bersaglio ed effetti in ordine. *Try in battle* rigioca lo
@@ -94,6 +95,10 @@ un'unità si usa la scheda Scenarios. Formato in [Abilità](skills.md).
 Specifico di **Statuses**: durata, consumo, modificatori di statistica ed effetti a
 inizio turno. Le skill li applicano con l'effetto *Apply status*. Formato in
 [Stati](statuses.md).
+
+Specifico di **Zones**: durata in turni di tutti, costo di movimento ed effetti
+su chi inizia il turno o entra nella cella. Gli scenari le piazzano sulla
+board. Formato in [Zone](zones.md).
 
 *Restart scenario* nella scheda Battle rigioca lo scenario in corso rileggendo i
 file di stati e abilità. La battaglia in corso non cambia mai le sue definizioni.
@@ -108,7 +113,8 @@ src/gui/
   scenario_editor.py  scheda Scenarios: board, anteprima, unità e loro abilità
   skill_editor.py  scheda Skills: bersaglio ed effetti
   status_editor.py scheda Statuses: durata, modificatori ed effetti periodici
-  effect_list.py   liste di effetti condivise da Skills e Statuses
+  zone_editor.py   scheda Zones: durata, costo ed effetti della zona
+  effect_list.py   liste di effetti condivise da Skills, Statuses e Zones
   widgets.py       widget di base: pulsante, riga statistica, barra HP
   styles.css       aspetto e layout responsive
   session.py       collegamento al motore, storico, cataloghi di abilità e

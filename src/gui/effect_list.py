@@ -1,4 +1,4 @@
-"""Base of the editors whose drafts hold lists of effects: skills and statuses.
+"""Base of the editors whose drafts hold lists of effects: skills, statuses, zones.
 
 An effect list is a list of effect objects of the skill format, such as a
 skill's "effects" or a status's "periodic". Each row lets the author change

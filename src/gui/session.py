@@ -16,7 +16,11 @@ from src.content.scenario_files import (
     save_scenario,
     scenario_from_data,
 )
-from src.content.scenarios import ScenarioDef, start_battle
+from src.content.scenarios import (
+    ScenarioDef,
+    sourceless_zone_problems,
+    start_battle,
+)
 from src.content.skill_files import (
     load_skill_catalog,
     save_skill,
@@ -28,6 +32,7 @@ from src.content.status_files import (
     save_status,
     status_from_data,
 )
+from src.content.zone_files import load_zone_catalog, save_zone, zone_from_data
 from src.sim.battle import begin_battle, execute_command
 from src.sim.board import BoardPosition
 from src.sim.commands import (
@@ -44,6 +49,7 @@ from src.sim.targeting import (
     recipients,
     shortest_path,
 )
+from src.sim.zones import ZoneDef
 
 
 class StaleInputError(ValueError):
@@ -70,9 +76,9 @@ class CommandRecord:
 class DebugSession:
     """One battle, its command history and the lab's content catalogs.
 
-    Statuses, skills and scenarios are read from a project directory and a
-    user directory, each with a "statuses", a "skills" and a "scenarios"
-    subdirectory; the editors write only in the user one. Content changes apply to the next
+    Statuses, zones, skills and scenarios are read from a project directory
+    and a user directory, each with a "statuses", a "zones", a "skills" and a
+    "scenarios" subdirectory; the editors write only in the user one. Content changes apply to the next
     battle: reset restarts the same scenario, start_scenario changes it.
 
     Attributes:
@@ -80,10 +86,14 @@ class DebugSession:
         user_root: Directory where the editors save content.
         statuses: Valid statuses of both directories, by ID.
         status_errors: Problems of the status files left out of the catalog.
+        zones: Valid zones of both directories, by ID; every status they
+            apply is in the status catalog.
+        zone_errors: Problems of the zone files left out of the catalog.
         skills: Valid skills of both directories, by ID; every status they
             apply is in the status catalog.
         skill_errors: Problems of the skill files left out of the catalog.
-        scenarios: Valid scenarios of both directories, by ID.
+        scenarios: Valid scenarios of both directories, by ID; their skills
+            and zones are in the catalogs, and their zones need no source.
         scenario_errors: Problems of the scenario files left out of the catalog.
         scenario: The scenario being played, possibly an unsaved draft.
         state: The battle state.
@@ -110,13 +120,15 @@ class DebugSession:
         self.user_root = user_root
         self.statuses: dict[str, StatusDef] = {}
         self.status_errors: list[ContentFileError] = []
+        self.zones: dict[str, ZoneDef] = {}
+        self.zone_errors: list[ContentFileError] = []
         self.skills: dict[str, SkillDef] = {}
         self.skill_errors: list[ContentFileError] = []
         self.scenarios: dict[str, ScenarioDef] = {}
         self.scenario_errors: list[ContentFileError] = []
         self._read_content()
         self.scenario = self.scenarios[DEFAULT_SCENARIO_ID]
-        self.state = start_battle(self.scenario, self.skills, self.statuses)
+        self.state = start_battle(self.scenario, self.skills, self.statuses, self.zones)
         self.start_events = tuple(begin_battle(self.state))
         self.history: list[CommandRecord] = []
         self.revision = 0
@@ -128,9 +140,9 @@ class DebugSession:
     def _read_content(self) -> None:
         """Read the catalogs, each checked against the ones it depends on.
 
-        Statuses are read first, then skills: a skill that applies an unknown
-        status is left out, with its error. Scenarios are checked against the
-        skills read.
+        Statuses are read first, then zones and skills: a zone or skill that
+        names an unknown status is left out, with its error. Scenarios are
+        checked against the skills and zones read.
         """
         statuses, self.status_errors = load_status_catalog(
             [self.content_root / "statuses", self.user_dir("statuses")]
@@ -143,6 +155,16 @@ class DebugSession:
             ):
                 self.status_errors.append(error)
                 del self.statuses[status.id]
+        zones, self.zone_errors = load_zone_catalog(
+            [self.content_root / "zones", self.user_dir("zones")]
+        )
+        self.zones = {}
+        for zone in zones:
+            path = self._file_of("zones", zone.id)
+            if error := self._zone_status_error(zone, path):
+                self.zone_errors.append(error)
+            else:
+                self.zones[zone.id] = zone
         skills, self.skill_errors = load_skill_catalog(
             [self.content_root / "skills", self.user_dir("skills")]
         )
@@ -158,8 +180,25 @@ class DebugSession:
         scenarios, self.scenario_errors = load_scenario_catalog(
             [self.content_root / "scenarios", self.user_dir("scenarios")],
             self.skills.keys(),
+            self.zones.keys(),
         )
-        self.scenarios = {scenario.id: scenario for scenario in scenarios}
+        self.scenarios = {}
+        for scenario in scenarios:
+            if problems := sourceless_zone_problems(
+                scenario, self.zones, self.statuses
+            ):
+                path = self._file_of("scenarios", scenario.id)
+                self.scenario_errors.append(
+                    ContentFileError(path, problems[0].field, problems[0].reason)
+                )
+            else:
+                self.scenarios[scenario.id] = scenario
+
+    def _zone_status_error(self, zone: ZoneDef, path: Path) -> ContentFileError | None:
+        """Find the first effect of a zone that names a status missing from the catalog."""
+        return unknown_status_error(
+            zone.on_enter, "on_enter", self.statuses.keys(), path
+        ) or unknown_status_error(zone.on_stay, "on_stay", self.statuses.keys(), path)
 
     def _file_of(self, kind: str, item_id: str) -> Path:
         """Path of the file an item was read from: the user one if it exists."""
@@ -220,7 +259,7 @@ class DebugSession:
                 for instance because one of its skills was deleted.
         """
         self._read_content()
-        state = start_battle(self.scenario, self.skills, self.statuses)
+        state = start_battle(self.scenario, self.skills, self.statuses, self.zones)
         self.state = state
         self.start_events = tuple(begin_battle(state))
         self.history.clear()
@@ -248,7 +287,7 @@ class DebugSession:
         """Tell whether a skill or scenario comes from the user directory.
 
         Args:
-            kind: "statuses", "skills" or "scenarios".
+            kind: "statuses", "zones", "skills" or "scenarios".
             item_id: ID of the item.
         """
         return (self.user_dir(kind) / f"{item_id}.json").is_file()
@@ -362,8 +401,53 @@ class DebugSession:
         (self.user_dir("statuses") / f"{status_id}.json").unlink()
         self._read_content()
 
+    def save_zone_draft(self, data: dict[str, Any], *, is_new: bool) -> ZoneDef:
+        """Check a zone draft and save it in the user directory.
+
+        The catalogs are read again, so the zone is available at once; the
+        running battle keeps its own definitions until the next reset.
+
+        Args:
+            data: The draft, as content of a zone file.
+            is_new: Whether the draft creates a zone rather than changing an
+                existing user zone.
+
+        Returns:
+            The saved zone definition.
+
+        Raises:
+            ContentFileError: If the draft does not follow the format, names
+                an unknown status, a new zone reuses an existing id, or an
+                existing zone is not a user zone.
+        """
+        directory = self.user_dir("zones")
+        path = directory / f"{data.get('id', '')}.json"
+        zone = zone_from_data(data, path)
+        if error := self._zone_status_error(zone, path):
+            raise error
+        self._check_can_save("zones", zone.id, self.zones, is_new=is_new)
+        save_zone(zone, directory)
+        self._read_content()
+        return zone
+
+    def delete_zone(self, zone_id: str) -> None:
+        """Delete a user zone file.
+
+        Scenarios that place the zone become invalid until they are changed.
+
+        Args:
+            zone_id: ID of a user zone.
+
+        Raises:
+            ValueError: If the zone is not a user zone.
+        """
+        if not self.is_user_file("zones", zone_id):
+            raise ValueError(f"{zone_id} is not a user zone")
+        (self.user_dir("zones") / f"{zone_id}.json").unlink()
+        self._read_content()
+
     def scenario_from_draft(self, data: dict[str, Any]) -> ScenarioDef:
-        """Check a scenario draft against the format, its rules and the skills.
+        """Check a scenario draft against the format, its rules, the skills and the zones.
 
         Args:
             data: The draft, as content of a scenario file.
@@ -375,7 +459,10 @@ class DebugSession:
             ContentFileError: If the draft breaks the format or a rule.
         """
         path = self.user_dir("scenarios") / f"{data.get('id', '')}.json"
-        return scenario_from_data(data, path, self.skills.keys())
+        scenario = scenario_from_data(data, path, self.skills.keys(), self.zones.keys())
+        if problems := sourceless_zone_problems(scenario, self.zones, self.statuses):
+            raise ContentFileError(path, problems[0].field, problems[0].reason)
+        return scenario
 
     def save_scenario_draft(self, data: dict[str, Any], *, is_new: bool) -> ScenarioDef:
         """Check a scenario draft and save it in the user directory.

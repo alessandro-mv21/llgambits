@@ -25,6 +25,22 @@ FALLBACK_COLORS = ("#9fc5f8", "#d7a8f0", "#f7e08a", "#8fe3d0", "#f4a6b8", "#b8d9
 """Colors of units without an entry in UNIT_COLORS."""
 
 
+ZONE_COLORS = ("#e0784a", "#7aa6e8", "#9bc46a", "#c58be0", "#e3c55a", "#5fc7b8")
+"""Tints of the zones on the board, chosen from the zone ID."""
+
+
+def zone_color(zone_id: str) -> str:
+    """Return the display tint of a zone.
+
+    Args:
+        zone_id: ID of the zone definition.
+
+    Returns:
+        One of ZONE_COLORS, chosen from the ID, the same on every run.
+    """
+    return ZONE_COLORS[zlib.crc32(zone_id.encode()) % len(ZONE_COLORS)]
+
+
 def unit_color(unit: BattleUnit) -> str:
     """Return the display color of a unit.
 

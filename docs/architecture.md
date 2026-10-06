@@ -20,6 +20,7 @@ CLI / controller oppure click NiceGUI
 | `src/sim/skills.py` | Definizioni delle abilità (dati) |
 | `src/sim/modifiers.py` | Statistiche modificabili e calcolo del valore effettivo (`apply_modifiers`) |
 | `src/sim/statuses.py` | Definizioni degli stati (`StatusDef`) e loro istanze sulle unità (`Status`) |
+| `src/sim/zones.py` | Definizioni delle zone (`ZoneDef`) e loro istanze sulle celle (`Zone`) |
 | `src/sim/targeting.py` | Destinazioni e bersagli possibili, senza risorse del turno |
 | `src/sim/commands.py` | Legalità dei comandi e costruzione degli effetti |
 | `src/sim/damage.py` | Calcolo puro del danno, usato da `DamageEffect` |
@@ -31,6 +32,7 @@ CLI / controller oppure click NiceGUI
 | `src/content/files.py` | Regole comuni dei file di contenuto: errori con campo, ID uguale al nome, catalogo su due cartelle |
 | `src/content/skill_files.py` | Formato dei file delle abilità (`content/skills/`, `user/skills/`) e degli oggetti effetto |
 | `src/content/status_files.py` | Formato dei file degli stati (`content/statuses/`, `user/statuses/`) |
+| `src/content/zone_files.py` | Formato dei file delle zone (`content/zones/`, `user/zones/`) |
 | `src/content/scenarios.py` | Modello degli scenari (`ScenarioDef`), loro regole e avvio della battaglia |
 | `src/content/scenario_files.py` | Formato dei file degli scenari (`content/scenarios/`, `user/scenarios/`) |
 | `src/sim/testing.py` | `create_test_unit` e una skill `ATTACK` per i test |

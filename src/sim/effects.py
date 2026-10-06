@@ -24,6 +24,7 @@ from src.sim.events import (
     StatusRemovedEvent,
     TurnEndedEvent,
     TurnStartedEvent,
+    ZoneRemovedEvent,
 )
 from src.sim.modifiers import Stat
 from src.sim.skills import (
@@ -75,14 +76,17 @@ class MoveEffect(Effect):
     destination: BoardPosition
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Move the unit and emit a MovedEvent.
+        """Move the unit, emit a MovedEvent and trigger the zone it enters.
 
         A knocked out unit is not moved, so the rest of a path stops where
-        the unit was knocked out.
+        the unit was knocked out. The on_enter effects of the zone on the
+        destination are applied as children, before the next step: crossing
+        three cells of a zone triggers it three times.
 
         Returns:
-            No child effects; a MovedEvent, or nothing if the unit is knocked
-            out.
+            The on_enter effects of the zone on the destination, if any,
+            indirect, with the zone's source as actor and the unit as target;
+            and a MovedEvent. Nothing if the unit is knocked out.
         """
         unit = state.unit(self.unit_id)
         if not unit.is_alive:
@@ -92,7 +96,18 @@ class MoveEffect(Effect):
         moved = MovedEvent(
             unit_id=self.unit_id, origin=origin, destination=self.destination
         )
-        return [], [moved]
+        children: list[Effect] = []
+        if zone := state.zones.get(self.destination):
+            for definition in zone.definition.on_enter:
+                children.extend(
+                    effects_from_def(
+                        definition,
+                        zone.source_id,
+                        self.unit_id,
+                        damage_kind=DamageKind.INDIRECT,
+                    )
+                )
+        return children, [moved]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -434,7 +449,7 @@ class AdvanceStatusesEffect(Effect):
 
 @dataclass(frozen=True, kw_only=True)
 class StartTurnEffect(Effect):
-    """Start a unit's turn: its statuses act, then count down.
+    """Start a unit's turn: zones count down, then its statuses and its zone act.
 
     Attributes:
         unit_id: ID of the unit whose turn starts.
@@ -443,20 +458,26 @@ class StartTurnEffect(Effect):
     unit_id: str
 
     def apply(self, state: BattleState) -> EffectResult:
-        """Queue the turn's action points, the periodic effects, then the countdown.
+        """Count the turn and queue what happens at its start.
 
-        The action points come first, so a unit knocked out by a periodic
-        effect has already received them. The periodic effects come from each
-        status in status order, with the unit that applied the status as
-        source and the bearer as target.
+        In order: the zones lose a turn, so one that runs out does not act;
+        the unit gains its action points, so a unit knocked out by a periodic
+        effect has already received them; the periodic effects of each status
+        apply, in status order, with the unit that applied the status as
+        source and the bearer as target; the statuses count down; last, the
+        zone under the unit acts, so a status it applies starts with all its
+        turns.
 
         Returns:
-            A GainAPEffect for the unit's effective ap_per_turn, the periodic
-            effects and an AdvanceStatusesEffect; and a TurnStartedEvent.
+            An AdvanceZonesEffect, a GainAPEffect for the unit's effective
+            ap_per_turn, the periodic effects, an AdvanceStatusesEffect and a
+            ZoneStayEffect; and a TurnStartedEvent.
         """
+        state.turns_passed += 1
         unit = state.unit(self.unit_id)
         effects: list[Effect] = [
-            GainAPEffect(unit_id=self.unit_id, amount=unit.stat(Stat.AP_PER_TURN))
+            AdvanceZonesEffect(),
+            GainAPEffect(unit_id=self.unit_id, amount=unit.stat(Stat.AP_PER_TURN)),
         ]
         for status in unit.statuses.values():
             for definition in status.definition.periodic:
@@ -469,7 +490,72 @@ class StartTurnEffect(Effect):
                     )
                 )
         effects.append(AdvanceStatusesEffect(unit_id=self.unit_id))
+        effects.append(ZoneStayEffect(unit_id=self.unit_id))
         return effects, [TurnStartedEvent(unit_id=self.unit_id)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class AdvanceZonesEffect(Effect):
+    """Count one turn off every zone on the board, removing those that run out."""
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Lower remaining_turns of every zone with a turn limit.
+
+        Zones without a turn limit are left as they are.
+
+        Returns:
+            No child effects, and a ZoneRemovedEvent for every zone that
+            reached 0 turns, in board order.
+        """
+        events: list[Event] = []
+        for cell, zone in list(state.zones.items()):
+            if zone.remaining_turns is None:
+                continue
+            remaining = zone.remaining_turns - 1
+            if remaining <= 0:
+                del state.zones[cell]
+                events.append(ZoneRemovedEvent(cell=cell, zone_id=zone.definition.id))
+            else:
+                state.zones[cell] = replace(zone, remaining_turns=remaining)
+        return [], events
+
+
+@dataclass(frozen=True, kw_only=True)
+class ZoneStayEffect(Effect):
+    """Apply the on_stay effects of the zone under a unit.
+
+    The zone is looked up when this effect applies, not when it is queued,
+    so it sees the board as the effects before it left it.
+
+    Attributes:
+        unit_id: ID of the unit on the zone.
+    """
+
+    unit_id: str
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Queue the on_stay effects of the zone on the unit's cell.
+
+        Returns:
+            The zone's on_stay effects as children, indirect, with the zone's
+            source as actor and the unit as target; no events. Nothing if the
+            unit is knocked out or not on a zone.
+        """
+        unit = state.unit(self.unit_id)
+        zone = state.zones.get(unit.position)
+        if zone is None or not unit.is_alive:
+            return [], []
+        effects: list[Effect] = []
+        for definition in zone.definition.on_stay:
+            effects.extend(
+                effects_from_def(
+                    definition,
+                    zone.source_id,
+                    self.unit_id,
+                    damage_kind=DamageKind.INDIRECT,
+                )
+            )
+        return effects, []
 
 
 @dataclass(frozen=True, kw_only=True)

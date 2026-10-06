@@ -6,6 +6,7 @@ from src.sim.board import Board, BoardPosition
 from src.sim.skills import SkillDef
 from src.sim.statuses import StatusDef
 from src.sim.unit import BattleUnit, Team
+from src.sim.zones import Zone, ZoneDef
 
 
 @dataclass
@@ -53,7 +54,13 @@ class BattleState:
         statuses: Status definitions available in this battle, by ID; the
             skills can only apply these. They do not change once the battle
             has started.
+        zone_defs: Zone definitions available in this battle, by ID. They do
+            not change once the battle has started.
+        zones: The zones on the board, by cell; at most one per cell, never
+            on an obstacle.
         outcome: How the battle ended; None while it is still going on.
+        turns_passed: How many turns have started since the battle began,
+            the current one included.
     """
 
     board: Board
@@ -62,7 +69,10 @@ class BattleState:
     turn_state: TurnState
     skills: dict[str, SkillDef] = field(default_factory=dict)
     statuses: dict[str, StatusDef] = field(default_factory=dict)
+    zone_defs: dict[str, ZoneDef] = field(default_factory=dict)
+    zones: dict[BoardPosition, Zone] = field(default_factory=dict)
     outcome: BattleOutcome | None = None
+    turns_passed: int = 0
 
     def unit(self, unit_id: str) -> BattleUnit:
         """Return the unit with the given ID.

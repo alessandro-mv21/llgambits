@@ -15,6 +15,7 @@ from src.content.files import ContentFileError
 from src.content.scenario_files import scenario_to_data
 from src.describe import team_name
 from src.gui.draft_editor import ContentItem, DraftEditor
+from src.gui.presentation import zone_color
 from src.gui.widgets import button
 from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
 from src.sim.unit import Team
@@ -58,8 +59,20 @@ def _new_unit(unit_id: str, team: Team, x: int, y: int) -> dict[str, Any]:
     }
 
 
+OBSTACLE_BRUSH = "obstacle"
+"""Value of the board brush that adds and removes obstacles; the other values
+are zone IDs."""
+
+
 class ScenarioEditor(DraftEditor):
-    """The scenarios tab: create, change, delete and play scenarios."""
+    """The scenarios tab: create, change, delete and play scenarios.
+
+    Attributes:
+        brush: What a click on the board preview places: OBSTACLE_BRUSH or the
+            ID of a zone.
+    """
+
+    brush = OBSTACLE_BRUSH
 
     KIND = "scenarios"
     NOUN = "scenario"
@@ -81,6 +94,7 @@ class ScenarioEditor(DraftEditor):
                 _new_unit("hero", Team.PLAYER, 1, 1),
                 _new_unit("rival", Team.OPPONENT, 3, 2),
             ],
+            "zones": [],
         }
 
     def catalog(self) -> Mapping[str, ContentItem]:
@@ -195,6 +209,55 @@ class ScenarioEditor(DraftEditor):
         if len(kept) == len(obstacles):
             kept.append({"x": x, "y": y})
         obstacles[:] = kept
+        zones = self.state.draft.setdefault("zones", [])
+        zones[:] = [z for z in zones if self._zone_cell(z) != (x, y)]
+        self.board_preview.refresh()
+
+    @staticmethod
+    def _zone_cell(zone: dict[str, Any]) -> tuple[Any, Any]:
+        """The (x, y) of a zone of the draft."""
+        return zone["position"].get("x"), zone["position"].get("y")
+
+    def toggle_zone(self, x: int, y: int) -> None:
+        """Put the brush's zone on a cell of the draft, or remove it if already there.
+
+        Another zone on the cell is replaced; an obstacle there is removed.
+
+        Args:
+            x: Column of the cell.
+            y: Row of the cell.
+        """
+        zones = self.state.draft.setdefault("zones", [])
+        here = [z for z in zones if self._zone_cell(z) == (x, y)]
+        zones[:] = [z for z in zones if self._zone_cell(z) != (x, y)]
+        if not any(z.get("zone") == self.brush for z in here):
+            zones.append({"position": {"x": x, "y": y}, "zone": self.brush})
+        obstacles = self.state.draft["board"].setdefault("obstacles", [])
+        obstacles[:] = [o for o in obstacles if (o.get("x"), o.get("y")) != (x, y)]
+        self.board_preview.refresh()
+
+    def paint(self, x: int, y: int) -> None:
+        """Apply the brush to a cell of the board preview.
+
+        Args:
+            x: Column of the cell.
+            y: Row of the cell.
+        """
+        if self.brush == OBSTACLE_BRUSH:
+            self.toggle_obstacle(x, y)
+        else:
+            self.toggle_zone(x, y)
+
+    def set_brush(self, value: str) -> None:
+        """Choose what clicks on the board preview place, and redraw it.
+
+        The preview is redrawn because the cells with units are clickable only
+        with a zone brush.
+
+        Args:
+            value: OBSTACLE_BRUSH or the ID of a zone.
+        """
+        self.brush = value
         self.board_preview.refresh()
 
     def form(self) -> None:
@@ -208,8 +271,8 @@ class ScenarioEditor(DraftEditor):
         self.board_preview = ui.refreshable(self._board_preview)
         self.board_preview()
         error = self.state.error
-        if error and error.field.startswith("board.obstacles"):
-            ui.label(error.reason).classes("field-error")
+        if error and error.field.startswith(("board.obstacles", "zones")):
+            ui.label(f"{error.field}: {error.reason}").classes("field-error")
         ui.label(f"Units · {len(units)}").classes("form-heading")
         self.field_error("units")
         for index, unit in enumerate(units):
@@ -220,8 +283,10 @@ class ScenarioEditor(DraftEditor):
     def _board_preview(self) -> None:
         """Draw the board from the draft, with each unit's number on its cell.
 
-        Obstacles are hatched. Unless the form is read only, clicking a cell
-        without units adds or removes an obstacle there.
+        Obstacles are hatched and zones tinted, with their ID on empty cells.
+        Unless the form is read only, a brush chooses what clicks place: with
+        the obstacle brush, clicking a cell without units adds or removes an
+        obstacle; with a zone, clicking any cell puts or removes that zone.
         """
         board = self.state.draft["board"]
         width, height = board.get("width"), board.get("height")
@@ -234,10 +299,28 @@ class ScenarioEditor(DraftEditor):
             for index, u in enumerate(self.state.draft["units"])
         }
         obstacles = self._obstacle_cells()
+        zones = {
+            self._zone_cell(z): z.get("zone", "")
+            for z in self.state.draft.get("zones", [])
+        }
         if not self.read_only:
-            ui.label("Click an empty cell to add or remove an obstacle.").classes(
-                "muted small"
-            )
+            brushes = {OBSTACLE_BRUSH: "Obstacle"} | {
+                zone_id: f"Zone · {zone.name}"
+                for zone_id, zone in self.session.zones.items()
+            }
+            if self.brush not in brushes:
+                self.brush = OBSTACLE_BRUSH
+            with ui.element("div").classes("form-row"):
+                ui.select(
+                    brushes,
+                    label="Click places",
+                    value=self.brush,
+                    on_change=lambda e: self.set_brush(e.value),
+                ).props('data-testid="board-brush"')
+            ui.label(
+                "Click an empty cell to add or remove an obstacle, or any cell "
+                "to add or remove the chosen zone."
+            ).classes("muted small")
         with (
             ui.element("div")
             .classes("board-preview")
@@ -245,23 +328,31 @@ class ScenarioEditor(DraftEditor):
         ):
             for y in range(height):
                 for x in range(width):
+                    zone_id = zones.get((x, y))
+                    zone_note = f" · zone {zone_id}" if zone_id else ""
                     if (x, y) in on_cell:
                         number, unit_id = on_cell[(x, y)]
-                        ui.label(str(number)).classes("preview-cell occupied").props(
-                            f'title="{unit_id} · {x}, {y}"'
-                        )
+                        cell = ui.label(str(number)).classes("preview-cell occupied")
+                        cell.props(f'title="{unit_id} · {x}, {y}{zone_note}"')
+                        clickable = self.brush != OBSTACLE_BRUSH
                     else:
                         obstacle = (x, y) in obstacles
-                        cell = ui.label("▦" if obstacle else "·").classes(
+                        text = "▦" if obstacle else zone_id[:4] if zone_id else "·"
+                        cell = ui.label(text).classes(
                             "preview-cell obstacle" if obstacle else "preview-cell"
                         )
                         cell.props(
-                            f'title="{x}, {y}' + (' · obstacle"' if obstacle else '"')
+                            f'title="{x}, {y}'
+                            + (" · obstacle" if obstacle else zone_note)
+                            + '"'
                         )
-                        if not self.read_only:
-                            cell.classes("editable").on(
-                                "click", partial(self.toggle_obstacle, x, y)
-                            )
+                        clickable = True
+                    if zone_id:
+                        cell.classes("zoned").style(
+                            f"--zone-color: {zone_color(zone_id)}"
+                        )
+                    if not self.read_only and clickable:
+                        cell.classes("editable").on("click", partial(self.paint, x, y))
 
     def unit_card(self, index: int, unit: dict[str, Any]) -> None:
         """Draw the fields of one unit: identity, position, HP, stats and skills.

@@ -2,7 +2,7 @@
 
 import string
 
-from src.describe import describe_skill
+from src.describe import describe_skill, describe_zone
 from src.sim.board import BoardPosition
 from src.sim.commands import (
     Command,
@@ -27,6 +27,7 @@ _RULES = (
     "  A knocked out unit stays on the grid and keeps blocking its cell.",
     "  'move X Y' walks a shortest path, one cell at a time.",
     "  Obstacles (#) block movement but not skills.",
+    "  Zones (~) act on the units that enter them or start their turn on them.",
     "  A team loses when all its bosses are knocked out, or all its units if it",
     "  has no boss; if both teams lose with the same command, it is a draw.",
     "  A unit knocked out during its own turn loses the rest of the turn.",
@@ -37,10 +38,10 @@ _RULES = (
 def render_state(state: BattleState) -> str:
     """Draw the battle state as text.
 
-    The board is a grid with one letter per unit, a # per obstacle and a dot
-    per empty cell, with column and row numbers; below it come the current
-    turn and one line per unit with team, HP, position and next turn time
-    (or KO).
+    The board is a grid with one letter per unit, a # per obstacle, a ~ per
+    empty cell with a zone and a dot per other empty cell, with column and row
+    numbers; below it come the zones, the current turn and one line per unit
+    with team, HP, position and next turn time (or KO).
 
     Args:
         state: The battle state.
@@ -66,6 +67,8 @@ def render_state(state: BattleState) -> str:
                 symbol = symbols[unit.id]
             elif board.is_blocked(position):
                 symbol = "#"
+            elif position in state.zones:
+                symbol = "~"
             else:
                 symbol = "."
             cells.append(f"{symbol:>{cell}}")
@@ -73,6 +76,13 @@ def render_state(state: BattleState) -> str:
 
     turn = state.turn_state
     moved = "yes" if turn.has_moved else "no"
+    if state.zones:
+        rows.append("")
+        rows.append("Zones:")
+        rows.extend(
+            f"  ({position.x},{position.y}) {describe_zone(zone)}"
+            for position, zone in state.zones.items()
+        )
     rows.append("")
     rows.append(f"Turn: {turn.unit_id} (moved: {moved})")
     for unit_id, unit in state.units.items():

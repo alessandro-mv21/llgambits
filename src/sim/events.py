@@ -160,6 +160,19 @@ class TurnStartedEvent(Event):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ZoneRemovedEvent(Event):
+    """A zone ran out of turns and left its cell.
+
+    Attributes:
+        cell: The cell the zone was on.
+        zone_id: ID of the zone definition.
+    """
+
+    cell: BoardPosition
+    zone_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class StatusRemovedEvent(Event):
     """A status was removed from a unit.
 

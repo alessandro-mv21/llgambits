@@ -1,18 +1,25 @@
 """Battle setup and execution: building the state, running commands and effects."""
 
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
-from src.sim.board import Board
+from src.sim.board import Board, BoardPosition
 from src.sim.commands import Command
 from src.sim.controller import Controller
 from src.sim.effects import Effect, EndTurnEffect, StartTurnEffect
 from src.sim.events import BattleEndedEvent, Event
-from src.sim.skills import ApplyStatusDef, RemoveStatusDef, SkillDef
+from src.sim.skills import (
+    ApplyStatusDef,
+    DamageDef,
+    EffectDef,
+    RemoveStatusDef,
+    SkillDef,
+)
 from src.sim.state import BattleOutcome, BattleState, TurnState
 from src.sim.statuses import StatusDef
 from src.sim.timeline import next_unit_id, turn_delay
 from src.sim.unit import BattleUnit, Team
+from src.sim.zones import Zone, ZoneDef
 
 MAX_EFFECTS_PER_COMMAND = 1000
 """Most effects one command may apply; exceeding it signals effects triggering each other in a loop."""
@@ -45,29 +52,32 @@ def _skill_catalog(
 
 
 def _status_catalog(
-    statuses: list[StatusDef], skills: dict[str, SkillDef]
+    statuses: list[StatusDef], skills: dict[str, SkillDef], zone_defs: list[ZoneDef]
 ) -> dict[str, StatusDef]:
     """Index statuses by ID and check that every status the effects name is among them.
 
-    The effects checked are those of the skills and the periodic effects of
-    the statuses; they name a status when they apply or remove one.
+    The effects checked are those of the skills, the periodic effects of the
+    statuses and the effects of the zones; they name a status when they apply
+    or remove one.
 
     Args:
         statuses: The status definitions of the battle.
         skills: The skills of the battle, by ID.
+        zone_defs: The zone definitions of the battle.
 
     Returns:
         The statuses by ID.
 
     Raises:
-        ValueError: If two statuses share an ID or an effect of a skill or
-            status names a status that is not in the list.
+        ValueError: If two statuses share an ID or an effect of a skill,
+            status or zone names a status that is not in the list.
     """
     catalog = {status.id: status for status in statuses}
     if len(catalog) != len(statuses):
         raise ValueError("Status IDs must be unique.")
     owners = [(f"Skill {skill.id}", skill.effects) for skill in skills.values()]
     owners += [(f"Status {status.id}", status.periodic) for status in statuses]
+    owners += [(f"Zone {zone.id}", zone.on_enter + zone.on_stay) for zone in zone_defs]
     for owner, effects in owners:
         for effect in effects:
             if (
@@ -76,6 +86,103 @@ def _status_catalog(
             ):
                 raise ValueError(f"{owner} names unknown status {effect.status_id}.")
     return catalog
+
+
+def needs_source(effect: EffectDef, statuses: Mapping[str, StatusDef]) -> bool:
+    """Tell whether an effect can only be applied with a source unit.
+
+    A DamageDef reads the source's ATTACK; applying a status passes the
+    source on to the status, whose periodic effects may need it in turn.
+
+    Args:
+        effect: The effect definition.
+        statuses: The status catalog, by ID; it must contain every status the
+            effect applies, directly or through other statuses.
+
+    Returns:
+        True for a DamageDef, and for an ApplyStatusDef of a status with a
+        periodic effect that needs a source.
+    """
+    match effect:
+        case DamageDef():
+            return True
+        case ApplyStatusDef(status_id=status_id):
+            # a status that applies itself must not loop forever
+            seen = {status_id}
+            pending = [status_id]
+            while pending:
+                for periodic in statuses[pending.pop()].periodic:
+                    if isinstance(periodic, DamageDef):
+                        return True
+                    if (
+                        isinstance(periodic, ApplyStatusDef)
+                        and periodic.status_id not in seen
+                    ):
+                        seen.add(periodic.status_id)
+                        pending.append(periodic.status_id)
+            return False
+        case _:
+            return False
+
+
+def _zone_catalog(zone_defs: list[ZoneDef]) -> dict[str, ZoneDef]:
+    """Index zones by ID.
+
+    Args:
+        zone_defs: The zone definitions of the battle.
+
+    Returns:
+        The zones by ID.
+
+    Raises:
+        ValueError: If two zones share an ID.
+    """
+    catalog = {zone.id: zone for zone in zone_defs}
+    if len(catalog) != len(zone_defs):
+        raise ValueError("Zone IDs must be unique.")
+    return catalog
+
+
+def _initial_zones(
+    board: Board,
+    placements: Mapping[BoardPosition, str],
+    zone_defs: Mapping[str, ZoneDef],
+    statuses: Mapping[str, StatusDef],
+) -> dict[BoardPosition, Zone]:
+    """Create the zones a battle starts with, all without a source.
+
+    Args:
+        board: The grid of the battle.
+        placements: The ID of the zone on each cell.
+        zone_defs: The zone catalog, by ID.
+        statuses: The status catalog, by ID.
+
+    Returns:
+        A fresh zone on each cell, without a source.
+
+    Raises:
+        ValueError: If a cell is outside the board or an obstacle, a zone is
+            not in the catalog, or a zone has an effect that needs a source
+            (see needs_source).
+    """
+    zones: dict[BoardPosition, Zone] = {}
+    for cell, zone_id in placements.items():
+        where = f"({cell.x}, {cell.y})"
+        if not board.in_bounds(cell):
+            raise ValueError(f"Zone {zone_id} at {where} is outside the board.")
+        if board.is_blocked(cell):
+            raise ValueError(f"Zone {zone_id} at {where} is on an obstacle.")
+        if zone_id not in zone_defs:
+            raise ValueError(f"Unknown zone {zone_id} at {where}.")
+        definition = zone_defs[zone_id]
+        for effect in definition.on_enter + definition.on_stay:
+            if needs_source(effect, statuses):
+                raise ValueError(
+                    f"Zone {zone_id} at {where} has no source, but one of its "
+                    "effects needs one."
+                )
+        zones[cell] = definition.new_zone(source_id=None)
+    return zones
 
 
 def begin_battle(state: BattleState) -> list[Event]:
@@ -100,6 +207,8 @@ def new_battle_state(
     units: list[BattleUnit],
     skills: list[SkillDef] | None = None,
     statuses: list[StatusDef] | None = None,
+    zone_defs: list[ZoneDef] | None = None,
+    zones: Mapping[BoardPosition, str] | None = None,
 ) -> BattleState:
     """Build the initial state of a battle.
 
@@ -111,6 +220,9 @@ def new_battle_state(
         units: The units taking part; the state keeps these same objects.
         skills: The skill catalog of the battle.
         statuses: The status catalog of the battle.
+        zone_defs: The zone catalog of the battle.
+        zones: The ID of the zone on each cell at the start, without a
+            source.
 
     Returns:
         The state at the start of the first turn.
@@ -118,10 +230,13 @@ def new_battle_state(
     Raises:
         ValueError: If units is empty, a team is already defeated (see
             is_team_defeated), two skills or two statuses share an ID, a unit
-            has a skill that is not in the catalog, or a skill applies a
-            status that is not in the catalog.
+            has a skill that is not in the catalog, an effect names a status
+            that is not in the catalog, two zones share an ID, or a starting
+            zone is rejected by _initial_zones.
     """
     skill_catalog = _skill_catalog(skills or [], units)
+    status_catalog = _status_catalog(statuses or [], skill_catalog, zone_defs or [])
+    zone_catalog = _zone_catalog(zone_defs or [])
     units_by_id = {unit.id: unit for unit in units}
     next_turn_time = {unit.id: turn_delay(unit) for unit in units}
     state = BattleState(
@@ -130,7 +245,9 @@ def new_battle_state(
         next_turn_time=next_turn_time,
         turn_state=TurnState(unit_id=next_unit_id(units_by_id, next_turn_time)),
         skills=skill_catalog,
-        statuses=_status_catalog(statuses or [], skill_catalog),
+        statuses=status_catalog,
+        zone_defs=zone_catalog,
+        zones=_initial_zones(board, zones or {}, zone_catalog, status_catalog),
     )
     for team in Team:
         if is_team_defeated(state, team):

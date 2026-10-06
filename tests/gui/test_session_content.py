@@ -10,6 +10,9 @@ from src.content.scenarios import ScenarioError
 from src.content.skill_files import EffectFile
 from src.gui.presentation import EFFECT_FORMS
 from src.gui.session import DebugSession
+from src.gui.view import _json_default, _state_data
+from src.sim.board import BoardPosition
+from src.sim.events import DamagedEvent
 
 
 def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
@@ -57,6 +60,7 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
             unit("red", "player", 0, ["fireball"]),
             unit("blue", "opponent", 3, []),
         ],
+        "zones": [],
     }
     return data | changes
 
@@ -321,3 +325,86 @@ def test_damage_preview_matches_the_hit(session: DebugSession) -> None:
     assert session.damage_preview("attack", "pippo") == 15
     assert session.damage_preview("fireball", "pippo") == 45
     assert session.damage_preview("mark", "pippo") is None
+
+
+# Zones
+
+
+def zone_draft(zone_id: str = "fire", **changes: Any) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "schema": 1,
+        "id": zone_id,
+        "name": "Fire",
+        "on_enter": [],
+        "on_stay": [{"type": "max_hp_damage", "max_hp_percent": 10}],
+        "turns": 3,
+        "move_cost": 1,
+    }
+    return data | changes
+
+
+def zone_at(x: int, zone_id: str = "fire") -> dict[str, Any]:
+    return {"position": {"x": x, "y": 0}, "zone": zone_id}
+
+
+def test_saved_zone_placed_by_a_scenario_acts_in_battle(
+    session: DebugSession, tmp_path: Path
+) -> None:
+    session.save_zone_draft(zone_draft(), is_new=True)
+    assert (tmp_path / "zones" / "fire.json").is_file()
+
+    # blue acts first: same speed, smaller id
+    session.start_scenario(
+        session.scenario_from_draft(scenario_draft(zones=[zone_at(3)]))
+    )
+
+    damaged = [e for e in session.start_events if isinstance(e, DamagedEvent)]
+    assert [(e.source_id, e.target_id, e.damage) for e in damaged] == [
+        (None, "blue", 1)
+    ]
+    assert session.state.zones[BoardPosition(3, 0)].remaining_turns == 2
+
+
+def test_zone_naming_an_unknown_status_is_rejected(session: DebugSession) -> None:
+    draft = zone_draft(on_stay=[{"type": "apply_status", "status_id": "ghost"}])
+
+    with pytest.raises(ContentFileError) as caught:
+        session.save_zone_draft(draft, is_new=True)
+
+    assert caught.value.field == "on_stay[0].status_id"
+    assert "fire" not in session.zones
+
+
+def test_scenario_zone_that_needs_a_source_is_rejected(session: DebugSession) -> None:
+    session.save_zone_draft(
+        zone_draft(on_stay=[{"type": "damage", "power": 50}]), is_new=True
+    )
+
+    with pytest.raises(ContentFileError) as caught:
+        session.scenario_from_draft(scenario_draft(zones=[zone_at(1)]))
+
+    assert caught.value.field == "zones[0].zone"
+
+
+def test_deleting_a_zone_leaves_out_the_scenarios_placing_it(
+    session: DebugSession,
+) -> None:
+    session.save_zone_draft(zone_draft(), is_new=True)
+    session.save_scenario_draft(scenario_draft(zones=[zone_at(1)]), is_new=True)
+
+    session.delete_zone("fire")
+
+    assert "duel" not in session.scenarios
+    assert [error.field for error in session.scenario_errors] == ["zones[0].zone"]
+
+
+def test_state_with_zones_is_shown_as_json(session: DebugSession) -> None:
+    session.save_zone_draft(zone_draft(), is_new=True)
+    session.start_scenario(
+        session.scenario_from_draft(scenario_draft(zones=[zone_at(1)]))
+    )
+
+    data = json.loads(json.dumps(_state_data(session.state), default=_json_default))
+
+    assert data["zones"][0]["cell"] == {"x": 1, "y": 0}
+    assert data["zones"][0]["definition"]["id"] == "fire"

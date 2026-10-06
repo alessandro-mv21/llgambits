@@ -1,0 +1,261 @@
+import pytest
+
+from src.sim.battle import (
+    apply_effects,
+    begin_battle,
+    execute_command,
+    needs_source,
+    new_battle_state,
+)
+from src.sim.board import Board, BoardPosition
+from src.sim.commands import EndTurnCommand, MoveCommand
+from src.sim.effects import ZoneStayEffect
+from src.sim.events import (
+    DamagedEvent,
+    MovedEvent,
+    StatusAppliedEvent,
+    ZoneRemovedEvent,
+)
+from src.sim.skills import ApplyStatusDef, DamageDef, MaxHpDamageDef
+from src.sim.state import BattleState
+from src.sim.statuses import StatusDef
+from src.sim.testing import create_test_unit
+from src.sim.unit import Team
+from src.sim.zones import ZoneDef
+
+A_CELL = BoardPosition(0, 0)
+B_CELL = BoardPosition(2, 0)
+
+BURN = StatusDef(id="burn", name="Burn", turns=2)
+POISON = StatusDef(id="poison", name="Poison", periodic=(DamageDef(power=10),))
+ECHO = StatusDef(id="echo", name="Echo", periodic=(ApplyStatusDef(status_id="echo"),))
+FIRE = ZoneDef(
+    id="fire",
+    name="Fire",
+    on_stay=(MaxHpDamageDef(max_hp_percent=10), ApplyStatusDef(status_id="burn")),
+    turns=3,
+)
+SPRING = ZoneDef(id="spring", name="Spring")
+SPARKS = ZoneDef(id="sparks", name="Sparks", on_stay=(DamageDef(power=50),))
+SICK = ZoneDef(id="sick", name="Sick", on_stay=(ApplyStatusDef(status_id="poison"),))
+ZONES = [FIRE, SPRING, SPARKS, SICK]
+
+
+def battle(zones: dict[BoardPosition, str], board: Board | None = None) -> BattleState:
+    # "a" (30 HP) acts first, then "b"; turns alternate
+    return new_battle_state(
+        board or Board(3, 3),
+        [
+            create_test_unit(A_CELL, unit_id="a", max_hp=30, speed=110),
+            create_test_unit(B_CELL, unit_id="b", team=Team.OPPONENT, max_hp=30),
+        ],
+        [],
+        [BURN, POISON, ECHO],
+        ZONES,
+        zones,
+    )
+
+
+def end_turn(state: BattleState) -> list:
+    return execute_command(state, EndTurnCommand(actor_id=state.turn_state.unit_id))
+
+
+def test_zone_acts_on_the_unit_starting_its_turn_there() -> None:
+    state = battle({A_CELL: "fire"})
+
+    events = begin_battle(state)
+
+    damaged = [e for e in events if isinstance(e, DamagedEvent)]
+    assert len(damaged) == 1
+    assert damaged[0].source_id is None
+    assert damaged[0].target_id == "a"
+    assert damaged[0].damage == 3
+    assert StatusAppliedEvent(source_id=None, target_id="a", status_id="burn") in events
+    # the zone acts after the statuses count down, so Burn keeps both turns
+    assert state.unit("a").statuses["burn"].remaining_turns == 2
+
+
+def test_zone_ignores_units_elsewhere() -> None:
+    state = battle({BoardPosition(1, 1): "fire"})
+
+    events = begin_battle(state)
+
+    assert not any(isinstance(e, DamagedEvent) for e in events)
+
+
+def test_zone_runs_out_after_its_turns_and_stops_acting() -> None:
+    # placed before the first turn with 3 turns: it acts in turns 1 and 2
+    # (a, then b) and is gone at the start of turn 3, before a acts
+    state = battle({A_CELL: "fire"})
+    begin_battle(state)
+    assert state.zones[A_CELL].remaining_turns == 2
+
+    end_turn(state)
+    assert state.zones[A_CELL].remaining_turns == 1
+
+    events = end_turn(state)
+
+    assert state.turns_passed == 3
+    assert A_CELL not in state.zones
+    assert ZoneRemovedEvent(cell=A_CELL, zone_id="fire") in events
+    assert not any(isinstance(e, DamagedEvent) for e in events)
+
+
+def test_zone_without_a_turn_limit_stays() -> None:
+    state = battle({A_CELL: "spring"})
+    begin_battle(state)
+
+    for _ in range(5):
+        end_turn(state)
+
+    assert state.zones[A_CELL].remaining_turns is None
+
+
+def test_zone_does_not_act_on_a_knocked_out_unit() -> None:
+    state = battle({A_CELL: "fire"})
+    state.unit("a").current_hp = 0
+
+    assert apply_effects(state, [ZoneStayEffect(unit_id="a")]) == []
+
+
+def test_zone_with_a_source_uses_its_attack() -> None:
+    state = battle({})
+    state.zones[B_CELL] = SPARKS.new_zone(source_id="a")
+
+    events = apply_effects(state, [ZoneStayEffect(unit_id="b")])
+
+    damaged = events[0]
+    assert isinstance(damaged, DamagedEvent)
+    assert damaged.source_id == "a"
+    # "a" has 100 attack: power 50 makes 50, with no defence as it is indirect
+    assert damaged.result.final == 50
+
+
+@pytest.mark.parametrize(
+    ("zones", "message"),
+    [
+        ({BoardPosition(3, 0): "fire"}, "outside the board"),
+        ({BoardPosition(1, 1): "fire"}, "on an obstacle"),
+        ({A_CELL: "ghost"}, "Unknown zone ghost"),
+        ({A_CELL: "sparks"}, "needs one"),
+        ({A_CELL: "sick"}, "needs one"),
+    ],
+)
+def test_invalid_starting_zones_are_rejected(
+    zones: dict[BoardPosition, str], message: str
+) -> None:
+    board = Board(3, 3, obstacles=frozenset({BoardPosition(1, 1)}))
+
+    with pytest.raises(ValueError, match=message):
+        battle(zones, board)
+
+
+def test_zone_naming_an_unknown_status_is_rejected() -> None:
+    lost = ZoneDef(id="lost", name="Lost", on_stay=(ApplyStatusDef(status_id="x"),))
+
+    with pytest.raises(ValueError, match="Zone lost names unknown status x"):
+        new_battle_state(
+            Board(3, 3),
+            [
+                create_test_unit(A_CELL, unit_id="a"),
+                create_test_unit(B_CELL, unit_id="b", team=Team.OPPONENT),
+            ],
+            zone_defs=[lost],
+        )
+
+
+def test_needs_source_follows_statuses_without_looping() -> None:
+    statuses = {status.id: status for status in (BURN, POISON, ECHO)}
+
+    assert needs_source(DamageDef(power=1), statuses)
+    assert needs_source(ApplyStatusDef(status_id="poison"), statuses)
+    assert not needs_source(ApplyStatusDef(status_id="burn"), statuses)
+    assert not needs_source(ApplyStatusDef(status_id="echo"), statuses)
+    assert not needs_source(MaxHpDamageDef(max_hp_percent=5), statuses)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [({"turns": 0}, "turns"), ({"move_cost": 0}, "move_cost")],
+)
+def test_zone_definition_limits(changes: dict[str, int], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        ZoneDef(id="z", name="Z", **changes)
+
+
+# Entering
+
+
+EMBERS = ZoneDef(
+    id="embers", name="Embers", on_enter=(MaxHpDamageDef(max_hp_percent=10),)
+)
+
+
+def walk_state(zones: dict[BoardPosition, str], hp: int = 30) -> BattleState:
+    # "a" (range 3) walks along row 0 of a 4 x 2 board; "b" waits in row 1
+    state = new_battle_state(
+        Board(4, 2),
+        [
+            create_test_unit(
+                A_CELL, unit_id="a", max_hp=30, speed=110, movement_range=3
+            ),
+            create_test_unit(
+                BoardPosition(3, 1), unit_id="b", team=Team.OPPONENT, max_hp=30
+            ),
+            create_test_unit(BoardPosition(0, 1), unit_id="c"),
+        ],
+        zone_defs=[EMBERS],
+        zones=zones,
+    )
+    state.unit("a").current_hp = hp
+    return state
+
+
+def walk(state: BattleState) -> list:
+    path = (BoardPosition(1, 0), BoardPosition(2, 0), BoardPosition(3, 0))
+    return execute_command(state, MoveCommand(actor_id="a", path=path))
+
+
+def test_every_step_into_a_zone_triggers_it() -> None:
+    cells = [BoardPosition(1, 0), BoardPosition(2, 0), BoardPosition(3, 0)]
+    state = walk_state(dict.fromkeys(cells, "embers"))
+
+    events = walk(state)
+
+    # each step is followed by its damage, before the next step
+    kinds = [type(event).__name__ for event in events]
+    assert kinds == ["MovedEvent", "DamagedEvent"] * 3
+    assert state.unit("a").current_hp == 21
+
+
+def test_leaving_a_zone_or_staying_out_does_not_trigger_it() -> None:
+    state = walk_state({A_CELL: "embers"})
+
+    events = walk(state)
+
+    assert not any(isinstance(event, DamagedEvent) for event in events)
+
+
+def test_knockout_on_the_way_stops_the_path_and_the_turn() -> None:
+    state = walk_state({BoardPosition(1, 0): "embers"}, hp=3)
+
+    events = walk(state)
+
+    assert state.unit("a").position == BoardPosition(1, 0)
+    assert not state.unit("a").is_alive
+    assert [e for e in events if isinstance(e, MovedEvent)] == [
+        MovedEvent(unit_id="a", origin=A_CELL, destination=BoardPosition(1, 0))
+    ]
+    assert state.turn_state.unit_id != "a"
+
+
+def test_entering_uses_the_zone_source() -> None:
+    state = walk_state({})
+    state.zones[BoardPosition(1, 0)] = ZoneDef(
+        id="sparks", name="Sparks", on_enter=(DamageDef(power=5),)
+    ).new_zone(source_id="b")
+
+    events = walk(state)
+
+    damaged = [e for e in events if isinstance(e, DamagedEvent)]
+    assert [(e.source_id, e.target_id, e.damage) for e in damaged] == [("b", "a", 5)]

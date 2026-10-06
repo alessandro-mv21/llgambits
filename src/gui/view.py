@@ -5,7 +5,7 @@ DebugSession.
 """
 
 import json
-from dataclasses import asdict, dataclass, field, is_dataclass
+from dataclasses import asdict, dataclass, field, is_dataclass, replace
 from enum import Flag
 from functools import partial
 from typing import Any, Literal
@@ -13,12 +13,19 @@ from typing import Any, Literal
 from nicegui import ui
 
 from src.content.scenarios import ScenarioError
-from src.describe import describe_event, describe_outcome, describe_status, team_name
+from src.describe import (
+    describe_event,
+    describe_outcome,
+    describe_status,
+    describe_zone,
+    team_name,
+)
 from src.gui.presentation import (
     describe_command,
     max_hp_text,
     record_to_json,
     unit_color,
+    zone_color,
 )
 from src.gui.session import DebugSession, StaleInputError
 from src.gui.widgets import button, hp_bar, stat
@@ -34,6 +41,7 @@ from src.sim.config import BASE_DAMAGE_MULTIPLIER
 from src.sim.events import MovedEvent
 from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat
 from src.sim.skills import TargetingShape
+from src.sim.state import BattleState
 from src.sim.timeline import preview_turns, turn_delay
 from src.sim.unit import BattleUnit
 
@@ -73,6 +81,25 @@ def _json_default(value: Any) -> Any:
     if is_dataclass(value) and not isinstance(value, type):
         return asdict(value)
     raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def _state_data(state: BattleState) -> dict[str, Any]:
+    """Describe the battle state as JSON-compatible data.
+
+    Like asdict, except that the zones, whose keys are cells, become a list
+    of objects with their cell.
+
+    Args:
+        state: The battle state.
+
+    Returns:
+        The data, ready for json.dumps with _json_default.
+    """
+    data = asdict(replace(state, zones={}))
+    data["zones"] = [
+        {"cell": asdict(cell), **asdict(zone)} for cell, zone in state.zones.items()
+    ]
+    return data
 
 
 @dataclass
@@ -684,6 +711,10 @@ class BattleView:
                 classes.append("arrived")
         if obstacle:
             classes.append("obstacle-cell")
+        zone = state.zones.get(position)
+        if zone:
+            classes.append("zone-cell")
+            style += f"; --zone-color: {zone_color(zone.definition.id)}"
         if unit:
             if unit.id == self.session.current_unit_id and not state.is_over:
                 classes.append("current-cell")
@@ -695,6 +726,8 @@ class BattleView:
         label = f"Cell {x}, {y}" + (
             f": {unit.id}" if unit else ": obstacle" if obstacle else ""
         )
+        if zone:
+            label += f", zone {describe_zone(zone)}"
         with (
             button(
                 "",
@@ -708,6 +741,11 @@ class BattleView:
         ) as cell:
             self.cells[position] = cell
             ui.label(f"{x},{y}").classes("coordinate")
+            if zone:
+                turns = zone.remaining_turns
+                ui.label(
+                    zone.definition.name + ("" if turns is None else f" · {turns}")
+                ).classes("zone-tag")
             if unit:
                 ui.label(unit.id[:2].upper() if unit.is_alive else "× KO").classes(
                     "unit-token"
@@ -849,7 +887,7 @@ class BattleView:
             )
             stat("has_moved", state.turn_state.has_moved)
             stat("has_acted", state.turn_state.has_acted)
-            self.debug_json("state", "Full state · JSON", asdict(state))
+            self.debug_json("state", "Full state · JSON", _state_data(state))
             self.debug_json(
                 "available",
                 "Available options · JSON",

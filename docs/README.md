@@ -17,6 +17,7 @@ Gambit e LLM vengono dopo.
 | [Abilità](skills.md) | Come comporre contenuti con primitive del motore; formato dei file | Proposta; formato implementato |
 | [Scenari](scenarios.md) | Formato e regole degli scenari su file, editor | Implementato |
 | [Stati](statuses.md) | Stati sulle unità: regole, formato dei file, editor | Implementato |
+| [Zone](zones.md) | Effetti legati alle celle: regole, formato dei file, editor | Implementato in parte (Z1, Z2) |
 | [Laboratorio ed editor](combat-lab.md) | Creazione, taratura, salvataggio e prove nella GUI | Proposta |
 | [GUI attuale](gui.md) | Avvio, utilizzo e verifiche NiceGUI | Implementato |
 | [Riferimenti](references.md) | Giochi e idee utili, con fonti | Ispirazioni |

@@ -13,6 +13,7 @@ from src.gui.session import DebugSession
 from src.gui.skill_editor import SkillEditor
 from src.gui.status_editor import StatusEditor
 from src.gui.view import BattleView
+from src.gui.zone_editor import ZoneEditor
 
 STYLES = Path(__file__).with_name("styles.css").read_text()
 """Contents of styles.css, added to every page."""
@@ -20,7 +21,7 @@ STYLES = Path(__file__).with_name("styles.css").read_text()
 
 @ui.page("/")
 def index() -> None:
-    """Serve the battle lab page, with battle, scenarios, skills and statuses tabs.
+    """Serve the battle lab page, with battle, scenarios, skills, statuses and zones tabs.
 
     Every page load creates its own DebugSession, shared by the tabs, so
     browser tabs do not share state.
@@ -36,6 +37,7 @@ def index() -> None:
                 scenarios_tab = ui.tab("scenarios", label="Scenarios")
                 skills_tab = ui.tab("skills", label="Skills")
                 statuses_tab = ui.tab("statuses", label="Statuses")
+                zones_tab = ui.tab("zones", label="Zones")
             ui.label("PYTHON · NICEGUI").classes("eyebrow")
 
         def show_battle() -> None:
@@ -51,6 +53,8 @@ def index() -> None:
                 SkillEditor(session, on_try=show_battle).render()
             with ui.tab_panel(statuses_tab):
                 StatusEditor(session, on_try=show_battle).render()
+            with ui.tab_panel(zones_tab):
+                ZoneEditor(session, on_try=show_battle).render()
 
 
 def main() -> None:

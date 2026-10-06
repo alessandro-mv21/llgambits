@@ -20,6 +20,7 @@ from src.sim.events import (
     StatusRemovedEvent,
     TurnEndedEvent,
     TurnStartedEvent,
+    ZoneRemovedEvent,
 )
 from src.sim.skills import (
     ApplyStatusDef,
@@ -36,6 +37,7 @@ from src.sim.skills import (
 from src.sim.state import BattleOutcome
 from src.sim.statuses import Status, Trigger
 from src.sim.unit import Team
+from src.sim.zones import Zone
 
 TEAM_NAMES = {Team.PLAYER: "Player", Team.OPPONENT: "Opponent"}
 """Display name of each team."""
@@ -137,6 +139,8 @@ def describe_event(event: Event) -> str:
             return f"{_source(uid)} applies {status} to {target}."
         case StatusRemovedEvent(unit_id=uid, status_id=status, reason=reason):
             return f"{status} on {uid} is {reason.value}."
+        case ZoneRemovedEvent(cell=cell, zone_id=zone):
+            return f"{zone} at ({cell.x}, {cell.y}) runs out."
         case BattleEndedEvent(winner=winner):
             return f"Battle over. {describe_outcome(BattleOutcome(winner=winner))}"
         case _:
@@ -169,6 +173,22 @@ def describe_status(status: Status) -> str:
     if status.source_id is not None:
         parts.append(f"from {status.source_id}")
     return " · ".join(parts)
+
+
+def describe_zone(zone: Zone) -> str:
+    """Describe a zone on the board in a few words.
+
+    Args:
+        zone: The zone.
+
+    Returns:
+        Its name with the turns left, such as "Fire · 2 turns", or the name
+        alone for a zone without a turn limit.
+    """
+    if zone.remaining_turns is None:
+        return zone.definition.name
+    turns = zone.remaining_turns
+    return f"{zone.definition.name} · {turns} turn{'s' if turns != 1 else ''}"
 
 
 def describe_effect(effect: EffectDef) -> str:
