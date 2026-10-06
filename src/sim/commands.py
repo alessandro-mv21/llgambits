@@ -17,12 +17,14 @@ from src.sim.effects import (
     SpendActionEffect,
     SpendAPEffect,
     SpendMoveEffect,
+    cell_effects_from_def,
     effects_from_def,
 )
 from src.sim.modifiers import Stat
-from src.sim.skills import SkillDef
+from src.sim.skills import CellEffectDef, SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import (
+    area_cells,
     candidate_aims,
     path_cost,
     recipients,
@@ -219,31 +221,44 @@ class MoveCommand(Command):
 
 
 def skill_use_effects(
-    skill: SkillDef, actor_id: str, recipient_ids: list[str]
+    skill: SkillDef,
+    actor_id: str,
+    recipient_ids: list[str],
+    cells: list[BoardPosition],
 ) -> list[Effect]:
     """Build every effect of one use of a skill.
 
-    Each effect of the skill is applied to every recipient before the next
-    effect starts.
+    Each effect of the skill is applied to all its targets before the next
+    effect starts: a cell effect (see CellEffectDef) to every cell, any other
+    effect to every recipient.
 
     Args:
         skill: The skill being used.
         actor_id: ID of the unit using it.
         recipient_ids: IDs of the units the skill affects, in order.
+        cells: The cells of the skill's area that are not obstacles, in
+            order.
 
     Returns:
-        For each definition in the skill's order, its effects on each
-        recipient in order; then a SpendAPEffect if the skill costs any
+        For each definition in the skill's order, its effects on each cell
+        or recipient in order; then a SpendAPEffect if the skill costs any
         action points, and a SpendActionEffect.
     """
     effects: list[Effect] = []
     for effect_def in skill.effects:
-        for recipient_id in recipient_ids:
-            effects.extend(
-                effects_from_def(
-                    effect_def, actor_id, recipient_id, damage_kind=DamageKind.DIRECT
+        if isinstance(effect_def, CellEffectDef):
+            for cell in cells:
+                effects.extend(cell_effects_from_def(effect_def, actor_id, cell))
+        else:
+            for recipient_id in recipient_ids:
+                effects.extend(
+                    effects_from_def(
+                        effect_def,
+                        actor_id,
+                        recipient_id,
+                        damage_kind=DamageKind.DIRECT,
+                    )
                 )
-            )
     if skill.cost_ap > 0:
         effects.append(SpendAPEffect(unit_id=actor_id, amount=skill.cost_ap))
     effects.append(SpendActionEffect(unit_id=actor_id))
@@ -335,11 +350,16 @@ class UseSkillCommand(Command):
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        """Return the skill's effects on its recipients, then its costs."""
-        recipient_ids = recipients(
-            state, self.actor_id, self.skill(state).targeting, self.target_position
-        )
-        return skill_use_effects(self.skill(state), self.actor_id, recipient_ids)
+        """Return the skill's effects on its recipients and area cells, then its costs."""
+        skill = self.skill(state)
+        rule = skill.targeting
+        recipient_ids = recipients(state, self.actor_id, rule, self.target_position)
+        cells = [
+            cell
+            for cell in area_cells(state, rule, self.target_position)
+            if not state.board.is_blocked(cell)
+        ]
+        return skill_use_effects(skill, self.actor_id, recipient_ids, cells)
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -9,18 +9,29 @@ from src.sim.battle import (
 )
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import EndTurnCommand, IllegalCommandError, MoveCommand
-from src.sim.effects import ZoneStayEffect
+from src.sim.effects import CreateZoneEffect, ZoneStayEffect
 from src.sim.events import (
     DamagedEvent,
     MovedEvent,
     StatusAppliedEvent,
+    ZoneCreatedEvent,
     ZoneRemovedEvent,
 )
-from src.sim.skills import ApplyStatusDef, DamageDef, MaxHpDamageDef
+from src.sim.skills import (
+    ApplyStatusDef,
+    CreateZoneDef,
+    DamageDef,
+    MaxHpDamageDef,
+    SkillDef,
+    TargetingArea,
+    TargetingRule,
+    TargetingShape,
+    TargetSide,
+)
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
 from src.sim.targeting import path_cost, reachable_destinations
-from src.sim.testing import create_test_unit
+from src.sim.testing import create_test_unit, use_skill
 from src.sim.unit import Team
 from src.sim.zones import ZoneDef
 
@@ -303,3 +314,84 @@ def test_cheapest_path_goes_around_mud() -> None:
     assert path_cost(state, command.path) == 2
     with pytest.raises(IllegalCommandError, match="costs 4 movement, but a has 3"):
         execute_command(state, through)
+
+
+# Creating
+
+
+FIRE_WALL = SkillDef(
+    id="fire_wall",
+    name="Fire wall",
+    targeting=TargetingRule(
+        side=TargetSide.ENEMY,
+        max_distance=5,
+        targeting_area=TargetingArea(shape=TargetingShape.CROSS, radius=1),
+    ),
+    effects=(DamageDef(power=10), CreateZoneDef(zone_id="embers")),
+)
+
+
+def creation_state() -> BattleState:
+    # "a" on (0, 0) aims at "b" on (2, 1); the cross around it covers (2, 0),
+    # (1, 1), (3, 1) and (2, 2), and (1, 1) is an obstacle
+    return new_battle_state(
+        Board(4, 3, obstacles=frozenset({BoardPosition(1, 1)})),
+        [
+            create_test_unit(A_CELL, unit_id="a", speed=110, skill_ids=("fire_wall",)),
+            create_test_unit(
+                BoardPosition(2, 1), unit_id="b", team=Team.OPPONENT, max_hp=100
+            ),
+        ],
+        [FIRE_WALL],
+        zone_defs=[EMBERS, MUD],
+    )
+
+
+def test_skill_creates_zones_on_its_area_but_not_on_obstacles() -> None:
+    state = creation_state()
+
+    events = execute_command(state, use_skill(state, "a", "fire_wall", "b"))
+
+    assert set(state.zones) == {
+        BoardPosition(2, 1),
+        BoardPosition(2, 0),
+        BoardPosition(3, 1),
+        BoardPosition(2, 2),
+    }
+    assert all(zone.source_id == "a" for zone in state.zones.values())
+    created = [e for e in events if isinstance(e, ZoneCreatedEvent)]
+    assert created[0] == ZoneCreatedEvent(
+        cell=BoardPosition(2, 1), zone_id="embers", source_id="a", replaced_id=None
+    )
+
+
+def test_unit_under_a_new_zone_is_affected_as_if_it_entered() -> None:
+    state = creation_state()
+
+    events = execute_command(state, use_skill(state, "a", "fire_wall", "b"))
+
+    # the skill's hit first, then the zone appears under "b" and burns it
+    damaged = [e for e in events if isinstance(e, DamagedEvent)]
+    assert [(e.source_id, e.damage) for e in damaged] == [("a", 10), ("a", 10)]
+    kinds = [type(e).__name__ for e in events]
+    assert kinds.index("ZoneCreatedEvent") < kinds.index("DamagedEvent", 1)
+
+
+def test_new_zone_replaces_the_old_one() -> None:
+    state = creation_state()
+    state.zones[BoardPosition(2, 0)] = MUD.new_zone(source_id=None)
+
+    events = apply_effects(
+        state,
+        [CreateZoneEffect(source_id="a", cell=BoardPosition(2, 0), zone_id="embers")],
+    )
+
+    assert events == [
+        ZoneCreatedEvent(
+            cell=BoardPosition(2, 0),
+            zone_id="embers",
+            source_id="a",
+            replaced_id="mud",
+        )
+    ]
+    assert state.zones[BoardPosition(2, 0)].definition == EMBERS

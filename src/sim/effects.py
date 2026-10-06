@@ -24,11 +24,14 @@ from src.sim.events import (
     StatusRemovedEvent,
     TurnEndedEvent,
     TurnStartedEvent,
+    ZoneCreatedEvent,
     ZoneRemovedEvent,
 )
 from src.sim.modifiers import Stat
 from src.sim.skills import (
     ApplyStatusDef,
+    CellEffectDef,
+    CreateZoneDef,
     DamageDef,
     EffectDef,
     GainAPDef,
@@ -96,17 +99,7 @@ class MoveEffect(Effect):
         moved = MovedEvent(
             unit_id=self.unit_id, origin=origin, destination=self.destination
         )
-        children: list[Effect] = []
-        if zone := state.zones.get(self.destination):
-            for definition in zone.definition.on_enter:
-                children.extend(
-                    effects_from_def(
-                        definition,
-                        zone.source_id,
-                        self.unit_id,
-                        damage_kind=DamageKind.INDIRECT,
-                    )
-                )
+        children = _on_enter_effects(state, self.destination, self.unit_id)
         return children, [moved]
 
 
@@ -606,6 +599,8 @@ class GainAPEffect(Effect):
             no event if the unit gained none.
         """
         unit = state.unit(self.unit_id)
+        if not unit.is_alive:
+            return [], []
         gained = min(self.amount, unit.base_stats.max_ap - unit.current_ap)
         if gained <= 0:
             return [], []
@@ -615,6 +610,77 @@ class GainAPEffect(Effect):
                 unit_id=self.unit_id, amount=gained, remaining_ap=unit.current_ap
             )
         ]
+
+
+def _on_enter_effects(
+    state: BattleState, cell: BoardPosition, unit_id: str
+) -> list[Effect]:
+    """Build the on_enter effects of the zone on a cell for a unit.
+
+    Args:
+        state: The battle state.
+        cell: The cell the unit enters, or where a zone appears under it.
+        unit_id: ID of the unit.
+
+    Returns:
+        The zone's on_enter effects, indirect, with the zone's source as
+        actor and the unit as target; empty if the cell has no zone.
+    """
+    zone = state.zones.get(cell)
+    if zone is None:
+        return []
+    effects: list[Effect] = []
+    for definition in zone.definition.on_enter:
+        effects.extend(
+            effects_from_def(
+                definition, zone.source_id, unit_id, damage_kind=DamageKind.INDIRECT
+            )
+        )
+    return effects
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreateZoneEffect(Effect):
+    """Put a zone on a cell, replacing the one there, if any.
+
+    Attributes:
+        source_id: ID of the unit creating the zone; None for no source.
+        cell: The cell of the zone; never an obstacle.
+        zone_id: ID of a zone in the battle's catalog.
+    """
+
+    source_id: str | None
+    cell: BoardPosition
+    zone_id: str
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Put a fresh zone on the cell and trigger it on the unit there.
+
+        The replaced zone, if any, is gone without acting. The unit on the
+        cell, knocked out or not, gets the new zone's on_enter effects, as if
+        it had entered the cell; each effect decides what a knocked out unit
+        takes, so a zone could one day revive.
+
+        Returns:
+            The on_enter effects of the zone for the unit on the cell, if
+            any; and a ZoneCreatedEvent.
+
+        Raises:
+            ValueError: If the cell is an obstacle.
+        """
+        if state.board.is_blocked(self.cell):
+            raise ValueError(f"Cannot create a zone on the obstacle at {self.cell}.")
+        old_zone = state.zones.get(self.cell)
+        state.zones[self.cell] = state.zone_defs[self.zone_id].new_zone(self.source_id)
+        created = ZoneCreatedEvent(
+            cell=self.cell,
+            zone_id=self.zone_id,
+            source_id=self.source_id,
+            replaced_id=old_zone.definition.id if old_zone else None,
+        )
+        unit = state.unit_at(self.cell)
+        children = _on_enter_effects(state, self.cell, unit.id) if unit else []
+        return children, [created]
 
 
 def effects_from_def(
@@ -668,4 +734,29 @@ def effects_from_def(
         case _:
             raise TypeError(
                 f"Unsupported effect definition: {type(effect_def).__name__}"
+            )
+
+
+def cell_effects_from_def(
+    effect_def: CellEffectDef, actor_id: str | None, cell: BoardPosition
+) -> list[Effect]:
+    """Turn one cell effect description into effects for a specific cell.
+
+    Args:
+        effect_def: The cell effect description, from a skill.
+        actor_id: ID of the unit using the skill; None for no source.
+        cell: The cell to act on; never an obstacle.
+
+    Returns:
+        The effects that apply the description to the cell.
+
+    Raises:
+        TypeError: If the type of effect_def is not supported.
+    """
+    match effect_def:
+        case CreateZoneDef(zone_id=zone_id):
+            return [CreateZoneEffect(source_id=actor_id, cell=cell, zone_id=zone_id)]
+        case _:
+            raise TypeError(
+                f"Unsupported cell effect definition: {type(effect_def).__name__}"
             )

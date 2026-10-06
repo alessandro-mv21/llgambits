@@ -160,6 +160,25 @@ class TurnStartedEvent(Event):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ZoneCreatedEvent(Event):
+    """A zone was put on a cell, replacing the one there, if any.
+
+    Attributes:
+        cell: The cell of the zone.
+        zone_id: ID of the zone definition.
+        source_id: ID of the unit that created it; None for a zone without a
+            source.
+        replaced_id: ID of the definition of the zone that was on the cell
+            and is gone, without acting; None if the cell had no zone.
+    """
+
+    cell: BoardPosition
+    zone_id: str
+    source_id: str | None
+    replaced_id: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
 class ZoneRemovedEvent(Event):
     """A zone ran out of turns and left its cell.
 

@@ -222,6 +222,28 @@ class GainAPDef(EffectDef):
 
 
 @dataclass(frozen=True, kw_only=True)
+class CellEffectDef(EffectDef):
+    """Base class of the effects that act on cells rather than on units.
+
+    A skill applies them to every cell of its area that is not an obstacle,
+    whoever stands there; the other effects go to its recipients.
+    """
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreateZoneDef(CellEffectDef):
+    """Put a zone on the cell, replacing the one there, if any.
+
+    A unit standing on the cell is affected as if it had entered it.
+
+    Attributes:
+        zone_id: ID of a zone in the battle's zone catalog.
+    """
+
+    zone_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class SkillDef:
     """Definition of a skill.
 
@@ -252,3 +274,8 @@ class SkillDef:
             raise ValueError(f"skill {self.id} has no effects")
         if self.cost_ap < 0:
             raise ValueError(f"skill {self.id} has negative cost_ap {self.cost_ap}")
+
+    @property
+    def has_cell_effects(self) -> bool:
+        """Whether any of the skill's effects acts on cells; see CellEffectDef."""
+        return any(isinstance(effect, CellEffectDef) for effect in self.effects)
