@@ -32,6 +32,7 @@ from src.sim.skills import (
     GainAPDef,
     HealDef,
     MaxHpDamageDef,
+    RemoveStatusDef,
     SkillDef,
     TargetingArea,
     TargetingRule,
@@ -199,6 +200,21 @@ class ApplyStatusFile(_FileModel):
         return ApplyStatusDef(status_id=self.status_id)
 
 
+class RemoveStatusFile(_FileModel):
+    """An effect object of type "remove_status"; see RemoveStatusDef.
+
+    The status must exist in the status catalog; the catalogs check it, not
+    this model.
+    """
+
+    type: Literal["remove_status"] = "remove_status"
+    status_id: str = Field(pattern=ID_PATTERN)
+
+    def to_def(self) -> RemoveStatusDef:
+        """Build the engine's effect definition."""
+        return RemoveStatusDef(status_id=self.status_id)
+
+
 class GainAPFile(_FileModel):
     """An effect object of type "gain_ap"; see GainAPDef."""
 
@@ -214,7 +230,14 @@ class GainAPFile(_FileModel):
         return GainAPDef(amount=self.amount)
 
 
-AnyEffectFile = DamageFile | MaxHpDamageFile | HealFile | ApplyStatusFile | GainAPFile
+AnyEffectFile = (
+    DamageFile
+    | MaxHpDamageFile
+    | HealFile
+    | ApplyStatusFile
+    | RemoveStatusFile
+    | GainAPFile
+)
 """Every effect model of the format."""
 
 EffectFile = Annotated[AnyEffectFile, Field(discriminator="type")]
@@ -237,6 +260,8 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
             return HealFile(max_hp_percent=percent)
         case ApplyStatusDef(status_id=status_id):
             return ApplyStatusFile(status_id=status_id)
+        case RemoveStatusDef(status_id=status_id):
+            return RemoveStatusFile(status_id=status_id)
         case GainAPDef(amount=amount):
             return GainAPFile(amount=amount)
         case _:
@@ -343,7 +368,7 @@ def _skill_from_text(text: str, path: Path) -> SkillDef:
 def unknown_status_error(
     effects: Iterable[EffectDef], field: str, status_ids: Collection[str], path: Path
 ) -> ContentFileError | None:
-    """Find the first effect that applies a status missing from the catalog.
+    """Find the first effect that applies or removes a status missing from the catalog.
 
     Args:
         effects: The effects to check, such as a skill's effects or a status's
@@ -356,7 +381,10 @@ def unknown_status_error(
         The error at the field of the status ID, or None if every status exists.
     """
     for index, effect in enumerate(effects):
-        if isinstance(effect, ApplyStatusDef) and effect.status_id not in status_ids:
+        if (
+            isinstance(effect, ApplyStatusDef | RemoveStatusDef)
+            and effect.status_id not in status_ids
+        ):
             return ContentFileError(
                 path,
                 f"{field}[{index}].status_id",

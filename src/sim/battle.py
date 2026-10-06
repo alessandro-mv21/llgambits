@@ -8,7 +8,7 @@ from src.sim.commands import Command
 from src.sim.controller import Controller
 from src.sim.effects import Effect, EndTurnEffect, StartTurnEffect
 from src.sim.events import BattleEndedEvent, Event
-from src.sim.skills import ApplyStatusDef, SkillDef
+from src.sim.skills import ApplyStatusDef, RemoveStatusDef, SkillDef
 from src.sim.state import BattleOutcome, BattleState, TurnState
 from src.sim.statuses import StatusDef
 from src.sim.timeline import next_unit_id, turn_delay
@@ -47,7 +47,10 @@ def _skill_catalog(
 def _status_catalog(
     statuses: list[StatusDef], skills: dict[str, SkillDef]
 ) -> dict[str, StatusDef]:
-    """Index statuses by ID and check that every status the skills apply is among them.
+    """Index statuses by ID and check that every status the effects name is among them.
+
+    The effects checked are those of the skills and the periodic effects of
+    the statuses; they name a status when they apply or remove one.
 
     Args:
         statuses: The status definitions of the battle.
@@ -57,18 +60,21 @@ def _status_catalog(
         The statuses by ID.
 
     Raises:
-        ValueError: If two statuses share an ID or a skill applies a status
-            that is not in the list.
+        ValueError: If two statuses share an ID or an effect of a skill or
+            status names a status that is not in the list.
     """
     catalog = {status.id: status for status in statuses}
     if len(catalog) != len(statuses):
         raise ValueError("Status IDs must be unique.")
-    for skill in skills.values():
-        for effect in skill.effects:
-            if isinstance(effect, ApplyStatusDef) and effect.status_id not in catalog:
-                raise ValueError(
-                    f"Skill {skill.id} applies unknown status {effect.status_id}."
-                )
+    owners = [(f"Skill {skill.id}", skill.effects) for skill in skills.values()]
+    owners += [(f"Status {status.id}", status.periodic) for status in statuses]
+    for owner, effects in owners:
+        for effect in effects:
+            if (
+                isinstance(effect, ApplyStatusDef | RemoveStatusDef)
+                and effect.status_id not in catalog
+            ):
+                raise ValueError(f"{owner} names unknown status {effect.status_id}.")
     return catalog
 
 
@@ -276,7 +282,7 @@ class Battle:
         Raises:
             ValueError: If units is empty, a team is already defeated, two
                 skills or two statuses share an ID, a unit has a skill that
-                is not in the catalog, or a skill applies an unknown status.
+                is not in the catalog, or an effect names an unknown status.
         """
         self.state = new_battle_state(board, units, skills, statuses)
         self.controllers = controllers

@@ -279,7 +279,7 @@ class DebugSession:
 
         Raises:
             ContentFileError: If the draft does not follow the format,
-                applies an unknown status, a new skill reuses an existing id,
+                names an unknown status, a new skill reuses an existing id,
                 or an existing skill is not a user skill.
         """
         directory = self.user_dir("skills")
@@ -325,7 +325,7 @@ class DebugSession:
             The saved status definition.
 
         Raises:
-            ContentFileError: If the draft does not follow the format, applies
+            ContentFileError: If the draft does not follow the format, names
                 an unknown status periodically, a new status reuses an existing
                 id, or an existing status is not a user status.
         """

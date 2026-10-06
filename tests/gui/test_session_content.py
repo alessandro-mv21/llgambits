@@ -278,8 +278,11 @@ def test_saved_status_can_be_applied_by_a_saved_skill(session: DebugSession) -> 
     assert "spark" in session.skills
 
 
-def test_skill_applying_an_unknown_status_is_rejected(session: DebugSession) -> None:
-    draft = skill_draft(effects=[{"type": "apply_status", "status_id": "ghost"}])
+@pytest.mark.parametrize("effect_type", ["apply_status", "remove_status"])
+def test_skill_naming_an_unknown_status_is_rejected(
+    session: DebugSession, effect_type: str
+) -> None:
+    draft = skill_draft(effects=[{"type": effect_type, "status_id": "ghost"}])
 
     with pytest.raises(ContentFileError) as caught:
         session.save_skill_draft(draft, is_new=True)

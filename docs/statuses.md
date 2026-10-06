@@ -30,7 +30,10 @@ consumato), gli HP vengono abbassati al nuovo massimo con un `HpCappedEvent`.
 Non è danno: non passa dalla formula e non manda mai KO, perché il massimo è
 almeno 1. Cure e danni a percentuale usano il massimo effettivo.
 
-Le skill applicano uno stato con l'effetto `apply_status`.
+Le skill applicano uno stato con l'effetto `apply_status` e lo tolgono con
+`remove_status` (per esempio una purificazione). La rimozione emette uno
+`StatusRemovedEvent` con motivo `consumed`, come il consumo da `consumed_by`; se
+l'unità non ha lo stato, KO compresi, non succede nulla.
 
 ## Formato dei file
 
@@ -72,12 +75,12 @@ danni indiretti, come il veleno, non consumano gli stati.
 
 ## Riferimenti tra file
 
-Un effetto `apply_status` deve nominare uno stato del catalogo. Una skill che
-applica uno stato inesistente è esclusa dal catalogo delle skill, con l'errore
-sul campo (`effects[0].status_id: unknown status 'ghost'`), e gli scenari che la
-usano diventano non validi. Lo stesso vale per un `apply_status` negli effetti
-periodici di uno stato. Eliminare uno stato dall'editor esclude le skill che lo
-applicano finché non vengono modificate.
+Un effetto `apply_status` o `remove_status` deve nominare uno stato del
+catalogo. Una skill che nomina uno stato inesistente è esclusa dal catalogo
+delle skill, con l'errore sul campo (`effects[0].status_id: unknown status
+'ghost'`), e gli scenari che la usano diventano non validi. Lo stesso vale per
+questi effetti tra i periodici di uno stato. Eliminare uno stato dall'editor
+esclude le skill che lo nominano finché non vengono modificate.
 
 ## Contenuti del progetto
 

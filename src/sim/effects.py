@@ -33,6 +33,7 @@ from src.sim.skills import (
     GainAPDef,
     HealDef,
     MaxHpDamageDef,
+    RemoveStatusDef,
 )
 from src.sim.state import BattleState, TurnState
 from src.sim.statuses import Trigger
@@ -169,14 +170,27 @@ def _consume_statuses(
     events: list[Event] = []
     for status_id, status in list(unit.statuses.items()):
         if status.definition.consumed_by == trigger:
-            hp_lost = unit.remove_status(status_id)
-            events.append(
-                StatusRemovedEvent(
-                    unit_id=unit_id, status_id=status_id, reason=RemovalReason.CONSUMED
-                )
-            )
-            events.extend(_capped_events(unit, hp_lost))
+            events.extend(_remove_status(unit, status_id, RemovalReason.CONSUMED))
     return events
+
+
+def _remove_status(
+    unit: BattleUnit, status_id: str, reason: RemovalReason
+) -> list[Event]:
+    """Remove one of a unit's statuses and report it.
+
+    Args:
+        unit: The unit carrying the status.
+        status_id: ID of the definition of one of its active statuses.
+        reason: Why the status is removed.
+
+    Returns:
+        A StatusRemovedEvent, followed by an HpCappedEvent if the removal
+        lowered the max HP below the current HP.
+    """
+    hp_lost = unit.remove_status(status_id)
+    removed = StatusRemovedEvent(unit_id=unit.id, status_id=status_id, reason=reason)
+    return [removed, *_capped_events(unit, hp_lost)]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -341,6 +355,35 @@ class ApplyStatusEffect(Effect):
 
 
 @dataclass(frozen=True, kw_only=True)
+class RemoveStatusEffect(Effect):
+    """Remove a status from a unit, if it has one of that kind.
+
+    Attributes:
+        target_id: ID of the unit losing the status.
+        status_id: ID of a status in the battle's catalog.
+    """
+
+    target_id: str
+    status_id: str
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Remove the status with reason CONSUMED.
+
+        A unit without the status, knocked out units included since they
+        have no statuses, is not affected.
+
+        Returns:
+            No child effects; a StatusRemovedEvent, followed by an
+            HpCappedEvent if the removal lowered the max HP below the current
+            HP. No events if the unit did not have the status.
+        """
+        target = state.unit(self.target_id)
+        if self.status_id not in target.statuses:
+            return [], []
+        return [], _remove_status(target, self.status_id, RemovalReason.CONSUMED)
+
+
+@dataclass(frozen=True, kw_only=True)
 class AdvanceStatusesEffect(Effect):
     """Count one turn off a unit's statuses, removing those that run out.
 
@@ -368,15 +411,7 @@ class AdvanceStatusesEffect(Effect):
                 continue
             remaining = status.remaining_turns - 1
             if remaining <= 0:
-                hp_lost = unit.remove_status(status_id)
-                events.append(
-                    StatusRemovedEvent(
-                        unit_id=self.unit_id,
-                        status_id=status_id,
-                        reason=RemovalReason.EXPIRED,
-                    )
-                )
-                events.extend(_capped_events(unit, hp_lost))
+                events.extend(_remove_status(unit, status_id, RemovalReason.EXPIRED))
             else:
                 unit.add_status(replace(status, remaining_turns=remaining))
         return [], events
@@ -518,6 +553,8 @@ def effects_from_def(
                 source_id=actor_id, target_id=target_id, status_id=status_id
             )
             return [apply_status]
+        case RemoveStatusDef(status_id=status_id):
+            return [RemoveStatusEffect(target_id=target_id, status_id=status_id)]
         case GainAPDef(amount=amount):
             gain_ap = GainAPEffect(unit_id=target_id, amount=amount)
             return [gain_ap]

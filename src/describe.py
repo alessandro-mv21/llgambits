@@ -28,6 +28,7 @@ from src.sim.skills import (
     GainAPDef,
     HealDef,
     MaxHpDamageDef,
+    RemoveStatusDef,
     SkillDef,
     TargetingShape,
     TargetSide,
@@ -182,6 +183,8 @@ def describe_effect(effect: EffectDef) -> str:
             return f"heals {percent}% of max HP"
         case ApplyStatusDef(status_id=status_id):
             return f"applies {status_id}"
+        case RemoveStatusDef(status_id=status_id):
+            return f"removes {status_id}"
         case GainAPDef(amount=amount):
             return f"gives {amount} AP"
         case _:

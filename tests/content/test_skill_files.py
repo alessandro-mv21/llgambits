@@ -17,6 +17,7 @@ from src.sim.skills import (
     DamageDef,
     GainAPDef,
     HealDef,
+    RemoveStatusDef,
     SkillDef,
     TargetingArea,
     TargetingRule,
@@ -132,6 +133,16 @@ def test_gain_ap_effect_is_loaded_and_saved(tmp_path: Path) -> None:
     saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
 
     assert skill.effects == (GainAPDef(amount=2),)
+    assert saved == data
+
+
+def test_remove_status_effect_is_loaded_and_saved(tmp_path: Path) -> None:
+    data = with_change(["effects", 0], {"type": "remove_status", "status_id": "poison"})
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
+
+    assert skill.effects == (RemoveStatusDef(status_id="poison"),)
     assert saved == data
 
 

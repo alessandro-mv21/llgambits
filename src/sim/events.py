@@ -142,7 +142,7 @@ class RemovalReason(StrEnum):
     EXPIRED = "expired"
     """Its turns ran out."""
     CONSUMED = "consumed"
-    """The event in its consumed_by happened."""
+    """The event in its consumed_by happened, or an effect removed it."""
 
 
 @dataclass(frozen=True, kw_only=True)
