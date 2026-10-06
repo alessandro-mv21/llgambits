@@ -50,7 +50,7 @@ Mode = Literal["inspect", "move", "skill"]
 
 MODE_HINTS: dict[Mode, str] = {
     "inspect": "Select a unit to inspect it. Commands always act on the unit whose turn it is.",
-    "move": "Choose a highlighted cell: the number is the steps needed. Hover it to see the path.",
+    "move": "Choose a highlighted cell: the number is the movement it costs. Hover it to see the path.",
     "skill": "Choose a highlighted unit as the target.",
 }
 
@@ -129,7 +129,7 @@ class BattleView:
     Attributes:
         session: The battle and its history.
         ui_state: Presentation state of the page.
-        destinations: Cells the current unit can move to now, with steps;
+        destinations: Cells the current unit can move to now, with their cost;
             computed at every render.
         skill_targets: Cells the current unit can aim each of its skills at
             now, by skill ID; computed at every render.
@@ -474,14 +474,13 @@ class BattleView:
 
         Returns:
             In move mode, the step number when the cell is on the previewed
-            path, else the steps needed when it is a destination; otherwise a
+            path, else the movement it costs when it is a destination; otherwise a
             dot. With the matching CSS class.
         """
         if position in self.hovered_path:
             return f"step {self.hovered_path.index(position) + 1}", "path-step"
         if self.ui_state.mode == "move" and position in self.destinations:
-            steps = self.destinations[position]
-            return f"＋ {steps} step{'' if steps == 1 else 's'}", "move-hint"
+            return f"＋ cost {self.destinations[position]}", "move-hint"
         return "·", "empty-cell"
 
     def _render(self) -> None:
@@ -893,8 +892,8 @@ class BattleView:
                 "Available options · JSON",
                 {
                     "destinations": [
-                        {**asdict(p), "steps": steps}
-                        for p, steps in self.destinations.items()
+                        {**asdict(p), "cost": cost}
+                        for p, cost in self.destinations.items()
                     ],
                     "skill_targets": self.skill_targets,
                     "can_end_turn": not state.is_over,

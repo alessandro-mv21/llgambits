@@ -8,7 +8,7 @@ from src.sim.battle import (
     new_battle_state,
 )
 from src.sim.board import Board, BoardPosition
-from src.sim.commands import EndTurnCommand, MoveCommand
+from src.sim.commands import EndTurnCommand, IllegalCommandError, MoveCommand
 from src.sim.effects import ZoneStayEffect
 from src.sim.events import (
     DamagedEvent,
@@ -19,6 +19,7 @@ from src.sim.events import (
 from src.sim.skills import ApplyStatusDef, DamageDef, MaxHpDamageDef
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
+from src.sim.targeting import path_cost, reachable_destinations
 from src.sim.testing import create_test_unit
 from src.sim.unit import Team
 from src.sim.zones import ZoneDef
@@ -259,3 +260,46 @@ def test_entering_uses_the_zone_source() -> None:
 
     damaged = [e for e in events if isinstance(e, DamagedEvent)]
     assert [(e.source_id, e.target_id, e.damage) for e in damaged] == [("b", "a", 5)]
+
+
+# Move cost
+
+
+MUD = ZoneDef(id="mud", name="Mud", move_cost=3)
+
+
+def mud_state(mud: list[BoardPosition]) -> BattleState:
+    # "a" (range 3) on (0, 0) of a 4 x 2 board, "b" out of the way
+    return new_battle_state(
+        Board(4, 2),
+        [
+            create_test_unit(A_CELL, unit_id="a", speed=110, movement_range=3),
+            create_test_unit(BoardPosition(3, 1), unit_id="b", team=Team.OPPONENT),
+        ],
+        zone_defs=[MUD],
+        zones=dict.fromkeys(mud, "mud"),
+    )
+
+
+def test_mud_shortens_the_reach_and_reports_the_cost() -> None:
+    state = mud_state([BoardPosition(1, 0), BoardPosition(0, 1)])
+
+    destinations = reachable_destinations(state, "a")
+
+    assert destinations == {
+        BoardPosition(1, 0): 3,
+        BoardPosition(0, 1): 3,
+    }
+
+
+def test_cheapest_path_goes_around_mud() -> None:
+    # to (1, 1): through the mud on (1, 0) costs 3 + 1, around it 1 + 1
+    state = mud_state([BoardPosition(1, 0)])
+    through = MoveCommand(actor_id="a", path=(BoardPosition(1, 0), BoardPosition(1, 1)))
+
+    command = MoveCommand.to(state, "a", BoardPosition(1, 1))
+
+    assert command.path == (BoardPosition(0, 1), BoardPosition(1, 1))
+    assert path_cost(state, command.path) == 2
+    with pytest.raises(IllegalCommandError, match="costs 4 movement, but a has 3"):
+        execute_command(state, through)

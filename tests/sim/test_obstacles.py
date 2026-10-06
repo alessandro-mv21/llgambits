@@ -67,7 +67,7 @@ def test_cell_behind_an_obstacle_is_out_of_reach() -> None:
     )
 
     # the way around is too long, the straight way is blocked
-    with pytest.raises(IllegalCommandError, match="4 steps long"):
+    with pytest.raises(IllegalCommandError, match="costs 4 movement"):
         execute_command(state, MoveCommand.to(state, "mover", BoardPosition(2, 1)))
     with pytest.raises(IllegalCommandError, match="crosses an obstacle at"):
         execute_command(state, straight)

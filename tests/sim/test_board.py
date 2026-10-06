@@ -1,6 +1,6 @@
 import pytest
 
-from src.sim.board import Board, BoardPosition
+from src.sim.board import Board, BoardPosition, reachable_positions
 
 BOARD = Board(width=5, height=4, obstacles=frozenset({BoardPosition(2, 1)}))
 
@@ -107,3 +107,35 @@ def test_shortest_path_to_a_walled_cell_is_none() -> None:
     assert (
         BOARD.shortest_path(BoardPosition(0, 0), BoardPosition(4, 3), blocked) is None
     )
+
+
+def test_shortest_path_avoids_expensive_cells() -> None:
+    # straight through (1, 0) costs 1 + 5; around, via row 1, costs 4
+    board = Board(width=3, height=2)
+    costs = {BoardPosition(1, 0): 5}
+
+    path = board.shortest_path(BoardPosition(0, 0), BoardPosition(2, 0), costs=costs)
+
+    assert path == cells((0, 1), (1, 1), (2, 1), (2, 0))
+
+
+def test_shortest_path_crosses_an_expensive_cell_when_cheaper() -> None:
+    board = Board(width=3, height=2)
+    costs = {BoardPosition(1, 0): 2}
+
+    path = board.shortest_path(BoardPosition(0, 0), BoardPosition(2, 0), costs=costs)
+
+    assert path == cells((1, 0), (2, 0))
+
+
+def test_reachable_positions_counts_costs() -> None:
+    board = Board(width=4, height=1)
+    costs = {BoardPosition(1, 0): 2}
+
+    reached = reachable_positions(board, BoardPosition(0, 0), 3, costs=costs)
+
+    assert reached == {
+        BoardPosition(0, 0): 0,
+        BoardPosition(1, 0): 2,
+        BoardPosition(2, 0): 3,
+    }

@@ -44,8 +44,9 @@ inizia Paperina.
 
 - **Inspect**: seleziona qualsiasi unità dalla griglia, dall'elenco o dalla timeline.
   La selezione non cambia l'unità di turno. I KO sono ancora ispezionabili.
-- **Move**: evidenzia le destinazioni legali, con il numero di passi della BFS.
-  Passando sopra una destinazione si vede il percorso più corto, cella per
+- **Move**: evidenzia le destinazioni legali, con il movimento che costano
+  (1 per cella, il `move_cost` della zona dove ce n'è una). Passando sopra una
+  destinazione si vede il percorso più economico, cella per
   cella; il clic muove l'unità lungo quel percorso. Dopo il movimento una scia
   del colore dell'unità ripercorre i passi in ordine.
 - **Un pulsante per abilità** (per esempio *Attack*, *Fireball*, *Heal*), nell'ordine

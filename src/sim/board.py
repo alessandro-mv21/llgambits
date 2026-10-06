@@ -1,6 +1,7 @@
-"""Grid geometry: positions, board bounds, obstacles, distances and reachable cells."""
+"""Grid geometry: positions, board bounds, obstacles, distances, reachable cells and paths."""
 
-from collections import deque
+import heapq
+from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
@@ -149,13 +150,15 @@ class Board:
         start: BoardPosition,
         end: BoardPosition,
         blocked: AbstractSet[BoardPosition] = frozenset(),
+        costs: Mapping[BoardPosition, int] | None = None,
     ) -> tuple[BoardPosition, ...] | None:
-        """Find a shortest path of orthogonal steps between two cells.
+        """Find a cheapest path of orthogonal steps between two cells.
 
-        A breadth-first search from start that stops as soon as it reaches
-        end. Among paths of equal length it returns the one whose steps come
-        first in the order of neighbors (up, down, left, right), so the
-        result is always the same for the same board.
+        The cost of a path is the sum of the costs of the cells it enters;
+        with no costs it is the number of steps. Among paths of equal cost it
+        returns the one found first, whose steps come first in the order of
+        neighbors (up, down, left, right), so the result is always the same
+        for the same board.
 
         Args:
             start: The cell where the path begins; it is never treated as
@@ -163,6 +166,8 @@ class Board:
             end: The cell where the path ends.
             blocked: Cells that the path cannot enter or cross, in addition to
                 the obstacles; typically the cells of other units.
+            costs: Cost of entering each cell, at least 1; cells not listed
+                cost 1.
 
         Returns:
             The cells entered in order, start excluded and end included; empty
@@ -171,26 +176,15 @@ class Board:
         """
         if end == start:
             return ()
-        blocked = blocked | self.obstacles
-        if not self.in_bounds(end) or end in blocked:
+        if not self.in_bounds(end) or end in blocked or end in self.obstacles:
             return None
-
-        # parent of each visited cell, to walk back from end; start is its own
-        parents = {start: start}
-        frontier = deque([start])
-        while frontier:
-            current = frontier.popleft()
-            for neighbor in self.neighbors(current):
-                if neighbor in blocked or neighbor in parents:
-                    continue
-                parents[neighbor] = current
-                if neighbor == end:
-                    path = [end]
-                    while (cell := parents[path[-1]]) != start:
-                        path.append(cell)
-                    return tuple(reversed(path))
-                frontier.append(neighbor)
-        return None
+        _, parents = _cheapest_paths(self, start, blocked, costs or {}, end=end)
+        if end not in parents:
+            return None
+        path = [end]
+        while (cell := parents[path[-1]]) != start:
+            path.append(cell)
+        return tuple(reversed(path))
 
 
 def distance(p1: BoardPosition, p2: BoardPosition) -> int:
@@ -209,38 +203,84 @@ def distance(p1: BoardPosition, p2: BoardPosition) -> int:
 def reachable_positions(
     board: Board,
     start: BoardPosition,
-    max_steps: int,
+    max_cost: int,
     blocked: AbstractSet[BoardPosition] = frozenset(),
+    costs: Mapping[BoardPosition, int] | None = None,
 ) -> dict[BoardPosition, int]:
-    """Find every cell reachable in at most max_steps orthogonal steps.
+    """Find every cell reachable with paths costing at most max_cost.
 
-    A breadth-first search from start: paths cannot enter the board's
-    obstacles or the blocked cells, nor leave the board, so the step counts
-    are shortest path lengths around them.
+    Paths cannot enter the board's obstacles or the blocked cells, nor leave
+    the board; their cost is the sum of the costs of the cells they enter,
+    so with no costs it is their number of steps.
 
     Args:
         board: The board that bounds the search and provides the obstacles.
         start: The cell where paths begin; it is never treated as blocked.
-        max_steps: The maximum length of a path.
+        max_cost: The maximum cost of a path.
         blocked: Cells that paths cannot enter or cross, in addition to the
             board's obstacles; typically the cells of other units.
+        costs: Cost of entering each cell, at least 1; cells not listed
+            cost 1.
 
     Returns:
-        A mapping from each reachable cell to the minimum number of steps
-        needed to reach it. The start is included with 0 steps.
+        A mapping from each reachable cell to the cost of its cheapest path.
+        The start is included with cost 0.
     """
-    reachable = {start: 0}
-    frontier = deque([start])
-    blocked = blocked | board.obstacles
+    reached, _ = _cheapest_paths(board, start, blocked, costs or {}, max_cost=max_cost)
+    return reached
 
+
+def _cheapest_paths(
+    board: Board,
+    start: BoardPosition,
+    blocked: AbstractSet[BoardPosition],
+    costs: Mapping[BoardPosition, int],
+    *,
+    max_cost: int | None = None,
+    end: BoardPosition | None = None,
+) -> tuple[dict[BoardPosition, int], dict[BoardPosition, BoardPosition]]:
+    """Find the cheapest paths from a cell: Dijkstra's algorithm on the grid.
+
+    Cells are settled in order of cost, ties in the order they were first
+    reached, so with equal costs the search behaves like a breadth-first
+    search and its results do not depend on anything but the board.
+
+    Args:
+        board: The board that bounds the search and provides the obstacles.
+        start: The cell where paths begin; it is never treated as blocked.
+        blocked: Cells that paths cannot enter, besides the obstacles.
+        costs: Cost of entering each cell; cells not listed cost 1.
+        max_cost: Paths costing more are not followed; None for no limit.
+        end: The search stops once this cell is settled; None to search
+            every reachable cell.
+
+    Returns:
+        The cost of the cheapest path to each settled cell, start included
+        with 0, and the previous cell of that path for each of them, start
+        being its own.
+    """
+    best = {start: 0}
+    parents = {start: start}
+    settled: dict[BoardPosition, int] = {}
+    # (cost, order of insertion, cell): the order breaks ties deterministically
+    frontier = [(0, 0, start)]
+    pushed = 1
     while frontier:
-        current_position = frontier.popleft()
-        current_steps = reachable[current_position]
-
-        if current_steps < max_steps:
-            for neighbor in board.neighbors(current_position):
-                if neighbor not in blocked and neighbor not in reachable:
-                    reachable[neighbor] = current_steps + 1
-                    frontier.append(neighbor)
-
-    return reachable
+        cost, _, current = heapq.heappop(frontier)
+        if current in settled:
+            continue
+        settled[current] = cost
+        if current == end:
+            break
+        for neighbor in board.neighbors(current):
+            if neighbor in blocked or neighbor in board.obstacles:
+                continue
+            new_cost = cost + costs.get(neighbor, 1)
+            if max_cost is not None and new_cost > max_cost:
+                continue
+            if new_cost < best.get(neighbor, new_cost + 1):
+                best[neighbor] = new_cost
+                parents[neighbor] = current
+                heapq.heappush(frontier, (new_cost, pushed, neighbor))
+                pushed += 1
+    return settled, {cell: parents[cell] for cell in settled}

@@ -504,7 +504,7 @@ class DebugSession:
         """List where the current unit can move now.
 
         Returns:
-            Reachable cells with the steps needed; empty if the unit has already
+            Reachable cells with the movement they cost; empty if the unit has already
             moved or the battle is over.
         """
         if self.state.is_over or self.state.turn_state.has_moved:

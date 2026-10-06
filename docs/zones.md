@@ -1,10 +1,10 @@
 # Zone
 
-Aggiornata il 6 ottobre 2026. **Implementato (Z1, Z2):** definizione, zone
+Aggiornata il 6 ottobre 2026. **Implementato (Z1-Z3):** definizione, zone
 nello scenario, durata, effetti su chi inizia il turno sulla cella e su chi ci
-entra, formato dei file, scheda Zones, pennello nell'editor degli scenari e
-visualizzazione in Battle e nella CLI. **Non ancora applicati:** `move_cost`
-(Z3) e la creazione da skill (Z4). Le decisioni sono in [roadmap](roadmap.md), sezione
+entra, costo di movimento, formato dei file, scheda Zones, pennello
+nell'editor degli scenari e visualizzazione in Battle e nella CLI. **Non
+ancora fatta:** la creazione da skill (Z4). Le decisioni sono in [roadmap](roadmap.md), sezione
 *Decisioni per 2.5*.
 
 ## Cosa è una zona
@@ -26,8 +26,12 @@ un'unità può starci sopra.
   (`ZoneRemovedEvent`). Una zona da 3 turni messa prima del primo turno agisce
   nei turni 1 e 2 e sparisce all'inizio del turno 3. Senza `turns` dura tutta
   la battaglia.
-- **`move_cost`:** punti movimento per entrare nella cella. Salvato ma non
-  ancora applicato.
+- **`move_cost`:** movimento speso per entrare nella cella (1 senza zona). Un
+  percorso costa la somma delle celle in cui entra, partenza esclusa, e deve
+  costare al massimo `movement_range`. Destinazioni raggiungibili e percorso
+  proposto sono i più economici (Dijkstra); a parità di costo vince il
+  percorso trovato prima, come per gli ostacoli. Con `movement_range` 3, una
+  cella di fango da 3 si raggiunge ma ci si ferma lì.
 
 **Inizio turno di un'unità**, in ordine: le zone perdono un turno (quelle che
 scadono non agiscono più), l'unità recupera gli AP, agiscono e scalano i suoi

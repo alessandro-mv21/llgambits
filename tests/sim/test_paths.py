@@ -80,7 +80,7 @@ def test_move_to_an_unreachable_cell_reports_why(state: BattleState) -> None:
         (move((0, -1), (1, -1), (1, 0)), r"leaves the board at \(0, -1\)"),
         (move((0, 1), (1, 1), (2, 1)), r"crosses an obstacle at \(1, 1\)"),
         (move((1, 0), (2, 0), (3, 0), (4, 0)), r"crosses a unit at \(3, 0\)"),
-        (move((1, 0), (2, 0), (2, 1), (2, 2)), "4 steps long, but a can move 3"),
+        (move((1, 0), (2, 0), (2, 1), (2, 2)), "costs 4 movement, but a has 3"),
     ],
 )
 def test_illegal_paths_are_rejected_without_changes(

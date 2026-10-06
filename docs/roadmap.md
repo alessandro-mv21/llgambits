@@ -171,6 +171,9 @@ usano per l'entrata e il costo di movimento.
   offre il percorso più corto con parità deterministica come default per GUI e
   CLI; la GUI permette di cambiarlo. Il movimento si applica un passo alla
   volta, con un `MovedEvent` per passo; un'unità KO a metà percorso si ferma lì.
+- ✓ **Z3 fatto il 6 ottobre:** `Board.shortest_path` e `reachable_positions`
+  condividono una ricerca Dijkstra con costi per cella; `targeting.move_costs`
+  e `path_cost`; `MoveCommand` confronta il costo con `MOVEMENT_RANGE`.
 - ✓ **Z2 fatto il 6 ottobre:** `MoveEffect` restituisce come figli gli
   `on_enter` della cella in cui entra; un KO ferma il percorso lì.
 - ✓ **Z1 fatto il 6 ottobre:** `ZoneDef`/`Zone`, `state.zones`, conteggio a

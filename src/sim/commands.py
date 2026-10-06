@@ -24,6 +24,7 @@ from src.sim.skills import SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import (
     candidate_aims,
+    path_cost,
     recipients,
     shortest_path,
     valid_aims,
@@ -125,7 +126,7 @@ class MoveCommand(Command):
     def to(
         cls, state: BattleState, actor_id: str, destination: BoardPosition
     ) -> MoveCommand:
-        """Build the command that moves a unit to a cell by a shortest path.
+        """Build the command that moves a unit to a cell by the cheapest path.
 
         Args:
             state: The battle state.
@@ -154,8 +155,9 @@ class MoveCommand(Command):
 
         The destination is checked first, with one message per problem; then
         every step must enter a free cell next to the previous one, without
-        coming back to a cell already left, and the path must fit in the
-        actor's effective MOVEMENT_RANGE.
+        coming back to a cell already left, and the path's cost (see
+        targeting.path_cost) must fit in the actor's effective
+        MOVEMENT_RANGE.
 
         Raises:
             IllegalCommandError: If the actor has already moved this turn, the
@@ -163,7 +165,7 @@ class MoveCommand(Command):
                 actor's cell, an obstacle or occupied, a step is not next to
                 the previous cell or enters a cell outside the board, an
                 obstacle, an occupied or an already visited cell, or the path
-                is longer than the movement range.
+                costs more than the movement range.
         """
         if state.turn_state.has_moved:
             raise IllegalCommandError(f"{self.actor_id} has already moved this turn.")
@@ -200,10 +202,11 @@ class MoveCommand(Command):
             previous = cell
 
         movement_range = unit.stat(Stat.MOVEMENT_RANGE)
-        if len(self.path) > movement_range:
+        cost = path_cost(state, self.path)
+        if cost > movement_range:
             raise IllegalCommandError(
-                f"The path is {len(self.path)} steps long, but {self.actor_id} "
-                f"can move {movement_range}."
+                f"The path costs {cost} movement, but {self.actor_id} "
+                f"has {movement_range}."
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:

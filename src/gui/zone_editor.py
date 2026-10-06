@@ -83,8 +83,7 @@ class ZoneEditor(EffectListEditor):
         ui.label("Effects on a unit starting its turn here").classes("form-heading")
         self.effect_list("on_stay", min_count=0)
         ui.label("Effects on a unit entering the cell").classes("form-heading")
-        ui.label(
-            "Applied at every step into the cell, destination included. The "
-            "move cost is saved, but not applied yet."
-        ).classes("muted small")
+        ui.label("Applied at every step into the cell, destination included.").classes(
+            "muted small"
+        )
         self.effect_list("on_enter", min_count=0)

@@ -13,26 +13,67 @@ from src.sim.state import BattleState
 from src.sim.unit import BattleUnit
 
 
+def move_costs(state: BattleState) -> dict[BoardPosition, int]:
+    """Cost of entering each cell whose zone does not cost the usual 1.
+
+    Args:
+        state: The battle state.
+
+    Returns:
+        The move_cost of the zone of each cell, for the zones whose cost is
+        not 1; other cells cost 1.
+    """
+    return {
+        cell: zone.definition.move_cost
+        for cell, zone in state.zones.items()
+        if zone.definition.move_cost != 1
+    }
+
+
+def path_cost(state: BattleState, path: tuple[BoardPosition, ...]) -> int:
+    """Total movement a path costs: the cost of every cell it enters.
+
+    Args:
+        state: The battle state.
+        path: The cells entered, in order.
+
+    Returns:
+        The sum of their costs; see move_costs.
+    """
+    costs = move_costs(state)
+    return sum(costs.get(cell, 1) for cell in path)
+
+
+def _blocked_for(state: BattleState, unit_id: str) -> set[BoardPosition]:
+    """The cells of every unit but one, knocked out ones included."""
+    return {u.position for u in state.units.values() if u.id != unit_id}
+
+
 def reachable_destinations(
     state: BattleState, unit_id: str
 ) -> dict[BoardPosition, int]:
     """List the cells a unit can move to.
 
     Obstacles and every other unit, knocked out ones included, block their
-    cell: paths cannot cross or end on it.
+    cell: paths cannot cross or end on it. Entering a cell costs the
+    move_cost of its zone, 1 without a zone.
 
     Args:
         state: The battle state.
         unit_id: ID of the unit that would move.
 
     Returns:
-        Each reachable cell within the unit's movement_range, with the number
-        of steps needed. The unit's own cell is not included.
+        Each cell reachable with paths costing at most the unit's
+        movement_range, with the cost of the cheapest one. The unit's own cell
+        is not included.
     """
     unit = state.unit(unit_id)
-    blocked_positions = {u.position for u in state.units.values() if u.id != unit_id}
     destinations = reachable_positions(
-        state.board, unit.position, unit.stat(Stat.MOVEMENT_RANGE), blocked_positions
+        state.board,
+        unit.position,
+        unit.stat(Stat.MOVEMENT_RANGE),
+        _blocked_for(state, unit_id),
+        move_costs(state),
     )
     del destinations[unit.position]
     return destinations
@@ -41,11 +82,11 @@ def reachable_destinations(
 def shortest_path(
     state: BattleState, unit_id: str, destination: BoardPosition
 ) -> tuple[BoardPosition, ...] | None:
-    """Find a shortest path a unit could take to a cell, ignoring its range.
+    """Find the cheapest path a unit could take to a cell, ignoring its range.
 
-    Obstacles and every other unit, knocked out ones included, block their
-    cell, as in reachable_destinations; ties are broken as in
-    Board.shortest_path.
+    Cells are blocked and cost as in reachable_destinations, so the path to a
+    reachable destination costs what reachable_destinations reports; ties are
+    broken as in Board.shortest_path.
 
     Args:
         state: The battle state.
@@ -58,8 +99,9 @@ def shortest_path(
         no path.
     """
     unit = state.unit(unit_id)
-    blocked_positions = {u.position for u in state.units.values() if u.id != unit_id}
-    return state.board.shortest_path(unit.position, destination, blocked_positions)
+    return state.board.shortest_path(
+        unit.position, destination, _blocked_for(state, unit_id), move_costs(state)
+    )
 
 
 def relation(actor: BattleUnit, other: BattleUnit) -> TargetSide:
