@@ -114,3 +114,32 @@ def test_base_reads_the_effective_attack(state: BattleState) -> None:
     give(state, "a", Stat.ATTACK, ModifierOp.ADD, 10)
 
     assert totals(state, hit(DamageDef(power=100)))[0] == (BASE, 30)
+
+
+@pytest.mark.parametrize(
+    ("kind", "definition"),
+    [
+        (DamageKind.DIRECT, MaxHpDamageDef(max_hp_percent=10)),
+        (DamageKind.INDIRECT, DamageDef(power=100)),
+    ],
+)
+def test_hit_without_a_source_needs_indirect_max_hp_damage(
+    kind: DamageKind, definition: DamageDef | MaxHpDamageDef
+) -> None:
+    with pytest.raises(ValueError, match="needs a source unit"):
+        DamageHit(
+            source_id=None, target_id="b", kind=kind, damage_definition=definition
+        )
+
+
+def test_indirect_max_hp_damage_without_a_source_is_computed(
+    state: BattleState,
+) -> None:
+    hit = DamageHit(
+        source_id=None,
+        target_id="b",
+        kind=DamageKind.INDIRECT,
+        damage_definition=MaxHpDamageDef(max_hp_percent=50),
+    )
+
+    assert compute_damage(state, hit).final > 0

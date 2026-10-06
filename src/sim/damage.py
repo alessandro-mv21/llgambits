@@ -49,17 +49,30 @@ class DamageHit:
 
     Attributes:
         source_id: ID of the unit dealing the damage; for indirect damage, the
-            unit that caused it, such as the one that applied a poison.
+            unit that caused it, such as the one that applied a poison, or
+            None when nobody did, as for a zone without a source.
         target_id: ID of the unit receiving it.
         kind: Whether it is a direct hit, which decides the formula.
         damage_definition: How the base damage is computed; read when the hit
             is resolved, so it uses the stats of that moment.
+
+    Raises:
+        ValueError: If source_id is None for a direct hit or a DamageDef,
+            which both need a source unit.
     """
 
-    source_id: str
+    source_id: str | None
     target_id: str
     kind: DamageKind
     damage_definition: DamageDef | MaxHpDamageDef
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        if self.source_id is None:
+            if self.kind == DamageKind.DIRECT:
+                raise ValueError("A direct hit needs a source unit.")
+            if isinstance(self.damage_definition, DamageDef):
+                raise ValueError("A damage definition needs a source unit.")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -103,10 +116,12 @@ def _base_damage(state: BattleState, hit: DamageHit) -> int:
         target's effective max HP times the definition's percentage, rounded
         down.
     """
-    match hit.damage_definition:
-        case DamageDef(power=power):
-            return state.unit(hit.source_id).stat(Stat.ATTACK) * power // 100
-        case MaxHpDamageDef(max_hp_percent=percent):
+    match hit.damage_definition, hit.source_id:
+        case DamageDef(power=power), str(source_id):
+            return state.unit(source_id).stat(Stat.ATTACK) * power // 100
+        case DamageDef(), None:
+            raise ValueError("A damage definition needs a source unit.")
+        case MaxHpDamageDef(max_hp_percent=percent), _:
             return state.unit(hit.target_id).stat(Stat.MAX_HP) * percent // 100
 
 
@@ -124,7 +139,12 @@ def _direct_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
 
     Returns:
         The steps, before the minimum is applied.
+
+    Raises:
+        ValueError: If the hit has no source unit.
     """
+    if hit.source_id is None:
+        raise ValueError("A direct hit needs a source unit.")
     source = state.unit(hit.source_id)
     target = state.unit(hit.target_id)
     steps: list[DamageStep] = []

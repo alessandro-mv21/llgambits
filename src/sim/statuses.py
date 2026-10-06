@@ -57,11 +57,12 @@ class StatusDef:
         if self.turns is not None and self.turns < 1:
             raise ValueError(f"turns must be >= 1 or None, got {self.turns}")
 
-    def new_status(self, source_id: str) -> Status:
+    def new_status(self, source_id: str | None) -> Status:
         """Create a fresh instance of this status.
 
         Args:
-            source_id: ID of the unit that applied it.
+            source_id: ID of the unit that applied it; None when a zone
+                without a source applied it.
 
         Returns:
             A status with all its turns remaining.
@@ -77,11 +78,12 @@ class Status:
 
     Attributes:
         definition: What the status does.
-        source_id: ID of the unit that applied it.
+        source_id: ID of the unit that applied it; None when a zone without
+            a source applied it.
         remaining_turns: Starts of the bearer's turns left before it ends;
             None if the definition has no turn limit.
     """
 
     definition: StatusDef
-    source_id: str
+    source_id: str | None
     remaining_turns: int | None

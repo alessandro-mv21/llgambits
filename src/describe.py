@@ -95,6 +95,11 @@ def describe_outcome(outcome: BattleOutcome) -> str:
     return f"{team_name(outcome.winner)} wins."
 
 
+def _source(unit_id: str | None) -> str:
+    """Name who caused an event: a unit ID, or "The terrain" without a source."""
+    return "The terrain" if unit_id is None else unit_id
+
+
 def describe_event(event: Event) -> str:
     """Describe an event in one sentence.
 
@@ -111,11 +116,11 @@ def describe_event(event: Event) -> str:
         case DamagedEvent(
             source_id=uid, target_id=target, damage=damage, remaining_hp=hp
         ):
-            return f"{uid} deals {damage} damage to {target}. HP left: {hp}."
+            return f"{_source(uid)} deals {damage} damage to {target}. HP left: {hp}."
         case HealedEvent(
             source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp
         ):
-            return f"{uid} heals {target} for {healed} HP. HP now: {hp}."
+            return f"{_source(uid)} heals {target} for {healed} HP. HP now: {hp}."
         case HpCappedEvent(unit_id=uid, hp_lost=lost, remaining_hp=hp):
             return f"{uid} loses {lost} HP to a lower max HP. HP now: {hp}."
         case APSpentEvent(unit_id=uid, amount=amount, remaining_ap=ap):
@@ -129,7 +134,7 @@ def describe_event(event: Event) -> str:
         case TurnStartedEvent(unit_id=uid):
             return f"{uid}'s turn starts."
         case StatusAppliedEvent(source_id=uid, target_id=target, status_id=status):
-            return f"{uid} applies {status} to {target}."
+            return f"{_source(uid)} applies {status} to {target}."
         case StatusRemovedEvent(unit_id=uid, status_id=status, reason=reason):
             return f"{status} on {uid} is {reason.value}."
         case BattleEndedEvent(winner=winner):
@@ -152,7 +157,8 @@ def describe_status(status: Status) -> str:
         status: The status.
 
     Returns:
-        A line such as "Poison · 2 turns left · from paperino".
+        A line such as "Poison · 2 turns left · from paperino"; the source is
+        left out when the status has none.
     """
     parts = [status.definition.name]
     if status.remaining_turns is not None:
@@ -160,7 +166,8 @@ def describe_status(status: Status) -> str:
         parts.append(f"{turns} turn{'s' if turns != 1 else ''} left")
     if status.definition.consumed_by is not None:
         parts.append(_TRIGGER_TEXTS[status.definition.consumed_by])
-    parts.append(f"from {status.source_id}")
+    if status.source_id is not None:
+        parts.append(f"from {status.source_id}")
     return " · ".join(parts)
 
 

@@ -171,23 +171,31 @@ usano per l'entrata e il costo di movimento.
   offre il percorso più corto con parità deterministica come default per GUI e
   CLI; la GUI permette di cambiarlo. Il movimento si applica un passo alla
   volta, con un `MovedEvent` per passo; un'unità KO a metà percorso si ferma lì.
-- **Zone, idee da riprendere dopo i percorsi:**
-  - `ZoneDef` come contenuto, gemello di `StatusDef`: `on_stay` (chi inizia il
-    turno sulla cella), `on_enter` (ogni cella del percorso in cui si entra,
-    destinazione compresa: tre celle di fuoco, tre volte il danno), durata;
-    effetti = gli stessi `EffectDef`, applicati come indiretti.
-  - Una zona per cella, la nuova sostituisce la vecchia; niente zone sugli
-    ostacoli; creata da un effetto di cella su ogni cella dell'area, anche
-    vuota (le mire valide vanno allargate). Crearla sotto un'unità non conta
-    come entrata.
-  - **Durata in turni di tutti:** un contatore globale dei turni iniziati; i
-    tick restano solo per la timeline. La durata non dipende dal creatore, che
-    può andare KO.
-  - **Costo di movimento** per cella (per esempio fango): la portata diventa
-    somma dei costi ≤ `MOVEMENT_RANGE`, e la ricerca dei percorsi passa da BFS
-    a Dijkstra.
-  - Da decidere: la fonte degli effetti di una zona (lo scenario non ha
-    creatore; `damage` usa l'ATTACK della fonte, gli stati hanno `source_id`).
+- ✓ **Percorsi fatti il 6 ottobre** (`MoveCommand.to`, un `MoveEffect` per
+  passo, anteprima e scia animata nella GUI).
+- **Zone (decise il 6 ottobre), in quattro passi:** Z1 definizione, stato,
+  orologio, scadenza, `on_stay`, zone nello scenario; Z2 `on_enter` lungo il
+  percorso; Z3 `move_cost` con Dijkstra; Z4 creazione da skill.
+  - `ZoneDef(id, name, on_enter, on_stay, turns, move_cost)` come contenuto,
+    gemello di `StatusDef`; effetti = gli stessi `EffectDef`, applicati come
+    indiretti.
+  - `state.zones` per cella: una zona per cella, la nuova sostituisce la
+    vecchia, niente zone sugli ostacoli. Crearla sotto un'unità non conta come
+    entrata.
+  - **Orologio:** contatore dei turni iniziati; una zona con `turns: 3` creata
+    nel turno N sparisce all'inizio del turno N+3. I tick restano solo per la
+    timeline.
+  - **Inizio turno:** zone scadute, AP, periodici degli stati, conteggio degli
+    stati, `on_stay` della zona sotto l'unità.
+  - **Entrata:** gli `on_enter` sono figli del `MoveEffect` del passo; tre
+    celle di fuoco, tre colpi; un KO ferma il percorso.
+  - **Costo:** somma dei `move_cost` delle celle in cui si entra ≤
+    `MOVEMENT_RANGE`; percorso e destinazioni passano insieme a Dijkstra.
+  - **Creazione:** effetto di cella `CreateZoneDef` su ogni cella dell'area;
+    mira valida se colpisce qualcuno o crea qualcosa.
+  - **Fonte (A):** il creatore, anche se poi va KO; le zone dello scenario non
+    hanno fonte e il caricamento rifiuta gli effetti che ne richiedono una
+    (`damage`, stati con `damage` periodico).
 
 ## Rimandati
 

@@ -137,9 +137,11 @@ class DamageEffect(Effect):
             events.extend(
                 _consume_statuses(state, self.hit.target_id, Trigger.HIT_RECEIVED)
             )
-            events.extend(
-                _consume_statuses(state, self.hit.source_id, Trigger.HIT_DEALT)
-            )
+            # a direct hit always has a source: DamageHit checks it
+            if self.hit.source_id is not None:
+                events.extend(
+                    _consume_statuses(state, self.hit.source_id, Trigger.HIT_DEALT)
+                )
         children: list[Effect] = []
         if not target.is_alive:
             children.append(KOEffect(unit_id=self.hit.target_id))
@@ -212,12 +214,12 @@ class HealEffect(Effect):
     Knocked out units are not affected: healing never brings a unit back.
 
     Attributes:
-        source_id: ID of the unit healing.
+        source_id: ID of the unit healing; None for a zone without a source.
         target_id: ID of the unit to heal.
         max_hp_percent: Percentage of the target's max_hp to restore.
     """
 
-    source_id: str
+    source_id: str | None
     target_id: str
     max_hp_percent: int
 
@@ -333,12 +335,13 @@ class ApplyStatusEffect(Effect):
     """Put a status on a unit.
 
     Attributes:
-        source_id: ID of the unit applying the status.
+        source_id: ID of the unit applying the status; None for a zone
+            without a source.
         target_id: ID of the unit receiving it.
         status_id: ID of a status in the battle's catalog.
     """
 
-    source_id: str
+    source_id: str | None
     target_id: str
     status_id: str
 
@@ -529,13 +532,19 @@ class GainAPEffect(Effect):
 
 
 def effects_from_def(
-    effect_def: EffectDef, actor_id: str, target_id: str, *, damage_kind: DamageKind
+    effect_def: EffectDef,
+    actor_id: str | None,
+    target_id: str,
+    *,
+    damage_kind: DamageKind,
 ) -> list[Effect]:
     """Turn one effect description into effects for a specific use.
 
     Args:
         effect_def: The effect description, from a skill or a status.
-        actor_id: ID of the unit using the skill, or that applied the status.
+        actor_id: ID of the unit using the skill, or that applied the status;
+            None for effects of a zone without a source, which cannot deal
+            DamageDef damage.
         target_id: ID of the chosen target, or the status's bearer.
         damage_kind: The kind of the damage this use deals: DIRECT from a
             skill, INDIRECT from a status. Ignored by effects that deal none.

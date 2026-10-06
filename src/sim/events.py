@@ -38,7 +38,8 @@ class DamagedEvent(Event):
     """A unit lost hit points to another unit.
 
     Attributes:
-        source_id: ID of the unit that dealt the damage.
+        source_id: ID of the unit that dealt the damage; None for damage from
+            a zone without a source.
         target_id: ID of the unit that was hit.
         damage: HP actually lost; lower than result.final when the target had
             fewer HP left.
@@ -46,7 +47,7 @@ class DamagedEvent(Event):
         result: How the damage amount was computed.
     """
 
-    source_id: str
+    source_id: str | None
     target_id: str
     damage: int
     remaining_hp: int
@@ -58,14 +59,15 @@ class HealedEvent(Event):
     """A unit regained hit points from another unit or from itself.
 
     Attributes:
-        source_id: ID of the unit that healed.
+        source_id: ID of the unit that healed; None for a heal from a zone
+            without a source.
         target_id: ID of the unit that was healed.
         amount_healed: HP actually restored; 0 when the target was already
             at full health.
         remaining_hp: The target's HP after the heal.
     """
 
-    source_id: str
+    source_id: str | None
     target_id: str
     amount_healed: int
     remaining_hp: int
@@ -126,12 +128,13 @@ class StatusAppliedEvent(Event):
     """A unit received a status, replacing any previous one of the same kind.
 
     Attributes:
-        source_id: ID of the unit that applied the status.
+        source_id: ID of the unit that applied the status; None for a zone
+            without a source.
         target_id: ID of the unit that received it.
         status_id: ID of the status definition.
     """
 
-    source_id: str
+    source_id: str | None
     target_id: str
     status_id: str
 
