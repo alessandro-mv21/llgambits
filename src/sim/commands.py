@@ -24,8 +24,9 @@ from src.sim.modifiers import Stat
 from src.sim.skills import CellEffectDef, SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import (
-    area_cells,
+    aim_affects_something,
     candidate_aims,
+    free_area_cells,
     path_cost,
     recipients,
     shortest_path,
@@ -291,13 +292,15 @@ class UseSkillCommand(Command):
             skill_id: ID of a skill in the battle's catalog.
 
         Returns:
-            The valid aims of the skill's targeting rule; see
-            targeting.valid_aims.
+            The valid aims of the skill; see targeting.valid_aims.
 
         Raises:
             KeyError: If the skill is not in the catalog.
         """
-        return valid_aims(state, unit_id, state.skills[skill_id].targeting)
+        skill = state.skills[skill_id]
+        return valid_aims(
+            state, unit_id, skill.targeting, has_cell_effects=skill.has_cell_effects
+        )
 
     def skill(self, state: BattleState) -> SkillDef:
         """Return the skill from the battle's catalog.
@@ -324,7 +327,8 @@ class UseSkillCommand(Command):
             IllegalCommandError: If the actor has already acted this turn,
                 does not have the skill or enough action points for it, or
                 the cell is outside the board, out of the skill's range or
-                holds no unit the skill affects.
+                a cell where the skill would affect nothing (see
+                targeting.aim_affects_something).
         """
         if state.turn_state.has_acted:
             raise IllegalCommandError(
@@ -344,9 +348,16 @@ class UseSkillCommand(Command):
             raise IllegalCommandError(
                 f"({cell.x}, {cell.y}) is out of range for {skill.id}."
             )
-        if not recipients(state, self.actor_id, skill.targeting, cell):
+        if not aim_affects_something(
+            state,
+            self.actor_id,
+            skill.targeting,
+            cell,
+            has_cell_effects=skill.has_cell_effects,
+        ):
+            target = "no unit or cell" if skill.has_cell_effects else "no unit"
             raise IllegalCommandError(
-                f"{skill.id} would affect no unit at ({cell.x}, {cell.y})."
+                f"{skill.id} would affect {target} at ({cell.x}, {cell.y})."
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:
@@ -354,11 +365,7 @@ class UseSkillCommand(Command):
         skill = self.skill(state)
         rule = skill.targeting
         recipient_ids = recipients(state, self.actor_id, rule, self.target_position)
-        cells = [
-            cell
-            for cell in area_cells(state, rule, self.target_position)
-            if not state.board.is_blocked(cell)
-        ]
+        cells = free_area_cells(state, rule, self.target_position)
         return skill_use_effects(skill, self.actor_id, recipient_ids, cells)
 
 

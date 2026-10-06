@@ -128,13 +128,16 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
 | `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
 | `remove_status` | `effects` | `RemoveStatusDef` | `status_id`: ID di uno stato del catalogo; lo toglie al bersaglio se ce l'ha, altrimenti non fa nulla |
+| `create_zone` | `effects` | `CreateZoneDef` | `zone_id`: ID di una [zona](zones.md) del catalogo. **Effetto di cella:** si applica a ogni cella dell'area che non è un ostacolo, non ai destinatari; solo nelle skill |
 | `gain_ap` | `effects` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
 
 La skill si mira sempre a una cella entro `max_distance` e colpisce le unità
 nell'**area** attorno a quella cella che rispettano `side` (e, con
 `requires_alive`, sono vive). Le celle dove non colpirebbe nessuno non sono mire
-valide. Il fuoco amico dipende da `side`: con `self`, chi usa la skill è colpito
-dalla propria area.
+valide, a meno che la skill abbia effetti di cella (`create_zone`) e l'area
+contenga una cella che non è un ostacolo. Il fuoco amico dipende da `side`: con
+`self`, chi usa la skill è colpito dalla propria area; le zone create invece
+colpiscono chiunque stia sulla cella.
 
 | `area.shape` | `area.radius` | Celle colpite |
 |---|---|---|

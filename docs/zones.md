@@ -1,11 +1,10 @@
 # Zone
 
-Aggiornata il 6 ottobre 2026. **Implementato (Z1-Z3):** definizione, zone
-nello scenario, durata, effetti su chi inizia il turno sulla cella e su chi ci
-entra, costo di movimento, formato dei file, scheda Zones, pennello
-nell'editor degli scenari e visualizzazione in Battle e nella CLI. **Non
-ancora fatta:** la creazione da skill (Z4). Le decisioni sono in [roadmap](roadmap.md), sezione
-*Decisioni per 2.5*.
+Aggiornata il 6 ottobre 2026. **Implementato (Z1-Z4):** definizione, zone
+nello scenario e create dalle skill, durata, effetti su chi inizia il turno
+sulla cella e su chi ci entra, costo di movimento, formato dei file, scheda
+Zones, pennello nell'editor degli scenari e visualizzazione in Battle e nella
+CLI. Le decisioni sono in [roadmap](roadmap.md), sezione *Decisioni per 2.5*.
 
 ## Cosa è una zona
 
@@ -73,6 +72,31 @@ Gli effetti che nominano uno stato devono nominarne uno del catalogo, come per
 skill e stati: altrimenti la zona è esclusa dal catalogo, con l'errore sul
 campo (`on_stay[0].status_id: unknown status 'ghost'`).
 
+## Create dalle skill
+
+L'effetto `create_zone` (`CreateZoneDef`) è un **effetto di cella**: invece di
+andare ai destinatari della skill si applica a **ogni cella dell'area** che non
+sia un ostacolo, vuota od occupata, in qualunque squadra sia chi ci sta sopra:
+il terreno colpisce chiunque, anche chi usa la skill se l'area lo comprende.
+`side` filtra solo gli effetti sulle unità.
+
+- La zona nuova sostituisce quella che c'era, che sparisce senza agire
+  (`ZoneCreatedEvent` riporta `replaced_id`). Ha come fonte chi usa la skill.
+- Chi è sulla cella riceve subito l'`on_enter` della zona, come se ci fosse
+  entrato, anche se è KO: ogni effetto decide cosa fa su un'unità KO (oggi
+  nessuno fa nulla).
+- Gli effetti si applicano nell'ordine della skill: con `[damage,
+  create_zone]` prima il colpo su tutti i destinatari, poi la zona su tutte le
+  celle; con l'ordine inverso la zona può mandare KO prima del colpo.
+- **Mire valide:** una skill con effetti di cella si può mirare anche su una
+  cella senza destinatari, purché la sua area contenga almeno una cella che
+  non è un ostacolo. Una skill `point` non si mira su un ostacolo.
+- Solo le skill hanno effetti di cella: un `create_zone` tra i periodici di uno
+  stato o negli effetti di una zona è un errore del file (una zona che si
+  ricrea al proprio ingresso non finirebbe mai). La zona deve esistere nel
+  catalogo: altrimenti la skill è esclusa, con l'errore su
+  `effects[i].zone_id`.
+
 ## Nello scenario
 
 Le zone iniziali sono una lista `zones` del file di scenario; vedi
@@ -81,7 +105,8 @@ Le zone iniziali sono una lista `zones` del file di scenario; vedi
 ## Nel laboratorio
 
 La scheda **Zones** crea, modifica ed elimina le zone come le altre schede di
-contenuto. Nella scheda **Scenarios** il selettore *Click places* sopra
+contenuto. Nella scheda **Skills** l'effetto *Create zone* sceglie una zona
+del catalogo; le schede Statuses e Zones non lo offrono. Nella scheda **Scenarios** il selettore *Click places* sopra
 l'anteprima sceglie cosa mette un clic: un ostacolo (solo su celle vuote) o una
 zona (su qualunque cella; un secondo clic la toglie). In **Battle** la cella di
 una zona è colorata, con nome e turni rimasti; nella CLI è un `~`, con l'elenco

@@ -18,6 +18,7 @@ class SkillEditor(EffectListEditor):
     "Try in battle" restarts the scenario being played, with the saved skills.
     """
 
+    CELL_EFFECTS = True
     KIND = "skills"
     NOUN = "skill"
     EYEBROW = "LAB / SKILLS"

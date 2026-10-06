@@ -20,10 +20,12 @@ from src.sim.events import (
     StatusRemovedEvent,
     TurnEndedEvent,
     TurnStartedEvent,
+    ZoneCreatedEvent,
     ZoneRemovedEvent,
 )
 from src.sim.skills import (
     ApplyStatusDef,
+    CreateZoneDef,
     DamageDef,
     EffectDef,
     GainAPDef,
@@ -139,6 +141,11 @@ def describe_event(event: Event) -> str:
             return f"{_source(uid)} applies {status} to {target}."
         case StatusRemovedEvent(unit_id=uid, status_id=status, reason=reason):
             return f"{status} on {uid} is {reason.value}."
+        case ZoneCreatedEvent(
+            cell=cell, zone_id=zone, source_id=uid, replaced_id=replaced
+        ):
+            replacing = f", replacing {replaced}" if replaced else ""
+            return f"{_source(uid)} creates {zone} at ({cell.x}, {cell.y}){replacing}."
         case ZoneRemovedEvent(cell=cell, zone_id=zone):
             return f"{zone} at ({cell.x}, {cell.y}) runs out."
         case BattleEndedEvent(winner=winner):
@@ -214,6 +221,8 @@ def describe_effect(effect: EffectDef) -> str:
             return f"removes {status_id}"
         case GainAPDef(amount=amount):
             return f"gives {amount} AP"
+        case CreateZoneDef(zone_id=zone_id):
+            return f"creates {zone_id} on the area"
         case _:
             return f"{type(effect).__name__}: {asdict(effect)}"
 

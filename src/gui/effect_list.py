@@ -12,7 +12,7 @@ from typing import Any
 from nicegui import ui
 
 from src.gui.draft_editor import DraftEditor
-from src.gui.presentation import EFFECT_FORMS
+from src.gui.presentation import CELL_EFFECT_TYPES, EFFECT_FORMS
 from src.gui.widgets import button
 
 NEW_EFFECT = {"type": "damage", "power": 100}
@@ -20,12 +20,35 @@ NEW_EFFECT = {"type": "damage", "power": 100}
 
 
 class EffectListEditor(DraftEditor, ABC):
-    """A draft editor with one or more lists of effects in its form."""
+    """A draft editor with one or more lists of effects in its form.
+
+    Attributes:
+        CELL_EFFECTS: Whether the type choice offers the effects that act on
+            cells (CELL_EFFECT_TYPES); only skills have them.
+    """
+
+    CELL_EFFECTS = False
+
+    def _catalog_choices(self, name: str) -> dict[str, str] | None:
+        """Names of the catalog items a parameter chooses among, by ID.
+
+        Args:
+            name: Name of the parameter.
+
+        Returns:
+            The statuses for "status_id", the zones for "zone_id"; None for a
+            parameter that is not a catalog reference.
+        """
+        if name == "status_id":
+            return {key: item.name for key, item in self.session.statuses.items()}
+        if name == "zone_id":
+            return {key: item.name for key, item in self.session.zones.items()}
+        return None
 
     def new_effect(self, effect_type: str) -> dict[str, Any]:
         """Build an effect of a type with the default values of its form.
 
-        A status parameter defaults to the first status of the catalog.
+        A status or zone parameter defaults to the first item of its catalog.
 
         Args:
             effect_type: The "type" of the effect.
@@ -36,8 +59,8 @@ class EffectListEditor(DraftEditor, ABC):
         _, params = EFFECT_FORMS[effect_type]
         effect: dict[str, Any] = {"type": effect_type}
         for name, (_, default) in params.items():
-            if name == "status_id":
-                default = next(iter(self.session.statuses), "")
+            if (choices := self._catalog_choices(name)) is not None:
+                default = next(iter(choices), "")
             effect[name] = default
         return effect
 
@@ -116,7 +139,11 @@ class EffectListEditor(DraftEditor, ABC):
             ui.label(f"{index + 1}.").classes("mono")
             self.mark(
                 ui.select(
-                    {kind: name for kind, (name, _) in EFFECT_FORMS.items()},
+                    {
+                        kind: name
+                        for kind, (name, _) in EFFECT_FORMS.items()
+                        if self.CELL_EFFECTS or kind not in CELL_EFFECT_TYPES
+                    },
                     label="Type",
                     value=effect_type,
                     on_change=lambda e: self.set_effect_type(key, index, e.value),
@@ -124,13 +151,10 @@ class EffectListEditor(DraftEditor, ABC):
                 f"{key}[{index}].type",
             )
             for name, (label, _) in params.items():
-                if name == "status_id":
+                if (choices := self._catalog_choices(name)) is not None:
                     self.mark(
                         ui.select(
-                            {
-                                status_id: status.name
-                                for status_id, status in self.session.statuses.items()
-                            },
+                            choices,
                             label=label,
                             value=effect.get(name) or None,
                             on_change=lambda e, name=name: self.set_field(

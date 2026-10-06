@@ -37,17 +37,19 @@ costruire, non quando esiste nel catalogo.
 - **Rimozione di stati (6 ottobre).** Effetto `remove_status`: toglie uno stato
   al bersaglio con motivo `consumed`, nulla se non ce l'ha; vale anche nei
   periodici. Il catalogo rifiuta gli stati sconosciuti anche nei periodici.
+- **2.5 chiuso nel motore (6 ottobre).** Percorsi espliciti e zone (Z1-Z4):
+  vedi *Decisioni per 2.5* e [Zone](zones.md).
 
 ## Prossimi passi concordati
 
 1. **2.5 Interazioni**: meccaniche del motore che reagiscono tra loro. Ogni
    punto va prima deciso (se aggiungerlo, regola, esempio numerico, casi
    limite):
-   1. percorsi espliciti: il movimento attraversa celle in ordine, e il motore
-      sa quali;
-   2. celle con effetti: terreno che cambia in battaglia, creato da skill o
-      presente nello scenario, con durata ed effetti su chi entra o sosta
-      (esempio: il fuoco sul percorso);
+   1. ✓ percorsi espliciti: il movimento attraversa celle in ordine, e il
+      motore sa quali;
+   2. ✓ celle con effetti (zone): terreno che cambia in battaglia, creato da
+      skill o presente nello scenario, con durata ed effetti su chi entra o
+      sosta (esempio: il fuoco sul percorso);
    3. ~~condizioni sugli stati~~: rimandate (vedi *Rimandati*); fatta solo la
       rimozione esplicita (`remove_status`).
 2. **2.6 Consolidamento:** catalogo a incontri tematici, scenari di
@@ -171,6 +173,11 @@ usano per l'entrata e il costo di movimento.
   offre il percorso più corto con parità deterministica come default per GUI e
   CLI; la GUI permette di cambiarlo. Il movimento si applica un passo alla
   volta, con un `MovedEvent` per passo; un'unità KO a metà percorso si ferma lì.
+- ✓ **Z4 fatto il 6 ottobre:** `CellEffectDef`/`CreateZoneDef`, applicati a
+  ogni cella libera dell'area nell'ordine della skill; la zona nuova
+  sostituisce la vecchia e fa scattare `on_enter` su chi c'è sopra (anche KO,
+  ogni effetto decide); mire valide anche su celle vuote per le skill con
+  effetti di cella; effetti di cella ammessi solo nelle skill.
 - ✓ **Z3 fatto il 6 ottobre:** `Board.shortest_path` e `reachable_positions`
   condividono una ricerca Dijkstra con costi per cella; `targeting.move_costs`
   e `path_cost`; `MoveCommand` confronta il costo con `MOVEMENT_RANGE`.

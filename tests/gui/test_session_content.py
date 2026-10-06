@@ -408,3 +408,28 @@ def test_state_with_zones_is_shown_as_json(session: DebugSession) -> None:
 
     assert data["zones"][0]["cell"] == {"x": 1, "y": 0}
     assert data["zones"][0]["definition"]["id"] == "fire"
+
+
+def test_skill_creating_an_unknown_zone_is_rejected(session: DebugSession) -> None:
+    draft = skill_draft(effects=[{"type": "create_zone", "zone_id": "lava"}])
+
+    with pytest.raises(ContentFileError) as caught:
+        session.save_skill_draft(draft, is_new=True)
+
+    assert caught.value.field == "effects[0].zone_id"
+
+
+def test_deleting_a_zone_leaves_out_the_skills_creating_it(
+    session: DebugSession,
+) -> None:
+    session.save_zone_draft(zone_draft(), is_new=True)
+    session.save_skill_draft(
+        skill_draft(effects=[{"type": "create_zone", "zone_id": "fire"}]),
+        is_new=True,
+    )
+    assert "spark" in session.skills
+
+    session.delete_zone("fire")
+
+    assert "spark" not in session.skills
+    assert [error.field for error in session.skill_errors] == ["effects[0].zone_id"]

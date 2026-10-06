@@ -26,6 +26,7 @@ from src.content.skill_files import (
     save_skill,
     skill_from_data,
     unknown_status_error,
+    unknown_zone_error,
 )
 from src.content.status_files import (
     load_status_catalog,
@@ -141,7 +142,8 @@ class DebugSession:
         """Read the catalogs, each checked against the ones it depends on.
 
         Statuses are read first, then zones and skills: a zone or skill that
-        names an unknown status is left out, with its error. Scenarios are
+        names an unknown status, or a skill that creates an unknown zone, is
+        left out, with its error. Scenarios are
         checked against the skills and zones read.
         """
         statuses, self.status_errors = load_status_catalog(
@@ -173,7 +175,7 @@ class DebugSession:
             path = self._file_of("skills", skill.id)
             if error := unknown_status_error(
                 skill.effects, "effects", self.statuses.keys(), path
-            ):
+            ) or unknown_zone_error(skill.effects, self.zones.keys(), path):
                 self.skill_errors.append(error)
             else:
                 self.skills[skill.id] = skill
@@ -323,7 +325,7 @@ class DebugSession:
 
         Raises:
             ContentFileError: If the draft does not follow the format,
-                names an unknown status, a new skill reuses an existing id,
+                names an unknown status or zone, a new skill reuses an existing id,
                 or an existing skill is not a user skill.
         """
         directory = self.user_dir("skills")
@@ -331,7 +333,7 @@ class DebugSession:
         skill = skill_from_data(data, path)
         if error := unknown_status_error(
             skill.effects, "effects", self.statuses.keys(), path
-        ):
+        ) or unknown_zone_error(skill.effects, self.zones.keys(), path):
             raise error
         self._check_can_save("skills", skill.id, self.skills, is_new=is_new)
         save_skill(skill, directory)
@@ -433,7 +435,9 @@ class DebugSession:
     def delete_zone(self, zone_id: str) -> None:
         """Delete a user zone file.
 
-        Scenarios that place the zone become invalid until they are changed.
+        Skills that create the zone are left out of the catalog, and
+        scenarios that place it or use those skills become invalid, until
+        they are changed.
 
         Args:
             zone_id: ID of a user zone.

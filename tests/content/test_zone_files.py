@@ -88,3 +88,14 @@ def test_catalog_collects_errors(tmp_path: Path) -> None:
 
     assert [zone.id for zone in zones] == ["fire"]
     assert [error.field for error in errors] == ["turns"]
+
+
+@pytest.mark.parametrize("field", ["on_enter", "on_stay"])
+def test_zones_cannot_create_zones(tmp_path: Path, field: str) -> None:
+    data = changed(field, [{"type": "create_zone", "zone_id": "fire"}])
+
+    with pytest.raises(ContentFileError) as caught:
+        load_zone(write(tmp_path, data))
+
+    assert caught.value.field == f"{field}[0]"
+    assert caught.value.reason == "only skills can act on cells"

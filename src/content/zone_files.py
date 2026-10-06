@@ -22,7 +22,12 @@ from src.content.files import (
     validation_error,
     write_text,
 )
-from src.content.skill_files import TAGGED_LISTS, EffectFile, effect_file
+from src.content.skill_files import (
+    TAGGED_LISTS,
+    EffectFile,
+    cell_effect_error,
+    effect_file,
+)
 from src.sim.skills import EffectDef
 from src.sim.zones import ZoneDef
 
@@ -139,6 +144,9 @@ def _zone_from_text(text: str, path: Path) -> ZoneDef:
     check_id_matches_file(path, file.id)
     on_enter = _effects(file.on_enter, "on_enter", path)
     on_stay = _effects(file.on_stay, "on_stay", path)
+    for field, effects in (("on_enter", on_enter), ("on_stay", on_stay)):
+        if error := cell_effect_error(effects, field, path):
+            raise error
     # each limit is checked alone, so the error points at its field
     for field in ("turns", "move_cost"):
         try:

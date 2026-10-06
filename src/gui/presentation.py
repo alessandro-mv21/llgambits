@@ -141,13 +141,17 @@ EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
     "apply_status": ("Apply status", {"status_id": ("Status", "")}),
     "remove_status": ("Remove status", {"status_id": ("Status", "")}),
     "gain_ap": ("Gain AP", {"amount": ("AP", 1)}),
+    "create_zone": ("Create zone (each cell of the area)", {"zone_id": ("Zone", "")}),
 }
 """Editor form of each effect type of the skill format.
 
 For each "type": its display name and, for each parameter, its label and the
 value of a new effect. Integer parameters get a number input; "status_id"
-gets a choice among the statuses of the catalog.
+and "zone_id" get a choice among the statuses or zones of the catalog.
 """
+
+CELL_EFFECT_TYPES = frozenset({"create_zone"})
+"""Effect types that act on the cells of a skill's area; only skills have them."""
 
 MODIFIER_OPS = {"add": "+ add", "multiply": "× multiply %"}
 """Display name of each modifier operation of the status format."""

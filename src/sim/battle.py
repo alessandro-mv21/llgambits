@@ -10,6 +10,8 @@ from src.sim.effects import Effect, EndTurnEffect, StartTurnEffect
 from src.sim.events import BattleEndedEvent, Event
 from src.sim.skills import (
     ApplyStatusDef,
+    CellEffectDef,
+    CreateZoneDef,
     DamageDef,
     EffectDef,
     RemoveStatusDef,
@@ -125,21 +127,43 @@ def needs_source(effect: EffectDef, statuses: Mapping[str, StatusDef]) -> bool:
             return False
 
 
-def _zone_catalog(zone_defs: list[ZoneDef]) -> dict[str, ZoneDef]:
-    """Index zones by ID.
+def _zone_catalog(
+    zone_defs: list[ZoneDef],
+    skills: Mapping[str, SkillDef],
+    statuses: Mapping[str, StatusDef],
+) -> dict[str, ZoneDef]:
+    """Index zones by ID and check the cell effects that create them.
+
+    Cell effects (see CellEffectDef) are allowed only in skills, which have
+    an area to act on; a zone created from a status or a zone could also
+    trigger itself without end.
 
     Args:
         zone_defs: The zone definitions of the battle.
+        skills: The skills of the battle, by ID.
+        statuses: The statuses of the battle, by ID.
 
     Returns:
         The zones by ID.
 
     Raises:
-        ValueError: If two zones share an ID.
+        ValueError: If two zones share an ID, a skill creates a zone that is
+            not in the list, or a status or zone has a cell effect.
     """
     catalog = {zone.id: zone for zone in zone_defs}
     if len(catalog) != len(zone_defs):
         raise ValueError("Zone IDs must be unique.")
+    for skill in skills.values():
+        for effect in skill.effects:
+            if isinstance(effect, CreateZoneDef) and effect.zone_id not in catalog:
+                raise ValueError(
+                    f"Skill {skill.id} creates unknown zone {effect.zone_id}."
+                )
+    owners = [(f"Status {status.id}", status.periodic) for status in statuses.values()]
+    owners += [(f"Zone {zone.id}", zone.on_enter + zone.on_stay) for zone in zone_defs]
+    for owner, effects in owners:
+        if any(isinstance(effect, CellEffectDef) for effect in effects):
+            raise ValueError(f"{owner} has a cell effect: only skills can have one.")
     return catalog
 
 
@@ -231,12 +255,12 @@ def new_battle_state(
         ValueError: If units is empty, a team is already defeated (see
             is_team_defeated), two skills or two statuses share an ID, a unit
             has a skill that is not in the catalog, an effect names a status
-            that is not in the catalog, two zones share an ID, or a starting
-            zone is rejected by _initial_zones.
+            that is not in the catalog, a zone is rejected by _zone_catalog,
+            or a starting zone is rejected by _initial_zones.
     """
     skill_catalog = _skill_catalog(skills or [], units)
     status_catalog = _status_catalog(statuses or [], skill_catalog, zone_defs or [])
-    zone_catalog = _zone_catalog(zone_defs or [])
+    zone_catalog = _zone_catalog(zone_defs or [], skill_catalog, status_catalog)
     units_by_id = {unit.id: unit for unit in units}
     next_turn_time = {unit.id: turn_delay(unit) for unit in units}
     state = BattleState(

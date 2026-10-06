@@ -27,6 +27,8 @@ from src.content.files import (
 )
 from src.sim.skills import (
     ApplyStatusDef,
+    CellEffectDef,
+    CreateZoneDef,
     DamageDef,
     EffectDef,
     GainAPDef,
@@ -215,6 +217,21 @@ class RemoveStatusFile(_FileModel):
         return RemoveStatusDef(status_id=self.status_id)
 
 
+class CreateZoneFile(_FileModel):
+    """An effect object of type "create_zone"; see CreateZoneDef.
+
+    Only skills may have it; the zone must exist in the zone catalog, which
+    the catalogs check, not this model.
+    """
+
+    type: Literal["create_zone"] = "create_zone"
+    zone_id: str = Field(pattern=ID_PATTERN)
+
+    def to_def(self) -> CreateZoneDef:
+        """Build the engine's effect definition."""
+        return CreateZoneDef(zone_id=self.zone_id)
+
+
 class GainAPFile(_FileModel):
     """An effect object of type "gain_ap"; see GainAPDef."""
 
@@ -237,6 +254,7 @@ AnyEffectFile = (
     | ApplyStatusFile
     | RemoveStatusFile
     | GainAPFile
+    | CreateZoneFile
 )
 """Every effect model of the format."""
 
@@ -264,6 +282,8 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
             return RemoveStatusFile(status_id=status_id)
         case GainAPDef(amount=amount):
             return GainAPFile(amount=amount)
+        case CreateZoneDef(zone_id=zone_id):
+            return CreateZoneFile(zone_id=zone_id)
         case _:
             raise TypeError(f"Unsupported effect definition: {type(effect).__name__}")
 
@@ -389,6 +409,48 @@ def unknown_status_error(
                 path,
                 f"{field}[{index}].status_id",
                 f"unknown status {effect.status_id!r}",
+            )
+    return None
+
+
+def unknown_zone_error(
+    effects: Iterable[EffectDef], zone_ids: Collection[str], path: Path
+) -> ContentFileError | None:
+    """Find the first effect of a skill that creates a zone missing from the catalog.
+
+    Args:
+        effects: The skill's effects.
+        zone_ids: IDs of the available zones.
+        path: The file the effects come from.
+
+    Returns:
+        The error at the field of the zone ID, or None if every zone exists.
+    """
+    for index, effect in enumerate(effects):
+        if isinstance(effect, CreateZoneDef) and effect.zone_id not in zone_ids:
+            return ContentFileError(
+                path, f"effects[{index}].zone_id", f"unknown zone {effect.zone_id!r}"
+            )
+    return None
+
+
+def cell_effect_error(
+    effects: Iterable[EffectDef], field: str, path: Path
+) -> ContentFileError | None:
+    """Find the first cell effect in a list that only skills may have.
+
+    Args:
+        effects: The effects to check, such as a status's periodic effects.
+        field: Name of their list in the file, such as "periodic".
+        path: The file the effects come from.
+
+    Returns:
+        The error at the effect, or None if no effect acts on cells.
+    """
+    for index, effect in enumerate(effects):
+        if isinstance(effect, CellEffectDef):
+            return ContentFileError(
+                path, f"{field}[{index}]", "only skills can act on cells"
             )
     return None
 

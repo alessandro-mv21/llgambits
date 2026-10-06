@@ -14,6 +14,7 @@ from src.content.skill_files import (
 )
 from src.sim.skills import (
     POINT_AREA,
+    CreateZoneDef,
     DamageDef,
     GainAPDef,
     HealDef,
@@ -296,3 +297,14 @@ def test_area_is_loaded(tmp_path: Path) -> None:
     assert skill.targeting.targeting_area == TargetingArea(
         shape=TargetingShape.CROSS, radius=2
     )
+
+
+def test_create_zone_effect_is_loaded_and_saved(tmp_path: Path) -> None:
+    data = with_change(["effects", 0], {"type": "create_zone", "zone_id": "fire"})
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
+
+    assert skill.effects == (CreateZoneDef(zone_id="fire"),)
+    assert skill.has_cell_effects
+    assert saved == data

@@ -220,22 +220,75 @@ def recipients(
     ]
 
 
-def valid_aims(
-    state: BattleState, unit_id: str, rule: TargetingRule
+def free_area_cells(
+    state: BattleState, rule: TargetingRule, cell: BoardPosition
 ) -> list[BoardPosition]:
-    """List the cells a unit can aim a skill at: candidates with recipients.
+    """List the cells of an area that cell effects act on: those not obstacles.
+
+    Args:
+        state: The battle state.
+        rule: The skill's targeting rule.
+        cell: The aimed cell.
+
+    Returns:
+        The cells of area_cells that are not obstacles, in the same order.
+    """
+    return [c for c in area_cells(state, rule, cell) if not state.board.is_blocked(c)]
+
+
+def aim_affects_something(
+    state: BattleState,
+    unit_id: str,
+    rule: TargetingRule,
+    cell: BoardPosition,
+    *,
+    has_cell_effects: bool = False,
+) -> bool:
+    """Tell whether a skill aimed at a cell would affect anything.
+
+    Distance is not checked here; see candidate_aims.
 
     Args:
         state: The battle state.
         unit_id: ID of the unit using the skill.
         rule: The skill's targeting rule.
+        cell: The aimed cell.
+        has_cell_effects: Whether the skill has effects that act on cells
+            (see SkillDef.has_cell_effects).
 
     Returns:
-        The cells of candidate_aims where the skill would affect at least one
-        unit, in the same order.
+        True if the skill has recipients there, or has cell effects and its
+        area holds at least one cell that is not an obstacle.
     """
-    cells = []
-    for cell in candidate_aims(state, unit_id, rule):
-        if len(recipients(state, unit_id, rule, cell)) > 0:
-            cells.append(cell)
-    return cells
+    if has_cell_effects and free_area_cells(state, rule, cell):
+        return True
+    return bool(recipients(state, unit_id, rule, cell))
+
+
+def valid_aims(
+    state: BattleState,
+    unit_id: str,
+    rule: TargetingRule,
+    *,
+    has_cell_effects: bool = False,
+) -> list[BoardPosition]:
+    """List the cells a unit can aim a skill at: candidates that affect something.
+
+    Args:
+        state: The battle state.
+        unit_id: ID of the unit using the skill.
+        rule: The skill's targeting rule.
+        has_cell_effects: Whether the skill has effects that act on cells,
+            which make any cell with a free cell in its area a valid aim.
+
+    Returns:
+        The cells of candidate_aims where aim_affects_something is true, in
+        the same order.
+    """
+    return [
+        cell
+        for cell in candidate_aims(state, unit_id, rule)
+        if aim_affects_something(
+            state, unit_id, rule, cell, has_cell_effects=has_cell_effects
+        )
+    ]

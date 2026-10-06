@@ -398,10 +398,15 @@ class BattleView:
         )
 
     def _hint(self) -> str:
-        """Explanation of the active mode; in skill mode it names the skill."""
+        """Explanation of the active mode; in skill mode it names the skill.
+
+        Skills with an area, or with effects on cells, ask for a cell rather
+        than a unit.
+        """
         if self.ui_state.mode == "skill":
             skill = self.session.state.skills[self.ui_state.skill_id]
-            if skill.targeting.targeting_area.shape != TargetingShape.POINT:
+            area = skill.targeting.targeting_area
+            if area.shape != TargetingShape.POINT or skill.has_cell_effects:
                 return f"{skill.name}: {AREA_HINT}"
             return f"{skill.name}: {MODE_HINTS['skill']}"
         return MODE_HINTS[self.ui_state.mode]

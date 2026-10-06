@@ -127,3 +127,12 @@ def test_invalid_files_report_the_field(
         load_status(write(tmp_path, data))
 
     assert caught.value.field == field
+
+
+def test_statuses_cannot_create_zones(tmp_path: Path) -> None:
+    data = changed(["periodic", 0], {"type": "create_zone", "zone_id": "fire"})
+
+    with pytest.raises(ContentFileError) as caught:
+        load_status(write(tmp_path, data))
+
+    assert caught.value.field == "periodic[0]"

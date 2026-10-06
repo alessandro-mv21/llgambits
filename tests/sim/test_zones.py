@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from src.sim.battle import (
@@ -8,7 +10,12 @@ from src.sim.battle import (
     new_battle_state,
 )
 from src.sim.board import Board, BoardPosition
-from src.sim.commands import EndTurnCommand, IllegalCommandError, MoveCommand
+from src.sim.commands import (
+    EndTurnCommand,
+    IllegalCommandError,
+    MoveCommand,
+    UseSkillCommand,
+)
 from src.sim.effects import CreateZoneEffect, ZoneStayEffect
 from src.sim.events import (
     DamagedEvent,
@@ -395,3 +402,134 @@ def test_new_zone_replaces_the_old_one() -> None:
         )
     ]
     assert state.zones[BoardPosition(2, 0)].definition == EMBERS
+
+
+SCORCH = SkillDef(
+    id="scorch",
+    name="Scorch",
+    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=5),
+    effects=(CreateZoneDef(zone_id="embers"),),
+)
+SCORCH_AREA = SkillDef(
+    id="scorch_area",
+    name="Scorch area",
+    targeting=TargetingRule(
+        side=TargetSide.ENEMY,
+        max_distance=5,
+        targeting_area=TargetingArea(shape=TargetingShape.BALL, radius=1),
+    ),
+    effects=(CreateZoneDef(zone_id="embers"),),
+)
+
+
+def aim_state(*skills: SkillDef) -> BattleState:
+    # "a" on (0, 0) of a 4 x 3 board with an obstacle on (1, 1) and the
+    # obstacles around (3, 2): (2, 2) and (3, 1); "b" far away on (3, 0)
+    obstacles = {BoardPosition(1, 1), BoardPosition(2, 2), BoardPosition(3, 1)}
+    return new_battle_state(
+        Board(4, 3, obstacles=frozenset(obstacles)),
+        [
+            create_test_unit(
+                A_CELL,
+                unit_id="a",
+                speed=110,
+                skill_ids=tuple(skill.id for skill in skills),
+            ),
+            create_test_unit(BoardPosition(3, 0), unit_id="b", team=Team.OPPONENT),
+        ],
+        list(skills),
+        zone_defs=[EMBERS],
+    )
+
+
+def test_skill_creating_zones_can_aim_at_empty_cells_but_not_obstacles() -> None:
+    state = aim_state(SCORCH, FIRE_WALL)
+
+    aims = UseSkillCommand.targets_in_range(state, "a", "scorch")
+
+    assert BoardPosition(2, 0) in aims
+    assert BoardPosition(1, 1) not in aims
+    # the cross of fire_wall around (3, 2) holds only obstacles and (3, 2)
+    assert BoardPosition(3, 2) in UseSkillCommand.targets_in_range(
+        state, "a", "fire_wall"
+    )
+    execute_command(
+        state,
+        UseSkillCommand(
+            actor_id="a", skill_id="scorch", target_position=BoardPosition(2, 0)
+        ),
+    )
+    assert set(state.zones) == {BoardPosition(2, 0)}
+
+
+def test_aim_on_an_obstacle_with_free_cells_around_is_valid_for_an_area() -> None:
+    state = aim_state(SCORCH_AREA)
+
+    command = UseSkillCommand(
+        actor_id="a", skill_id="scorch_area", target_position=BoardPosition(1, 1)
+    )
+    execute_command(state, command)
+
+    assert BoardPosition(1, 1) not in state.zones
+    assert {BoardPosition(1, 0), BoardPosition(0, 1), BoardPosition(1, 2)} <= set(
+        state.zones
+    )
+
+
+def test_skill_without_cell_effects_still_needs_a_unit() -> None:
+    state = aim_state(replace(FIRE_WALL, effects=(DamageDef(power=1),)))
+    skill_id = FIRE_WALL.id
+
+    with pytest.raises(IllegalCommandError, match="would affect no unit at"):
+        execute_command(
+            state,
+            # the cross around (0, 2) holds no unit
+            UseSkillCommand(
+                actor_id="a", skill_id=skill_id, target_position=BoardPosition(0, 2)
+            ),
+        )
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        (
+            {"skills": [replace(SCORCH, effects=(CreateZoneDef(zone_id="lava"),))]},
+            "creates unknown zone lava",
+        ),
+        (
+            {
+                "statuses": [
+                    StatusDef(
+                        id="trail",
+                        name="Trail",
+                        periodic=(CreateZoneDef(zone_id="embers"),),
+                    )
+                ]
+            },
+            "Status trail has a cell effect",
+        ),
+        (
+            {
+                "zone_defs": [
+                    EMBERS,
+                    ZoneDef(
+                        id="spread",
+                        name="Spread",
+                        on_enter=(CreateZoneDef(zone_id="embers"),),
+                    ),
+                ]
+            },
+            "Zone spread has a cell effect",
+        ),
+    ],
+)
+def test_cell_effects_are_checked_in_the_catalogs(changes: dict, message: str) -> None:
+    arguments: dict = {"skills": [], "statuses": [], "zone_defs": [EMBERS]} | changes
+    units = [
+        create_test_unit(A_CELL, unit_id="a"),
+        create_test_unit(B_CELL, unit_id="b", team=Team.OPPONENT),
+    ]
+
+    with pytest.raises(ValueError, match=message):
+        new_battle_state(Board(3, 3), units, **arguments)
