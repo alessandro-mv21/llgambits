@@ -32,7 +32,7 @@ from src.content.scenarios import (
     scenario_problems,
 )
 from src.sim.board import Board, BoardPosition
-from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
+from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_CRIT_CHANCE, DEFAULT_MAX_AP
 from src.sim.unit import Team, UnitStats
 
 SCHEMA_VERSION = 1
@@ -77,7 +77,8 @@ class StatsFile(_FileModel):
 
     max_ap may be absent, and then equals DEFAULT_MAX_AP; ap_per_turn may be
     absent, and then equals DEFAULT_AP_PER_TURN; each resistance may be
-    absent, and then is 0.
+    absent, and then is 0; crit_chance may be absent, and then equals
+    DEFAULT_CRIT_CHANCE.
     """
 
     max_hp: int
@@ -91,6 +92,7 @@ class StatsFile(_FileModel):
     ice_resistance: int = 0
     lightning_resistance: int = 0
     wind_resistance: int = 0
+    crit_chance: int = DEFAULT_CRIT_CHANCE
 
 
 class UnitFile(_FileModel):
@@ -128,6 +130,7 @@ class UnitFile(_FileModel):
                 ice_resistance=stats.ice_resistance,
                 lightning_resistance=stats.lightning_resistance,
                 wind_resistance=stats.wind_resistance,
+                crit_chance=stats.crit_chance,
             ),
             current_hp=unit.current_hp,
             boss=unit.boss,

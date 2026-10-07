@@ -4,9 +4,40 @@ from src.sim.board import BoardPosition
 from src.sim.commands import UseSkillCommand
 from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
 from src.sim.damage import DamageResult, DamageStep, DamageStepName
+from src.sim.dice import Dice
 from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
 from src.sim.state import BattleState
 from src.sim.unit import BattleUnit, Team, UnitStats
+
+
+class FixedDice(Dice):
+    """Dice that always draw the same values, for tests that check exact damage.
+
+    Attributes:
+        roll: The roll percentage of every direct hit.
+        always_critical: Whether every direct hit is critical, whatever the
+            chance.
+    """
+
+    def __init__(self, roll: int = 100, *, always_critical: bool = False) -> None:
+        """Fix the values drawn.
+
+        Args:
+            roll: The roll percentage of every direct hit; 100 changes nothing.
+            always_critical: Whether every direct hit is critical.
+        """
+        super().__init__(seed=0)
+        self.roll = roll
+        self.always_critical = always_critical
+
+    def damage_roll(self) -> int:
+        """Return the fixed roll."""
+        return self.roll
+
+    def critical(self, chance: int) -> bool:
+        """Return the fixed answer, whatever the chance."""
+        return self.always_critical
+
 
 ATTACK = SkillDef(
     id="attack",
@@ -73,20 +104,23 @@ def create_test_unit(
 
 
 def plain_hit_result(base: int, defence: int = 0) -> DamageResult:
-    """Build the damage result of a direct hit with no multipliers.
+    """Build the damage result of a direct physical hit with no multipliers.
+
+    The roll is 100%, as with FixedDice, and the hit is not critical.
 
     Args:
         base: Base damage of the hit.
         defence: The target's defence.
 
     Returns:
-        The steps of the hit: defence subtracts from the damage, the
-        multiplier leaves it as it is; at least 1 damage.
+        The steps of the hit: defence subtracts from the damage, the roll
+        and the multiplier leave it as it is; at least 1 damage.
     """
     after_defence = max(0, base - defence)
     steps = [
         DamageStep(label=DamageStepName.BASE, total=base),
         DamageStep(label=DamageStepName.DEFENCE, total=after_defence),
+        DamageStep(label=DamageStepName.ROLL, total=after_defence),
         DamageStep(label=DamageStepName.MULTIPLIER, total=after_defence),
     ]
     if after_defence < 1:

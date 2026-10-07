@@ -5,7 +5,9 @@ from collections.abc import Iterator, Mapping
 
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import Command
+from src.sim.config import DEFAULT_SEED
 from src.sim.controller import Controller
+from src.sim.dice import Dice
 from src.sim.effects import Effect, EndTurnEffect, StartTurnEffect
 from src.sim.events import BattleEndedEvent, Event
 from src.sim.skills import (
@@ -233,6 +235,7 @@ def new_battle_state(
     statuses: list[StatusDef] | None = None,
     zone_defs: list[ZoneDef] | None = None,
     zones: Mapping[BoardPosition, str] | None = None,
+    seed: int = DEFAULT_SEED,
 ) -> BattleState:
     """Build the initial state of a battle.
 
@@ -247,6 +250,7 @@ def new_battle_state(
         zone_defs: The zone catalog of the battle.
         zones: The ID of the zone on each cell at the start, without a
             source.
+        seed: Seed of the battle's random draws; see Dice.
 
     Returns:
         The state at the start of the first turn.
@@ -272,6 +276,7 @@ def new_battle_state(
         statuses=status_catalog,
         zone_defs=zone_catalog,
         zones=_initial_zones(board, zones or {}, zone_catalog, status_catalog),
+        dice=Dice(seed),
     )
     for team in Team:
         if is_team_defeated(state, team):

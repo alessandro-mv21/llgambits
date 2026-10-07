@@ -9,7 +9,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 
 from src.sim.board import BoardPosition
-from src.sim.damage import DamageHit, DamageKind, compute_damage
+from src.sim.damage import DamageHit, DamageKind, compute_damage, draw_roll
 from src.sim.events import (
     APGainedEvent,
     APSpentEvent,
@@ -117,7 +117,9 @@ class DamageEffect(Effect):
         """Lower the target's HP, never below 0, and emit a DamagedEvent.
 
         A knocked out target is not affected, so a hit queued before its
-        knockout does nothing. A direct hit then consumes the statuses of the
+        knockout does nothing and draws nothing. The random part of a direct
+        hit is drawn from the battle's dice when the hit is applied. A direct
+        hit then consumes the statuses of the
         target whose consumed_by is HIT_RECEIVED and those of the source whose
         consumed_by is HIT_DEALT: they still applied to this hit.
 
@@ -129,7 +131,7 @@ class DamageEffect(Effect):
         target = state.unit(self.hit.target_id)
         if not target.is_alive:
             return [], []
-        result = compute_damage(state, self.hit)
+        result = compute_damage(state, self.hit, draw_roll(state, self.hit))
         hp_before = target.current_hp
         target.current_hp = max(0, target.current_hp - result.final)
         events: list[Event] = [

@@ -109,3 +109,21 @@ def test_damage_event_names_its_element() -> None:
     )
 
     assert describe_event(event) == "a deals 7 ice damage to b. HP left: 3."
+
+
+def test_critical_hit_is_named() -> None:
+    event = DamagedEvent(
+        source_id="a",
+        target_id="b",
+        damage=15,
+        remaining_hp=0,
+        element=Element.PHYSICAL,
+        result=DamageResult(
+            steps=(
+                DamageStep(label=DamageStepName.BASE, total=10),
+                DamageStep(label=DamageStepName.CRIT, total=15),
+            )
+        ),
+    )
+
+    assert describe_event(event) == "a deals 15 critical damage to b. HP left: 0."

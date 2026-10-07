@@ -9,6 +9,7 @@ from src.sim.config import (
     BASE_DAMAGE_MULTIPLIER,
     BASE_DELAY,
     DEFAULT_AP_PER_TURN,
+    DEFAULT_CRIT_CHANCE,
     DEFAULT_MAX_AP,
 )
 from src.sim.elements import RESISTANCES
@@ -53,11 +54,14 @@ class UnitStats:
         ice_resistance: The same, for ice damage.
         lightning_resistance: The same, for lightning damage.
         wind_resistance: The same, for wind damage.
+        crit_chance: Percentage chance that a direct hit of the unit is
+            critical.
 
     Raises:
         ValueError: If speed is not in (0, BASE_DELAY], which would give a
-            turn delay of zero, if max_ap or ap_per_turn is negative, or if a
-            resistance is not between MIN_RESISTANCE and MAX_RESISTANCE.
+            turn delay of zero, if max_ap or ap_per_turn is negative, if a
+            resistance is not between MIN_RESISTANCE and MAX_RESISTANCE, or
+            if crit_chance is not between 0 and 100.
     """
 
     max_hp: int
@@ -71,6 +75,7 @@ class UnitStats:
     ice_resistance: int = 0
     lightning_resistance: int = 0
     wind_resistance: int = 0
+    crit_chance: int = DEFAULT_CRIT_CHANCE
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
@@ -87,6 +92,10 @@ class UnitStats:
                     f"{resistance} must be between {MIN_RESISTANCE} and "
                     f"{MAX_RESISTANCE}, got {value}"
                 )
+        if not 0 <= self.crit_chance <= 100:
+            raise ValueError(
+                f"crit_chance must be between 0 and 100, got {self.crit_chance}"
+            )
 
 
 @dataclass

@@ -17,7 +17,7 @@ from src.describe import team_name
 from src.gui.draft_editor import ContentItem, DraftEditor
 from src.gui.presentation import zone_color
 from src.gui.widgets import button
-from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
+from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_CRIT_CHANCE, DEFAULT_MAX_AP
 from src.sim.modifiers import MAX_RESISTANCE, MIN_RESISTANCE
 from src.sim.unit import Team
 
@@ -29,6 +29,7 @@ NEW_UNIT_STATS = {
     "speed": 100,
     "max_ap": DEFAULT_MAX_AP,
     "ap_per_turn": DEFAULT_AP_PER_TURN,
+    "crit_chance": DEFAULT_CRIT_CHANCE,
     "fire_resistance": 0,
     "ice_resistance": 0,
     "lightning_resistance": 0,
@@ -47,6 +48,7 @@ STAT_LABELS = {
     "speed": "Speed",
     "max_ap": "Max AP",
     "ap_per_turn": "AP per turn",
+    "crit_chance": "Crit %",
 }
 """Label of each statistic in the unit form other than the resistances, in
 display order."""

@@ -40,7 +40,8 @@ from src.sim.commands import (
     Command,
     UseSkillCommand,
 )
-from src.sim.damage import DamageHit, DamageKind, compute_damage
+from src.sim.config import ROLL_MAX, ROLL_MIN
+from src.sim.damage import DamageHit, DamageKind, DamageRoll, compute_damage
 from src.sim.events import Event
 from src.sim.skills import DamageDef, MaxHpDamageDef, SkillDef
 from src.sim.statuses import StatusDef
@@ -72,6 +73,24 @@ class CommandRecord:
     time: int
     command: Command
     events: tuple[Event, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class DamagePreview:
+    """Predicted damage of a skill on a target, over the range of the roll.
+
+    Each value is computed by the engine with a fixed roll and no critical
+    hit, so it follows any change to the damage formula.
+
+    Attributes:
+        central: Damage with the roll in the middle of ROLL_MIN and ROLL_MAX.
+        low: Damage with the roll at ROLL_MIN.
+        high: Damage with the roll at ROLL_MAX.
+    """
+
+    central: int
+    low: int
+    high: int
 
 
 class DebugSession:
@@ -547,12 +566,14 @@ class DebugSession:
             recipients(self.state, self.current_unit_id, rule, cell),
         )
 
-    def damage_preview(self, skill_id: str, target_id: str) -> int | None:
+    def damage_preview(self, skill_id: str, target_id: str) -> DamagePreview | None:
         """Predict the damage the current unit would deal with a skill.
 
         Each damage effect of the skill is computed on the current state and
         the results are summed; changes made by earlier effects of the same
-        skill, such as a status it applies, are not taken into account.
+        skill, such as a status it applies, are not taken into account. The
+        battle's dice are not touched: the rolls are fixed and critical hits
+        are left out.
 
         Args:
             skill_id: ID of a skill in the battle's catalog.
@@ -561,17 +582,28 @@ class DebugSession:
         Returns:
             The predicted damage, or None if the skill deals no damage.
         """
-        total = None
-        for effect in self.state.skills[skill_id].effects:
-            if isinstance(effect, DamageDef | MaxHpDamageDef):
-                hit = DamageHit(
-                    source_id=self.current_unit_id,
-                    target_id=target_id,
-                    kind=DamageKind.DIRECT,
-                    damage_definition=effect,
-                )
-                total = (total or 0) + compute_damage(self.state, hit).final
-        return total
+        hits = [
+            DamageHit(
+                source_id=self.current_unit_id,
+                target_id=target_id,
+                kind=DamageKind.DIRECT,
+                damage_definition=effect,
+            )
+            for effect in self.state.skills[skill_id].effects
+            if isinstance(effect, DamageDef | MaxHpDamageDef)
+        ]
+        if not hits:
+            return None
+
+        def total(percent: int) -> int:
+            roll = DamageRoll(percent=percent)
+            return sum(compute_damage(self.state, hit, roll).final for hit in hits)
+
+        return DamagePreview(
+            central=total((ROLL_MIN + ROLL_MAX) // 2),
+            low=total(ROLL_MIN),
+            high=total(ROLL_MAX),
+        )
 
     def skill_targets(self) -> dict[str, list[BoardPosition]]:
         """List where the current unit can aim each of its skills now.

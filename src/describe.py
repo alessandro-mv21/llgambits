@@ -129,10 +129,12 @@ def describe_event(event: Event) -> str:
             damage=damage,
             remaining_hp=hp,
             element=element,
+            result=result,
         ):
+            critical = "critical " if result.is_critical else ""
             return (
-                f"{_source(uid)} deals {damage} {_damage_word(element)} to {target}."
-                f" HP left: {hp}."
+                f"{_source(uid)} deals {damage} {critical}{_damage_word(element)}"
+                f" to {target}. HP left: {hp}."
             )
         case HealedEvent(
             source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp

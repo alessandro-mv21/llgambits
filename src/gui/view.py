@@ -27,7 +27,7 @@ from src.gui.presentation import (
     unit_color,
     zone_color,
 )
-from src.gui.session import DebugSession, StaleInputError
+from src.gui.session import DamagePreview, DebugSession, StaleInputError
 from src.gui.widgets import button, hp_bar, stat
 from src.sim.board import BoardPosition
 from src.sim.commands import (
@@ -88,7 +88,7 @@ def _state_data(state: BattleState) -> dict[str, Any]:
     """Describe the battle state as JSON-compatible data.
 
     Like asdict, except that the zones, whose keys are cells, become a list
-    of objects with their cell.
+    of objects with their cell, and the dice are left out.
 
     Args:
         state: The battle state.
@@ -97,6 +97,7 @@ def _state_data(state: BattleState) -> dict[str, Any]:
         The data, ready for json.dumps with _json_default.
     """
     data = asdict(replace(state, zones={}))
+    del data["dice"]
     data["zones"] = [
         {"cell": asdict(cell), **asdict(zone)} for cell, zone in state.zones.items()
     ]
@@ -145,8 +146,9 @@ class BattleView:
             (empty for modes other than skill).
         cells: The board cells of the last render, by position.
         empty_labels: The labels of the empty cells of the last render.
-        preview_labels: The damage preview labels of the unit cells of the last
-            render, shown on the targets of the active skill.
+        preview_labels: The damage preview of the unit cells of the last
+            render, shown on the targets of the active skill: the container,
+            the central damage and the range of the roll.
         error_label: The error notice of the last render.
         hint: The label explaining the active mode, from the last render.
         render: Refreshable that draws the whole page; call render.refresh()
@@ -170,7 +172,9 @@ class BattleView:
         self.mode_buttons: dict[tuple[Mode, str], ui.element] = {}
         self.cells: dict[BoardPosition, ui.element] = {}
         self.empty_labels: dict[BoardPosition, ui.label] = {}
-        self.preview_labels: dict[BoardPosition, ui.label] = {}
+        self.preview_labels: dict[
+            BoardPosition, tuple[ui.element, ui.label, ui.label]
+        ] = {}
         self.render = ui.refreshable(self._render)
 
     def _fresh_view(self) -> ViewState:
@@ -244,9 +248,7 @@ class BattleView:
                 label.set_text(text)
                 label.classes(add=css)
             if position in self.preview_labels and unit:
-                preview = self._damage_preview(unit)
-                self.preview_labels[position].set_text(preview)
-                self.preview_labels[position].set_visibility(bool(preview))
+                self._show_damage_preview(position, self._damage_preview(unit))
 
     def run_command(self, command: Command, revision: int) -> None:
         """Execute a command through the session and redraw the page.
@@ -447,7 +449,7 @@ class BattleView:
             return [], []
         return self.session.area_preview(self.ui_state.skill_id, self.hovered_aim)
 
-    def _damage_preview(self, unit: BattleUnit) -> str:
+    def _damage_preview(self, unit: BattleUnit) -> DamagePreview | None:
         """Predicted damage of the active skill on a unit it would affect.
 
         A skill that affects only the aimed cell shows the damage on every
@@ -458,19 +460,39 @@ class BattleView:
             unit: The unit on the cell.
 
         Returns:
-            Text such as "−15", or empty when the skill would not affect the
-            unit or deals no damage.
+            The prediction, or None when the skill would not affect the unit
+            or deals no damage.
         """
         if self.ui_state.mode != "skill":
-            return ""
+            return None
         skill = self.session.state.skills[self.ui_state.skill_id]
         if skill.targeting.targeting_area.shape == TargetingShape.POINT:
             if unit.position not in self._active_targets():
-                return ""
+                return None
         elif unit.id not in self._previewed_area()[1]:
-            return ""
-        damage = self.session.damage_preview(self.ui_state.skill_id, unit.id)
-        return "" if damage is None else f"−{damage}"
+            return None
+        return self.session.damage_preview(self.ui_state.skill_id, unit.id)
+
+    def _show_damage_preview(
+        self, position: BoardPosition, preview: DamagePreview | None
+    ) -> None:
+        """Fill the damage preview of a unit cell, or hide it.
+
+        The central damage is shown as "−15", the range of the roll after it,
+        dimmed, as "14–16"; the range is left out when it is a single value.
+
+        Args:
+            position: A unit cell of the last render.
+            preview: The prediction, or None to hide the preview.
+        """
+        container, central, spread = self.preview_labels[position]
+        container.set_visibility(preview is not None)
+        if preview is None:
+            return
+        central.set_text(f"−{preview.central}")
+        spread.set_text(
+            "" if preview.low == preview.high else f"{preview.low}–{preview.high}"
+        )
 
     def _empty_cell(self, position: BoardPosition) -> tuple[str, str]:
         """Text and CSS class of the label of a cell without units.
@@ -764,10 +786,11 @@ class BattleView:
                     ui.label(
                         " ".join(s.definition.name for s in unit.statuses.values())
                     ).classes("piece-statuses")
-                preview = self._damage_preview(unit)
-                preview_label = ui.label(preview).classes("damage-preview")
-                preview_label.set_visibility(bool(preview))
-                self.preview_labels[position] = preview_label
+                with ui.element("div").classes("damage-preview") as container:
+                    central = ui.label().classes("damage-central")
+                    spread = ui.label().classes("damage-range")
+                self.preview_labels[position] = (container, central, spread)
+                self._show_damage_preview(position, self._damage_preview(unit))
             elif obstacle:
                 ui.label("Obstacle").classes("obstacle-label")
             else:

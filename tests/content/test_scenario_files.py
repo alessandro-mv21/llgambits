@@ -40,6 +40,7 @@ def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
             "ice_resistance": -50,
             "lightning_resistance": 0,
             "wind_resistance": 100,
+            "crit_chance": 25,
         },
         "current_hp": 10,
         "boss": False,

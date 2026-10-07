@@ -72,7 +72,8 @@ Valori di `stat`: `max_hp`, `attack`, `defence`, `speed`, `movement_range`,
 100), `ap_per_turn`, `fire_resistance`, `ice_resistance`,
 `lightning_resistance`, `wind_resistance` (punti percentuali tolti al danno di
 quell'elemento, tra −100 e 100: `add` 20 aggiunge 20 punti; vedi
-[Elementi](skills.md#elementi)). Valori di `op`: `add`, `multiply`
+[Elementi](skills.md#elementi)), `crit_chance` (probabilità % di critico dei
+colpi diretti, tra 0 e 100). Valori di `op`: `add`, `multiply`
 (percentuale, non negativa).
 
 `hit_received` e `hit_dealt` contano solo i **colpi diretti** delle skill: i

@@ -140,7 +140,9 @@ azioni del motore; il reset crea una nuova battaglia.
 Le evidenziazioni usano `reachable_destinations()` e
 `UseSkillCommand.targets_in_range()`; il controller
 della vista nasconde le opzioni dopo il consumo della risorsa o la fine battaglia.
-L'anteprima usa `preview_turns()`. La GUI non copia BFS, danni, KO o timeline.
+L'anteprima usa `preview_turns()`. L'anteprima del danno chiama `compute_damage`
+con roll centrale, minimo e massimo e senza critico ("−15 13–16"), senza
+toccare i dadi della battaglia. La GUI non copia BFS, danni, KO o timeline.
 Una revisione della sessione impedisce a click accodati prima di un'azione o di un
 reset di essere applicati allo stato successivo.
 

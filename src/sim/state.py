@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 
 from src.sim.board import Board, BoardPosition
+from src.sim.config import DEFAULT_SEED
+from src.sim.dice import Dice
 from src.sim.skills import SkillDef
 from src.sim.statuses import StatusDef
 from src.sim.unit import BattleUnit, Team
@@ -61,6 +63,8 @@ class BattleState:
         outcome: How the battle ended; None while it is still going on.
         turns_passed: How many turns have started since the battle began,
             the current one included.
+        dice: Source of the battle's random draws. Left out of comparisons:
+            two states with the same content are equal whatever their draws.
     """
 
     board: Board
@@ -73,6 +77,7 @@ class BattleState:
     zones: dict[BoardPosition, Zone] = field(default_factory=dict)
     outcome: BattleOutcome | None = None
     turns_passed: int = 0
+    dice: Dice = field(default_factory=lambda: Dice(DEFAULT_SEED), compare=False)
 
     def unit(self, unit_id: str) -> BattleUnit:
         """Return the unit with the given ID.

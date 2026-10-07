@@ -38,6 +38,8 @@ class Stat(StrEnum):
     ICE_RESISTANCE = "ice_resistance"
     LIGHTNING_RESISTANCE = "lightning_resistance"
     WIND_RESISTANCE = "wind_resistance"
+    CRIT_CHANCE = "crit_chance"
+    """Percentage chance that a direct hit of the unit is critical."""
 
 
 MIN_RESISTANCE = -100
@@ -62,6 +64,7 @@ STAT_LIMITS: dict[Stat, tuple[int, int | None]] = {
     Stat.ICE_RESISTANCE: (MIN_RESISTANCE, MAX_RESISTANCE),
     Stat.LIGHTNING_RESISTANCE: (MIN_RESISTANCE, MAX_RESISTANCE),
     Stat.WIND_RESISTANCE: (MIN_RESISTANCE, MAX_RESISTANCE),
+    Stat.CRIT_CHANCE: (0, 100),
 }
 """Lowest and highest effective value of each statistic; None means no maximum.
 

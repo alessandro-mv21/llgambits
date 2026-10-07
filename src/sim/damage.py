@@ -4,12 +4,15 @@ The calculation only reads the state, so it serves both DamageEffect, which
 applies the result, and any preview of the damage. The result records each
 step of the calculation, rounded down, so every step can be shown and checked.
 Direct and indirect damage have separate formulas, and the element of the
-damage decides how it is reduced; see compute_damage.
+damage decides how it is reduced; see compute_damage. Only direct hits have
+a random part, the roll and the critical hit: it is drawn by draw_roll and
+passed to the calculation, which stays free of randomness.
 """
 
 from dataclasses import dataclass
 from enum import StrEnum
 
+from src.sim.config import CRIT_MULTIPLIER
 from src.sim.elements import RESISTANCES, Element
 from src.sim.modifiers import Stat
 from src.sim.skills import DamageDef, MaxHpDamageDef
@@ -40,11 +43,13 @@ class DamageStepName(StrEnum):
     ELEMENT = "element"
     """The target's resistance to the element applied, as a percentage
     removed; only for elements other than physical."""
-    # TODO: roll
+    ROLL = "roll"
+    """The random percentage of DamageRoll applied; only for direct hits."""
     MULTIPLIER = "multiplier"
     """The global multiplier: the source's OUTGOING_DAMAGE and the target's
     INCOMING_DAMAGE percentages, applied together."""
-    # TODO: crit
+    CRIT = "crit"
+    """CRIT_MULTIPLIER applied; only for critical direct hits."""
     MINIMUM = "minimum"
     """Raised to MIN_DAMAGE, only when the steps before end below it."""
 
@@ -87,6 +92,23 @@ class DamageHit:
 
 
 @dataclass(frozen=True, kw_only=True)
+class DamageRoll:
+    """The random part of a direct hit, drawn before the calculation.
+
+    Attributes:
+        percent: Percentage applied by the roll step; 100 changes nothing.
+        critical: Whether the hit is critical.
+    """
+
+    percent: int = 100
+    critical: bool = False
+
+
+NO_ROLL = DamageRoll()
+"""A roll that changes nothing: 100%, not critical."""
+
+
+@dataclass(frozen=True, kw_only=True)
 class DamageStep:
     """One step of a damage calculation.
 
@@ -113,6 +135,11 @@ class DamageResult:
     def final(self) -> int:
         """Damage after the last step, before clamping to the target's HP."""
         return self.steps[-1].total
+
+    @property
+    def is_critical(self) -> bool:
+        """Whether the hit was critical."""
+        return any(step.label == DamageStepName.CRIT for step in self.steps)
 
 
 def _base_damage(state: BattleState, hit: DamageHit) -> int:
@@ -152,19 +179,44 @@ def _resisted(state: BattleState, hit: DamageHit, damage: int) -> int:
     return damage * (100 - resistance) // 100
 
 
-def _direct_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
+def draw_roll(state: BattleState, hit: DamageHit) -> DamageRoll:
+    """Draw the random part of a hit from the battle's dice.
+
+    Args:
+        state: The battle state the hit happens in; its dice advance.
+        hit: The hit about to be dealt.
+
+    Returns:
+        For a direct hit, a roll between ROLL_MIN and ROLL_MAX and a critical
+        hit with the source's CRIT_CHANCE; NO_ROLL, without drawing, for
+        indirect damage.
+    """
+    if hit.kind == DamageKind.INDIRECT or hit.source_id is None:
+        return NO_ROLL
+    chance = state.unit(hit.source_id).stat(Stat.CRIT_CHANCE)
+    return DamageRoll(
+        percent=state.dice.damage_roll(), critical=state.dice.critical(chance)
+    )
+
+
+def _direct_damage(
+    state: BattleState, hit: DamageHit, roll: DamageRoll
+) -> list[DamageStep]:
     """Compute the steps of a direct hit.
 
     1. base: from the damage definition;
     2. for physical damage, defence: minus the target's DEFENCE, never below
        0; for any other element, element: minus the target's resistance to
        it, see _resisted;
-    3. multiplier: times the source's OUTGOING_DAMAGE and the target's
-       INCOMING_DAMAGE percentages together, rounded down once.
+    3. roll: times the roll's percentage;
+    4. multiplier: times the source's OUTGOING_DAMAGE and the target's
+       INCOMING_DAMAGE percentages together, rounded down once;
+    5. crit, only for a critical hit: times CRIT_MULTIPLIER percent.
 
     Args:
         state: The battle state the hit happens in.
         hit: The hit to evaluate.
+        roll: The random part of the hit.
 
     Returns:
         The steps, before the minimum is applied.
@@ -188,10 +240,17 @@ def _direct_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
         reduced = _resisted(state, hit, base)
         steps.append(DamageStep(label=DamageStepName.ELEMENT, total=reduced))
 
+    rolled = reduced * roll.percent // 100
+    steps.append(DamageStep(label=DamageStepName.ROLL, total=rolled))
+
     outgoing = source.stat(Stat.OUTGOING_DAMAGE)
     incoming = target.stat(Stat.INCOMING_DAMAGE)
-    multiplied = reduced * outgoing * incoming // (100 * 100)
+    multiplied = rolled * outgoing * incoming // (100 * 100)
     steps.append(DamageStep(label=DamageStepName.MULTIPLIER, total=multiplied))
+
+    if roll.critical:
+        critical = multiplied * CRIT_MULTIPLIER // 100
+        steps.append(DamageStep(label=DamageStepName.CRIT, total=critical))
 
     return steps
 
@@ -203,7 +262,8 @@ def _indirect_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
     2. for any element other than physical, element: minus the target's
        resistance to it, see _resisted;
     3. multiplier: times the target's INCOMING_DAMAGE percentage, rounded
-       down. No defence, and no OUTGOING_DAMAGE: no hit is being dealt.
+       down. No defence, no OUTGOING_DAMAGE, no roll and no critical hit: no
+       hit is being dealt.
 
     Args:
         state: The battle state the damage happens in.
@@ -229,7 +289,9 @@ def _indirect_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
     return steps
 
 
-def compute_damage(state: BattleState, hit: DamageHit) -> DamageResult:
+def compute_damage(
+    state: BattleState, hit: DamageHit, roll: DamageRoll = NO_ROLL
+) -> DamageResult:
     """Compute how much damage a hit deals, without modifying the state.
 
     Direct and indirect damage follow separate formulas, _direct_damage and
@@ -239,6 +301,8 @@ def compute_damage(state: BattleState, hit: DamageHit) -> DamageResult:
     Args:
         state: The battle state the hit happens in.
         hit: The hit to evaluate.
+        roll: The random part of a direct hit, from draw_roll; ignored for
+            indirect damage. The default changes nothing, as for a preview.
 
     Returns:
         The steps of the calculation; the final amount is at least MIN_DAMAGE
@@ -246,7 +310,7 @@ def compute_damage(state: BattleState, hit: DamageHit) -> DamageResult:
     """
     match hit.kind:
         case DamageKind.DIRECT:
-            steps = _direct_damage(state, hit)
+            steps = _direct_damage(state, hit, roll)
         case DamageKind.INDIRECT:
             steps = _indirect_damage(state, hit)
     if steps[-1].total < MIN_DAMAGE:

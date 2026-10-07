@@ -9,9 +9,10 @@ from src.content.scenario_files import CONTENT_SCENARIOS_DIR
 from src.content.scenarios import ScenarioError
 from src.content.skill_files import EffectFile
 from src.gui.presentation import EFFECT_FORMS
-from src.gui.session import DebugSession
+from src.gui.session import DamagePreview, DebugSession
 from src.gui.view import _json_default, _state_data
 from src.sim.board import BoardPosition
+from src.sim.config import ROLL_MAX, ROLL_MIN
 from src.sim.events import DamagedEvent
 
 
@@ -50,6 +51,7 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
                 "ice_resistance": 0,
                 "lightning_resistance": 0,
                 "wind_resistance": 0,
+                "crit_chance": 5,
             },
             "current_hp": 10,
             "boss": False,
@@ -329,9 +331,18 @@ def test_project_statuses_cannot_be_changed_or_deleted(
 
 def test_damage_preview_matches_the_hit(session: DebugSession) -> None:
     # paperina (ATTACK 20) on pippo (DEFENCE 5): attack 20 - 5 = 15; fireball
-    # is fire, so DEFENCE does not apply and pippo has no fire resistance: 50
-    assert session.damage_preview("attack", "pippo") == 15
-    assert session.damage_preview("fireball", "pippo") == 50
+    # is fire, so DEFENCE does not apply and pippo has no fire resistance: 50.
+    # Each value applies a roll, rounded down: the central one, ROLL_MIN, ROLL_MAX
+    def rolled(damage: int) -> DamagePreview:
+        central = (ROLL_MIN + ROLL_MAX) // 2
+        return DamagePreview(
+            central=max(1, damage * central // 100),
+            low=max(1, damage * ROLL_MIN // 100),
+            high=max(1, damage * ROLL_MAX // 100),
+        )
+
+    assert session.damage_preview("attack", "pippo") == rolled(15)
+    assert session.damage_preview("fireball", "pippo") == rolled(50)
     assert session.damage_preview("mark", "pippo") is None
 
 

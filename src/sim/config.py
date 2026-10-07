@@ -15,3 +15,19 @@ DEFAULT_MAX_AP = 10
 DEFAULT_AP_PER_TURN = 1
 """Action points regained at the start of each turn by a unit whose statistics
 do not set them."""
+
+DEFAULT_SEED = 42
+"""Seed of the random draws of a battle started without one."""
+
+ROLL_MIN = 95
+"""Lowest damage roll of a direct hit, as a percentage of its damage."""
+
+ROLL_MAX = 105
+"""Highest damage roll of a direct hit, as a percentage of its damage."""
+
+DEFAULT_CRIT_CHANCE = 10
+"""Percentage chance of a critical direct hit of a unit whose statistics do
+not set it."""
+
+CRIT_MULTIPLIER = 250
+"""Percentage applied to the damage of a critical direct hit."""

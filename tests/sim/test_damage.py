@@ -5,13 +5,18 @@ import pytest
 
 from src.sim.battle import apply_effects, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.config import CRIT_MULTIPLIER, ROLL_MAX, ROLL_MIN
 from src.sim.damage import (
+    NO_ROLL,
     DamageHit,
     DamageKind,
+    DamageRoll,
     DamageStep,
     DamageStepName,
     compute_damage,
+    draw_roll,
 )
+from src.sim.dice import Dice
 from src.sim.effects import DamageEffect
 from src.sim.elements import Element
 from src.sim.events import DamagedEvent
@@ -19,7 +24,7 @@ from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.skills import DamageDef, MaxHpDamageDef
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef, Trigger
-from src.sim.testing import create_test_unit
+from src.sim.testing import FixedDice, create_test_unit
 from src.sim.unit import Team
 
 BASE = DamageStepName.BASE
@@ -27,6 +32,8 @@ DEFENCE = DamageStepName.DEFENCE
 MULTIPLIER = DamageStepName.MULTIPLIER
 MINIMUM = DamageStepName.MINIMUM
 ELEMENT = DamageStepName.ELEMENT
+ROLL = DamageStepName.ROLL
+CRIT = DamageStepName.CRIT
 
 
 @pytest.fixture
@@ -77,6 +84,7 @@ def test_direct_hit_goes_through_every_step(state: BattleState) -> None:
     assert result.steps == (
         DamageStep(label=BASE, total=30),
         DamageStep(label=DEFENCE, total=25),
+        DamageStep(label=ROLL, total=25),
         DamageStep(label=MULTIPLIER, total=25),
     )
     assert result.final == 25
@@ -93,6 +101,7 @@ def test_outgoing_and_incoming_multiply_together_after_defence(
     assert totals(state, hit(DamageDef(power=100))) == [
         (BASE, 20),
         (DEFENCE, 15),
+        (ROLL, 15),
         (MULTIPLIER, 33),
     ]
 
@@ -100,8 +109,9 @@ def test_outgoing_and_incoming_multiply_together_after_defence(
 def test_defence_above_the_hit_leaves_the_minimum(state: BattleState) -> None:
     give(state, "b", Stat.DEFENCE, ModifierOp.ADD, 50)
 
-    assert totals(state, hit(DamageDef(power=100)))[-3:] == [
+    assert totals(state, hit(DamageDef(power=100)))[-4:] == [
         (DEFENCE, 0),
+        (ROLL, 0),
         (MULTIPLIER, 0),
         (MINIMUM, 1),
     ]
@@ -161,6 +171,7 @@ def test_elemental_hit_uses_resistance_instead_of_defence(state: BattleState) ->
     assert totals(state, hit(DamageDef(power=150, element=Element.FIRE))) == [
         (BASE, 30),
         (ELEMENT, 15),
+        (ROLL, 15),
         (MULTIPLIER, 15),
     ]
 
@@ -188,6 +199,7 @@ def test_full_resistance_still_deals_the_minimum(state: BattleState) -> None:
 
     assert totals(state, hit(DamageDef(power=150, element=Element.WIND)))[1:] == [
         (ELEMENT, 0),
+        (ROLL, 0),
         (MULTIPLIER, 0),
         (MINIMUM, 1),
     ]
@@ -228,3 +240,103 @@ def test_resisted_hit_still_counts_as_a_hit(state: BattleState) -> None:
     damaged = [event for event in events if isinstance(event, DamagedEvent)]
     assert [(event.damage, event.element) for event in damaged] == [(1, Element.FIRE)]
     assert "mark" not in state.unit("b").statuses
+
+
+def test_roll_scales_the_damage_after_the_reduction(state: BattleState) -> None:
+    result = compute_damage(state, hit(DamageDef(power=150)), DamageRoll(percent=90))
+
+    assert [(step.label, step.total) for step in result.steps] == [
+        (BASE, 30),
+        (DEFENCE, 25),
+        (ROLL, 22),
+        (MULTIPLIER, 22),
+    ]
+
+
+def test_critical_hit_is_the_last_step_before_the_minimum(state: BattleState) -> None:
+    give(state, "a", Stat.OUTGOING_DAMAGE, ModifierOp.MULTIPLY, 200)
+    critical = DamageRoll(critical=True)
+
+    result = compute_damage(state, hit(DamageDef(power=150)), critical)
+
+    assert [(step.label, step.total) for step in result.steps][-2:] == [
+        (MULTIPLIER, 50),
+        (CRIT, 50 * CRIT_MULTIPLIER // 100),
+    ]
+    assert result.is_critical
+
+
+def test_indirect_damage_ignores_the_roll(state: BattleState) -> None:
+    poison = hit(MaxHpDamageDef(max_hp_percent=10), kind=DamageKind.INDIRECT)
+    roll = DamageRoll(percent=50, critical=True)
+
+    result = compute_damage(state, poison, roll)
+
+    assert [(step.label, step.total) for step in result.steps] == [
+        (BASE, 10),
+        (MULTIPLIER, 10),
+    ]
+    assert not result.is_critical
+
+
+def test_indirect_damage_draws_nothing(state: BattleState) -> None:
+    state.dice = Dice(7)
+    poison = hit(MaxHpDamageDef(max_hp_percent=10), kind=DamageKind.INDIRECT)
+    untouched = deepcopy(state.dice)
+
+    assert draw_roll(state, poison) == NO_ROLL
+    assert state.dice.damage_roll() == untouched.damage_roll()
+
+
+def test_direct_roll_stays_in_the_range_and_crits_with_the_chance(
+    state: BattleState,
+) -> None:
+    state.dice = Dice(7)
+    give(state, "a", Stat.CRIT_CHANCE, ModifierOp.ADD, 100)
+
+    rolls = [draw_roll(state, hit(DamageDef(power=100))) for _ in range(200)]
+
+    assert all(ROLL_MIN <= roll.percent <= ROLL_MAX for roll in rolls)
+    assert all(roll.critical for roll in rolls)
+
+
+def test_zero_crit_chance_never_crits(state: BattleState) -> None:
+    state.dice = Dice(7)
+    give(state, "a", Stat.CRIT_CHANCE, ModifierOp.MULTIPLY, 0)
+
+    rolls = [draw_roll(state, hit(DamageDef(power=100))) for _ in range(200)]
+
+    assert not any(roll.critical for roll in rolls)
+
+
+def test_same_seed_draws_the_same_hits(state: BattleState) -> None:
+    other = deepcopy(state)
+    state.dice, other.dice = Dice(3), Dice(3)
+
+    first = [draw_roll(state, hit(DamageDef(power=100))) for _ in range(20)]
+    second = [draw_roll(other, hit(DamageDef(power=100))) for _ in range(20)]
+
+    assert first == second
+
+
+def test_drawing_on_a_copy_leaves_the_original_dice(state: BattleState) -> None:
+    state.dice = Dice(3)
+    copy = deepcopy(state)
+
+    on_copy = [draw_roll(copy, hit(DamageDef(power=100))) for _ in range(5)]
+    on_original = [draw_roll(state, hit(DamageDef(power=100))) for _ in range(5)]
+
+    assert on_copy == on_original
+
+
+def test_damage_effect_applies_the_drawn_roll(state: BattleState) -> None:
+    state.dice = FixedDice(roll=ROLL_MAX, always_critical=True)
+
+    events = apply_effects(state, [DamageEffect(hit=hit(DamageDef(power=150)))])
+
+    damaged = next(event for event in events if isinstance(event, DamagedEvent))
+    rolled = 25 * ROLL_MAX // 100
+    assert damaged.result.steps[-2:] == (
+        DamageStep(label=MULTIPLIER, total=rolled),
+        DamageStep(label=CRIT, total=rolled * CRIT_MULTIPLIER // 100),
+    )

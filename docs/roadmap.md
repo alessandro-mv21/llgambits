@@ -47,6 +47,16 @@ costruire, non quando esiste nel catalogo.
   indiretti; resistenza 100 lascia comunque il minimo di 1 e il colpo conta
   come colpo; `DamagedEvent` riporta l'elemento. Vedi
   [Elementi](skills.md#elementi).
+- **Roll e critici (7 ottobre).** Solo per i colpi diretti. Roll uniforme tra
+  `ROLL_MIN` e `ROLL_MAX` %, critico con probabilità `CRIT_CHANCE` (stat
+  0-100, base `crit_chance` in `UnitStats`, default `DEFAULT_CRIT_CHANCE`) che
+  moltiplica per `CRIT_MULTIPLIER` %; parametri in `config.py`, valori
+  provvisori. I tiri vengono da `BattleState.dice` (`Dice`, creato dal seed,
+  `DEFAULT_SEED` se non indicato): stesso seed e stessi comandi danno la stessa
+  battaglia, e una copia dello stato ha dadi propri. `compute_damage` riceve i
+  tiri già estratti (`DamageRoll`) e resta senza casualità; li estrae
+  `DamageEffect` con `draw_roll`. L'anteprima della GUI chiama il motore con
+  roll centrale, minimo e massimo, senza critico: "−15 13–16".
 
 ## Prossimi passi concordati
 
@@ -101,9 +111,11 @@ costruire, non quando esiste nel catalogo.
      solo per i colpi diretti fisici. Posizione provvisoria: probabilmente
      cambierà. Per gli altri elementi, al suo posto (anche negli indiretti),
      `element`: − la resistenza del bersaglio all'elemento, in percentuale;
-  3. `multiplier`: il moltiplicatore globale, `OUTGOING_DAMAGE`% della fonte ×
+  3. `roll`: × il roll estratto, tra `ROLL_MIN` e `ROLL_MAX` %; solo diretti;
+  4. `multiplier`: il moltiplicatore globale, `OUTGOING_DAMAGE`% della fonte ×
      `INCOMING_DAMAGE`% del bersaglio insieme, arrotondato una volta. Gli
-     indiretti usano solo `INCOMING_DAMAGE`.
+     indiretti usano solo `INCOMING_DAMAGE`;
+  5. `crit`: × `CRIT_MULTIPLIER` %, solo per i colpi diretti critici.
 
   Colpi diretti e indiretti hanno formule separate in `damage.py`, per poterle
   cambiare in modo indipendente.
@@ -113,8 +125,7 @@ costruire, non quando esiste nel catalogo.
   il Marchio si consuma solo con i colpi diretti ricevuti (`HIT_RECEIVED`), un
   buff al prossimo colpo con quelli inflitti (`HIT_DEALT`). Il gradino (danno 1 quando la difesa supera il
   colpo) è voluto: le contromosse sono contenuti da provare nel laboratorio.
-  Casualità e critici verranno dopo, come passaggi aggiunti (gli elementi
-  sono stati aggiunti il 7 ottobre).
+  Elementi, roll e critici sono stati aggiunti il 7 ottobre come passaggi.
 - ✓ **Stati nei contenuti:** file in `content/statuses/`, effetto `apply_status`
   nelle skill, scheda Statuses, stati e anteprima del danno nella scheda Battle
   (vedi [Stati](statuses.md)).

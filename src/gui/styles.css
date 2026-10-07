@@ -179,5 +179,6 @@ body, .q-page { background: var(--bg); color: var(--text); font-family: system-u
   .lab-tabs .q-tab { padding: 0 8px; min-width: 0; }
 }
 .piece-statuses { font-size: 9px; color: #f3cc70; letter-spacing: .4px; }
-.damage-preview { position: absolute; top: 4px; right: 6px; font: 700 12px/1 var(--mono, monospace); color: #ffb59c; }
+.damage-preview { position: absolute; top: 4px; right: 6px; display: flex; align-items: baseline; gap: 4px; font: 700 12px/1 var(--mono, monospace); color: #ffb59c; }
+.damage-range { font-weight: 400; font-size: 10px; opacity: 0.6; }
 .status-line { font-size: 11px; color: #f3cc70; }
