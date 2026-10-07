@@ -4,6 +4,7 @@ from src.sim.battle import Battle
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import Command, MoveCommand, UseSkillCommand
 from src.sim.controller import HumanController
+from src.sim.elements import Element
 from src.sim.events import (
     BattleEndedEvent,
     DamagedEvent,
@@ -60,6 +61,7 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
             target_id="b",
             damage=2,
             remaining_hp=0,
+            element=Element.PHYSICAL,
             result=plain_hit_result(2),
         ),
         KOEvent(unit_id="b"),

@@ -9,6 +9,7 @@ from src.sim.commands import (
     IllegalCommandError,
     UseSkillCommand,
 )
+from src.sim.elements import Element
 from src.sim.events import DamagedEvent, KOEvent
 from src.sim.state import BattleOutcome, BattleState
 from src.sim.targeting import reachable_destinations
@@ -50,6 +51,7 @@ def test_lethal_hit_knocks_out_and_leaves_the_body(state: BattleState) -> None:
             target_id="b",
             damage=1,
             remaining_hp=0,
+            element=Element.PHYSICAL,
             result=plain_hit_result(2),
         ),
         KOEvent(unit_id="b"),

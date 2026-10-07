@@ -6,6 +6,7 @@ scenarios change. Nothing here depends on an interface.
 
 from dataclasses import asdict
 
+from src.sim.elements import Element
 from src.sim.events import (
     APGainedEvent,
     APSpentEvent,
@@ -104,6 +105,11 @@ def _source(unit_id: str | None) -> str:
     return "The terrain" if unit_id is None else unit_id
 
 
+def _damage_word(element: Element) -> str:
+    """Name a kind of damage: "damage", or "fire damage" for an element."""
+    return "damage" if element == Element.PHYSICAL else f"{element} damage"
+
+
 def describe_event(event: Event) -> str:
     """Describe an event in one sentence.
 
@@ -118,9 +124,16 @@ def describe_event(event: Event) -> str:
         case MovedEvent(unit_id=uid, origin=a, destination=b):
             return f"{uid}: ({a.x}, {a.y}) → ({b.x}, {b.y})."
         case DamagedEvent(
-            source_id=uid, target_id=target, damage=damage, remaining_hp=hp
+            source_id=uid,
+            target_id=target,
+            damage=damage,
+            remaining_hp=hp,
+            element=element,
         ):
-            return f"{_source(uid)} deals {damage} damage to {target}. HP left: {hp}."
+            return (
+                f"{_source(uid)} deals {damage} {_damage_word(element)} to {target}."
+                f" HP left: {hp}."
+            )
         case HealedEvent(
             source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp
         ):
@@ -205,14 +218,14 @@ def describe_effect(effect: EffectDef) -> str:
         effect: The effect definition.
 
     Returns:
-        A short phrase such as "damage 150% of attack"; effects without a dedicated text
+        A short phrase such as "fire damage 150% of attack"; effects without a dedicated text
         are shown with their class name and fields.
     """
     match effect:
-        case DamageDef(power=power):
-            return f"damage {power}% of attack"
-        case MaxHpDamageDef(max_hp_percent=percent):
-            return f"damage {percent}% of max HP"
+        case DamageDef(power=power, element=element):
+            return f"{_damage_word(element)} {power}% of attack"
+        case MaxHpDamageDef(max_hp_percent=percent, element=element):
+            return f"{_damage_word(element)} {percent}% of max HP"
         case HealDef(max_hp_percent=percent):
             return f"heals {percent}% of max HP"
         case ApplyStatusDef(status_id=status_id):

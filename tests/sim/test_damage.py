@@ -1,8 +1,9 @@
 from copy import deepcopy
+from dataclasses import replace
 
 import pytest
 
-from src.sim.battle import new_battle_state
+from src.sim.battle import apply_effects, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.damage import (
     DamageHit,
@@ -11,10 +12,13 @@ from src.sim.damage import (
     DamageStepName,
     compute_damage,
 )
+from src.sim.effects import DamageEffect
+from src.sim.elements import Element
+from src.sim.events import DamagedEvent
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.skills import DamageDef, MaxHpDamageDef
 from src.sim.state import BattleState
-from src.sim.statuses import StatusDef
+from src.sim.statuses import StatusDef, Trigger
 from src.sim.testing import create_test_unit
 from src.sim.unit import Team
 
@@ -22,6 +26,7 @@ BASE = DamageStepName.BASE
 DEFENCE = DamageStepName.DEFENCE
 MULTIPLIER = DamageStepName.MULTIPLIER
 MINIMUM = DamageStepName.MINIMUM
+ELEMENT = DamageStepName.ELEMENT
 
 
 @pytest.fixture
@@ -143,3 +148,83 @@ def test_indirect_max_hp_damage_without_a_source_is_computed(
     )
 
     assert compute_damage(state, hit).final > 0
+
+
+def resist(state: BattleState, unit_id: str, **resistances: int) -> None:
+    unit = state.unit(unit_id)
+    unit.base_stats = replace(unit.base_stats, **resistances)
+
+
+def test_elemental_hit_uses_resistance_instead_of_defence(state: BattleState) -> None:
+    resist(state, "b", fire_resistance=50)
+
+    assert totals(state, hit(DamageDef(power=150, element=Element.FIRE))) == [
+        (BASE, 30),
+        (ELEMENT, 15),
+        (MULTIPLIER, 15),
+    ]
+
+
+def test_negative_resistance_is_a_weakness(state: BattleState) -> None:
+    resist(state, "b", ice_resistance=-50)
+
+    assert totals(state, hit(DamageDef(power=150, element=Element.ICE)))[1] == (
+        ELEMENT,
+        45,
+    )
+
+
+def test_resistance_to_another_element_does_not_apply(state: BattleState) -> None:
+    resist(state, "b", ice_resistance=100)
+
+    assert totals(state, hit(DamageDef(power=150, element=Element.FIRE)))[1] == (
+        ELEMENT,
+        30,
+    )
+
+
+def test_full_resistance_still_deals_the_minimum(state: BattleState) -> None:
+    resist(state, "b", wind_resistance=100)
+
+    assert totals(state, hit(DamageDef(power=150, element=Element.WIND)))[1:] == [
+        (ELEMENT, 0),
+        (MULTIPLIER, 0),
+        (MINIMUM, 1),
+    ]
+
+
+def test_resistance_modifiers_add_to_the_base_within_the_limits(
+    state: BattleState,
+) -> None:
+    resist(state, "b", lightning_resistance=30)
+    give(state, "b", Stat.LIGHTNING_RESISTANCE, ModifierOp.ADD, 20)
+
+    assert state.unit("b").stat(Stat.LIGHTNING_RESISTANCE) == 50
+
+    give(state, "b", Stat.LIGHTNING_RESISTANCE, ModifierOp.ADD, 100)
+
+    assert state.unit("b").stat(Stat.LIGHTNING_RESISTANCE) == 100
+
+
+def test_indirect_elemental_damage_is_resisted(state: BattleState) -> None:
+    resist(state, "b", fire_resistance=50)
+    burn = hit(
+        MaxHpDamageDef(max_hp_percent=10, element=Element.FIRE),
+        kind=DamageKind.INDIRECT,
+    )
+
+    assert totals(state, burn) == [(BASE, 10), (ELEMENT, 5), (MULTIPLIER, 5)]
+
+
+def test_resisted_hit_still_counts_as_a_hit(state: BattleState) -> None:
+    resist(state, "b", fire_resistance=100)
+    mark = StatusDef(id="mark", name="Mark", consumed_by=Trigger.HIT_RECEIVED)
+    state.unit("b").statuses["mark"] = mark.new_status("a")
+
+    events = apply_effects(
+        state, [DamageEffect(hit=hit(DamageDef(power=150, element=Element.FIRE)))]
+    )
+
+    damaged = [event for event in events if isinstance(event, DamagedEvent)]
+    assert [(event.damage, event.element) for event in damaged] == [(1, Element.FIRE)]
+    assert "mark" not in state.unit("b").statuses

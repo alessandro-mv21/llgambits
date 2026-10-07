@@ -18,6 +18,7 @@ from src.gui.draft_editor import ContentItem, DraftEditor
 from src.gui.presentation import zone_color
 from src.gui.widgets import button
 from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
+from src.sim.modifiers import MAX_RESISTANCE, MIN_RESISTANCE
 from src.sim.unit import Team
 
 NEW_UNIT_STATS = {
@@ -28,6 +29,10 @@ NEW_UNIT_STATS = {
     "speed": 100,
     "max_ap": DEFAULT_MAX_AP,
     "ap_per_turn": DEFAULT_AP_PER_TURN,
+    "fire_resistance": 0,
+    "ice_resistance": 0,
+    "lightning_resistance": 0,
+    "wind_resistance": 0,
 }
 """Statistics of a unit added to a new scenario."""
 
@@ -43,7 +48,17 @@ STAT_LABELS = {
     "max_ap": "Max AP",
     "ap_per_turn": "AP per turn",
 }
-"""Label of each statistic in the unit form, in display order."""
+"""Label of each statistic in the unit form other than the resistances, in
+display order."""
+
+RESISTANCE_LABELS = {
+    "fire_resistance": "Fire res. %",
+    "ice_resistance": "Ice res. %",
+    "lightning_resistance": "Lightning res. %",
+    "wind_resistance": "Wind res. %",
+}
+"""Label of each resistance in the unit form, in display order; they have a
+row of their own."""
 
 
 def _new_unit(unit_id: str, team: Team, x: int, y: int) -> dict[str, Any]:
@@ -425,6 +440,14 @@ class ScenarioEditor(DraftEditor):
             with ui.element("div").classes("form-row"):
                 for key, label in STAT_LABELS.items():
                     self.number(label, ("units", index, "stats", key))
+            with ui.element("div").classes("form-row"):
+                for key, label in RESISTANCE_LABELS.items():
+                    self.number(
+                        label,
+                        ("units", index, "stats", key),
+                        min=MIN_RESISTANCE,
+                        max=MAX_RESISTANCE,
+                    )
             self.field_error(f"{prefix}.stats")
             with ui.element("div").classes("unit-skills"):
                 owned = unit.get("skills", [])

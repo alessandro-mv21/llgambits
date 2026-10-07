@@ -32,7 +32,19 @@ class Stat(StrEnum):
     """Percentage applied to the damage the unit receives; its base is always 100."""
     AP_PER_TURN = "ap_per_turn"
     """Action points regained at the start of each of the unit's turns."""
+    FIRE_RESISTANCE = "fire_resistance"
+    """Percentage removed from the fire damage the unit receives; negative
+    for a weakness. The same holds for the other resistances."""
+    ICE_RESISTANCE = "ice_resistance"
+    LIGHTNING_RESISTANCE = "lightning_resistance"
+    WIND_RESISTANCE = "wind_resistance"
 
+
+MIN_RESISTANCE = -100
+"""Lowest effective resistance: the damage is doubled."""
+
+MAX_RESISTANCE = 100
+"""Highest effective resistance: the damage is removed."""
 
 DAMAGE_MULTIPLIERS = frozenset({Stat.OUTGOING_DAMAGE, Stat.INCOMING_DAMAGE})
 """Statistics with no field in UnitStats: their base is BASE_DAMAGE_MULTIPLIER."""
@@ -46,11 +58,16 @@ STAT_LIMITS: dict[Stat, tuple[int, int | None]] = {
     Stat.OUTGOING_DAMAGE: (0, None),
     Stat.INCOMING_DAMAGE: (0, None),
     Stat.AP_PER_TURN: (0, None),
+    Stat.FIRE_RESISTANCE: (MIN_RESISTANCE, MAX_RESISTANCE),
+    Stat.ICE_RESISTANCE: (MIN_RESISTANCE, MAX_RESISTANCE),
+    Stat.LIGHTNING_RESISTANCE: (MIN_RESISTANCE, MAX_RESISTANCE),
+    Stat.WIND_RESISTANCE: (MIN_RESISTANCE, MAX_RESISTANCE),
 }
 """Lowest and highest effective value of each statistic; None means no maximum.
 
 SPEED is capped at BASE_DELAY because a higher speed would give a turn delay
-of zero.
+of zero. A resistance of MAX_RESISTANCE removes all the damage, which is then
+raised to the minimum damage; one of MIN_RESISTANCE doubles it.
 """
 
 

@@ -10,6 +10,7 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
+from src.sim.elements import Element
 from src.sim.modifiers import Stat
 from src.sim.unit import BattleUnit
 
@@ -132,10 +133,16 @@ AREA_SHAPE_LABELS = {
 """Display name of each area shape of the skill format, by format value."""
 
 EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
-    "damage": ("Damage", {"power": ("% of attack", 100)}),
+    "damage": (
+        "Damage",
+        {"power": ("% of attack", 100), "element": ("Element", "physical")},
+    ),
     "max_hp_damage": (
         "Damage by max HP",
-        {"max_hp_percent": ("% of target max HP", 10)},
+        {
+            "max_hp_percent": ("% of target max HP", 10),
+            "element": ("Element", "physical"),
+        },
     ),
     "heal": ("Heal", {"max_hp_percent": ("% of max HP", 25)}),
     "apply_status": ("Apply status", {"status_id": ("Status", "")}),
@@ -147,8 +154,12 @@ EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
 
 For each "type": its display name and, for each parameter, its label and the
 value of a new effect. Integer parameters get a number input; "status_id"
-and "zone_id" get a choice among the statuses or zones of the catalog.
+and "zone_id" get a choice among the statuses or zones of the catalog;
+"element" gets a choice among ELEMENT_LABELS.
 """
+
+ELEMENT_LABELS = {element.value: element.value.capitalize() for element in Element}
+"""Display name of each damage element of the skill format, by format value."""
 
 CELL_EFFECT_TYPES = frozenset({"create_zone"})
 """Effect types that act on the cells of a skill's area; only skills have them."""

@@ -6,6 +6,7 @@ import pytest
 
 from src.content.files import ContentFileError
 from src.content.zone_files import load_zone, load_zone_catalog, save_zone
+from src.sim.elements import Element
 from src.sim.skills import ApplyStatusDef, MaxHpDamageDef
 from src.sim.zones import ZoneDef
 
@@ -16,7 +17,9 @@ def valid_data(zone_id: str = "fire") -> dict[str, Any]:
         "id": zone_id,
         "name": "Fire",
         "description": "Brucia chi entra o resta.",
-        "on_enter": [{"type": "max_hp_damage", "max_hp_percent": 10}],
+        "on_enter": [
+            {"type": "max_hp_damage", "max_hp_percent": 10, "element": "fire"}
+        ],
         "on_stay": [{"type": "apply_status", "status_id": "burn"}],
         "turns": 3,
         "move_cost": 2,
@@ -37,7 +40,7 @@ def test_zone_file_is_read(tmp_path: Path) -> None:
         id="fire",
         name="Fire",
         description="Brucia chi entra o resta.",
-        on_enter=(MaxHpDamageDef(max_hp_percent=10),),
+        on_enter=(MaxHpDamageDef(max_hp_percent=10, element=Element.FIRE),),
         on_stay=(ApplyStatusDef(status_id="burn"),),
         turns=3,
         move_cost=2,

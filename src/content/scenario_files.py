@@ -76,7 +76,8 @@ class StatsFile(_FileModel):
     """A "stats" object; see UnitStats.
 
     max_ap may be absent, and then equals DEFAULT_MAX_AP; ap_per_turn may be
-    absent, and then equals DEFAULT_AP_PER_TURN.
+    absent, and then equals DEFAULT_AP_PER_TURN; each resistance may be
+    absent, and then is 0.
     """
 
     max_hp: int
@@ -86,6 +87,10 @@ class StatsFile(_FileModel):
     speed: int
     max_ap: int = DEFAULT_MAX_AP
     ap_per_turn: int = DEFAULT_AP_PER_TURN
+    fire_resistance: int = 0
+    ice_resistance: int = 0
+    lightning_resistance: int = 0
+    wind_resistance: int = 0
 
 
 class UnitFile(_FileModel):
@@ -119,6 +124,10 @@ class UnitFile(_FileModel):
                 speed=stats.speed,
                 max_ap=stats.max_ap,
                 ap_per_turn=stats.ap_per_turn,
+                fire_resistance=stats.fire_resistance,
+                ice_resistance=stats.ice_resistance,
+                lightning_resistance=stats.lightning_resistance,
+                wind_resistance=stats.wind_resistance,
             ),
             current_hp=unit.current_hp,
             boss=unit.boss,

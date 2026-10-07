@@ -39,6 +39,14 @@ costruire, non quando esiste nel catalogo.
   periodici. Il catalogo rifiuta gli stati sconosciuti anche nei periodici.
 - **2.5 chiuso nel motore (6 ottobre).** Percorsi espliciti e zone (Z1-Z4):
   vedi *Decisioni per 2.5* e [Zone](zones.md).
+- **Elementi e resistenze (7 ottobre).** `element` sugli effetti di danno
+  (`physical`, `fire`, `ice`, `lightning`, `wind`), una resistenza per
+  elemento non fisico come stat. Decisioni: il fisico è ridotto solo da
+  `DEFENCE` (che è la sua resistenza, oggi sottrattiva), gli altri elementi
+  solo dalla loro resistenza, nel passaggio `element`, anche per gli
+  indiretti; resistenza 100 lascia comunque il minimo di 1 e il colpo conta
+  come colpo; `DamagedEvent` riporta l'elemento. Vedi
+  [Elementi](skills.md#elementi).
 
 ## Prossimi passi concordati
 
@@ -90,7 +98,9 @@ costruire, non quando esiste nel catalogo.
   1. `base`: `ATTACK` effettivo della fonte × `power`% della skill, oppure %
      degli HP massimi del bersaglio (`MaxHpDamageDef`, usato dai veleni);
   2. `defence`: − `DEFENCE` effettiva del bersaglio (sottrattiva, dopo la base),
-     solo per i colpi diretti. Posizione provvisoria: probabilmente cambierà;
+     solo per i colpi diretti fisici. Posizione provvisoria: probabilmente
+     cambierà. Per gli altri elementi, al suo posto (anche negli indiretti),
+     `element`: − la resistenza del bersaglio all'elemento, in percentuale;
   3. `multiplier`: il moltiplicatore globale, `OUTGOING_DAMAGE`% della fonte ×
      `INCOMING_DAMAGE`% del bersaglio insieme, arrotondato una volta. Gli
      indiretti usano solo `INCOMING_DAMAGE`.
@@ -103,7 +113,8 @@ costruire, non quando esiste nel catalogo.
   il Marchio si consuma solo con i colpi diretti ricevuti (`HIT_RECEIVED`), un
   buff al prossimo colpo con quelli inflitti (`HIT_DEALT`). Il gradino (danno 1 quando la difesa supera il
   colpo) è voluto: le contromosse sono contenuti da provare nel laboratorio.
-  Casualità, critici ed elementi verranno dopo, come passaggi aggiunti.
+  Casualità e critici verranno dopo, come passaggi aggiunti (gli elementi
+  sono stati aggiunti il 7 ottobre).
 - ✓ **Stati nei contenuti:** file in `content/statuses/`, effetto `apply_status`
   nelle skill, scheda Statuses, stati e anteprima del danno nella scheda Battle
   (vedi [Stati](statuses.md)).

@@ -9,6 +9,7 @@ from src.sim.commands import (
     IllegalCommandError,
     UseSkillCommand,
 )
+from src.sim.elements import Element
 from src.sim.events import APSpentEvent, DamagedEvent, KOEvent
 from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
 from src.sim.state import BattleState
@@ -104,6 +105,7 @@ def test_skill_damages_target_and_spends_action(state: BattleState) -> None:
             target_id="b",
             damage=3,
             remaining_hp=7,
+            element=Element.PHYSICAL,
             result=plain_hit_result(3),
         )
     ]

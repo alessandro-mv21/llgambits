@@ -4,6 +4,6 @@
   "name": "Fireball",
   "targeting": {"type": "cell", "side": ["enemy"], "max_distance": 10, "requires_alive": true},
   "effects": [
-    {"type": "damage", "power": 250}
+    {"type": "damage", "power": 250, "element": "fire"}
   ]
 }

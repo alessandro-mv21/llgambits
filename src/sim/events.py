@@ -10,6 +10,7 @@ from enum import StrEnum
 
 from src.sim.board import BoardPosition
 from src.sim.damage import DamageResult
+from src.sim.elements import Element
 from src.sim.unit import Team
 
 
@@ -44,6 +45,7 @@ class DamagedEvent(Event):
         damage: HP actually lost; lower than result.final when the target had
             fewer HP left.
         remaining_hp: The target's HP after the hit.
+        element: The kind of damage dealt.
         result: How the damage amount was computed.
     """
 
@@ -51,6 +53,7 @@ class DamagedEvent(Event):
     target_id: str
     damage: int
     remaining_hp: int
+    element: Element
     result: DamageResult
 
 

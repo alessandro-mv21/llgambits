@@ -11,7 +11,15 @@ from src.sim.config import (
     DEFAULT_AP_PER_TURN,
     DEFAULT_MAX_AP,
 )
-from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat, StatModifier, apply_modifiers
+from src.sim.elements import RESISTANCES
+from src.sim.modifiers import (
+    DAMAGE_MULTIPLIERS,
+    MAX_RESISTANCE,
+    MIN_RESISTANCE,
+    Stat,
+    StatModifier,
+    apply_modifiers,
+)
 from src.sim.statuses import Status
 
 
@@ -32,7 +40,7 @@ class UnitStats:
         max_hp: Hit points of a unit at full health.
         movement_range: Maximum number of orthogonal steps in one move.
         attack: Attack power; a skill's damage is a percentage of it.
-        defence: Subtracted from every direct hit the unit receives.
+        defence: Subtracted from every direct physical hit the unit receives.
         speed: Initiative; a unit waits BASE_DELAY // speed ticks between
             its turns, so higher speed means more frequent turns.
         max_ap: Action points of a unit at the start of the battle, and the
@@ -40,10 +48,16 @@ class UnitStats:
             no modifier changes it.
         ap_per_turn: Action points regained at the start of each of the
             unit's turns, up to max_ap.
+        fire_resistance: Percentage removed from the fire damage the unit
+            receives; negative for a weakness, 100 to remove it all.
+        ice_resistance: The same, for ice damage.
+        lightning_resistance: The same, for lightning damage.
+        wind_resistance: The same, for wind damage.
 
     Raises:
         ValueError: If speed is not in (0, BASE_DELAY], which would give a
-            turn delay of zero, or if max_ap or ap_per_turn is negative.
+            turn delay of zero, if max_ap or ap_per_turn is negative, or if a
+            resistance is not between MIN_RESISTANCE and MAX_RESISTANCE.
     """
 
     max_hp: int
@@ -53,6 +67,10 @@ class UnitStats:
     speed: int
     max_ap: int = DEFAULT_MAX_AP
     ap_per_turn: int = DEFAULT_AP_PER_TURN
+    fire_resistance: int = 0
+    ice_resistance: int = 0
+    lightning_resistance: int = 0
+    wind_resistance: int = 0
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
@@ -62,6 +80,13 @@ class UnitStats:
             raise ValueError(f"max_ap must be at least 0, got {self.max_ap}")
         if self.ap_per_turn < 0:
             raise ValueError(f"ap_per_turn must be at least 0, got {self.ap_per_turn}")
+        for resistance in RESISTANCES.values():
+            value = getattr(self, resistance.value)
+            if not MIN_RESISTANCE <= value <= MAX_RESISTANCE:
+                raise ValueError(
+                    f"{resistance} must be between {MIN_RESISTANCE} and "
+                    f"{MAX_RESISTANCE}, got {value}"
+                )
 
 
 @dataclass

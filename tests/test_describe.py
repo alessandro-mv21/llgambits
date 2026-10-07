@@ -1,10 +1,14 @@
 import pytest
 
-from src.describe import describe_side, describe_skill
+from src.describe import describe_effect, describe_event, describe_side, describe_skill
+from src.sim.damage import DamageResult, DamageStep, DamageStepName
+from src.sim.elements import Element
+from src.sim.events import DamagedEvent
 from src.sim.skills import (
     DamageDef,
     GainAPDef,
     HealDef,
+    MaxHpDamageDef,
     SkillDef,
     TargetingArea,
     TargetingRule,
@@ -85,3 +89,23 @@ def test_skill_with_a_cost_ends_with_it() -> None:
     assert describe_skill(skill) == (
         "Recharge (recharge): an ally within 2 · gives 3 AP · costs 2 AP"
     )
+
+
+def test_elemental_damage_names_its_element() -> None:
+    assert describe_effect(DamageDef(power=150, element=Element.FIRE)) == (
+        "fire damage 150% of attack"
+    )
+    assert describe_effect(MaxHpDamageDef(max_hp_percent=5)) == ("damage 5% of max HP")
+
+
+def test_damage_event_names_its_element() -> None:
+    event = DamagedEvent(
+        source_id="a",
+        target_id="b",
+        damage=7,
+        remaining_hp=3,
+        element=Element.ICE,
+        result=DamageResult(steps=(DamageStep(label=DamageStepName.BASE, total=7),)),
+    )
+
+    assert describe_event(event) == "a deals 7 ice damage to b. HP left: 3."

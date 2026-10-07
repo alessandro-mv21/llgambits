@@ -3,12 +3,14 @@
 The calculation only reads the state, so it serves both DamageEffect, which
 applies the result, and any preview of the damage. The result records each
 step of the calculation, rounded down, so every step can be shown and checked.
-Direct and indirect damage have separate formulas; see compute_damage.
+Direct and indirect damage have separate formulas, and the element of the
+damage decides how it is reduced; see compute_damage.
 """
 
 from dataclasses import dataclass
 from enum import StrEnum
 
+from src.sim.elements import RESISTANCES, Element
 from src.sim.modifiers import Stat
 from src.sim.skills import DamageDef, MaxHpDamageDef
 from src.sim.state import BattleState
@@ -33,7 +35,11 @@ class DamageStepName(StrEnum):
     BASE = "base"
     """The damage from the definition: a share of ATTACK or of max HP."""
     DEFENCE = "defence"
-    """The target's DEFENCE subtracted, never below 0."""
+    """The target's DEFENCE subtracted, never below 0; only for physical
+    direct hits."""
+    ELEMENT = "element"
+    """The target's resistance to the element applied, as a percentage
+    removed; only for elements other than physical."""
     # TODO: roll
     MULTIPLIER = "multiplier"
     """The global multiplier: the source's OUTGOING_DAMAGE and the target's
@@ -73,6 +79,11 @@ class DamageHit:
                 raise ValueError("A direct hit needs a source unit.")
             if isinstance(self.damage_definition, DamageDef):
                 raise ValueError("A damage definition needs a source unit.")
+
+    @property
+    def element(self) -> Element:
+        """The element of the damage, from its definition."""
+        return self.damage_definition.element
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -125,11 +136,29 @@ def _base_damage(state: BattleState, hit: DamageHit) -> int:
             return state.unit(hit.target_id).stat(Stat.MAX_HP) * percent // 100
 
 
+def _resisted(state: BattleState, hit: DamageHit, damage: int) -> int:
+    """Remove from some damage the target's resistance to the hit's element.
+
+    Args:
+        state: The battle state the hit happens in.
+        hit: The hit being evaluated; its element must have a resistance.
+        damage: The damage before the resistance.
+
+    Returns:
+        damage times (100 - resistance) percent, rounded down: a resistance
+        of 50 halves it, one of -50 raises it by half.
+    """
+    resistance = state.unit(hit.target_id).stat(RESISTANCES[hit.element])
+    return damage * (100 - resistance) // 100
+
+
 def _direct_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
     """Compute the steps of a direct hit.
 
     1. base: from the damage definition;
-    2. defence: minus the target's DEFENCE, never below 0;
+    2. for physical damage, defence: minus the target's DEFENCE, never below
+       0; for any other element, element: minus the target's resistance to
+       it, see _resisted;
     3. multiplier: times the source's OUTGOING_DAMAGE and the target's
        INCOMING_DAMAGE percentages together, rounded down once.
 
@@ -152,12 +181,16 @@ def _direct_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
     base = _base_damage(state, hit)
     steps.append(DamageStep(label=DamageStepName.BASE, total=base))
 
-    after_defence = max(0, base - target.stat(Stat.DEFENCE))
-    steps.append(DamageStep(label=DamageStepName.DEFENCE, total=after_defence))
+    if hit.element == Element.PHYSICAL:
+        reduced = max(0, base - target.stat(Stat.DEFENCE))
+        steps.append(DamageStep(label=DamageStepName.DEFENCE, total=reduced))
+    else:
+        reduced = _resisted(state, hit, base)
+        steps.append(DamageStep(label=DamageStepName.ELEMENT, total=reduced))
 
     outgoing = source.stat(Stat.OUTGOING_DAMAGE)
     incoming = target.stat(Stat.INCOMING_DAMAGE)
-    multiplied = after_defence * outgoing * incoming // (100 * 100)
+    multiplied = reduced * outgoing * incoming // (100 * 100)
     steps.append(DamageStep(label=DamageStepName.MULTIPLIER, total=multiplied))
 
     return steps
@@ -167,7 +200,9 @@ def _indirect_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
     """Compute the steps of indirect damage, such as a poison.
 
     1. base: from the damage definition;
-    2. multiplier: times the target's INCOMING_DAMAGE percentage, rounded
+    2. for any element other than physical, element: minus the target's
+       resistance to it, see _resisted;
+    3. multiplier: times the target's INCOMING_DAMAGE percentage, rounded
        down. No defence, and no OUTGOING_DAMAGE: no hit is being dealt.
 
     Args:
@@ -180,11 +215,15 @@ def _indirect_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
     target = state.unit(hit.target_id)
     steps: list[DamageStep] = []
 
-    base = _base_damage(state, hit)
-    steps.append(DamageStep(label=DamageStepName.BASE, total=base))
+    damage = _base_damage(state, hit)
+    steps.append(DamageStep(label=DamageStepName.BASE, total=damage))
+
+    if hit.element != Element.PHYSICAL:
+        damage = _resisted(state, hit, damage)
+        steps.append(DamageStep(label=DamageStepName.ELEMENT, total=damage))
 
     incoming = target.stat(Stat.INCOMING_DAMAGE)
-    multiplied = base * incoming // 100
+    multiplied = damage * incoming // 100
     steps.append(DamageStep(label=DamageStepName.MULTIPLIER, total=multiplied))
 
     return steps
@@ -194,7 +233,8 @@ def compute_damage(state: BattleState, hit: DamageHit) -> DamageResult:
     """Compute how much damage a hit deals, without modifying the state.
 
     Direct and indirect damage follow separate formulas, _direct_damage and
-    _indirect_damage; both end with at least MIN_DAMAGE.
+    _indirect_damage; both end with at least MIN_DAMAGE, even when a
+    resistance removes all the damage.
 
     Args:
         state: The battle state the hit happens in.

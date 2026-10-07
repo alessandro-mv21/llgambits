@@ -12,6 +12,7 @@ from src.content.skill_files import (
     load_skill_catalog_or_raise,
     save_skill,
 )
+from src.sim.elements import Element
 from src.sim.skills import (
     POINT_AREA,
     CreateZoneDef,
@@ -40,7 +41,7 @@ def valid_data(skill_id: str = "strike") -> dict[str, Any]:
             "requires_alive": True,
             "area": {"shape": "point", "radius": 0},
         },
-        "effects": [{"type": "damage", "power": 3}],
+        "effects": [{"type": "damage", "power": 3, "element": "wind"}],
         "cost_ap": 2,
     }
 
@@ -81,7 +82,7 @@ def test_project_skills_load() -> None:
             id="fireball",
             name="Fireball",
             targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=10),
-            effects=(DamageDef(power=250),),
+            effects=(DamageDef(power=250, element=Element.FIRE),),
         ),
         "heal_half": SkillDef(
             id="heal_half",

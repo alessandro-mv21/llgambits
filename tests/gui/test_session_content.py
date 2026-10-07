@@ -46,6 +46,10 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
                 "speed": 100,
                 "max_ap": 10,
                 "ap_per_turn": 1,
+                "fire_resistance": 0,
+                "ice_resistance": 0,
+                "lightning_resistance": 0,
+                "wind_resistance": 0,
             },
             "current_hp": 10,
             "boss": False,
@@ -324,9 +328,10 @@ def test_project_statuses_cannot_be_changed_or_deleted(
 
 
 def test_damage_preview_matches_the_hit(session: DebugSession) -> None:
-    # paperina (ATTACK 20) on pippo (DEFENCE 5): attack 15, fireball 50 - 5 = 45
+    # paperina (ATTACK 20) on pippo (DEFENCE 5): attack 20 - 5 = 15; fireball
+    # is fire, so DEFENCE does not apply and pippo has no fire resistance: 50
     assert session.damage_preview("attack", "pippo") == 15
-    assert session.damage_preview("fireball", "pippo") == 45
+    assert session.damage_preview("fireball", "pippo") == 50
     assert session.damage_preview("mark", "pippo") is None
 
 

@@ -38,6 +38,7 @@ from src.sim.commands import (
     UseSkillCommand,
 )
 from src.sim.config import BASE_DAMAGE_MULTIPLIER
+from src.sim.elements import RESISTANCES
 from src.sim.events import MovedEvent
 from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat
 from src.sim.skills import TargetingShape
@@ -794,6 +795,8 @@ class BattleView:
             stat("Position", f"({unit.position.x}, {unit.position.y})")
             for name, base in asdict(unit.base_stats).items():
                 value = unit.stat(Stat(name)) if name in Stat else base
+                if name in RESISTANCES.values() and base == value == 0:
+                    continue
                 stat(name, base if value == base else f"{base} → {value}")
             for multiplier in DAMAGE_MULTIPLIERS:
                 if (value := unit.stat(multiplier)) != BASE_DAMAGE_MULTIPLIER:

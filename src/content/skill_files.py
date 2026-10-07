@@ -25,6 +25,7 @@ from src.content.files import (
     validation_error,
     write_text,
 )
+from src.sim.elements import Element
 from src.sim.skills import (
     ApplyStatusDef,
     CellEffectDef,
@@ -143,10 +144,14 @@ class TargetingFile(_FileModel):
 
 
 class DamageFile(_FileModel):
-    """An effect object of type "damage"; see DamageDef."""
+    """An effect object of type "damage"; see DamageDef.
+
+    element may be absent, and then is physical.
+    """
 
     type: Literal["damage"] = "damage"
     power: int
+    element: Element = Element.PHYSICAL
 
     def to_def(self) -> DamageDef:
         """Build the engine's effect definition.
@@ -154,14 +159,18 @@ class DamageFile(_FileModel):
         Raises:
             ValueError: If the values are rejected by DamageDef.
         """
-        return DamageDef(power=self.power)
+        return DamageDef(power=self.power, element=self.element)
 
 
 class MaxHpDamageFile(_FileModel):
-    """An effect object of type "max_hp_damage"; see MaxHpDamageDef."""
+    """An effect object of type "max_hp_damage"; see MaxHpDamageDef.
+
+    element may be absent, and then is physical.
+    """
 
     type: Literal["max_hp_damage"] = "max_hp_damage"
     max_hp_percent: int
+    element: Element = Element.PHYSICAL
 
     def to_def(self) -> MaxHpDamageDef:
         """Build the engine's effect definition.
@@ -169,7 +178,7 @@ class MaxHpDamageFile(_FileModel):
         Raises:
             ValueError: If the values are rejected by MaxHpDamageDef.
         """
-        return MaxHpDamageDef(max_hp_percent=self.max_hp_percent)
+        return MaxHpDamageDef(max_hp_percent=self.max_hp_percent, element=self.element)
 
 
 class HealFile(_FileModel):
@@ -270,10 +279,10 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
         TypeError: If the effect type has no representation in the format.
     """
     match effect:
-        case DamageDef(power=power):
-            return DamageFile(power=power)
-        case MaxHpDamageDef(max_hp_percent=percent):
-            return MaxHpDamageFile(max_hp_percent=percent)
+        case DamageDef(power=power, element=element):
+            return DamageFile(power=power, element=element)
+        case MaxHpDamageDef(max_hp_percent=percent, element=element):
+            return MaxHpDamageFile(max_hp_percent=percent, element=element)
         case HealDef(max_hp_percent=percent):
             return HealFile(max_hp_percent=percent)
         case ApplyStatusDef(status_id=status_id):

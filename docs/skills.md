@@ -124,12 +124,28 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 | `"type"` | Dove | Classe | Campi |
 |---|---|---|---|
 | `cell` | `targeting` | `TargetingRule` | `side`: lista non vuota, senza ripetizioni, di `self`, `ally` (stessa squadra, escluso chi usa la skill), `enemy`; salvata in quest'ordine. `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true`; `area`: facoltativa, vedi sotto |
-| `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill |
-| `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio |
+| `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill. `element`: facoltativo, `physical` se assente; vedi *Elementi* |
+| `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. `element`: come per `damage` |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
 | `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
 | `remove_status` | `effects` | `RemoveStatusDef` | `status_id`: ID di uno stato del catalogo; lo toglie al bersaglio se ce l'ha, altrimenti non fa nulla |
 | `create_zone` | `effects` | `CreateZoneDef` | `zone_id`: ID di una [zona](zones.md) del catalogo. **Effetto di cella:** si applica a ogni cella dell'area che non è un ostacolo, non ai destinatari; solo nelle skill |
+
+### Elementi
+
+Ogni effetto di danno ha un `element`: `physical`, `fire`, `ice`, `lightning`,
+`wind`. L'elemento decide come il danno viene ridotto:
+
+- `physical`: dalla `defence` del bersaglio, sottratta solo ai colpi diretti;
+  nessuna resistenza;
+- gli altri: dalla resistenza del bersaglio a quell'elemento
+  (`fire_resistance`, …), una percentuale tolta al danno, diretto o indiretto;
+  la `defence` non conta. Resistenza tra −100 e 100: `50` dimezza, `−50`
+  aumenta della metà, `100` annulla il danno, che però resta al minimo di 1 e
+  conta come colpo (consuma `hit_received`).
+
+Esempio: `power` 250, ATTACK 20, resistenza al fuoco 50 → base 50, elemento
+25, poi il moltiplicatore globale.
 | `gain_ap` | `effects` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
 
 La skill si mira sempre a una cella entro `max_distance` e colpisce le unità

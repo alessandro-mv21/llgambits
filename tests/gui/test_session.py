@@ -9,6 +9,7 @@ from src.sim.commands import (
     IllegalCommandError,
     MoveCommand,
 )
+from src.sim.elements import Element
 from src.sim.events import DamagedEvent, KOEvent, MovedEvent
 from src.sim.state import BattleOutcome
 from src.sim.testing import plain_hit_result, units_at, use_skill
@@ -86,6 +87,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
             target_id="pippo",
             damage=15,
             remaining_hp=0,
+            element=Element.PHYSICAL,
             result=plain_hit_result(20, defence=5),
         ),
         KOEvent(unit_id="pippo"),

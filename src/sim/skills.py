@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from enum import Flag, StrEnum, auto
 from typing import assert_never
 
+from src.sim.elements import Element
+
 
 class TargetSide(Flag):
     """How a unit relates to the unit using a skill; members combine with |.
@@ -122,12 +124,14 @@ class DamageDef(EffectDef):
     Attributes:
         power: Percentage of the user's effective ATTACK dealt as base damage:
             100 deals ATTACK, 250 deals two and a half times it.
+        element: The kind of damage, which decides how it is reduced.
 
     Raises:
         ValueError: If power is negative.
     """
 
     power: int
+    element: Element = Element.PHYSICAL
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
@@ -142,12 +146,14 @@ class MaxHpDamageDef(EffectDef):
     Attributes:
         max_hp_percent: Percentage of the target's max_hp dealt as base
             damage, rounded down.
+        element: The kind of damage, which decides how it is reduced.
 
     Raises:
         ValueError: If max_hp_percent is not between 0 and 100.
     """
 
     max_hp_percent: int
+    element: Element = Element.PHYSICAL
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""

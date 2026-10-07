@@ -12,10 +12,10 @@ from typing import Any
 from nicegui import ui
 
 from src.gui.draft_editor import DraftEditor
-from src.gui.presentation import CELL_EFFECT_TYPES, EFFECT_FORMS
+from src.gui.presentation import CELL_EFFECT_TYPES, EFFECT_FORMS, ELEMENT_LABELS
 from src.gui.widgets import button
 
-NEW_EFFECT = {"type": "damage", "power": 100}
+NEW_EFFECT = {"type": "damage", "power": 100, "element": "physical"}
 """Effect added by the "+ Effect" button."""
 
 
@@ -44,6 +44,20 @@ class EffectListEditor(DraftEditor, ABC):
         if name == "zone_id":
             return {key: item.name for key, item in self.session.zones.items()}
         return None
+
+    def _choices(self, name: str) -> dict[str, str] | None:
+        """Display names of the values a parameter chooses among, by value.
+
+        Args:
+            name: Name of the parameter.
+
+        Returns:
+            The catalog items of _catalog_choices, the elements for "element";
+            None for a number parameter.
+        """
+        if name == "element":
+            return ELEMENT_LABELS
+        return self._catalog_choices(name)
 
     def new_effect(self, effect_type: str) -> dict[str, Any]:
         """Build an effect of a type with the default values of its form.
@@ -151,7 +165,7 @@ class EffectListEditor(DraftEditor, ABC):
                 f"{key}[{index}].type",
             )
             for name, (label, _) in params.items():
-                if (choices := self._catalog_choices(name)) is not None:
+                if (choices := self._choices(name)) is not None:
                     self.mark(
                         ui.select(
                             choices,

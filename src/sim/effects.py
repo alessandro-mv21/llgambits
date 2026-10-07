@@ -138,6 +138,7 @@ class DamageEffect(Effect):
                 target_id=self.hit.target_id,
                 damage=hp_before - target.current_hp,
                 remaining_hp=target.current_hp,
+                element=self.hit.element,
                 result=result,
             )
         ]
