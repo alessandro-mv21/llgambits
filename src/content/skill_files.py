@@ -297,6 +297,7 @@ class SkillFile(_FileModel):
     schema_version: Literal[1] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1)
+    description: str = ""
     targeting: TargetingFile
     effects: list[EffectFile] = Field(min_length=1)
     cost_ap: int = Field(default=0, ge=0)
@@ -312,6 +313,7 @@ class SkillFile(_FileModel):
             schema=SCHEMA_VERSION,
             id=skill.id,
             name=skill.name,
+            description=skill.description,
             targeting=TargetingFile.from_def(skill.targeting),
             effects=[effect_file(effect) for effect in skill.effects],
             cost_ap=skill.cost_ap,
@@ -379,6 +381,7 @@ def _skill_from_text(text: str, path: Path) -> SkillDef:
     return SkillDef(
         id=file.id,
         name=file.name,
+        description=file.description,
         targeting=targeting,
         effects=tuple(effects),
         cost_ap=file.cost_ap,

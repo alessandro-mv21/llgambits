@@ -23,6 +23,8 @@ class ZoneDef:
     Attributes:
         id: Unique identifier, used to reference the zone from scenarios.
         name: Display name.
+        description: Free text for whoever reads or edits the zone; the
+            rules ignore it.
         on_enter: Effects applied, in order, to a unit entering the cell.
         on_stay: Effects applied, in order, to a unit starting its turn on
             the cell.
@@ -36,6 +38,7 @@ class ZoneDef:
 
     id: str
     name: str
+    description: str = ""
     on_enter: tuple[EffectDef, ...] = ()
     on_stay: tuple[EffectDef, ...] = ()
     turns: int | None = None

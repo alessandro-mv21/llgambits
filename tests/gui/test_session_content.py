@@ -20,6 +20,7 @@ def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
         "schema": 1,
         "id": skill_id,
         "name": "Scintilla",
+        "description": "",
         "targeting": {
             "type": "cell",
             "side": ["enemy"],
@@ -55,6 +56,7 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
         "schema": 1,
         "id": scenario_id,
         "name": "Duello",
+        "description": "",
         "board": {"width": 4, "height": 1, "obstacles": []},
         "units": [
             unit("red", "player", 0, ["fireball"]),
@@ -263,6 +265,7 @@ def status_draft(status_id: str = "burn", **changes: Any) -> dict[str, Any]:
         "schema": 1,
         "id": status_id,
         "name": "Burn",
+        "description": "",
         "modifiers": [],
         "periodic": [{"type": "max_hp_damage", "max_hp_percent": 5}],
         "turns": 2,
@@ -335,6 +338,7 @@ def zone_draft(zone_id: str = "fire", **changes: Any) -> dict[str, Any]:
         "schema": 1,
         "id": zone_id,
         "name": "Fire",
+        "description": "",
         "on_enter": [],
         "on_stay": [{"type": "max_hp_damage", "max_hp_percent": 10}],
         "turns": 3,

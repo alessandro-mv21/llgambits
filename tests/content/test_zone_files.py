@@ -15,6 +15,7 @@ def valid_data(zone_id: str = "fire") -> dict[str, Any]:
         "schema": 1,
         "id": zone_id,
         "name": "Fire",
+        "description": "Brucia chi entra o resta.",
         "on_enter": [{"type": "max_hp_damage", "max_hp_percent": 10}],
         "on_stay": [{"type": "apply_status", "status_id": "burn"}],
         "turns": 3,
@@ -35,6 +36,7 @@ def test_zone_file_is_read(tmp_path: Path) -> None:
     assert zone == ZoneDef(
         id="fire",
         name="Fire",
+        description="Brucia chi entra o resta.",
         on_enter=(MaxHpDamageDef(max_hp_percent=10),),
         on_stay=(ApplyStatusDef(status_id="burn"),),
         turns=3,

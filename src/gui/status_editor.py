@@ -40,6 +40,7 @@ class StatusEditor(EffectListEditor):
             "schema": 1,
             "id": "",
             "name": "",
+            "description": "",
             "modifiers": [],
             "periodic": [],
             "turns": 1,

@@ -64,6 +64,7 @@ Un file JSON per zona: `content/zones/<id>.json` (progetto, versionato) e
 | Campo | Tipo | Regola |
 |---|---|---|
 | `schema`, `id`, `name` | | Come per stati e skill |
+| `description` | stringa | Facoltativo, `""` se assente; testo libero, come per stati e skill |
 | `on_enter`, `on_stay` | lista di effetti | Facoltativi, `[]` se assenti; gli oggetti effetto delle [skill](skills.md) |
 | `turns` | intero o `null` | Facoltativo; ≥ 1, oppure `null` (o assente) per nessun limite |
 | `move_cost` | intero | Facoltativo, `1` se assente; ≥ 1 |

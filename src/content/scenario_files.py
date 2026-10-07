@@ -142,6 +142,7 @@ class ScenarioFile(_FileModel):
     schema_version: Literal[1] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1)
+    description: str = ""
     board: BoardFile
     units: list[UnitFile] = Field(min_length=1)
     zones: list[ZonePlacementFile] = []
@@ -157,6 +158,7 @@ class ScenarioFile(_FileModel):
             schema=SCHEMA_VERSION,
             id=scenario.id,
             name=scenario.name,
+            description=scenario.description,
             board=BoardFile(
                 width=scenario.board.width,
                 height=scenario.board.height,
@@ -262,6 +264,7 @@ def _scenario_from_text(
     scenario = ScenarioDef(
         id=file.id,
         name=file.name,
+        description=file.description,
         board=_board_from_file(file.board, path),
         units=tuple(units),
         zones=tuple(

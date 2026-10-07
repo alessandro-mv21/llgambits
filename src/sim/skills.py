@@ -252,6 +252,8 @@ class SkillDef:
     Attributes:
         id: Unique identifier, used to reference the skill from units.
         name: Display name.
+        description: Free text for whoever reads or edits the skill; the
+            rules ignore it.
         targeting: Rule selecting the cells the skill can be aimed at and the
             units it affects.
         effects: Effects applied in order on each use.
@@ -264,6 +266,7 @@ class SkillDef:
 
     id: str
     name: str
+    description: str = ""
     targeting: TargetingRule
     effects: tuple[EffectDef, ...]
     cost_ap: int = 0

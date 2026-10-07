@@ -89,6 +89,7 @@ class ScenarioEditor(DraftEditor):
             "schema": 1,
             "id": "",
             "name": "",
+            "description": "",
             "board": {"width": 5, "height": 4, "obstacles": []},
             "units": [
                 _new_unit("hero", Team.PLAYER, 1, 1),

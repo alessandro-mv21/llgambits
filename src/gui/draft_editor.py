@@ -141,7 +141,7 @@ class DraftEditor(ABC):
 
     @abstractmethod
     def form(self) -> None:
-        """Draw the fields of the draft other than id and name."""
+        """Draw the fields of the draft other than id, name and description."""
 
     def saved_message(self, item_id: str) -> str:
         """Confirmation shown after saving an item."""
@@ -343,7 +343,10 @@ class DraftEditor(ABC):
             button(f"+ New {self.NOUN}", self.new_item, css="catalog-new")
 
     def form_panel(self) -> None:
-        """Draw the form: title, messages, id and name, the fields, save controls."""
+        """Draw the form: title, messages, common fields, other fields, save controls.
+
+        The common fields are id, name and description.
+        """
         draft = self.state.draft
         if self.state.is_new:
             title = f"New {self.NOUN}"
@@ -382,6 +385,14 @@ class DraftEditor(ABC):
                         ),
                         "name",
                     )
+                self.mark(
+                    ui.textarea(
+                        "Description",
+                        value=draft["description"],
+                        on_change=lambda e: self.set_field(("description",), e.value),
+                    ).props("autogrow"),
+                    "description",
+                )
                 self.form()
                 with ui.element("div").classes("form-actions"):
                     button(

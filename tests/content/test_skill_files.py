@@ -32,6 +32,7 @@ def valid_data(skill_id: str = "strike") -> dict[str, Any]:
         "schema": 1,
         "id": skill_id,
         "name": "Colpo",
+        "description": "Colpo da mischia.",
         "targeting": {
             "type": "cell",
             "side": ["enemy"],
@@ -308,3 +309,12 @@ def test_create_zone_effect_is_loaded_and_saved(tmp_path: Path) -> None:
     assert skill.effects == (CreateZoneDef(zone_id="fire"),)
     assert skill.has_cell_effects
     assert saved == data
+
+
+def test_description_defaults_to_empty(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["description"]
+
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    assert skill.description == ""

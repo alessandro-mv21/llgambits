@@ -61,6 +61,7 @@ class ZoneFile(_FileModel):
     schema_version: Literal[1] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1)
+    description: str = ""
     on_enter: list[EffectFile] = []
     on_stay: list[EffectFile] = []
     turns: int | None = None
@@ -78,6 +79,7 @@ class ZoneFile(_FileModel):
             schema=SCHEMA_VERSION,
             id=zone.id,
             name=zone.name,
+            description=zone.description,
             on_enter=[effect_file(effect) for effect in zone.on_enter],
             on_stay=[effect_file(effect) for effect in zone.on_stay],
             turns=zone.turns,
@@ -156,6 +158,7 @@ def _zone_from_text(text: str, path: Path) -> ZoneDef:
     return ZoneDef(
         id=file.id,
         name=file.name,
+        description=file.description,
         on_enter=on_enter,
         on_stay=on_stay,
         turns=file.turns,

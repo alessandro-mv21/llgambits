@@ -49,6 +49,7 @@ def valid_data(scenario_id: str = "duel") -> dict[str, Any]:
         "schema": 1,
         "id": scenario_id,
         "name": "Duello",
+        "description": "Uno contro uno.",
         "board": {"width": 4, "height": 2, "obstacles": []},
         "units": [unit("red", "player", 0), unit("blue", "opponent", 3)],
         "zones": [],

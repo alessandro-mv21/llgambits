@@ -33,6 +33,7 @@ class SkillEditor(EffectListEditor):
             "schema": 1,
             "id": "",
             "name": "",
+            "description": "",
             "targeting": {
                 "type": "cell",
                 "side": ["enemy"],

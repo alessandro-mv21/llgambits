@@ -110,6 +110,7 @@ battaglia con quel contenuto.
 | `schema` | intero | Versione del formato; oggi solo `1` |
 | `id` | stringa | Solo `a-z`, `0-9` e `_`; uguale al nome del file senza `.json`; unico nel catalogo |
 | `name` | stringa | Nome visibile, non vuoto; può cambiare senza rompere riferimenti |
+| `description` | stringa | Facoltativo, `""` se assente. Testo libero per chi legge o modifica la skill; le regole lo ignorano |
 | `targeting` | oggetto | Un tipo di targeting, vedi sotto |
 | `effects` | lista | Almeno un effetto, applicati in ordine |
 | `cost_ap` | intero | Facoltativo, `0` se assente. ≥ 0; punti azione spesi a ogni uso, che l'unità deve avere |

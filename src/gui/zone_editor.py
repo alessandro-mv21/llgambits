@@ -33,6 +33,7 @@ class ZoneEditor(EffectListEditor):
             "schema": 1,
             "id": "",
             "name": "",
+            "description": "",
             "on_enter": [],
             "on_stay": [],
             "turns": 3,

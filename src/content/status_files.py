@@ -70,6 +70,7 @@ class StatusFile(_FileModel):
     schema_version: Literal[1] = Field(alias="schema")
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1)
+    description: str = ""
     modifiers: list[ModifierFile] = []
     periodic: list[EffectFile] = []
     turns: int | None = None
@@ -87,6 +88,7 @@ class StatusFile(_FileModel):
             schema=SCHEMA_VERSION,
             id=status.id,
             name=status.name,
+            description=status.description,
             modifiers=[
                 ModifierFile(stat=m.stat, op=m.op, value=m.value)
                 for m in status.modifiers
@@ -156,6 +158,7 @@ def _status_from_text(text: str, path: Path) -> StatusDef:
         return StatusDef(
             id=file.id,
             name=file.name,
+            description=file.description,
             modifiers=tuple(modifiers),
             periodic=tuple(periodic),
             turns=file.turns,

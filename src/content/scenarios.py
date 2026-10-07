@@ -75,6 +75,8 @@ class ScenarioDef:
     Attributes:
         id: Unique identifier, also the name of the scenario's file.
         name: Display name.
+        description: Free text for whoever reads or edits the scenario; the
+            rules ignore it.
         board: The grid of the battle.
         units: The units taking part, in turn-order tie-break and display order.
         zones: The zones on the board at the start, at most one per cell.
@@ -82,6 +84,7 @@ class ScenarioDef:
 
     id: str
     name: str
+    description: str = ""
     board: Board
     units: tuple[UnitSetup, ...]
     zones: tuple[ZonePlacement, ...] = ()

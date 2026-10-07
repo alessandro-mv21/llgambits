@@ -29,6 +29,7 @@ def valid_data(status_id: str = "burn") -> dict[str, Any]:
         "schema": 1,
         "id": status_id,
         "name": "Burn",
+        "description": "Brucia a ogni turno.",
         "modifiers": [{"stat": "incoming_damage", "op": "multiply", "value": 120}],
         "periodic": [{"type": "max_hp_damage", "max_hp_percent": 5}],
         "turns": 2,
@@ -66,6 +67,7 @@ def test_status_file_is_read(tmp_path: Path) -> None:
     assert status == StatusDef(
         id="burn",
         name="Burn",
+        description="Brucia a ogni turno.",
         modifiers=(
             StatModifier(stat=Stat.INCOMING_DAMAGE, op=ModifierOp.MULTIPLY, value=120),
         ),

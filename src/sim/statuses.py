@@ -33,6 +33,8 @@ class StatusDef:
     Attributes:
         id: Unique identifier, used to reference the status from skills.
         name: Display name.
+        description: Free text for whoever reads or edits the status; the
+            rules ignore it.
         modifiers: Stat modifiers active while the status lasts.
         periodic: Effects applied to the bearer at the start of each of its
             turns, in order.
@@ -47,6 +49,7 @@ class StatusDef:
 
     id: str
     name: str
+    description: str = ""
     modifiers: tuple[StatModifier, ...] = ()
     periodic: tuple[EffectDef, ...] = ()
     turns: int | None = None

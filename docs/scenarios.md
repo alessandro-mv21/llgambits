@@ -50,6 +50,7 @@ dallo stesso stato iniziale.
 | Campo | Regola |
 |---|---|
 | `schema`, `id`, `name` | Come per le abilità: `schema` 1, `id` uguale al nome del file |
+| `description` | Facoltativo, `""` se assente; testo libero, per esempio cosa mette alla prova lo scenario |
 | `board.width`, `board.height` | Interi ≥ 1 |
 | `board.obstacles` | Facoltativo, `[]` se assente. Celle dentro la board, senza ripetizioni e senza unità sopra. Non si attraversano e non ci si ferma; non bloccano le abilità |
 | `units` | Almeno un'unità per ciascuna delle due squadre |
