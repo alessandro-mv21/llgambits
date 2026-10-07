@@ -32,8 +32,10 @@ from src.sim.skills import (
     CreateZoneDef,
     DamageDef,
     EffectDef,
+    EffectRecipient,
     GainAPDef,
     HealDef,
+    LoseHpDef,
     MaxHpDamageDef,
     RemoveStatusDef,
     SkillDef,
@@ -60,6 +62,20 @@ class _FileModel(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+
+class _EffectFileModel(_FileModel):
+    """Base of the effect models: the recipient common to every effect.
+
+    recipient may be absent, and then is "targets"; it is written only when
+    it differs, so status and zone files, where only skills may change it,
+    never show it.
+    """
+
+    recipient: EffectRecipient = Field(
+        default=EffectRecipient.TARGETS,
+        exclude_if=lambda recipient: recipient == EffectRecipient.TARGETS,
+    )
 
 
 SideName = Literal["self", "ally", "enemy"]
@@ -143,7 +159,7 @@ class TargetingFile(_FileModel):
         )
 
 
-class DamageFile(_FileModel):
+class DamageFile(_EffectFileModel):
     """An effect object of type "damage"; see DamageDef.
 
     element may be absent, and then is physical.
@@ -159,10 +175,12 @@ class DamageFile(_FileModel):
         Raises:
             ValueError: If the values are rejected by DamageDef.
         """
-        return DamageDef(power=self.power, element=self.element)
+        return DamageDef(
+            power=self.power, element=self.element, recipient=self.recipient
+        )
 
 
-class MaxHpDamageFile(_FileModel):
+class MaxHpDamageFile(_EffectFileModel):
     """An effect object of type "max_hp_damage"; see MaxHpDamageDef.
 
     element may be absent, and then is physical.
@@ -178,10 +196,14 @@ class MaxHpDamageFile(_FileModel):
         Raises:
             ValueError: If the values are rejected by MaxHpDamageDef.
         """
-        return MaxHpDamageDef(max_hp_percent=self.max_hp_percent, element=self.element)
+        return MaxHpDamageDef(
+            max_hp_percent=self.max_hp_percent,
+            element=self.element,
+            recipient=self.recipient,
+        )
 
 
-class HealFile(_FileModel):
+class HealFile(_EffectFileModel):
     """An effect object of type "heal"; see HealDef."""
 
     type: Literal["heal"] = "heal"
@@ -193,10 +215,25 @@ class HealFile(_FileModel):
         Raises:
             ValueError: If the values are rejected by HealDef.
         """
-        return HealDef(max_hp_percent=self.max_hp_percent)
+        return HealDef(max_hp_percent=self.max_hp_percent, recipient=self.recipient)
 
 
-class ApplyStatusFile(_FileModel):
+class LoseHpFile(_EffectFileModel):
+    """An effect object of type "lose_hp"; see LoseHpDef."""
+
+    type: Literal["lose_hp"] = "lose_hp"
+    max_hp_percent: int
+
+    def to_def(self) -> LoseHpDef:
+        """Build the engine's effect definition.
+
+        Raises:
+            ValueError: If the values are rejected by LoseHpDef.
+        """
+        return LoseHpDef(max_hp_percent=self.max_hp_percent, recipient=self.recipient)
+
+
+class ApplyStatusFile(_EffectFileModel):
     """An effect object of type "apply_status"; see ApplyStatusDef.
 
     The status must exist in the status catalog; the catalogs check it, not
@@ -208,10 +245,10 @@ class ApplyStatusFile(_FileModel):
 
     def to_def(self) -> ApplyStatusDef:
         """Build the engine's effect definition."""
-        return ApplyStatusDef(status_id=self.status_id)
+        return ApplyStatusDef(status_id=self.status_id, recipient=self.recipient)
 
 
-class RemoveStatusFile(_FileModel):
+class RemoveStatusFile(_EffectFileModel):
     """An effect object of type "remove_status"; see RemoveStatusDef.
 
     The status must exist in the status catalog; the catalogs check it, not
@@ -223,10 +260,10 @@ class RemoveStatusFile(_FileModel):
 
     def to_def(self) -> RemoveStatusDef:
         """Build the engine's effect definition."""
-        return RemoveStatusDef(status_id=self.status_id)
+        return RemoveStatusDef(status_id=self.status_id, recipient=self.recipient)
 
 
-class CreateZoneFile(_FileModel):
+class CreateZoneFile(_EffectFileModel):
     """An effect object of type "create_zone"; see CreateZoneDef.
 
     Only skills may have it; the zone must exist in the zone catalog, which
@@ -237,11 +274,15 @@ class CreateZoneFile(_FileModel):
     zone_id: str = Field(pattern=ID_PATTERN)
 
     def to_def(self) -> CreateZoneDef:
-        """Build the engine's effect definition."""
-        return CreateZoneDef(zone_id=self.zone_id)
+        """Build the engine's effect definition.
+
+        Raises:
+            ValueError: If the recipient is not "targets".
+        """
+        return CreateZoneDef(zone_id=self.zone_id, recipient=self.recipient)
 
 
-class GainAPFile(_FileModel):
+class GainAPFile(_EffectFileModel):
     """An effect object of type "gain_ap"; see GainAPDef."""
 
     type: Literal["gain_ap"] = "gain_ap"
@@ -253,13 +294,14 @@ class GainAPFile(_FileModel):
         Raises:
             ValueError: If the values are rejected by GainAPDef.
         """
-        return GainAPDef(amount=self.amount)
+        return GainAPDef(amount=self.amount, recipient=self.recipient)
 
 
 AnyEffectFile = (
     DamageFile
     | MaxHpDamageFile
     | HealFile
+    | LoseHpFile
     | ApplyStatusFile
     | RemoveStatusFile
     | GainAPFile
@@ -279,20 +321,26 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
         TypeError: If the effect type has no representation in the format.
     """
     match effect:
-        case DamageDef(power=power, element=element):
-            return DamageFile(power=power, element=element)
-        case MaxHpDamageDef(max_hp_percent=percent, element=element):
-            return MaxHpDamageFile(max_hp_percent=percent, element=element)
-        case HealDef(max_hp_percent=percent):
-            return HealFile(max_hp_percent=percent)
-        case ApplyStatusDef(status_id=status_id):
-            return ApplyStatusFile(status_id=status_id)
-        case RemoveStatusDef(status_id=status_id):
-            return RemoveStatusFile(status_id=status_id)
-        case GainAPDef(amount=amount):
-            return GainAPFile(amount=amount)
-        case CreateZoneDef(zone_id=zone_id):
-            return CreateZoneFile(zone_id=zone_id)
+        case DamageDef(power=power, element=element, recipient=recipient):
+            return DamageFile(power=power, element=element, recipient=recipient)
+        case MaxHpDamageDef(
+            max_hp_percent=percent, element=element, recipient=recipient
+        ):
+            return MaxHpDamageFile(
+                max_hp_percent=percent, element=element, recipient=recipient
+            )
+        case HealDef(max_hp_percent=percent, recipient=recipient):
+            return HealFile(max_hp_percent=percent, recipient=recipient)
+        case LoseHpDef(max_hp_percent=percent, recipient=recipient):
+            return LoseHpFile(max_hp_percent=percent, recipient=recipient)
+        case ApplyStatusDef(status_id=status_id, recipient=recipient):
+            return ApplyStatusFile(status_id=status_id, recipient=recipient)
+        case RemoveStatusDef(status_id=status_id, recipient=recipient):
+            return RemoveStatusFile(status_id=status_id, recipient=recipient)
+        case GainAPDef(amount=amount, recipient=recipient):
+            return GainAPFile(amount=amount, recipient=recipient)
+        case CreateZoneDef(zone_id=zone_id, recipient=recipient):
+            return CreateZoneFile(zone_id=zone_id, recipient=recipient)
         case _:
             raise TypeError(f"Unsupported effect definition: {type(effect).__name__}")
 
@@ -446,10 +494,13 @@ def unknown_zone_error(
     return None
 
 
-def cell_effect_error(
+def skill_only_error(
     effects: Iterable[EffectDef], field: str, path: Path
 ) -> ContentFileError | None:
-    """Find the first cell effect in a list that only skills may have.
+    """Find the first effect in a list that only skills may have.
+
+    Only skills have effects that act on cells, or a recipient other than
+    "targets".
 
     Args:
         effects: The effects to check, such as a status's periodic effects.
@@ -457,12 +508,19 @@ def cell_effect_error(
         path: The file the effects come from.
 
     Returns:
-        The error at the effect, or None if no effect acts on cells.
+        The error at the effect, or None if every effect is allowed outside
+        skills.
     """
     for index, effect in enumerate(effects):
         if isinstance(effect, CellEffectDef):
             return ContentFileError(
                 path, f"{field}[{index}]", "only skills can act on cells"
+            )
+        if effect.recipient != EffectRecipient.TARGETS:
+            return ContentFileError(
+                path,
+                f"{field}[{index}].recipient",
+                "only skills can choose a recipient",
             )
     return None
 

@@ -127,9 +127,35 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 | `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill. `element`: facoltativo, `physical` se assente; vedi *Elementi* |
 | `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. `element`: come per `damage` |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
+| `lose_hp` | `effects` | `LoseHpDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. **Non è danno:** nessun passo della formula, non conta come colpo (non consuma `hit_received`), ma può mandare KO. Con `recipient: self` è il prezzo in HP di una skill |
 | `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
 | `remove_status` | `effects` | `RemoveStatusDef` | `status_id`: ID di uno stato del catalogo; lo toglie al bersaglio se ce l'ha, altrimenti non fa nulla |
 | `create_zone` | `effects` | `CreateZoneDef` | `zone_id`: ID di una [zona](zones.md) del catalogo. **Effetto di cella:** si applica a ogni cella dell'area che non è un ostacolo, non ai destinatari; solo nelle skill |
+| `gain_ap` | `effects` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
+
+### Destinatario
+
+Ogni effetto non di cella può avere `recipient`:
+
+- `targets` (predefinito, non scritto nel file): le unità che la mira
+  seleziona, come sempre;
+- `self`: chi usa la skill, **una volta sola**, dovunque sia mirata e
+  qualunque sia l'area.
+
+Esempio: `[{"type": "lose_hp", "max_hp_percent": 20, "recipient": "self"},
+{"type": "damage", "power": 300}]` costa il 20% degli HP massimi e colpisce
+il bersaglio.
+
+- Gli effetti si applicano nell'ordine del file: un prezzo messo per primo
+  si paga prima del colpo.
+- Se un effetto `self` manda KO chi usa la skill, gli effetti successivi si
+  applicano comunque; il turno finisce dopo, con le conseguenze della catena.
+- Un effetto `self` non rende valida una mira: servono comunque destinatari,
+  o celle per gli effetti di cella.
+- Una skill ad area con `self` in `side` e un effetto `recipient: self`
+  colpisce chi la usa due volte.
+- Solo nelle skill: gli effetti di cella non lo accettano, e i periodici
+  degli stati e gli effetti delle zone accettano solo il predefinito.
 
 ### Elementi
 
@@ -146,7 +172,6 @@ Ogni effetto di danno ha un `element`: `physical`, `fire`, `ice`, `lightning`,
 
 Esempio: `power` 250, ATTACK 20, resistenza al fuoco 50 → base 50, elemento
 25, poi il moltiplicatore globale.
-| `gain_ap` | `effects` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
 
 La skill si mira sempre a una cella entro `max_distance` e colpisce le unità
 nell'**area** attorno a quella cella che rispettano `side` (e, con

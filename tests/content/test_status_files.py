@@ -138,3 +138,13 @@ def test_statuses_cannot_create_zones(tmp_path: Path) -> None:
         load_status(write(tmp_path, data))
 
     assert caught.value.field == "periodic[0]"
+
+
+def test_statuses_cannot_choose_a_recipient(tmp_path: Path) -> None:
+    data = changed(["periodic", 0, "recipient"], "self")
+
+    with pytest.raises(ContentFileError) as caught:
+        load_status(write(tmp_path, data))
+
+    assert caught.value.field == "periodic[0].recipient"
+    assert caught.value.reason == "only skills can choose a recipient"

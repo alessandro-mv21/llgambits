@@ -17,8 +17,10 @@ from src.sim.skills import (
     POINT_AREA,
     CreateZoneDef,
     DamageDef,
+    EffectRecipient,
     GainAPDef,
     HealDef,
+    LoseHpDef,
     RemoveStatusDef,
     SkillDef,
     TargetingArea,
@@ -319,3 +321,37 @@ def test_description_defaults_to_empty(tmp_path: Path) -> None:
     skill = load_skill(write(tmp_path, "strike.json", data))
 
     assert skill.description == ""
+
+
+def test_lose_hp_on_the_user_is_loaded_and_saved(tmp_path: Path) -> None:
+    effect = {"type": "lose_hp", "max_hp_percent": 20, "recipient": "self"}
+    data = with_change(["effects", 0], effect)
+    skill = load_skill(write(tmp_path, "strike.json", data))
+
+    saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
+
+    assert skill.effects == (
+        LoseHpDef(max_hp_percent=20, recipient=EffectRecipient.SELF),
+    )
+    assert saved == data
+
+
+def test_recipient_defaults_to_the_targets_and_is_not_written(
+    tmp_path: Path,
+) -> None:
+    skill = load_skill(write(tmp_path, "strike.json", valid_data()))
+
+    saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
+
+    assert skill.effects[0].recipient == EffectRecipient.TARGETS
+    assert "recipient" not in saved["effects"][0]
+
+
+def test_cell_effects_cannot_go_to_the_user(tmp_path: Path) -> None:
+    effect = {"type": "create_zone", "zone_id": "fire", "recipient": "self"}
+    data = with_change(["effects", 0], effect)
+
+    with pytest.raises(ContentFileError) as caught:
+        load_skill(write(tmp_path, "strike.json", data))
+
+    assert caught.value.field == "effects[0]"

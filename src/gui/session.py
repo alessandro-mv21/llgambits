@@ -43,7 +43,7 @@ from src.sim.commands import (
 from src.sim.config import ROLL_MAX, ROLL_MIN
 from src.sim.damage import DamageHit, DamageKind, DamageRoll, compute_damage
 from src.sim.events import Event
-from src.sim.skills import DamageDef, MaxHpDamageDef, SkillDef
+from src.sim.skills import DamageDef, EffectRecipient, MaxHpDamageDef, SkillDef
 from src.sim.statuses import StatusDef
 from src.sim.targeting import (
     area_cells,
@@ -569,11 +569,11 @@ class DebugSession:
     def damage_preview(self, skill_id: str, target_id: str) -> DamagePreview | None:
         """Predict the damage the current unit would deal with a skill.
 
-        Each damage effect of the skill is computed on the current state and
-        the results are summed; changes made by earlier effects of the same
-        skill, such as a status it applies, are not taken into account. The
-        battle's dice are not touched: the rolls are fixed and critical hits
-        are left out.
+        Each damage effect of the skill that goes to its targets is computed
+        on the current state and the results are summed; changes made by
+        earlier effects of the same skill, such as a status it applies, are
+        not taken into account. The battle's dice are not touched: the rolls
+        are fixed and critical hits are left out.
 
         Args:
             skill_id: ID of a skill in the battle's catalog.
@@ -591,6 +591,7 @@ class DebugSession:
             )
             for effect in self.state.skills[skill_id].effects
             if isinstance(effect, DamageDef | MaxHpDamageDef)
+            and effect.recipient == EffectRecipient.TARGETS
         ]
         if not hits:
             return None

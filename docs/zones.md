@@ -92,6 +92,8 @@ il terreno colpisce chiunque, anche chi usa la skill se l'area lo comprende.
 - **Mire valide:** una skill con effetti di cella si può mirare anche su una
   cella senza destinatari, purché la sua area contenga almeno una cella che
   non è un ostacolo. Una skill `point` non si mira su un ostacolo.
+- Gli effetti di una zona vanno all'unità sulla cella: `recipient` accetta
+  solo il predefinito `targets`, come nei periodici degli stati.
 - Solo le skill hanno effetti di cella: un `create_zone` tra i periodici di uno
   stato o negli effetti di una zona è un errore del file (una zona che si
   ricrea al proprio ingresso non finirebbe mai). La zona deve esistere nel

@@ -3,11 +3,13 @@ import pytest
 from src.describe import describe_effect, describe_event, describe_side, describe_skill
 from src.sim.damage import DamageResult, DamageStep, DamageStepName
 from src.sim.elements import Element
-from src.sim.events import DamagedEvent
+from src.sim.events import DamagedEvent, HpLostEvent
 from src.sim.skills import (
     DamageDef,
+    EffectRecipient,
     GainAPDef,
     HealDef,
+    LoseHpDef,
     MaxHpDamageDef,
     SkillDef,
     TargetingArea,
@@ -127,3 +129,18 @@ def test_critical_hit_is_named() -> None:
     )
 
     assert describe_event(event) == "a deals 15 critical damage to b. HP left: 0."
+
+
+def test_effect_on_the_user_is_marked() -> None:
+    effect = LoseHpDef(max_hp_percent=20, recipient=EffectRecipient.SELF)
+
+    assert describe_effect(effect) == "self: loses 20% of max HP"
+    assert describe_effect(LoseHpDef(max_hp_percent=5)) == "loses 5% of max HP"
+
+
+def test_hp_lost_names_the_source_only_when_it_is_another_unit() -> None:
+    own = HpLostEvent(source_id="a", target_id="a", hp_lost=2, remaining_hp=8)
+    other = HpLostEvent(source_id="a", target_id="b", hp_lost=2, remaining_hp=8)
+
+    assert describe_event(own) == "a loses 2 HP. HP left: 8."
+    assert describe_event(other) == "b loses 2 HP to a. HP left: 8."

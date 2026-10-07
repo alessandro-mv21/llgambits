@@ -21,7 +21,7 @@ from src.sim.effects import (
     effects_from_def,
 )
 from src.sim.modifiers import Stat
-from src.sim.skills import CellEffectDef, SkillDef
+from src.sim.skills import CellEffectDef, EffectRecipient, SkillDef
 from src.sim.state import BattleState
 from src.sim.targeting import (
     aim_affects_something,
@@ -230,8 +230,9 @@ def skill_use_effects(
     """Build every effect of one use of a skill.
 
     Each effect of the skill is applied to all its targets before the next
-    effect starts: a cell effect (see CellEffectDef) to every cell, any other
-    effect to every recipient.
+    effect starts: a cell effect (see CellEffectDef) to every cell, an effect
+    whose recipient is SELF to the user once, any other effect to every
+    recipient.
 
     Args:
         skill: The skill being used.
@@ -242,7 +243,7 @@ def skill_use_effects(
 
     Returns:
         For each definition in the skill's order, its effects on each cell
-        or recipient in order; then a SpendAPEffect if the skill costs any
+        or recipient in order, or on the user; then a SpendAPEffect if the skill costs any
         action points, and a SpendActionEffect.
     """
     effects: list[Effect] = []
@@ -251,12 +252,17 @@ def skill_use_effects(
             for cell in cells:
                 effects.extend(cell_effects_from_def(effect_def, actor_id, cell))
         else:
-            for recipient_id in recipient_ids:
+            targets = (
+                [actor_id]
+                if effect_def.recipient == EffectRecipient.SELF
+                else recipient_ids
+            )
+            for target_id in targets:
                 effects.extend(
                     effects_from_def(
                         effect_def,
                         actor_id,
-                        recipient_id,
+                        target_id,
                         damage_kind=DamageKind.DIRECT,
                     )
                 )

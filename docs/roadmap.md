@@ -57,6 +57,14 @@ costruire, non quando esiste nel catalogo.
   tiri già estratti (`DamageRoll`) e resta senza casualità; li estrae
   `DamageEffect` con `draw_roll`. L'anteprima della GUI chiama il motore con
   roll centrale, minimo e massimo, senza critico: "−15 13–16".
+- **Destinatario degli effetti e perdita di HP (7 ottobre).** `recipient`
+  (`targets`/`self`) su ogni effetto non di cella, solo nelle skill: `self`
+  va a chi usa la skill una volta sola e non rende valida una mira. Nuovo
+  effetto `lose_hp` (`LoseHpDef`, % degli HP massimi): non è danno, non conta
+  come colpo, può mandare KO. Il prezzo in HP di una skill è `lose_hp` con
+  `recipient: self`, non un campo della skill; se manda KO chi la usa, il
+  resto della skill si applica comunque. Vedi
+  [Destinatario](skills.md#destinatario).
 
 ## Prossimi passi concordati
 

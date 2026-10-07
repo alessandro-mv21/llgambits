@@ -15,6 +15,7 @@ from src.sim.events import (
     Event,
     HealedEvent,
     HpCappedEvent,
+    HpLostEvent,
     KOEvent,
     MovedEvent,
     StatusAppliedEvent,
@@ -29,8 +30,10 @@ from src.sim.skills import (
     CreateZoneDef,
     DamageDef,
     EffectDef,
+    EffectRecipient,
     GainAPDef,
     HealDef,
+    LoseHpDef,
     MaxHpDamageDef,
     RemoveStatusDef,
     SkillDef,
@@ -140,6 +143,11 @@ def describe_event(event: Event) -> str:
             source_id=uid, target_id=target, amount_healed=healed, remaining_hp=hp
         ):
             return f"{_source(uid)} heals {target} for {healed} HP. HP now: {hp}."
+        case HpLostEvent(
+            source_id=uid, target_id=target, hp_lost=lost, remaining_hp=hp
+        ):
+            cause = "" if uid == target else f" to {_source(uid)}"
+            return f"{target} loses {lost} HP{cause}. HP left: {hp}."
         case HpCappedEvent(unit_id=uid, hp_lost=lost, remaining_hp=hp):
             return f"{uid} loses {lost} HP to a lower max HP. HP now: {hp}."
         case APSpentEvent(unit_id=uid, amount=amount, remaining_ap=ap):
@@ -220,9 +228,18 @@ def describe_effect(effect: EffectDef) -> str:
         effect: The effect definition.
 
     Returns:
-        A short phrase such as "fire damage 150% of attack"; effects without a dedicated text
-        are shown with their class name and fields.
+        A short phrase such as "fire damage 150% of attack", starting with
+        "self:" for an effect that goes to the user; effects without a
+        dedicated text are shown with their class name and fields.
     """
+    text = _effect_text(effect)
+    if effect.recipient == EffectRecipient.SELF:
+        return f"self: {text}"
+    return text
+
+
+def _effect_text(effect: EffectDef) -> str:
+    """Describe what an effect does, whoever it goes to; see describe_effect."""
     match effect:
         case DamageDef(power=power, element=element):
             return f"{_damage_word(element)} {power}% of attack"
@@ -230,6 +247,8 @@ def describe_effect(effect: EffectDef) -> str:
             return f"{_damage_word(element)} {percent}% of max HP"
         case HealDef(max_hp_percent=percent):
             return f"heals {percent}% of max HP"
+        case LoseHpDef(max_hp_percent=percent):
+            return f"loses {percent}% of max HP"
         case ApplyStatusDef(status_id=status_id):
             return f"applies {status_id}"
         case RemoveStatusDef(status_id=status_id):

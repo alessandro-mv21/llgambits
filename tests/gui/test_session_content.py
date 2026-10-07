@@ -181,7 +181,11 @@ def test_editor_forms_cover_every_effect_type_of_the_format() -> None:
 
     assert set(EFFECT_FORMS) == set(models)
     for effect_type, (_, params) in EFFECT_FORMS.items():
-        assert set(params) == set(models[effect_type].model_fields) - {"type"}
+        # the recipient has its own choice in every row, not a form parameter
+        assert set(params) == set(models[effect_type].model_fields) - {
+            "type",
+            "recipient",
+        }
 
 
 # Scenarios

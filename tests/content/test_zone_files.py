@@ -104,3 +104,13 @@ def test_zones_cannot_create_zones(tmp_path: Path, field: str) -> None:
 
     assert caught.value.field == f"{field}[0]"
     assert caught.value.reason == "only skills can act on cells"
+
+
+def test_zones_cannot_choose_a_recipient(tmp_path: Path) -> None:
+    effect = {"type": "heal", "max_hp_percent": 10, "recipient": "self"}
+
+    with pytest.raises(ContentFileError) as caught:
+        load_zone(write(tmp_path, changed("on_stay", [effect])))
+
+    assert caught.value.field == "on_stay[0].recipient"
+    assert caught.value.reason == "only skills can choose a recipient"

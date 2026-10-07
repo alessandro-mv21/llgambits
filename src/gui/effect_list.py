@@ -12,7 +12,12 @@ from typing import Any
 from nicegui import ui
 
 from src.gui.draft_editor import DraftEditor
-from src.gui.presentation import CELL_EFFECT_TYPES, EFFECT_FORMS, ELEMENT_LABELS
+from src.gui.presentation import (
+    CELL_EFFECT_TYPES,
+    EFFECT_FORMS,
+    ELEMENT_LABELS,
+    RECIPIENT_LABELS,
+)
 from src.gui.widgets import button
 
 NEW_EFFECT = {"type": "damage", "power": 100, "element": "physical"}
@@ -23,11 +28,12 @@ class EffectListEditor(DraftEditor, ABC):
     """A draft editor with one or more lists of effects in its form.
 
     Attributes:
-        CELL_EFFECTS: Whether the type choice offers the effects that act on
-            cells (CELL_EFFECT_TYPES); only skills have them.
+        SKILL_EFFECTS: Whether the rows offer what only skills have: the
+            effects that act on cells (CELL_EFFECT_TYPES) and the choice of
+            the recipient of the other effects.
     """
 
-    CELL_EFFECTS = False
+    SKILL_EFFECTS = False
 
     def _catalog_choices(self, name: str) -> dict[str, str] | None:
         """Names of the catalog items a parameter chooses among, by ID.
@@ -81,12 +87,18 @@ class EffectListEditor(DraftEditor, ABC):
     def set_effect_type(self, key: str, index: int, effect_type: str) -> None:
         """Replace an effect with a new one of another type, with default values.
 
+        The recipient is kept, unless the new type acts on cells.
+
         Args:
             key: Name of the effect list in the draft.
             index: Position of the effect in the list.
             effect_type: The new "type".
         """
-        self.state.draft[key][index] = self.new_effect(effect_type)
+        effect = self.new_effect(effect_type)
+        recipient = self.state.draft[key][index].get("recipient")
+        if recipient is not None and effect_type not in CELL_EFFECT_TYPES:
+            effect["recipient"] = recipient
+        self.state.draft[key][index] = effect
         self.render.refresh()
 
     def add_effect(self, key: str) -> None:
@@ -156,7 +168,7 @@ class EffectListEditor(DraftEditor, ABC):
                     {
                         kind: name
                         for kind, (name, _) in EFFECT_FORMS.items()
-                        if self.CELL_EFFECTS or kind not in CELL_EFFECT_TYPES
+                        if self.SKILL_EFFECTS or kind not in CELL_EFFECT_TYPES
                     },
                     label="Type",
                     value=effect_type,
@@ -164,6 +176,18 @@ class EffectListEditor(DraftEditor, ABC):
                 ),
                 f"{key}[{index}].type",
             )
+            if self.SKILL_EFFECTS and effect_type not in CELL_EFFECT_TYPES:
+                self.mark(
+                    ui.select(
+                        RECIPIENT_LABELS,
+                        label="To",
+                        value=effect.get("recipient", "targets"),
+                        on_change=lambda e: self.set_field(
+                            (key, index, "recipient"), e.value
+                        ),
+                    ),
+                    f"{key}[{index}].recipient",
+                )
             for name, (label, _) in params.items():
                 if (choices := self._choices(name)) is not None:
                     self.mark(

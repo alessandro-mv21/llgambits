@@ -17,6 +17,7 @@ from src.sim.events import (
     Event,
     HealedEvent,
     HpCappedEvent,
+    HpLostEvent,
     KOEvent,
     MovedEvent,
     RemovalReason,
@@ -36,6 +37,7 @@ from src.sim.skills import (
     EffectDef,
     GainAPDef,
     HealDef,
+    LoseHpDef,
     MaxHpDamageDef,
     RemoveStatusDef,
 )
@@ -258,6 +260,52 @@ class HealEffect(Effect):
             remaining_hp=target.current_hp,
         )
         return [], [healed]
+
+
+@dataclass(frozen=True, kw_only=True)
+class LoseHpEffect(Effect):
+    """Remove a share of a unit's maximum hit points, without the damage formula.
+
+    It is not a hit: it does not consume statuses. Knocked out units are not
+    affected.
+
+    Attributes:
+        source_id: ID of the unit whose skill or status removes the HP; None
+            for a zone without a source.
+        target_id: ID of the unit losing the HP.
+        max_hp_percent: Percentage of the target's max_hp to remove.
+    """
+
+    source_id: str | None
+    target_id: str
+    max_hp_percent: int
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Lower the target's HP, never below 0, and emit an HpLostEvent.
+
+        The amount is max_hp_percent of the target's effective max HP, rounded
+        down.
+
+        Returns:
+            A KOEffect as child when the target reaches 0 HP; an HpLostEvent,
+            or no events when the target is knocked out.
+        """
+        target = state.unit(self.target_id)
+        if not target.is_alive:
+            return [], []
+        hp_before = target.current_hp
+        amount = self.max_hp_percent * target.stat(Stat.MAX_HP) // 100
+        target.current_hp = max(0, hp_before - amount)
+        lost = HpLostEvent(
+            source_id=self.source_id,
+            target_id=self.target_id,
+            hp_lost=hp_before - target.current_hp,
+            remaining_hp=target.current_hp,
+        )
+        children: list[Effect] = []
+        if not target.is_alive:
+            children.append(KOEffect(unit_id=self.target_id))
+        return children, [lost]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -700,7 +748,9 @@ def effects_from_def(
         actor_id: ID of the unit using the skill, or that applied the status;
             None for effects of a zone without a source, which cannot deal
             DamageDef damage.
-        target_id: ID of the chosen target, or the status's bearer.
+        target_id: ID of the unit the effect goes to: a recipient of the
+            skill, its user for an effect whose recipient is SELF, or the
+            status's bearer. The caller resolves effect_def.recipient.
         damage_kind: The kind of the damage this use deals: DIRECT from a
             skill, INDIRECT from a status. Ignored by effects that deal none.
 
@@ -724,6 +774,11 @@ def effects_from_def(
                 source_id=actor_id, target_id=target_id, max_hp_percent=percent
             )
             return [heal]
+        case LoseHpDef(max_hp_percent=percent):
+            lose_hp = LoseHpEffect(
+                source_id=actor_id, target_id=target_id, max_hp_percent=percent
+            )
+            return [lose_hp]
         case ApplyStatusDef(status_id=status_id):
             apply_status = ApplyStatusEffect(
                 source_id=actor_id, target_id=target_id, status_id=status_id

@@ -107,6 +107,15 @@ class TargetingRule:
             raise ValueError(f"max_distance must be >= 0, got {self.max_distance}")
 
 
+class EffectRecipient(StrEnum):
+    """Which units an effect of a skill goes to."""
+
+    TARGETS = "targets"
+    """The units the skill's targeting selects: its recipients."""
+    SELF = "self"
+    """The unit using the skill, once, wherever the skill is aimed."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class EffectDef(ABC):
     """Base class for the description of one effect of a skill.
@@ -114,7 +123,15 @@ class EffectDef(ABC):
     A definition holds only parameters, such as an amount; the units involved are
     known only when the skill is used, and the engine then builds the
     matching effects.
+
+    Attributes:
+        recipient: Which units the effect goes to when a skill uses it. Only
+            skills read it: a status's periodic effects always go to the
+            bearer, a zone's to the unit on the cell, and their files accept
+            only the default.
     """
+
+    recipient: EffectRecipient = EffectRecipient.TARGETS
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -186,6 +203,32 @@ class HealDef(EffectDef):
 
 
 @dataclass(frozen=True, kw_only=True)
+class LoseHpDef(EffectDef):
+    """Remove hit points from the chosen target, as a share of its maximum HP.
+
+    It is not damage: no step of the damage formula applies, it does not
+    count as a hit, and it can knock the target out. With recipient SELF it
+    is the price in HP of a skill.
+
+    Attributes:
+        max_hp_percent: Percentage of the target's max_hp removed, rounded
+            down.
+
+    Raises:
+        ValueError: If max_hp_percent is not between 0 and 100.
+    """
+
+    max_hp_percent: int
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        if not 0 <= self.max_hp_percent <= 100:
+            raise ValueError(
+                f"max_hp_percent must be in [0, 100], got {self.max_hp_percent}"
+            )
+
+
+@dataclass(frozen=True, kw_only=True)
 class ApplyStatusDef(EffectDef):
     """Put a status on the chosen target, replacing one of the same kind.
 
@@ -232,8 +275,17 @@ class CellEffectDef(EffectDef):
     """Base class of the effects that act on cells rather than on units.
 
     A skill applies them to every cell of its area that is not an obstacle,
-    whoever stands there; the other effects go to its recipients.
+    whoever stands there; the other effects go to the units of their
+    recipient.
+
+    Raises:
+        ValueError: If recipient is not TARGETS.
     """
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        if self.recipient != EffectRecipient.TARGETS:
+            raise ValueError("an effect on cells always acts on the skill's area")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -262,7 +314,9 @@ class SkillDef:
             rules ignore it.
         targeting: Rule selecting the cells the skill can be aimed at and the
             units it affects.
-        effects: Effects applied in order on each use.
+        effects: Effects applied in order on each use. An effect whose
+            recipient is SELF goes to the user once; it does not make an aim
+            valid, which still needs recipients or cells.
         cost_ap: Action points spent on each use; the user must have at least
             this many to use the skill.
 

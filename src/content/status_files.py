@@ -26,8 +26,8 @@ from src.content.files import (
 from src.content.skill_files import (
     TAGGED_LISTS,
     EffectFile,
-    cell_effect_error,
     effect_file,
+    skill_only_error,
 )
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.statuses import StatusDef, Trigger
@@ -152,7 +152,7 @@ def _status_from_text(text: str, path: Path) -> StatusDef:
             periodic.append(effect.to_def())
         except ValueError as error:
             raise ContentFileError(path, f"periodic[{index}]", str(error)) from error
-    if error := cell_effect_error(periodic, "periodic", path):
+    if error := skill_only_error(periodic, "periodic", path):
         raise error
     try:
         return StatusDef(

@@ -145,6 +145,7 @@ EFFECT_FORMS: dict[str, tuple[str, dict[str, tuple[str, int | str]]]] = {
         },
     ),
     "heal": ("Heal", {"max_hp_percent": ("% of max HP", 25)}),
+    "lose_hp": ("Lose HP (not damage)", {"max_hp_percent": ("% of max HP", 10)}),
     "apply_status": ("Apply status", {"status_id": ("Status", "")}),
     "remove_status": ("Remove status", {"status_id": ("Status", "")}),
     "gain_ap": ("Gain AP", {"amount": ("AP", 1)}),
@@ -160,6 +161,9 @@ and "zone_id" get a choice among the statuses or zones of the catalog;
 
 ELEMENT_LABELS = {element.value: element.value.capitalize() for element in Element}
 """Display name of each damage element of the skill format, by format value."""
+
+RECIPIENT_LABELS = {"targets": "Targets", "self": "Self (user)"}
+"""Display name of each recipient of a skill effect, by format value."""
 
 CELL_EFFECT_TYPES = frozenset({"create_zone"})
 """Effect types that act on the cells of a skill's area; only skills have them."""

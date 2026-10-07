@@ -63,7 +63,7 @@ Esempio, `content/statuses/mark.json`:
 | `name` | stringa | Nome visibile, non vuoto |
 | `description` | stringa | Facoltativo, `""` se assente; testo libero, come per le skill |
 | `modifiers` | lista | Oggetti `{stat, op, value}`; facoltativa |
-| `periodic` | lista | Oggetti effetto del formato delle skill; facoltativa |
+| `periodic` | lista | Oggetti effetto del formato delle skill, senza `recipient` (vanno sempre a chi porta lo stato); facoltativa |
 | `turns` | intero o `null` | ≥ 1; `null` per nessun limite |
 | `consumed_by` | stringa o `null` | `hit_received`, `hit_dealt`, oppure `null` |
 

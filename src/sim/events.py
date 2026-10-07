@@ -77,6 +77,27 @@ class HealedEvent(Event):
 
 
 @dataclass(frozen=True, kw_only=True)
+class HpLostEvent(Event):
+    """A unit lost hit points to an effect that is not damage, such as a price.
+
+    Nothing reduces it and it is not a hit, but it can knock the unit out.
+
+    Attributes:
+        source_id: ID of the unit whose skill or status caused it; None for
+            a zone without a source.
+        target_id: ID of the unit that lost the HP.
+        hp_lost: HP actually removed; lower than requested when the unit had
+            fewer HP left.
+        remaining_hp: The unit's HP afterwards.
+    """
+
+    source_id: str | None
+    target_id: str
+    hp_lost: int
+    remaining_hp: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class KOEvent(Event):
     """A unit was knocked out and removed from the turn order.
 
