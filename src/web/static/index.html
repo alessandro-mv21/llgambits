@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#111715" />
+    <title>llgambits — Arena</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23c6e5a0' d='M32 2 60 18v28L32 62 4 46V18zm0 12L16 23v18l16 9 16-9V23z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <a class="brand" href="/" aria-label="llgambits home"
+        ><span class="brand-mark">⌘</span
+        ><span>llgambits<small>TACTICAL SANDBOX</small></span></a
+      >
+      <nav aria-label="Viste">
+        <button class="nav active" id="arena-tab">01 <span>Arena</span></button
+        ><button class="nav" id="workshop-tab">02 <span>Officina</span></button>
+      </nav>
+      <div class="header-tools">
+        <button
+          id="sound"
+          class="quiet"
+          aria-pressed="false"
+          title="Attiva suoni"
+        >
+          ♪ <span>Audio off</span></button
+        ><button id="settings" class="icon-button" aria-label="Impostazioni">
+          ⚙
+        </button>
+      </div>
+    </header>
+    <main id="arena-view">
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">IL CAMPO È TUO</p>
+          <h1>Ogni mossa conta<span>.</span></h1>
+        </div>
+        <div class="scenario-controls">
+          <label for="scenario">SCENARIO</label
+          ><select id="scenario" aria-label="Scenario"></select
+          ><button id="restart" class="quiet" title="Ricomincia lo scenario">
+            ↻ Ricomincia
+          </button>
+        </div>
+      </section>
+      <div class="arena-layout">
+        <aside class="roster panel">
+          <div class="section-label">
+            SCHIERAMENTO <span id="unit-count"></span>
+          </div>
+          <div id="roster"></div>
+          <div class="roster-note">
+            <span class="live-dot"></span> Controllo manuale di entrambe le
+            squadre
+          </div>
+        </aside>
+        <section class="stage panel">
+          <div class="stage-top">
+            <span class="eyebrow" id="turn-label">PREPARAZIONE</span>
+            <div id="timeline" aria-label="Ordine dei prossimi turni"></div>
+            <button
+              id="camera"
+              class="icon-button"
+              aria-label="Ripristina zoom"
+              title="Ripristina zoom"
+            >
+              ⌖
+            </button>
+          </div>
+          <div class="canvas-wrap">
+            <canvas
+              id="board"
+              tabindex="0"
+              aria-label="Campo di battaglia. Usa le frecce per scegliere una cella, Invio per confermare."
+            ></canvas>
+            <div id="board-access" class="sr-only"></div>
+            <div id="turn-banner" aria-live="polite"></div>
+            <div id="empty-arena" hidden>
+              <span class="empty-symbol">◇</span>
+              <h2>Un mondo da costruire.</h2>
+              <p>Crea il tuo primo scenario nell’officina.</p>
+              <button id="create-first" class="primary">
+                Apri l’officina ↗
+              </button>
+            </div>
+            <div id="outcome" hidden></div>
+            <div class="board-caption">
+              <span
+                ><i class="legend-dot"></i> Movimento
+                <i class="legend-dot target"></i> Bersaglio</span
+              ><span id="coordinates"
+                >Trascina per esplorare · Rotella per zoom</span
+              >
+            </div>
+          </div>
+          <div class="command-deck">
+            <div class="deck-heading">
+              <div>
+                <span class="eyebrow">AL COMANDO</span>
+                <h2 id="actor-name">—</h2>
+              </div>
+              <div id="resources"></div>
+              <button id="end-turn" class="primary">
+                Fine turno <span>↵</span>
+              </button>
+            </div>
+            <div id="actions" class="actions"></div>
+            <div class="command-hint" id="hint" aria-live="polite">
+              Connessione all’arena…
+            </div>
+          </div>
+        </section>
+        <aside class="inspector panel">
+          <div class="section-label">OSSERVATORIO <span>◈</span></div>
+          <div id="inspector"></div>
+        </aside>
+      </div>
+      <section class="chronicle panel">
+        <div class="chronicle-heading">
+          <div>
+            <span class="eyebrow">CRONACA</span>
+            <h2>Tracce della battaglia</h2>
+          </div>
+          <div>
+            <button id="export-log" class="quiet">Esporta JSON ↗</button
+            ><button id="toggle-log" class="quiet" aria-expanded="false">
+              Espandi +
+            </button>
+          </div>
+        </div>
+        <div id="log" role="log" aria-label="Eventi della battaglia"></div>
+      </section>
+      <footer>
+        <span>UN’ARENA. INFINITE POSSIBILITÀ.</span
+        ><span
+          ><kbd>M</kbd> Movimento <kbd>1–9</kbd> Abilità
+          <kbd>Esc</kbd> Ispeziona <kbd>E</kbd> Fine turno</span
+        >
+      </footer>
+    </main>
+    <main id="workshop-view" hidden>
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">IDEE CHE PRENDONO FORMA</p>
+          <h1>L’officina<span>.</span></h1>
+        </div>
+        <p class="heading-note">
+          Crea. Combina. Metti alla prova.<br />I tuoi contenuti, le regole del
+          motore.
+        </p>
+      </section>
+      <div class="workshop-layout">
+        <aside class="library panel">
+          <div id="content-tabs" class="content-tabs"></div>
+          <label class="search-wrap"
+            >⌕
+            <input
+              id="content-search"
+              placeholder="Cerca nel catalogo"
+              aria-label="Cerca contenuti"
+          /></label>
+          <div class="library-tools">
+            <button id="new-content" class="primary">＋ Nuovo</button
+            ><button id="import-content" class="quiet">Importa ↗</button
+            ><input
+              type="file"
+              id="import-file"
+              accept="application/json,.json"
+              hidden
+            />
+          </div>
+          <div id="library-list"></div>
+        </aside>
+        <section class="editor panel">
+          <div class="editor-heading">
+            <div>
+              <span class="eyebrow" id="editor-kind">CONTENUTO</span>
+              <h2 id="editor-title">Seleziona un contenuto</h2>
+            </div>
+            <span id="editor-origin" class="tag"></span>
+          </div>
+          <div id="editor-empty" class="empty-editor">
+            ◇
+            <p>Un’idea è un buon punto di partenza.</p>
+            <small>Scegli un contenuto o creane uno nuovo.</small>
+          </div>
+          <div id="editor-body" hidden>
+            <div class="editor-toolbar">
+              <button id="duplicate" class="quiet">Duplica</button
+              ><button id="download-content" class="quiet">Esporta JSON</button
+              ><button id="delete-content" class="quiet danger">Elimina</button
+              ><label class="code-toggle"
+                ><input type="checkbox" id="code-mode" /> JSON</label
+              >
+            </div>
+            <div id="content-form"></div>
+            <label id="json-label" hidden
+              >Definizione JSON<textarea
+                id="json-editor"
+                spellcheck="false"
+                aria-label="Definizione JSON"
+              ></textarea>
+            </label>
+            <div id="editor-error" role="alert"></div>
+            <div class="editor-footer">
+              <p id="save-note">
+                Le modifiche entrano in battaglia al prossimo avvio.
+              </p>
+              <button id="try-content" class="quiet">Prova scenario ↗</button
+              ><button id="save-content" class="primary">
+                Salva contenuto
+              </button>
+            </div>
+          </div>
+        </section>
+        <aside class="workshop-guide panel">
+          <span class="eyebrow">IL TUO LABORATORIO</span>
+          <h2>Dalle regole<br />alle possibilità.</h2>
+          <div class="guide-art" aria-hidden="true">◇<span>✧</span></div>
+          <p>
+            Le abilità combinano effetti. Gli stati cambiano le unità. Le zone
+            trasformano il campo.
+          </p>
+          <p>
+            Assegna i contenuti alle unità di uno scenario, poi provalo
+            nell’arena.
+          </p>
+          <hr />
+          <small
+            >I contenuti del progetto si duplicano prima di modificarli. I tuoi
+            vengono salvati nella cartella <code>user/</code>.</small
+          >
+          <details>
+            <summary>Diagnostica del catalogo</summary>
+            <div id="catalog-errors"></div>
+          </details>
+        </aside>
+      </div>
+    </main>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="confirm-dialog">
+      <form method="dialog">
+        <span class="eyebrow">UN MOMENTO</span>
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-text"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="quiet">Annulla</button
+          ><button value="confirm" class="primary">Conferma</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="settings-dialog">
+      <form method="dialog">
+        <span class="eyebrow">A MODO TUO</span>
+        <h2>Atmosfera e movimento</h2>
+        <label class="setting"
+          >Volume<input
+            id="volume"
+            type="range"
+            min="0"
+            max="100"
+            value="35" /></label
+        ><label class="setting"
+          >Animazioni rapide<input id="fast" type="checkbox" /></label
+        ><label class="setting"
+          >Riduci movimento<input id="reduced" type="checkbox"
+        /></label>
+        <p>Audio sintetizzato nel browser. Nessun download esterno.</p>
+        <button class="primary">Fatto</button>
+      </form>
+    </dialog>
+  </body>
+</html>

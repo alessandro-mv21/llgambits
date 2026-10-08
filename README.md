@@ -2,7 +2,7 @@
 
 Combattimento tattico a turni su griglia, giocato come un autobattler: il giocatore descrive in linguaggio naturale la strategia di ogni personaggio, un LLM la traduce in regole (stile gambit di FF XII) e la battaglia si risolve da sola.
 
-Stato attuale: traguardo 1 concluso, con combattimento manuale Python da terminale e GUI di debug NiceGUI nel browser. Il prossimo traguardo è ampliare le meccaniche e creare un laboratorio grafico per comporre abilità, tarare parametri e configurare scenari. Gambit, LLM e Godot vengono dopo.
+Stato attuale: motore di combattimento manuale Python con abilità, stati, zone e scenari configurabili. La nuova webapp offre un’arena isometrica animata e un’officina per creare e provare i contenuti. Gambit, LLM e Godot vengono dopo.
 
 [Documentazione](docs/README.md) · [Roadmap](docs/roadmap.md) · [Note e decisioni](docs/scratchpad/Note.md)
 
@@ -12,7 +12,8 @@ Stato attuale: traguardo 1 concluso, con combattimento manuale Python da termina
 - `src/content/` — formati dei file di contenuto (abilità, scenari) e avvio degli scenari
 - `content/` — contenuti del progetto in JSON; `user/` (non versionata) per quelli creati dall'editor
 - `src/cli/` — input e output da terminale
-- `src/gui/` — GUI NiceGUI, sessione di debug e presentazione
+- `src/web/` — arena web animata, audio, officina e server Python
+- `src/gui/` — precedente GUI NiceGUI e sessione riutilizzata dalla nuova arena
 - `scripts/` — entry point da terminale
 - `tests/` — test pytest
 - `docs/` — guide correnti, proposte di design e note; `archive/` conserva lo storico
@@ -29,20 +30,22 @@ uv run ruff check . && uv run ruff format --check src scripts tests
 uvx pyright src scripts tests
 ```
 
-## GUI di debug
-
-Dopo aver clonato la repository:
+## Arena e officina
 
 ```sh
 uv sync
-uv run python -m src.gui.app
+./scripts/run-gui.sh
+# oppure: uv run python -m src.web.app
 ```
 
-Si apre **http://127.0.0.1:8080**. Griglia cliccabile, comandi manuali, ispettore,
-timeline, registro degli eventi e stato completo. Non servono Node o una build.
-Ogni pagina ha una battaglia indipendente; ricaricarla ricomincia lo scenario.
+Si apre **http://127.0.0.1:8080**: campo isometrico, animazioni, audio attivabile,
+comandi manuali, ispezione e cronaca della battaglia. L’officina permette di
+creare, modificare, importare ed esportare abilità, stati, zone e scenari.
+La presentazione non dipende dai contenuti di esempio.
 
-Puoi anche usare `./scripts/run-gui.sh`. **Ctrl+C** ferma il server.
-Opzioni: `--port 8081`, `--no-browser`.
+Non servono Node o una build frontend. Ogni pagina ha una battaglia indipendente;
+i contenuti salvati in `user/` restano disponibili. **Ctrl+C** ferma il server.
+Opzioni: `--port 8081`, `--no-browser`, `--host 0.0.0.0` per una rete fidata.
 
-[Uso, struttura e verifiche della GUI](docs/gui.md).
+[Guida della nuova webapp, condivisione e verifiche](docs/arena.md).
+La precedente UI di debug rimane disponibile con `uv run python -m src.gui.app`.

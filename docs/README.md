@@ -19,7 +19,8 @@ Gambit e LLM vengono dopo.
 | [Stati](statuses.md) | Stati sulle unità: regole, formato dei file, editor | Implementato |
 | [Zone](zones.md) | Effetti legati alle celle: regole, formato dei file, editor | Implementato |
 | [Laboratorio ed editor](combat-lab.md) | Creazione, taratura, salvataggio e prove nella GUI | Proposta |
-| [GUI attuale](gui.md) | Avvio, utilizzo e verifiche NiceGUI | Implementato |
+| [Arena e officina](arena.md) | Nuova webapp, animazioni, audio, contenuti e condivisione | Implementato |
+| [GUI precedente](gui.md) | Avvio, utilizzo e verifiche NiceGUI | Riferimento precedente |
 | [Riferimenti](references.md) | Giochi e idee utili, con fonti | Ispirazioni |
 
 Il codice descrive il comportamento effettivo; le guide marcate **Proposta**
