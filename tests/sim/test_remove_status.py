@@ -10,19 +10,19 @@ from src.sim.events import (
 )
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.skills import (
+    Area,
+    AreaShape,
+    Relation,
     RemoveStatusDef,
     SkillDef,
-    TargetingArea,
-    TargetingRule,
-    TargetingShape,
-    TargetSide,
+    UnitsInArea,
 )
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
-from src.sim.testing import create_test_unit, use_skill
+from src.sim.testing import create_test_unit, effects_on, use_skill
 from src.sim.unit import Team
 
-ANYONE = TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY
+ANYONE = Relation.SELF | Relation.ALLY | Relation.ENEMY
 
 POISON = StatusDef(id="poison", name="Poison")
 FRAILTY = StatusDef(
@@ -44,20 +44,23 @@ def cleanse(status_id: str) -> SkillDef:
     return SkillDef(
         id=f"cleanse_{status_id}",
         name=f"Cleanse {status_id}",
-        targeting=TargetingRule(side=ANYONE, max_distance=5, requires_alive=False),
-        effects=(RemoveStatusDef(status_id=status_id),),
+        max_distance=5,
+        effects=effects_on(
+            UnitsInArea(side=ANYONE, requires_alive=False),
+            RemoveStatusDef(status_id=status_id),
+        ),
     )
 
 
 PURIFY = SkillDef(
     id="purify",
     name="Purify",
-    targeting=TargetingRule(
-        side=TargetSide.SELF | TargetSide.ALLY,
-        max_distance=0,
-        targeting_area=TargetingArea(shape=TargetingShape.BALL, radius=1),
+    max_distance=0,
+    area=Area(shape=AreaShape.BALL, radius=1),
+    effects=effects_on(
+        UnitsInArea(side=Relation.SELF | Relation.ALLY),
+        RemoveStatusDef(status_id="poison"),
     ),
-    effects=(RemoveStatusDef(status_id="poison"),),
 )
 SKILLS = [cleanse("poison"), cleanse("frailty"), cleanse("vigour"), PURIFY]
 

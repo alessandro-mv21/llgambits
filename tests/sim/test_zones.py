@@ -26,19 +26,21 @@ from src.sim.events import (
 )
 from src.sim.skills import (
     ApplyStatusDef,
+    Area,
+    AreaShape,
+    CellsInArea,
     CreateZoneDef,
     DamageDef,
     MaxHpDamageDef,
+    Relation,
     SkillDef,
-    TargetingArea,
-    TargetingRule,
-    TargetingShape,
-    TargetSide,
+    SkillEffect,
+    UnitsInArea,
 )
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
 from src.sim.targeting import path_cost, reachable_destinations
-from src.sim.testing import create_test_unit, use_skill
+from src.sim.testing import create_test_unit, effects_on, use_skill
 from src.sim.unit import Team
 from src.sim.zones import ZoneDef, ZonePlacement
 
@@ -371,12 +373,14 @@ def test_cheapest_path_goes_around_mud() -> None:
 FIRE_WALL = SkillDef(
     id="fire_wall",
     name="Fire wall",
-    targeting=TargetingRule(
-        side=TargetSide.ENEMY,
-        max_distance=5,
-        targeting_area=TargetingArea(shape=TargetingShape.CROSS, radius=1),
+    max_distance=5,
+    area=Area(shape=AreaShape.CROSS, radius=1),
+    effects=(
+        SkillEffect(on=UnitsInArea(side=Relation.ENEMY), effect=DamageDef(power=10)),
+        SkillEffect(
+            on=CellsInArea(), effect=CreateZoneDef(zone_id="embers", turns=None)
+        ),
     ),
-    effects=(DamageDef(power=10), CreateZoneDef(zone_id="embers", turns=None)),
 )
 
 
@@ -453,18 +457,15 @@ def test_new_zone_replaces_the_old_one() -> None:
 SCORCH = SkillDef(
     id="scorch",
     name="Scorch",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=5),
-    effects=(CreateZoneDef(zone_id="embers", turns=None),),
+    max_distance=5,
+    effects=effects_on(CellsInArea(), CreateZoneDef(zone_id="embers", turns=None)),
 )
 SCORCH_AREA = SkillDef(
     id="scorch_area",
     name="Scorch area",
-    targeting=TargetingRule(
-        side=TargetSide.ENEMY,
-        max_distance=5,
-        targeting_area=TargetingArea(shape=TargetingShape.BALL, radius=1),
-    ),
-    effects=(CreateZoneDef(zone_id="embers", turns=None),),
+    max_distance=5,
+    area=Area(shape=AreaShape.BALL, radius=1),
+    effects=effects_on(CellsInArea(), CreateZoneDef(zone_id="embers", turns=None)),
 )
 
 
@@ -491,19 +492,15 @@ def aim_state(*skills: SkillDef) -> BattleState:
 def test_skill_creating_zones_can_aim_at_empty_cells_but_not_obstacles() -> None:
     state = aim_state(SCORCH, FIRE_WALL)
 
-    aims = UseSkillCommand.targets_in_range(state, "a", "scorch")
+    aims = UseSkillCommand.valid_aims(state, "a", "scorch")
 
     assert BoardPosition(2, 0) in aims
     assert BoardPosition(1, 1) not in aims
     # the cross of fire_wall around (3, 2) holds only obstacles and (3, 2)
-    assert BoardPosition(3, 2) in UseSkillCommand.targets_in_range(
-        state, "a", "fire_wall"
-    )
+    assert BoardPosition(3, 2) in UseSkillCommand.valid_aims(state, "a", "fire_wall")
     execute_command(
         state,
-        UseSkillCommand(
-            actor_id="a", skill_id="scorch", target_position=BoardPosition(2, 0)
-        ),
+        UseSkillCommand(actor_id="a", skill_id="scorch", aim=BoardPosition(2, 0)),
     )
     assert set(state.zones) == {BoardPosition(2, 0)}
 
@@ -512,7 +509,7 @@ def test_aim_on_an_obstacle_with_free_cells_around_is_valid_for_an_area() -> Non
     state = aim_state(SCORCH_AREA)
 
     command = UseSkillCommand(
-        actor_id="a", skill_id="scorch_area", target_position=BoardPosition(1, 1)
+        actor_id="a", skill_id="scorch_area", aim=BoardPosition(1, 1)
     )
     execute_command(state, command)
 
@@ -523,30 +520,34 @@ def test_aim_on_an_obstacle_with_free_cells_around_is_valid_for_an_area() -> Non
 
 
 def test_created_zone_lasts_the_turns_of_the_skill() -> None:
-    timed = replace(SCORCH, effects=(CreateZoneDef(zone_id="embers", turns=2),))
+    timed = replace(
+        SCORCH,
+        effects=effects_on(CellsInArea(), CreateZoneDef(zone_id="embers", turns=2)),
+    )
     state = aim_state(timed)
 
     execute_command(
         state,
-        UseSkillCommand(
-            actor_id="a", skill_id="scorch", target_position=BoardPosition(2, 0)
-        ),
+        UseSkillCommand(actor_id="a", skill_id="scorch", aim=BoardPosition(2, 0)),
     )
 
     assert state.zones[BoardPosition(2, 0)].remaining_turns == 2
 
 
 def test_skill_without_cell_effects_still_needs_a_unit() -> None:
-    state = aim_state(replace(FIRE_WALL, effects=(DamageDef(power=1),)))
+    state = aim_state(
+        replace(
+            FIRE_WALL,
+            effects=effects_on(UnitsInArea(side=Relation.ENEMY), DamageDef(power=1)),
+        )
+    )
     skill_id = FIRE_WALL.id
 
-    with pytest.raises(IllegalCommandError, match="would affect no unit at"):
+    with pytest.raises(IllegalCommandError, match="would reach nothing at"):
         execute_command(
             state,
             # the cross around (0, 2) holds no unit
-            UseSkillCommand(
-                actor_id="a", skill_id=skill_id, target_position=BoardPosition(0, 2)
-            ),
+            UseSkillCommand(actor_id="a", skill_id=skill_id, aim=BoardPosition(0, 2)),
         )
 
 
@@ -557,7 +558,10 @@ def test_skill_without_cell_effects_still_needs_a_unit() -> None:
             {
                 "skills": [
                     replace(
-                        SCORCH, effects=(CreateZoneDef(zone_id="lava", turns=None),)
+                        SCORCH,
+                        effects=effects_on(
+                            CellsInArea(), CreateZoneDef(zone_id="lava", turns=None)
+                        ),
                     )
                 ]
             },

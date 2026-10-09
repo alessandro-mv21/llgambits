@@ -6,7 +6,7 @@ carry it out. Neither step modifies the state.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import final
+from typing import assert_never, final
 
 from src.sim.board import BoardPosition, distance
 from src.sim.damage import DamageKind
@@ -21,15 +21,22 @@ from src.sim.effects import (
     effects_from_def,
 )
 from src.sim.modifiers import Stat
-from src.sim.skills import CellEffectDef, EffectRecipient, SkillDef
+from src.sim.skills import (
+    CellEffectDef,
+    CellsInArea,
+    SkillDef,
+    SkillUser,
+    UnitsInArea,
+)
 from src.sim.state import BattleState
 from src.sim.targeting import (
-    aim_affects_something,
+    aim_reaches_something,
+    area_cells,
     candidate_aims,
-    free_area_cells,
+    free_cells,
     path_cost,
-    recipients,
     shortest_path,
+    units_in_area,
     valid_aims,
 )
 
@@ -222,50 +229,51 @@ class MoveCommand(Command):
 
 
 def skill_use_effects(
-    skill: SkillDef,
-    actor_id: str,
-    recipient_ids: list[str],
-    cells: list[BoardPosition],
+    state: BattleState, skill: SkillDef, actor_id: str, aim: BoardPosition
 ) -> list[Effect]:
     """Build every effect of one use of a skill.
 
-    Each effect of the skill is applied to all its targets before the next
-    effect starts: a cell effect (see CellEffectDef) to every cell, an effect
-    whose recipient is SELF to the user once, any other effect to every
-    recipient.
+    The recipients of every effect are found on the state before any effect
+    applies. Each effect of the skill goes to all its recipients before the
+    next effect starts: to the units of the area its filter selects, to the
+    user once, or to the cells of the area that are not obstacles.
 
     Args:
+        state: The battle state.
         skill: The skill being used.
         actor_id: ID of the unit using it.
-        recipient_ids: IDs of the units the skill affects, in order.
-        cells: The cells of the skill's area that are not obstacles, in
-            order.
+        aim: The aimed cell.
 
     Returns:
-        For each definition in the skill's order, its effects on each cell
-        or recipient in order, or on the user; then a SpendAPEffect if the skill costs any
-        action points, and a SpendActionEffect.
+        For each effect in the skill's order, its effects on each recipient
+        in order; then a SpendAPEffect if the skill costs any action points,
+        and a SpendActionEffect.
     """
+    cells = area_cells(state, skill.area, aim)
     effects: list[Effect] = []
-    for effect_def in skill.effects:
-        if isinstance(effect_def, CellEffectDef):
-            for cell in cells:
-                effects.extend(cell_effects_from_def(effect_def, actor_id, cell))
-        else:
-            targets = (
-                [actor_id]
-                if effect_def.recipient == EffectRecipient.SELF
-                else recipient_ids
-            )
-            for target_id in targets:
+    for skill_effect in skill.effects:
+        effect_def = skill_effect.effect
+        match skill_effect.on:
+            case UnitsInArea() as selector:
+                for unit_id in units_in_area(state, actor_id, selector, cells):
+                    effects.extend(
+                        effects_from_def(
+                            effect_def, actor_id, unit_id, damage_kind=DamageKind.DIRECT
+                        )
+                    )
+            case SkillUser():
                 effects.extend(
                     effects_from_def(
-                        effect_def,
-                        actor_id,
-                        target_id,
-                        damage_kind=DamageKind.DIRECT,
+                        effect_def, actor_id, actor_id, damage_kind=DamageKind.DIRECT
                     )
                 )
+            case CellsInArea():
+                # SkillEffect pairs CellsInArea with cell effects only
+                assert isinstance(effect_def, CellEffectDef)
+                for cell in free_cells(state, cells):
+                    effects.extend(cell_effects_from_def(effect_def, actor_id, cell))
+            case _:
+                assert_never(skill_effect.on)
     if skill.cost_ap > 0:
         effects.append(SpendAPEffect(unit_id=actor_id, amount=skill.cost_ap))
     effects.append(SpendActionEffect(unit_id=actor_id))
@@ -279,15 +287,15 @@ class UseSkillCommand(Command):
     Attributes:
         skill_id: ID of a skill in the battle's catalog; the actor must have it
             in its skill_ids.
-        target_position: The aimed cell; the skill's targeting rule decides
-            whom it affects there.
+        aim: The aimed cell; each effect of the skill decides whom it reaches
+            in the area around it.
     """
 
     skill_id: str
-    target_position: BoardPosition
+    aim: BoardPosition
 
     @staticmethod
-    def targets_in_range(
+    def valid_aims(
         state: BattleState, unit_id: str, skill_id: str
     ) -> list[BoardPosition]:
         """List the cells a unit could aim a skill at, ignoring turn resources.
@@ -303,10 +311,7 @@ class UseSkillCommand(Command):
         Raises:
             KeyError: If the skill is not in the catalog.
         """
-        skill = state.skills[skill_id]
-        return valid_aims(
-            state, unit_id, skill.targeting, has_cell_effects=skill.has_cell_effects
-        )
+        return valid_aims(state, unit_id, state.skills[skill_id])
 
     def skill(self, state: BattleState) -> SkillDef:
         """Return the skill from the battle's catalog.
@@ -333,8 +338,8 @@ class UseSkillCommand(Command):
             IllegalCommandError: If the actor has already acted this turn,
                 does not have the skill or enough action points for it, or
                 the cell is outside the board, out of the skill's range or
-                a cell where the skill would affect nothing (see
-                targeting.aim_affects_something).
+                a cell where no effect of the skill would reach anything (see
+                targeting.aim_reaches_something).
         """
         if state.turn_state.has_acted:
             raise IllegalCommandError(
@@ -347,32 +352,21 @@ class UseSkillCommand(Command):
                 f"{self.actor_id} has {current_ap} AP, "
                 f"but {skill.id} costs {skill.cost_ap} AP."
             )
-        cell = self.target_position
-        if not state.board.in_bounds(cell):
+        aim = self.aim
+        if not state.board.in_bounds(aim):
             raise IllegalCommandError("Target cell is outside the board.")
-        if cell not in candidate_aims(state, self.actor_id, skill.targeting):
+        if aim not in candidate_aims(state, self.actor_id, skill):
             raise IllegalCommandError(
-                f"({cell.x}, {cell.y}) is out of range for {skill.id}."
+                f"({aim.x}, {aim.y}) is out of range for {skill.id}."
             )
-        if not aim_affects_something(
-            state,
-            self.actor_id,
-            skill.targeting,
-            cell,
-            has_cell_effects=skill.has_cell_effects,
-        ):
-            target = "no unit or cell" if skill.has_cell_effects else "no unit"
+        if not aim_reaches_something(state, self.actor_id, skill, aim):
             raise IllegalCommandError(
-                f"{skill.id} would affect {target} at ({cell.x}, {cell.y})."
+                f"{skill.id} would reach nothing at ({aim.x}, {aim.y})."
             )
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        """Return the skill's effects on its recipients and area cells, then its costs."""
-        skill = self.skill(state)
-        rule = skill.targeting
-        recipient_ids = recipients(state, self.actor_id, rule, self.target_position)
-        cells = free_area_cells(state, rule, self.target_position)
-        return skill_use_effects(skill, self.actor_id, recipient_ids, cells)
+        """Return the skill's effects on their recipients, then its costs."""
+        return skill_use_effects(state, self.skill(state), self.actor_id, self.aim)
 
 
 @dataclass(frozen=True, kw_only=True)

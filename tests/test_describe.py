@@ -1,37 +1,49 @@
 import pytest
 
-from src.describe import describe_effect, describe_event, describe_side, describe_skill
+from src.describe import (
+    describe_effect,
+    describe_event,
+    describe_side,
+    describe_skill,
+    describe_skill_effect,
+)
 from src.sim.damage import DamageResult, DamageStep, DamageStepName
 from src.sim.elements import Element
 from src.sim.events import DamagedEvent, HpLostEvent
 from src.sim.skills import (
+    Area,
+    AreaShape,
+    CellsInArea,
+    CreateZoneDef,
     DamageDef,
-    EffectRecipient,
     GainAPDef,
     HealDef,
     LoseHpDef,
     MaxHpDamageDef,
+    Relation,
     SkillDef,
-    TargetingArea,
-    TargetingRule,
-    TargetingShape,
-    TargetSide,
+    SkillEffect,
+    SkillUser,
+    UnitsInArea,
 )
+from src.sim.testing import effects_on
 
 
 def test_skill_description_lists_targeting_and_effects() -> None:
     skill = SkillDef(
         id="drain",
         name="Drain",
-        targeting=TargetingRule(
-            side=TargetSide.ENEMY, max_distance=2, requires_alive=False
+        max_distance=2,
+        effects=effects_on(
+            UnitsInArea(side=Relation.ENEMY, requires_alive=False),
+            DamageDef(power=3),
+            HealDef(max_hp_percent=25),
         ),
-        effects=(DamageDef(power=3), HealDef(max_hp_percent=25)),
     )
 
     assert describe_skill(skill) == (
-        "Drain (drain): an enemy within 2, KO included · damage 3% of attack"
-        " · heals 25% of max HP"
+        "Drain (drain): within 2 · an enemy, KO included: damage 3% of attack"
+        " · an enemy, KO included: heals 25% of max HP"
     )
 
 
@@ -39,25 +51,25 @@ def test_self_skill_has_no_range() -> None:
     skill = SkillDef(
         id="rest",
         name="Rest",
-        targeting=TargetingRule(side=TargetSide.SELF, max_distance=0),
-        effects=(HealDef(max_hp_percent=10),),
+        max_distance=0,
+        effects=effects_on(UnitsInArea(side=Relation.SELF), HealDef(max_hp_percent=10)),
     )
 
-    assert describe_skill(skill) == "Rest (rest): self · heals 10% of max HP"
+    assert describe_skill(skill) == "Rest (rest): own cell · self: heals 10% of max HP"
 
 
 @pytest.mark.parametrize(
     ("side", "text"),
     [
-        (TargetSide.ENEMY, "an enemy"),
-        (TargetSide.SELF, "self"),
-        (TargetSide.SELF | TargetSide.ALLY, "an ally or self"),
-        (TargetSide.ENEMY | TargetSide.SELF, "an enemy or self"),
-        (TargetSide.ALLY | TargetSide.ENEMY, "any other unit"),
-        (TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY, "any unit"),
+        (Relation.ENEMY, "an enemy"),
+        (Relation.SELF, "self"),
+        (Relation.SELF | Relation.ALLY, "an ally or self"),
+        (Relation.ENEMY | Relation.SELF, "an enemy or self"),
+        (Relation.ALLY | Relation.ENEMY, "any other unit"),
+        (Relation.SELF | Relation.ALLY | Relation.ENEMY, "any unit"),
     ],
 )
-def test_side_names_follow_the_combination(side: TargetSide, text: str) -> None:
+def test_side_names_follow_the_combination(side: Relation, text: str) -> None:
     assert describe_side(side) == text
 
 
@@ -65,17 +77,14 @@ def test_area_skill_names_its_shape() -> None:
     skill = SkillDef(
         id="blast",
         name="Blast",
-        targeting=TargetingRule(
-            side=TargetSide.ENEMY,
-            max_distance=4,
-            targeting_area=TargetingArea(shape=TargetingShape.BALL, radius=1),
-        ),
-        effects=(DamageDef(power=100),),
+        max_distance=4,
+        area=Area(shape=AreaShape.BALL, radius=1),
+        effects=effects_on(UnitsInArea(side=Relation.ENEMY), DamageDef(power=100)),
     )
 
     assert describe_skill(skill) == (
-        "Blast (blast): an enemy within 4, ball of radius 1 around the aimed cell"
-        " · damage 100% of attack"
+        "Blast (blast): within 4, ball of radius 1 around the aimed cell"
+        " · an enemy: damage 100% of attack"
     )
 
 
@@ -83,13 +92,13 @@ def test_skill_with_a_cost_ends_with_it() -> None:
     skill = SkillDef(
         id="recharge",
         name="Recharge",
-        targeting=TargetingRule(side=TargetSide.ALLY, max_distance=2),
-        effects=(GainAPDef(amount=3),),
+        max_distance=2,
+        effects=effects_on(UnitsInArea(side=Relation.ALLY), GainAPDef(amount=3)),
         cost_ap=2,
     )
 
     assert describe_skill(skill) == (
-        "Recharge (recharge): an ally within 2 · gives 3 AP · costs 2 AP"
+        "Recharge (recharge): within 2 · an ally: gives 3 AP · costs 2 AP"
     )
 
 
@@ -131,10 +140,23 @@ def test_critical_hit_is_named() -> None:
     assert describe_event(event) == "a deals 15 critical damage to b. HP left: 0."
 
 
-def test_effect_on_the_user_is_marked() -> None:
-    effect = LoseHpDef(max_hp_percent=20, recipient=EffectRecipient.SELF)
+def test_skill_effects_name_their_recipients() -> None:
+    to_user = SkillEffect(on=SkillUser(), effect=LoseHpDef(max_hp_percent=20))
+    to_cells = SkillEffect(
+        on=CellsInArea(), effect=CreateZoneDef(zone_id="fire", turns=2)
+    )
+    to_dead = SkillEffect(
+        on=UnitsInArea(side=Relation.ALLY, requires_alive=False),
+        effect=HealDef(max_hp_percent=50),
+    )
 
-    assert describe_effect(effect) == "self: loses 20% of max HP"
+    assert describe_skill_effect(to_user) == "user: loses 20% of max HP"
+    assert (
+        describe_skill_effect(to_cells) == "cells: creates fire on the area for 2 turns"
+    )
+    assert describe_skill_effect(to_dead) == (
+        "an ally, KO included: heals 50% of max HP"
+    )
     assert describe_effect(LoseHpDef(max_hp_percent=5)) == "loses 5% of max HP"
 
 

@@ -76,7 +76,7 @@ def test_knocked_out_unit_is_not_a_target(state: BattleState) -> None:
     state.unit("b").current_hp = 0
     before = deepcopy(state)
 
-    assert "b" not in UseSkillCommand.targets_in_range(state, "a", "attack")
+    assert "b" not in UseSkillCommand.valid_aims(state, "a", "attack")
     with pytest.raises(IllegalCommandError):
         execute_command(state, use_skill(state, "a", "attack", "b"))
     assert state == before

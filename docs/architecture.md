@@ -21,7 +21,7 @@ CLI / controller oppure comando dalla webapp
 | `src/sim/modifiers.py` | Statistiche modificabili e calcolo del valore effettivo (`apply_modifiers`) |
 | `src/sim/statuses.py` | Definizioni degli stati (`StatusDef`) e loro istanze sulle unità (`Status`) |
 | `src/sim/zones.py` | Definizioni delle zone (`ZoneDef`) e loro istanze sulle celle (`Zone`) |
-| `src/sim/targeting.py` | Destinazioni e bersagli possibili, senza risorse del turno |
+| `src/sim/targeting.py` | Destinazioni, mire valide, area e destinatari degli effetti, senza risorse del turno |
 | `src/sim/commands.py` | Legalità dei comandi e costruzione degli effetti |
 | `src/sim/damage.py` | Calcolo puro del danno, usato da `DamageEffect` |
 | `src/sim/effects.py` | Mutazioni e conseguenze; `apply` restituisce `(effects, events)` |
@@ -73,7 +73,7 @@ sconfitta tra azioni. `execute_command` da solo non impone questo controllo.
 La gestione uniforme dell'esito, del KO dell'attore e dell'eventuale doppio KO
 va definita prima degli effetti periodici e delle reazioni.
 
-`reachable_destinations` e `UseSkillCommand.targets_in_range` calcolano opzioni geometriche/bersagli;
+`reachable_destinations` e `UseSkillCommand.valid_aims` calcolano destinazioni e mire valide;
 non esprimono da sole tutta la legalità del comando, incluse risorse del turno
 e fine battaglia. Le nuove query per le abilità dovranno avere un contratto chiaro.
 

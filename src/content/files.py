@@ -50,26 +50,28 @@ class ContentFileError(ValueError):
         super().__init__(f"{location}: {reason}")
 
 
-def field_path(loc: tuple[str | int, ...], tagged_lists: Iterable[str] = ()) -> str:
+def field_path(loc: tuple[str | int, ...], tagged: Iterable[str] = ()) -> str:
     """Turn a pydantic error location into a field path of the file.
 
-    ("effects", 0, "heal", "max_hp_percent") becomes "effects[0].max_hp_percent":
-    the "type" that pydantic inserts after an index of a tagged list is left out.
+    ("effects", 0, "effect", "heal", "max_hp_percent") becomes
+    "effects[0].effect.max_hp_percent": the "type" that pydantic inserts after
+    a tagged field, or after an index of a tagged list, is left out.
 
     Args:
         loc: The location reported by pydantic.
-        tagged_lists: Names of the lists whose objects have a "type" field.
+        tagged: Names of the fields, or of the lists, whose objects have a
+            "type" field.
 
     Returns:
         The field path, empty for the whole file.
     """
-    tagged = set(tagged_lists)
+    names = set(tagged)
     path = ""
     for index, part in enumerate(loc):
         if isinstance(part, int):
             path += f"[{part}]"
-        elif (
-            index >= 2 and loc[index - 2] in tagged and isinstance(loc[index - 1], int)
+        elif (index >= 1 and loc[index - 1] in names) or (
+            index >= 2 and loc[index - 2] in names and isinstance(loc[index - 1], int)
         ):
             continue
         else:
@@ -78,14 +80,15 @@ def field_path(loc: tuple[str | int, ...], tagged_lists: Iterable[str] = ()) -> 
 
 
 def validation_error(
-    path: Path, error: ValidationError, tagged_lists: Iterable[str] = ()
+    path: Path, error: ValidationError, tagged: Iterable[str] = ()
 ) -> ContentFileError:
     """Describe the first problem found by pydantic, with the value found.
 
     Args:
         path: The file being read or written.
         error: The pydantic error.
-        tagged_lists: Names of the lists whose objects have a "type" field.
+        tagged: Names of the fields, or of the lists, whose objects have a
+            "type" field; see field_path.
 
     Returns:
         The error, ready to be raised.
@@ -99,7 +102,7 @@ def validation_error(
         value, dict | list
     ):
         reason += f", found {json.dumps(value, ensure_ascii=False)}"
-    return ContentFileError(path, field_path(first["loc"], tagged_lists), reason)
+    return ContentFileError(path, field_path(first["loc"], tagged), reason)
 
 
 def read_text(path: Path) -> str:

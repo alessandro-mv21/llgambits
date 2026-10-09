@@ -6,7 +6,7 @@
 
 | Concetto | Contiene | Esempio |
 |---|---|---|
-| Definizione dell'abilità | ID, nome, targeting, costi, descrizioni degli effetti | Cura: alleato vivo, portata 2, recupero 3 HP |
+| Definizione dell'abilità | ID, nome, portata, area, costi, effetti con i loro destinatari | Cura: alleato vivo, portata 2, recupero 3 HP |
 | Comando di utilizzo | Attore, ID abilità e bersaglio scelto | Pippo usa Cura su Pluto |
 | Stato durante la partita | HP, cooldown individuali, istanze degli stati | Cura di Pippo disponibile; Bruciatura su Pluto con durata residua |
 
@@ -58,7 +58,7 @@ Non inserire codice Python, `eval` o formule libere nei file di contenuto.
 ## Validazione su due livelli
 
 **Alla creazione/caricamento:** ID unici, riferimenti esistenti, numeri ammessi,
-effetti conosciuti, selettori compatibili con il targeting, politiche supportate.
+effetti conosciuti, destinatari compatibili con l'area, politiche supportate.
 Per esempio una skill che seleziona una cella non può curare “l'unità bersaglio”
 senza una regola esplicita che ricavi i destinatari da quella cella.
 
@@ -98,12 +98,21 @@ battaglia con quel contenuto.
   "schema": 1,
   "id": "heal_half",
   "name": "Heal",
-  "targeting": {"type": "cell", "side": ["self", "ally", "enemy"], "max_distance": 10, "requires_alive": true},
+  "max_distance": 10,
   "effects": [
-    {"type": "heal", "max_hp_percent": 50}
+    {"on": {"type": "units", "side": ["self", "ally", "enemy"]}, "effect": {"type": "heal", "max_hp_percent": 50}}
   ]
 }
 ```
+
+Una skill risponde a tre domande, ciascuna in un posto solo:
+
+- **dove si mira** (`max_distance`): la **mira** è una cella entro quella
+  distanza da chi usa la skill;
+- **quali celle copre** (`area`): l'area attorno alla mira;
+- **cosa fa e a chi**: ogni voce di `effects` unisce un `effect` (cosa fa,
+  lo stesso oggetto dei periodici degli stati e delle zone) e un `on` (chi lo
+  riceve, i suoi **destinatari**).
 
 | Campo | Tipo | Regola |
 |---|---|---|
@@ -111,8 +120,9 @@ battaglia con quel contenuto.
 | `id` | stringa | Solo `a-z`, `0-9` e `_`; uguale al nome del file senza `.json`; unico nel catalogo |
 | `name` | stringa | Nome visibile, non vuoto; può cambiare senza rompere riferimenti |
 | `description` | stringa | Facoltativo, `""` se assente. Testo libero per chi legge o modifica la skill; le regole lo ignorano |
-| `targeting` | oggetto | Un tipo di targeting, vedi sotto |
-| `effects` | lista | Almeno un effetto, applicati in ordine |
+| `max_distance` | intero | ≥ 0; distanza Manhattan massima tra chi usa la skill e la mira; `0` solo la propria cella |
+| `area` | oggetto | Facoltativo, solo la cella mirata se assente; vedi *Area* |
+| `effects` | lista | Almeno una voce `{"on": …, "effect": …}`, applicate in ordine; almeno una non deve andare a `user` |
 | `cost_ap` | intero | Facoltativo, `0` se assente. ≥ 0; punti azione spesi a ogni uso, che l'unità deve avere |
 
 Ogni oggetto che può avere più varianti ha un campo `"type"`, anche quando oggi
@@ -123,39 +133,42 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 
 | `"type"` | Dove | Classe | Campi |
 |---|---|---|---|
-| `cell` | `targeting` | `TargetingRule` | `side`: lista non vuota, senza ripetizioni, di `self`, `ally` (stessa squadra, escluso chi usa la skill), `enemy`; salvata in quest'ordine. `max_distance`: intero ≥ 0; `requires_alive`: booleano, predefinito `true`; `area`: facoltativa, vedi sotto |
-| `damage` | `effects` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill. `element`: facoltativo, `physical` se assente; vedi *Elementi* |
-| `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. `element`: come per `damage` |
-| `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
-| `lose_hp` | `effects` | `LoseHpDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. **Non è danno:** nessun passo della formula, non conta come colpo (non consuma `hit_received`), ma può mandare KO. Con `recipient: self` è il prezzo in HP di una skill |
-| `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md); `turns`: obbligatorio, intero ≥ 1 o `null` per nessun limite. Riapplicato tiene la durata maggiore |
-| `remove_status` | `effects` | `RemoveStatusDef` | `status_id`: ID di uno stato del catalogo; lo toglie al bersaglio se ce l'ha, altrimenti non fa nulla |
-| `create_zone` | `effects` | `CreateZoneDef` | `zone_id`: ID di una [zona](zones.md) del catalogo; `turns`: obbligatorio, intero ≥ 1 o `null` per nessun limite. **Effetto di cella:** si applica a ogni cella dell'area che non è un ostacolo, non ai destinatari; solo nelle skill |
-| `gain_ap` | `effects` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
+| `units` | `on` | `UnitsInArea` | Le unità dell'area che rispettano il filtro. `side`: lista non vuota, senza ripetizioni, di `self`, `ally` (stessa squadra, escluso chi usa la skill), `enemy`; salvata in quest'ordine. `requires_alive`: booleano, predefinito `true`; con `false` include le unità KO |
+| `user` | `on` | `SkillUser` | Chi usa la skill, **una volta sola**, dovunque sia mirata e qualunque sia l'area |
+| `cells` | `on` | `CellsInArea` | Le celle dell'area che non sono ostacoli, chiunque ci stia sopra; solo per gli effetti di cella |
+| `damage` | `effect` | `DamageDef` | `power`: intero ≥ 0, percentuale dell'ATTACK di chi usa la skill. `element`: facoltativo, `physical` se assente; vedi *Elementi* |
+| `max_hp_damage` | `effect` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. `element`: come per `damage` |
+| `heal` | `effect` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
+| `lose_hp` | `effect` | `LoseHpDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. **Non è danno:** nessun passo della formula, non conta come colpo (non consuma `hit_received`), ma può mandare KO. Con `on` `user` è il prezzo in HP di una skill |
+| `apply_status` | `effect` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md); `turns`: obbligatorio, intero ≥ 1 o `null` per nessun limite. Riapplicato tiene la durata maggiore |
+| `remove_status` | `effect` | `RemoveStatusDef` | `status_id`: ID di uno stato del catalogo; lo toglie al bersaglio se ce l'ha, altrimenti non fa nulla |
+| `create_zone` | `effect` | `CreateZoneDef` | `zone_id`: ID di una [zona](zones.md) del catalogo; `turns`: obbligatorio, intero ≥ 1 o `null` per nessun limite. **Effetto di cella:** vuole `on` `cells`, e `cells` accetta solo effetti di cella; solo nelle skill |
+| `gain_ap` | `effect` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
 
-### Destinatario
+### Destinatari
 
-Ogni effetto non di cella può avere `recipient`:
+Esempio: `[{"on": {"type": "user"}, "effect": {"type": "lose_hp", "max_hp_percent": 20}},
+{"on": {"type": "units", "side": ["enemy"]}, "effect": {"type": "damage", "power": 300}}]`
+costa il 20% degli HP massimi e colpisce i nemici nell'area. Effetti diversi
+possono andare a unità diverse: danno ai nemici e cura agli alleati nella
+stessa area, oppure una cura con `requires_alive: false` che raggiunge anche
+i KO.
 
-- `targets` (predefinito, non scritto nel file): le unità che la mira
-  seleziona, come sempre;
-- `self`: chi usa la skill, **una volta sola**, dovunque sia mirata e
-  qualunque sia l'area.
-
-Esempio: `[{"type": "lose_hp", "max_hp_percent": 20, "recipient": "self"},
-{"type": "damage", "power": 300}]` costa il 20% degli HP massimi e colpisce
-il bersaglio.
-
-- Gli effetti si applicano nell'ordine del file: un prezzo messo per primo
-  si paga prima del colpo.
-- Se un effetto `self` manda KO chi usa la skill, gli effetti successivi si
+- Gli effetti si applicano nell'ordine del file, ciascuno a tutti i suoi
+  destinatari prima del successivo: un prezzo messo per primo si paga prima
+  del colpo. I destinatari si calcolano tutti prima di applicare il primo
+  effetto.
+- Se un effetto `user` manda KO chi usa la skill, gli effetti successivi si
   applicano comunque; il turno finisce dopo, con le conseguenze della catena.
-- Un effetto `self` non rende valida una mira: servono comunque destinatari,
-  o celle per gli effetti di cella.
-- Una skill ad area con `self` in `side` e un effetto `recipient: self`
-  colpisce chi la usa due volte.
-- Solo nelle skill: gli effetti di cella non lo accettano, e i periodici
-  degli stati e gli effetti delle zone accettano solo il predefinito.
+- **Mire valide:** una cella entro `max_distance` è una mira valida se almeno
+  un effetto vi ha un destinatario: un'unità selezionata per `units`, una
+  cella che non è un ostacolo per `cells`. Gli effetti `user` non contano: una
+  skill che agisce solo su chi la usa si scrive con `max_distance: 0` e
+  `on: {"type": "units", "side": ["self"]}`.
+- Una skill ad area con `self` in `side` e un effetto `user` colpisce chi la
+  usa due volte.
+- Solo nelle skill: i periodici degli stati vanno a chi porta lo stato, gli
+  effetti delle zone all'unità sulla cella, e i loro file non hanno `on`.
 
 ### Elementi
 
@@ -173,13 +186,12 @@ Ogni effetto di danno ha un `element`: `physical`, `fire`, `ice`, `lightning`,
 Esempio: `power` 250, ATTACK 20, resistenza al fuoco 50 → base 50, elemento
 25, poi il moltiplicatore globale.
 
-La skill si mira sempre a una cella entro `max_distance` e colpisce le unità
-nell'**area** attorno a quella cella che rispettano `side` (e, con
-`requires_alive`, sono vive). Le celle dove non colpirebbe nessuno non sono mire
-valide, a meno che la skill abbia effetti di cella (`create_zone`) e l'area
-contenga una cella che non è un ostacolo. Il fuoco amico dipende da `side`: con
-`self`, chi usa la skill è colpito dalla propria area; le zone create invece
-colpiscono chiunque stia sulla cella.
+### Area
+
+L'area sono le celle attorno alla mira in cui gli effetti cercano i loro
+destinatari. Il fuoco amico dipende dal `side` di ciascun effetto: con `self`,
+chi usa la skill è colpito dalla propria area; le zone create invece colpiscono
+chiunque stia sulla cella.
 
 | `area.shape` | `area.radius` | Celle colpite |
 |---|---|---|
@@ -189,17 +201,17 @@ colpiscono chiunque stia sulla cella.
 
 Le celle fuori dalla board sono escluse; gli ostacoli no (non bloccano le
 skill). I destinatari sono ordinati per distanza dalla cella mirata, poi per
-riga e colonna, e ogni effetto colpisce tutti prima del successivo. Esempio,
-`content/skills/blast.json`:
+riga e colonna. Esempio, `content/skills/blast.json`:
 
 ```json
-"targeting": {
-  "type": "cell", "side": ["self", "ally", "enemy"], "max_distance": 4,
-  "requires_alive": true, "area": {"shape": "ball", "radius": 1}
-}
+"max_distance": 4,
+"area": {"shape": "ball", "radius": 1},
+"effects": [
+  {"on": {"type": "units", "side": ["self", "ally", "enemy"]}, "effect": {"type": "damage", "power": 150}}
+]
 ```
 
-Un nuovo tipo di effetto o di targeting aggiunge una riga a questa tabella: i file
+Un nuovo tipo di effetto o di destinatari aggiunge una riga a questa tabella: i file
 esistenti restano validi.
 
 ### Compatibilità

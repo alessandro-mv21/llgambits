@@ -7,7 +7,6 @@ const labels = {
   id: "Identificatore",
   name: "Nome",
   description: "Descrizione",
-  targeting: "Bersagli",
   side: "Squadre coinvolte",
   max_distance: "Distanza massima",
   requires_alive: "Solo unità vive",
@@ -19,7 +18,8 @@ const labels = {
   type: "Tipo",
   power: "Potenza (%)",
   element: "Elemento",
-  recipient: "Destinatario",
+  on: "Destinatari",
+  effect: "Effetto",
   max_hp_percent: "HP massimi (%)",
   status_id: "Stato",
   zone_id: "Zona",
@@ -56,30 +56,27 @@ const labels = {
   schema: "Versione formato",
 };
 const effectDefaults = {
-  damage: {
-    type: "damage",
-    power: 100,
-    element: "physical",
-    recipient: "targets",
-  },
-  max_hp_damage: {
-    type: "max_hp_damage",
-    max_hp_percent: 10,
-    element: "physical",
-    recipient: "targets",
-  },
-  heal: { type: "heal", max_hp_percent: 25, recipient: "targets" },
-  lose_hp: { type: "lose_hp", max_hp_percent: 10, recipient: "targets" },
-  apply_status: {
-    type: "apply_status",
-    status_id: "",
-    turns: 2,
-    recipient: "targets",
-  },
-  remove_status: { type: "remove_status", status_id: "", recipient: "targets" },
-  gain_ap: { type: "gain_ap", amount: 1, recipient: "targets" },
+  damage: { type: "damage", power: 100, element: "physical" },
+  max_hp_damage: { type: "max_hp_damage", max_hp_percent: 10, element: "physical" },
+  heal: { type: "heal", max_hp_percent: 25 },
+  lose_hp: { type: "lose_hp", max_hp_percent: 10 },
+  apply_status: { type: "apply_status", status_id: "", turns: 2 },
+  remove_status: { type: "remove_status", status_id: "" },
+  gain_ap: { type: "gain_ap", amount: 1 },
   create_zone: { type: "create_zone", zone_id: "", turns: 3 },
 };
+// Effects that act on cells: in a skill they always go to "cells", and only
+// skills can have them.
+const cellEffects = ["create_zone"];
+const onDefaults = {
+  units: { type: "units", side: ["enemy"], requires_alive: true },
+  user: { type: "user" },
+  cells: { type: "cells" },
+};
+const skillEffect = (type) => ({
+  on: structuredClone(cellEffects.includes(type) ? onDefaults.cells : onDefaults.units),
+  effect: structuredClone(effectDefaults[type]),
+});
 const stats = {
   max_hp: 30,
   movement_range: 3,
@@ -108,14 +105,9 @@ function template(kind) {
   if (kind === "skills")
     return {
       ...base,
-      targeting: {
-        type: "cell",
-        side: ["enemy"],
-        max_distance: 1,
-        requires_alive: true,
-        area: { shape: "point", radius: 0 },
-      },
-      effects: [{ ...effectDefaults.damage }],
+      max_distance: 1,
+      area: { shape: "point", radius: 0 },
+      effects: [skillEffect("damage")],
       cost_ap: 0,
     };
   if (kind === "statuses")
@@ -137,7 +129,6 @@ function template(kind) {
 const choices = {
   team: ["player", "opponent"],
   element: ["physical", "fire", "ice", "lightning", "wind"],
-  recipient: ["targets", "self"],
   shape: ["point", "ball", "cross"],
   op: ["add", "multiply"],
   consumed_by: ["", "hit_received", "hit_dealt"],
@@ -346,19 +337,10 @@ export class Workshop {
       return ["", ...this.catalog.zones.map((i) => i.data.id)];
     if (key === "stat") return this.catalog.stats;
     if (choices[key]) return choices[key];
+    if (key === "type" && path.at(-1) === "on") return Object.keys(onDefaults);
     if (key === "type" && path.some((p) => effectArrays.includes(p)))
       return Object.keys(effectDefaults).filter(
-        (k) =>
-          path.includes("effects") ||
-          [
-            "damage",
-            "heal",
-            "max_hp_damage",
-            "lose_hp",
-            "apply_status",
-            "remove_status",
-            "gain_ap",
-          ].includes(k),
+        (k) => path.includes("effects") || !cellEffects.includes(k),
       );
     return null;
   }
@@ -380,7 +362,8 @@ export class Workshop {
       if (value !== null && typeof value === "object") {
         const details = document.createElement("details");
         details.className = "object-block";
-        details.open = root;
+        // the two halves of a skill effect are its content: show them
+        details.open = root || ["on", "effect"].includes(key);
         const summary = document.createElement("summary");
         summary.textContent = labels[key] || key;
         details.append(summary);
@@ -436,10 +419,11 @@ export class Workshop {
               : input.value === "" && key === "consumed_by"
                 ? null
                 : input.value;
-        if (key === "type" && effectDefaults[next]) {
+        const defaults = path.at(-1) === "on" ? onDefaults : effectDefaults;
+        if (key === "type" && defaults[next]) {
           for (const k of Object.keys(object)) delete object[k];
-          Object.assign(object, structuredClone(effectDefaults[next]));
-          if (!path.includes("effects")) delete object.recipient;
+          Object.assign(object, structuredClone(defaults[next]));
+          this.pairSkillEffect(path, next);
           this.changed();
           this.renderForm();
           return;
@@ -451,6 +435,21 @@ export class Workshop {
       });
       label.append(input);
       grid.append(label);
+    }
+  }
+  // Keep a skill effect valid when one half changes: cell effects go only to
+  // cells, and cells receive only cell effects.
+  pairSkillEffect(path, type) {
+    if (path[0] !== "effects" || path.length !== 3) return;
+    const item = this.draft.effects[path[1]];
+    if (path[2] === "effect") {
+      const toCells = cellEffects.includes(type);
+      if (toCells !== (item.on.type === "cells"))
+        item.on = structuredClone(toCells ? onDefaults.cells : onDefaults.units);
+    } else if ((type === "cells") !== cellEffects.includes(item.effect.type)) {
+      item.effect = structuredClone(
+        effectDefaults[type === "cells" ? "create_zone" : "damage"],
+      );
     }
   }
   arrayField(object, key, container, path) {
@@ -469,17 +468,7 @@ export class Workshop {
       select.setAttribute("aria-label", "Aggiungi a " + (labels[key] || key));
       const options = effectArrays.includes(key)
         ? Object.keys(effectDefaults).filter(
-            (k) =>
-              key === "effects" ||
-              [
-                "damage",
-                "heal",
-                "max_hp_damage",
-                "lose_hp",
-                "apply_status",
-                "remove_status",
-                "gain_ap",
-              ].includes(k),
+            (k) => key === "effects" || !cellEffects.includes(k),
           )
         : key === "skills"
           ? this.catalog.skills.map((i) => i.data.id)
@@ -493,9 +482,9 @@ export class Workshop {
     add.type = "button";
     add.onclick = () => {
       let value;
-      if (effectArrays.includes(key)) {
+      if (key === "effects") value = skillEffect(select.value);
+      else if (effectArrays.includes(key)) {
         value = structuredClone(effectDefaults[select.value]);
-        if (key !== "effects") delete value.recipient;
       } else if (key === "units") {
         let n = array.length + 1;
         while (array.some((u) => u.id === "unit_" + n)) n++;
@@ -529,7 +518,7 @@ export class Workshop {
       const text = document.createElement("span");
       text.textContent =
         typeof item === "object"
-          ? `${String(index + 1).padStart(2, "0")} · ${item.id || item.type || labels[key] || key}`
+          ? `${String(index + 1).padStart(2, "0")} · ${item.id || item.type || item.effect?.type || labels[key] || key}`
           : item;
       bar.append(text);
       const buttons = document.createElement("div");

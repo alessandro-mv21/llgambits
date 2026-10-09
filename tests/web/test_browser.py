@@ -24,8 +24,13 @@ def arena_url(tmp_path):
         "schema": 1,
         "id": "pulse",
         "name": "Pulse",
-        "targeting": {"side": ["enemy"], "max_distance": 5},
-        "effects": [{"type": "damage", "power": 1000}],
+        "max_distance": 5,
+        "effects": [
+            {
+                "on": {"type": "units", "side": ["enemy"]},
+                "effect": {"type": "damage", "power": 1000},
+            }
+        ],
     }
     scenario = {
         "schema": 1,
@@ -162,8 +167,8 @@ def test_create_skill_in_form_assign_in_draft_and_play(page):
     page.locator("#new-content").click()
     page.get_by_label("Identificatore", exact=True).fill("custom_pulse")
     page.get_by_label("Nome", exact=True).fill("Custom pulse")
-    page.get_by_label("Effetti / 0 / Potenza (%)", exact=True).fill("1000")
-    page.get_by_label("Bersagli / Distanza massima", exact=True).fill("5")
+    page.get_by_label("Effetti / 0 / Effetto / Potenza (%)", exact=True).fill("1000")
+    page.get_by_label("Distanza massima", exact=True).fill("5")
     page.locator("#save-content").click()
     expect(page.locator("#toast")).to_contain_text("Salvato")
     page.locator('[data-kind="scenarios"]').click()

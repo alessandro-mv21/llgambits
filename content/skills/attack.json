@@ -2,8 +2,8 @@
   "schema": 1,
   "id": "attack",
   "name": "Attack",
-  "targeting": {"type": "cell", "side": ["enemy"], "max_distance": 1, "requires_alive": true},
+  "max_distance": 1,
   "effects": [
-    {"type": "damage", "power": 100}
+    {"on": {"type": "units", "side": ["enemy"]}, "effect": {"type": "damage", "power": 100}}
   ]
 }

@@ -166,7 +166,7 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
             return UseSkillCommand(
                 actor_id=actor_id,
                 skill_id="attack",
-                target_position=_unit_cell(state, unit_id),
+                aim=_unit_cell(state, unit_id),
             )
         case ["end"]:
             return EndTurnCommand(actor_id=actor_id)
@@ -174,11 +174,11 @@ def read_human_command(state: BattleState, actor_id: str) -> Command:
             return UseSkillCommand(
                 actor_id=actor_id,
                 skill_id=skill_id,
-                target_position=_unit_cell(state, unit_id),
+                aim=_unit_cell(state, unit_id),
             )
         case ["skill", skill_id, x, y]:
             return UseSkillCommand(
-                actor_id=actor_id, skill_id=skill_id, target_position=_cell(x, y)
+                actor_id=actor_id, skill_id=skill_id, aim=_cell(x, y)
             )
         case _:
             raise ValueError(

@@ -43,13 +43,14 @@ from src.sim.commands import (
 from src.sim.config import ROLL_MAX, ROLL_MIN
 from src.sim.damage import DamageHit, DamageKind, DamageRoll, compute_damage
 from src.sim.events import Event
-from src.sim.skills import DamageDef, EffectRecipient, MaxHpDamageDef, SkillDef
+from src.sim.skills import DamageDef, MaxHpDamageDef, SkillDef, UnitsInArea
 from src.sim.statuses import StatusDef
 from src.sim.targeting import (
     area_cells,
+    is_selected,
     reachable_destinations,
-    recipients,
     shortest_path,
+    units_in_area,
 )
 from src.sim.zones import ZoneDef
 
@@ -193,8 +194,12 @@ class LabSession:
         for skill in skills:
             path = self._file_of("skills", skill.id)
             if error := unknown_status_error(
-                skill.effects, "effects", self.statuses.keys(), path
-            ) or unknown_zone_error(skill.effects, self.zones.keys(), path):
+                skill.effect_defs,
+                "effects",
+                self.statuses.keys(),
+                path,
+                item_field=".effect",
+            ) or unknown_zone_error(skill.effect_defs, self.zones.keys(), path):
                 self.skill_errors.append(error)
             else:
                 self.skills[skill.id] = skill
@@ -351,8 +356,12 @@ class LabSession:
         path = directory / f"{data.get('id', '')}.json"
         skill = skill_from_data(data, path)
         if error := unknown_status_error(
-            skill.effects, "effects", self.statuses.keys(), path
-        ) or unknown_zone_error(skill.effects, self.zones.keys(), path):
+            skill.effect_defs,
+            "effects",
+            self.statuses.keys(),
+            path,
+            item_field=".effect",
+        ) or unknown_zone_error(skill.effect_defs, self.zones.keys(), path):
             raise error
         self._check_can_save("skills", skill.id, self.skills, is_new=is_new)
         save_skill(skill, directory)
@@ -547,29 +556,38 @@ class LabSession:
         return shortest_path(self.state, self.current_unit_id, destination) or ()
 
     def area_preview(
-        self, skill_id: str, cell: BoardPosition
+        self, skill_id: str, aim: BoardPosition
     ) -> tuple[list[BoardPosition], list[str]]:
-        """Show what the current unit's skill would affect if aimed at a cell.
+        """Show what the current unit's skill would reach if aimed at a cell.
 
         Args:
             skill_id: ID of a skill in the battle's catalog.
-            cell: The cell the skill would be aimed at; its validity as an aim
+            aim: The cell the skill would be aimed at; its validity as an aim
                 is not checked.
 
         Returns:
-            The cells of the skill's area around cell, and the IDs of the
-            units the skill would affect there, both in the engine's order.
+            The cells of the skill's area around aim, and the IDs of the
+            units of the area that at least one effect would reach, both in
+            the engine's order. The user is listed only if it is in the area
+            and selected there.
         """
-        rule = self.state.skills[skill_id].targeting
-        return (
-            area_cells(self.state, rule, cell),
-            recipients(self.state, self.current_unit_id, rule, cell),
-        )
+        skill = self.state.skills[skill_id]
+        cells = area_cells(self.state, skill.area, aim)
+        reached = {
+            unit_id
+            for effect in skill.effects
+            if isinstance(effect.on, UnitsInArea)
+            for unit_id in units_in_area(
+                self.state, self.current_unit_id, effect.on, cells
+            )
+        }
+        in_area = [unit.id for cell in cells if (unit := self.state.unit_at(cell))]
+        return cells, [unit_id for unit_id in in_area if unit_id in reached]
 
     def damage_preview(self, skill_id: str, target_id: str) -> DamagePreview | None:
         """Predict the damage the current unit would deal with a skill.
 
-        Each damage effect of the skill that goes to its targets is computed
+        Each damage effect of the skill whose filter selects the target is computed
         on the current state and the results are summed; changes made by
         earlier effects of the same skill, such as a status it applies, are
         not taken into account. The battle's dice are not touched: the rolls
@@ -577,11 +595,12 @@ class LabSession:
 
         Args:
             skill_id: ID of a skill in the battle's catalog.
-            target_id: ID of the target.
+            target_id: ID of a unit in the skill's area.
 
         Returns:
             The predicted damage, or None if the skill deals no damage.
         """
+        target = self.state.unit(target_id)
         hits = [
             DamageHit(
                 source_id=self.current_unit_id,
@@ -589,9 +608,10 @@ class LabSession:
                 kind=DamageKind.DIRECT,
                 damage_definition=effect,
             )
-            for effect in self.state.skills[skill_id].effects
-            if isinstance(effect, DamageDef | MaxHpDamageDef)
-            and effect.recipient == EffectRecipient.TARGETS
+            for skill_effect in self.state.skills[skill_id].effects
+            if isinstance(effect := skill_effect.effect, DamageDef | MaxHpDamageDef)
+            and isinstance(selector := skill_effect.on, UnitsInArea)
+            and is_selected(self.state, self.current_unit_id, selector, target)
         ]
         if not hits:
             return None
@@ -606,7 +626,7 @@ class LabSession:
             high=total(ROLL_MAX),
         )
 
-    def skill_targets(self) -> dict[str, list[BoardPosition]]:
+    def skill_aims(self) -> dict[str, list[BoardPosition]]:
         """List where the current unit can aim each of its skills now.
 
         Returns:
@@ -619,9 +639,7 @@ class LabSession:
             return {skill_id: [] for skill_id in unit.skill_ids}
         return {
             skill_id: (
-                UseSkillCommand.targets_in_range(
-                    self.state, self.current_unit_id, skill_id
-                )
+                UseSkillCommand.valid_aims(self.state, self.current_unit_id, skill_id)
                 if self.state.skills[skill_id].cost_ap <= unit.current_ap
                 else []
             )

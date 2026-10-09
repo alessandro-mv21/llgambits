@@ -2,8 +2,8 @@
   "schema": 1,
   "id": "mark",
   "name": "Mark",
-  "targeting": {"type": "cell", "side": ["enemy"], "max_distance": 4, "requires_alive": true},
+  "max_distance": 4,
   "effects": [
-    {"type": "apply_status", "status_id": "mark", "turns": 2}
+    {"on": {"type": "units", "side": ["enemy"]}, "effect": {"type": "apply_status", "status_id": "mark", "turns": 2}}
   ]
 }

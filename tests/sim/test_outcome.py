@@ -13,19 +13,20 @@ from src.sim.events import (
     TurnEndedEvent,
     TurnStartedEvent,
 )
-from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
+from src.sim.skills import DamageDef, Relation, SkillDef, UnitsInArea
 from src.sim.state import BattleOutcome, BattleState
-from src.sim.testing import ATTACK, create_test_unit, use_skill
+from src.sim.testing import ATTACK, create_test_unit, effects_on, use_skill
 from src.sim.unit import BattleUnit, Team
 
 # Hits any unit within 1, the user included, hard enough to knock it out
 BOOM = SkillDef(
     id="boom",
     name="Boom",
-    targeting=TargetingRule(
-        side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY, max_distance=1
+    max_distance=1,
+    effects=effects_on(
+        UnitsInArea(side=Relation.SELF | Relation.ALLY | Relation.ENEMY),
+        DamageDef(power=99),
     ),
-    effects=(DamageDef(power=99),),
 )
 
 
@@ -112,9 +113,7 @@ def test_both_teams_defeated_together_is_a_draw() -> None:
     "command",
     [
         EndTurnCommand(actor_id="a"),
-        UseSkillCommand(
-            actor_id="a", skill_id="attack", target_position=BoardPosition(1, 0)
-        ),
+        UseSkillCommand(actor_id="a", skill_id="attack", aim=BoardPosition(1, 0)),
     ],
 )
 def test_no_command_is_accepted_after_the_end(command) -> None:

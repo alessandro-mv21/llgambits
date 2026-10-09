@@ -7,17 +7,17 @@ from src.sim.commands import (
     IllegalCommandError,
     MoveCommand,
 )
-from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
+from src.sim.skills import DamageDef, Relation, SkillDef, UnitsInArea
 from src.sim.state import BattleState
 from src.sim.targeting import reachable_destinations
-from src.sim.testing import create_test_unit, use_skill
+from src.sim.testing import create_test_unit, effects_on, use_skill
 from src.sim.unit import Team
 
 SHOT = SkillDef(
     id="shot",
     name="Shot",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=2),
-    effects=(DamageDef(power=2),),
+    max_distance=2,
+    effects=effects_on(UnitsInArea(side=Relation.ENEMY), DamageDef(power=2)),
 )
 """A ranged skill that reaches two cells away."""
 

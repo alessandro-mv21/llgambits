@@ -9,7 +9,7 @@ whose values are stable names of the format.
 import json
 from collections.abc import Collection, Iterable
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, Self, assert_never
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -28,21 +28,24 @@ from src.content.files import (
 from src.sim.elements import Element
 from src.sim.skills import (
     ApplyStatusDef,
+    Area,
+    AreaShape,
     CellEffectDef,
+    CellsInArea,
     CreateZoneDef,
     DamageDef,
     EffectDef,
-    EffectRecipient,
     GainAPDef,
     HealDef,
     LoseHpDef,
     MaxHpDamageDef,
+    Recipients,
+    Relation,
     RemoveStatusDef,
     SkillDef,
-    TargetingArea,
-    TargetingRule,
-    TargetingShape,
-    TargetSide,
+    SkillEffect,
+    SkillUser,
+    UnitsInArea,
 )
 
 SCHEMA_VERSION = 1
@@ -64,102 +67,108 @@ class _FileModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
 
-class _EffectFileModel(_FileModel):
-    """Base of the effect models: the recipient common to every effect.
-
-    recipient may be absent, and then is "targets"; it is written only when
-    it differs, so status and zone files, where only skills may change it,
-    never show it.
-    """
-
-    recipient: EffectRecipient = Field(
-        default=EffectRecipient.TARGETS,
-        exclude_if=lambda recipient: recipient == EffectRecipient.TARGETS,
-    )
-
-
 SideName = Literal["self", "ally", "enemy"]
-"""Name of one TargetSide member in the format."""
+"""Name of one Relation member in the format."""
 
-SIDE_NAMES: dict[TargetSide, SideName] = {
-    TargetSide.SELF: "self",
-    TargetSide.ALLY: "ally",
-    TargetSide.ENEMY: "enemy",
+SIDE_NAMES: dict[Relation, SideName] = {
+    Relation.SELF: "self",
+    Relation.ALLY: "ally",
+    Relation.ENEMY: "enemy",
 }
-"""Format name of each TargetSide member, in the order files list them."""
+"""Format name of each Relation member, in the order files list them."""
 
 
 class AreaFile(_FileModel):
-    """The "area" object of a targeting; see TargetingArea.
+    """The "area" object of a skill; see Area.
 
     radius may be absent, and then is 0, as a point area needs.
     """
 
-    shape: TargetingShape
+    shape: AreaShape
     radius: int = 0
 
-    def to_def(self) -> TargetingArea:
+    def to_def(self) -> Area:
         """Build the engine's area.
 
         Raises:
             ValueError: If the radius does not suit the shape.
         """
-        return TargetingArea(shape=self.shape, radius=self.radius)
+        return Area(shape=self.shape, radius=self.radius)
 
     @classmethod
-    def from_def(cls, area: TargetingArea) -> Self:
+    def from_def(cls, area: Area) -> Self:
         """Describe an engine area."""
         return cls(shape=area.shape, radius=area.radius)
 
 
-class TargetingFile(_FileModel):
-    """A targeting object of type "cell"; see TargetingRule.
+class UnitsFile(_FileModel):
+    """An "on" object of type "units"; see UnitsInArea.
 
-    side lists the relations the skill affects, each at most once; in the
-    engine they are combined into one TargetSide. area may be absent, and
-    then the skill affects only the aimed cell.
+    side lists the relations selected, each at most once; in the engine they
+    are combined into one Relation. requires_alive may be absent, and then is
+    true.
     """
 
-    type: Literal["cell"] = "cell"
+    type: Literal["units"] = "units"
     side: list[SideName] = Field(min_length=1)
-    max_distance: int
     requires_alive: bool = True
-    area: AreaFile = AreaFile(shape=TargetingShape.POINT)
 
-    def to_def(self) -> TargetingRule:
-        """Build the engine's targeting rule.
+    def to_def(self) -> UnitsInArea:
+        """Build the engine's recipients.
 
         Raises:
-            ValueError: If side repeats a relation, or the values are rejected
-                by TargetingRule or TargetingArea.
+            ValueError: If side repeats a relation.
         """
         if len(set(self.side)) != len(self.side):
             raise ValueError("side repeats a relation")
-        side = TargetSide(0)
+        side = Relation(0)
         for member, name in SIDE_NAMES.items():
             if name in self.side:
                 side |= member
-        return TargetingRule(
-            side=side,
-            max_distance=self.max_distance,
-            requires_alive=self.requires_alive,
-            targeting_area=self.area.to_def(),
-        )
-
-    @classmethod
-    def from_def(cls, targeting: TargetingRule) -> Self:
-        """Describe an engine targeting rule, with side in the order of SIDE_NAMES."""
-        return cls(
-            side=[
-                name for member, name in SIDE_NAMES.items() if member in targeting.side
-            ],
-            max_distance=targeting.max_distance,
-            requires_alive=targeting.requires_alive,
-            area=AreaFile.from_def(targeting.targeting_area),
-        )
+        return UnitsInArea(side=side, requires_alive=self.requires_alive)
 
 
-class DamageFile(_EffectFileModel):
+class UserFile(_FileModel):
+    """An "on" object of type "user"; see SkillUser."""
+
+    type: Literal["user"] = "user"
+
+    def to_def(self) -> SkillUser:
+        """Build the engine's recipients."""
+        return SkillUser()
+
+
+class CellsFile(_FileModel):
+    """An "on" object of type "cells"; see CellsInArea."""
+
+    type: Literal["cells"] = "cells"
+
+    def to_def(self) -> CellsInArea:
+        """Build the engine's recipients."""
+        return CellsInArea()
+
+
+OnFile = Annotated[UnitsFile | UserFile | CellsFile, Field(discriminator="type")]
+"""Any "on" object; its "type" field selects the model."""
+
+
+def on_file(on: Recipients) -> UnitsFile | UserFile | CellsFile:
+    """Describe the recipients of a skill effect; side follows SIDE_NAMES."""
+    match on:
+        case UnitsInArea(side=side, requires_alive=requires_alive):
+            names: list[SideName] = [
+                name for member, name in SIDE_NAMES.items() if member in side
+            ]
+            return UnitsFile(side=names, requires_alive=requires_alive)
+        case SkillUser():
+            return UserFile()
+        case CellsInArea():
+            return CellsFile()
+        case _:
+            assert_never(on)
+
+
+class DamageFile(_FileModel):
     """An effect object of type "damage"; see DamageDef.
 
     element may be absent, and then is physical.
@@ -175,12 +184,10 @@ class DamageFile(_EffectFileModel):
         Raises:
             ValueError: If the values are rejected by DamageDef.
         """
-        return DamageDef(
-            power=self.power, element=self.element, recipient=self.recipient
-        )
+        return DamageDef(power=self.power, element=self.element)
 
 
-class MaxHpDamageFile(_EffectFileModel):
+class MaxHpDamageFile(_FileModel):
     """An effect object of type "max_hp_damage"; see MaxHpDamageDef.
 
     element may be absent, and then is physical.
@@ -199,11 +206,10 @@ class MaxHpDamageFile(_EffectFileModel):
         return MaxHpDamageDef(
             max_hp_percent=self.max_hp_percent,
             element=self.element,
-            recipient=self.recipient,
         )
 
 
-class HealFile(_EffectFileModel):
+class HealFile(_FileModel):
     """An effect object of type "heal"; see HealDef."""
 
     type: Literal["heal"] = "heal"
@@ -215,10 +221,10 @@ class HealFile(_EffectFileModel):
         Raises:
             ValueError: If the values are rejected by HealDef.
         """
-        return HealDef(max_hp_percent=self.max_hp_percent, recipient=self.recipient)
+        return HealDef(max_hp_percent=self.max_hp_percent)
 
 
-class LoseHpFile(_EffectFileModel):
+class LoseHpFile(_FileModel):
     """An effect object of type "lose_hp"; see LoseHpDef."""
 
     type: Literal["lose_hp"] = "lose_hp"
@@ -230,10 +236,10 @@ class LoseHpFile(_EffectFileModel):
         Raises:
             ValueError: If the values are rejected by LoseHpDef.
         """
-        return LoseHpDef(max_hp_percent=self.max_hp_percent, recipient=self.recipient)
+        return LoseHpDef(max_hp_percent=self.max_hp_percent)
 
 
-class ApplyStatusFile(_EffectFileModel):
+class ApplyStatusFile(_FileModel):
     """An effect object of type "apply_status"; see ApplyStatusDef.
 
     The status must exist in the status catalog; the catalogs check it, not
@@ -250,12 +256,10 @@ class ApplyStatusFile(_EffectFileModel):
         Raises:
             ValueError: If the values are rejected by ApplyStatusDef.
         """
-        return ApplyStatusDef(
-            status_id=self.status_id, turns=self.turns, recipient=self.recipient
-        )
+        return ApplyStatusDef(status_id=self.status_id, turns=self.turns)
 
 
-class RemoveStatusFile(_EffectFileModel):
+class RemoveStatusFile(_FileModel):
     """An effect object of type "remove_status"; see RemoveStatusDef.
 
     The status must exist in the status catalog; the catalogs check it, not
@@ -267,10 +271,10 @@ class RemoveStatusFile(_EffectFileModel):
 
     def to_def(self) -> RemoveStatusDef:
         """Build the engine's effect definition."""
-        return RemoveStatusDef(status_id=self.status_id, recipient=self.recipient)
+        return RemoveStatusDef(status_id=self.status_id)
 
 
-class CreateZoneFile(_EffectFileModel):
+class CreateZoneFile(_FileModel):
     """An effect object of type "create_zone"; see CreateZoneDef.
 
     Only skills may have it; the zone must exist in the zone catalog, which
@@ -288,12 +292,10 @@ class CreateZoneFile(_EffectFileModel):
         Raises:
             ValueError: If the values are rejected by CreateZoneDef.
         """
-        return CreateZoneDef(
-            zone_id=self.zone_id, turns=self.turns, recipient=self.recipient
-        )
+        return CreateZoneDef(zone_id=self.zone_id, turns=self.turns)
 
 
-class GainAPFile(_EffectFileModel):
+class GainAPFile(_FileModel):
     """An effect object of type "gain_ap"; see GainAPDef."""
 
     type: Literal["gain_ap"] = "gain_ap"
@@ -305,7 +307,7 @@ class GainAPFile(_EffectFileModel):
         Raises:
             ValueError: If the values are rejected by GainAPDef.
         """
-        return GainAPDef(amount=self.amount, recipient=self.recipient)
+        return GainAPDef(amount=self.amount)
 
 
 AnyEffectFile = (
@@ -332,35 +334,37 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
         TypeError: If the effect type has no representation in the format.
     """
     match effect:
-        case DamageDef(power=power, element=element, recipient=recipient):
-            return DamageFile(power=power, element=element, recipient=recipient)
-        case MaxHpDamageDef(
-            max_hp_percent=percent, element=element, recipient=recipient
-        ):
-            return MaxHpDamageFile(
-                max_hp_percent=percent, element=element, recipient=recipient
-            )
-        case HealDef(max_hp_percent=percent, recipient=recipient):
-            return HealFile(max_hp_percent=percent, recipient=recipient)
-        case LoseHpDef(max_hp_percent=percent, recipient=recipient):
-            return LoseHpFile(max_hp_percent=percent, recipient=recipient)
-        case ApplyStatusDef(status_id=status_id, turns=turns, recipient=recipient):
-            return ApplyStatusFile(
-                status_id=status_id, turns=turns, recipient=recipient
-            )
-        case RemoveStatusDef(status_id=status_id, recipient=recipient):
-            return RemoveStatusFile(status_id=status_id, recipient=recipient)
-        case GainAPDef(amount=amount, recipient=recipient):
-            return GainAPFile(amount=amount, recipient=recipient)
-        case CreateZoneDef(zone_id=zone_id, turns=turns, recipient=recipient):
-            return CreateZoneFile(zone_id=zone_id, turns=turns, recipient=recipient)
+        case DamageDef(power=power, element=element):
+            return DamageFile(power=power, element=element)
+        case MaxHpDamageDef(max_hp_percent=percent, element=element):
+            return MaxHpDamageFile(max_hp_percent=percent, element=element)
+        case HealDef(max_hp_percent=percent):
+            return HealFile(max_hp_percent=percent)
+        case LoseHpDef(max_hp_percent=percent):
+            return LoseHpFile(max_hp_percent=percent)
+        case ApplyStatusDef(status_id=status_id, turns=turns):
+            return ApplyStatusFile(status_id=status_id, turns=turns)
+        case RemoveStatusDef(status_id=status_id):
+            return RemoveStatusFile(status_id=status_id)
+        case GainAPDef(amount=amount):
+            return GainAPFile(amount=amount)
+        case CreateZoneDef(zone_id=zone_id, turns=turns):
+            return CreateZoneFile(zone_id=zone_id, turns=turns)
         case _:
             raise TypeError(f"Unsupported effect definition: {type(effect).__name__}")
+
+
+class SkillEffectFile(_FileModel):
+    """An object of the "effects" list of a skill; see SkillEffect."""
+
+    on: OnFile
+    effect: EffectFile
 
 
 class SkillFile(_FileModel):
     """The content of a skill file; see SkillDef.
 
+    area may be absent, and then the skill covers only the aimed cell;
     cost_ap may be absent, and then is 0.
     """
 
@@ -368,8 +372,9 @@ class SkillFile(_FileModel):
     id: str = Field(pattern=ID_PATTERN)
     name: str = Field(min_length=1)
     description: str = ""
-    targeting: TargetingFile
-    effects: list[EffectFile] = Field(min_length=1)
+    max_distance: int = Field(ge=0)
+    area: AreaFile = AreaFile(shape=AreaShape.POINT)
+    effects: list[SkillEffectFile] = Field(min_length=1)
     cost_ap: int = Field(default=0, ge=0)
 
     @classmethod
@@ -378,21 +383,31 @@ class SkillFile(_FileModel):
 
         Raises:
             ValidationError: If the skill's id is not allowed in the format.
+            TypeError: If an effect has no representation in the format.
         """
         return cls(
             schema=SCHEMA_VERSION,
             id=skill.id,
             name=skill.name,
             description=skill.description,
-            targeting=TargetingFile.from_def(skill.targeting),
-            effects=[effect_file(effect) for effect in skill.effects],
+            max_distance=skill.max_distance,
+            area=AreaFile.from_def(skill.area),
+            effects=[
+                SkillEffectFile(
+                    on=on_file(effect.on), effect=effect_file(effect.effect)
+                )
+                for effect in skill.effects
+            ],
             cost_ap=skill.cost_ap,
         )
 
 
-TAGGED_LISTS = ("effects", "periodic")
-"""Lists of objects with a "type" in skill and status files: pydantic adds the
-type to error locations."""
+SKILL_TAGGED = ("on", "effect")
+"""Fields of skill files whose objects have a "type": pydantic adds the type
+to error locations."""
+
+STATUS_TAGGED = ("periodic",)
+"""Lists of status files whose objects have a "type"; see SKILL_TAGGED."""
 
 
 def load_skill(path: Path) -> SkillDef:
@@ -435,40 +450,60 @@ def _skill_from_text(text: str, path: Path) -> SkillDef:
     try:
         file = SkillFile.model_validate_json(text)
     except ValidationError as error:
-        raise validation_error(path, error, TAGGED_LISTS) from error
+        raise validation_error(path, error, SKILL_TAGGED) from error
     check_id_matches_file(path, file.id)
 
     try:
-        targeting = file.targeting.to_def()
+        area = file.area.to_def()
     except ValueError as error:
-        raise ContentFileError(path, "targeting", str(error)) from error
+        raise ContentFileError(path, "area", str(error)) from error
     effects = []
-    for index, effect in enumerate(file.effects):
+    for index, item in enumerate(file.effects):
+        field = f"effects[{index}]"
         try:
-            effects.append(effect.to_def())
+            on = item.on.to_def()
         except ValueError as error:
-            raise ContentFileError(path, f"effects[{index}]", str(error)) from error
-    return SkillDef(
-        id=file.id,
-        name=file.name,
-        description=file.description,
-        targeting=targeting,
-        effects=tuple(effects),
-        cost_ap=file.cost_ap,
-    )
+            raise ContentFileError(path, f"{field}.on", str(error)) from error
+        try:
+            effect = item.effect.to_def()
+        except ValueError as error:
+            raise ContentFileError(path, f"{field}.effect", str(error)) from error
+        try:
+            effects.append(SkillEffect(on=on, effect=effect))
+        except ValueError as error:
+            raise ContentFileError(path, field, str(error)) from error
+    try:
+        return SkillDef(
+            id=file.id,
+            name=file.name,
+            description=file.description,
+            max_distance=file.max_distance,
+            area=area,
+            effects=tuple(effects),
+            cost_ap=file.cost_ap,
+        )
+    except ValueError as error:
+        raise ContentFileError(path, "effects", str(error)) from error
 
 
 def unknown_status_error(
-    effects: Iterable[EffectDef], field: str, status_ids: Collection[str], path: Path
+    effects: Iterable[EffectDef],
+    field: str,
+    status_ids: Collection[str],
+    path: Path,
+    *,
+    item_field: str = "",
 ) -> ContentFileError | None:
     """Find the first effect that applies or removes a status missing from the catalog.
 
     Args:
-        effects: The effects to check, such as a skill's effects or a status's
-            periodic effects.
-        field: Name of their list in the file, such as "effects".
+        effects: The effects to check, such as a skill's effect_defs or a
+            status's periodic effects.
+        field: Name of their list in the file, such as "periodic".
         status_ids: IDs of the available statuses.
         path: The file the effects come from.
+        item_field: Where the effect object sits in each item of the list:
+            ".effect" for a skill, "" when the items are the effects.
 
     Returns:
         The error at the field of the status ID, or None if every status exists.
@@ -480,7 +515,7 @@ def unknown_status_error(
         ):
             return ContentFileError(
                 path,
-                f"{field}[{index}].status_id",
+                f"{field}[{index}]{item_field}.status_id",
                 f"unknown status {effect.status_id!r}",
             )
     return None
@@ -492,7 +527,7 @@ def unknown_zone_error(
     """Find the first effect of a skill that creates a zone missing from the catalog.
 
     Args:
-        effects: The skill's effects.
+        effects: The skill's effect_defs.
         zone_ids: IDs of the available zones.
         path: The file the effects come from.
 
@@ -502,7 +537,9 @@ def unknown_zone_error(
     for index, effect in enumerate(effects):
         if isinstance(effect, CreateZoneDef) and effect.zone_id not in zone_ids:
             return ContentFileError(
-                path, f"effects[{index}].zone_id", f"unknown zone {effect.zone_id!r}"
+                path,
+                f"effects[{index}].effect.zone_id",
+                f"unknown zone {effect.zone_id!r}",
             )
     return None
 
@@ -512,8 +549,7 @@ def skill_only_error(
 ) -> ContentFileError | None:
     """Find the first effect in a list that only skills may have.
 
-    Only skills have effects that act on cells, or a recipient other than
-    "targets".
+    Only skills have effects that act on cells.
 
     Args:
         effects: The effects to check, such as a status's periodic effects.
@@ -528,12 +564,6 @@ def skill_only_error(
         if isinstance(effect, CellEffectDef):
             return ContentFileError(
                 path, f"{field}[{index}]", "only skills can act on cells"
-            )
-        if effect.recipient != EffectRecipient.TARGETS:
-            return ContentFileError(
-                path,
-                f"{field}[{index}].recipient",
-                "only skills can choose a recipient",
             )
     return None
 
@@ -571,7 +601,7 @@ def save_skill(skill: SkillDef, directory: Path) -> Path:
     try:
         file = SkillFile.from_def(skill)
     except ValidationError as error:
-        raise validation_error(path, error, TAGGED_LISTS) from error
+        raise validation_error(path, error, SKILL_TAGGED) from error
     write_text(path, file.model_dump_json(by_alias=True, indent=2))
     return path
 

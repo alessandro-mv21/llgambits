@@ -11,29 +11,37 @@ from src.sim.commands import (
 )
 from src.sim.elements import Element
 from src.sim.events import APSpentEvent, DamagedEvent, KOEvent
-from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
+from src.sim.skills import DamageDef, Relation, SkillDef, UnitsInArea
 from src.sim.state import BattleState
-from src.sim.testing import create_test_unit, plain_hit_result, units_at, use_skill
+from src.sim.testing import (
+    create_test_unit,
+    effects_on,
+    plain_hit_result,
+    units_at,
+    use_skill,
+)
 from src.sim.unit import Team
 
 STRIKE = SkillDef(
     id="strike",
     name="Colpo",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
-    effects=(DamageDef(power=3),),
+    max_distance=1,
+    effects=effects_on(UnitsInArea(side=Relation.ENEMY), DamageDef(power=3)),
 )
 HEAVY_STRIKE = SkillDef(
     id="heavy_strike",
     name="Colpo pesante",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
-    effects=(DamageDef(power=5),),
+    max_distance=1,
+    effects=effects_on(UnitsInArea(side=Relation.ENEMY), DamageDef(power=5)),
     cost_ap=4,
 )
 DOUBLE_SHOT = SkillDef(
     id="double_shot",
     name="Doppio dardo",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=3),
-    effects=(DamageDef(power=1), DamageDef(power=2)),
+    max_distance=3,
+    effects=effects_on(
+        UnitsInArea(side=Relation.ENEMY), DamageDef(power=1), DamageDef(power=2)
+    ),
 )
 
 
@@ -56,16 +64,15 @@ def state() -> BattleState:
 
 
 def test_skill_targets_follow_side_and_range(state: BattleState) -> None:
-    assert units_at(state, UseSkillCommand.targets_in_range(state, "a", "strike")) == [
-        "b"
+    assert units_at(state, UseSkillCommand.valid_aims(state, "a", "strike")) == ["b"]
+    assert units_at(state, UseSkillCommand.valid_aims(state, "a", "double_shot")) == [
+        "b",
+        "far",
     ]
-    assert units_at(
-        state, UseSkillCommand.targets_in_range(state, "a", "double_shot")
-    ) == ["b", "far"]
 
 
 def test_valid_aims_are_cells_ordered_by_distance(state: BattleState) -> None:
-    assert UseSkillCommand.targets_in_range(state, "a", "double_shot") == [
+    assert UseSkillCommand.valid_aims(state, "a", "double_shot") == [
         BoardPosition(1, 0),
         BoardPosition(3, 0),
     ]
@@ -74,8 +81,8 @@ def test_valid_aims_are_cells_ordered_by_distance(state: BattleState) -> None:
 @pytest.mark.parametrize(
     ("cell", "message"),
     [
-        (BoardPosition(2, 0), "would affect no unit"),  # empty cell in range
-        (BoardPosition(0, 1), "would affect no unit"),  # an ally, not an enemy
+        (BoardPosition(2, 0), "would reach nothing"),  # empty cell in range
+        (BoardPosition(0, 1), "would reach nothing"),  # an ally, not an enemy
         (BoardPosition(-1, 0), "outside the board"),
         (BoardPosition(4, 0), "out of range"),
     ],
@@ -84,9 +91,7 @@ def test_aims_without_a_valid_unit_are_rejected(
     state: BattleState, cell: BoardPosition, message: str
 ) -> None:
     before = deepcopy(state)
-    command = UseSkillCommand(
-        actor_id="a", skill_id="double_shot", target_position=cell
-    )
+    command = UseSkillCommand(actor_id="a", skill_id="double_shot", aim=cell)
 
     with pytest.raises(IllegalCommandError, match=message):
         execute_command(state, command)
@@ -164,7 +169,7 @@ def test_cannot_use_two_skills_in_a_turn(state: BattleState) -> None:
 def test_knocked_out_units_are_not_targets(state: BattleState) -> None:
     state.unit("b").current_hp = 0
 
-    assert UseSkillCommand.targets_in_range(state, "a", "strike") == []
+    assert UseSkillCommand.valid_aims(state, "a", "strike") == []
 
 
 def test_unit_with_unknown_skill_is_rejected() -> None:
@@ -185,13 +190,13 @@ def test_duplicate_skill_ids_are_rejected() -> None:
     "build",
     [
         lambda: DamageDef(power=-1),
-        lambda: TargetingRule(side=TargetSide.ENEMY, max_distance=-1),
         lambda: SkillDef(
-            id="empty",
-            name="Vuota",
-            targeting=TargetingRule(side=TargetSide.SELF, max_distance=0),
-            effects=(),
+            id="far",
+            name="Lontano",
+            max_distance=-1,
+            effects=effects_on(UnitsInArea(side=Relation.ENEMY), DamageDef(power=1)),
         ),
+        lambda: SkillDef(id="empty", name="Vuota", max_distance=0, effects=()),
     ],
 )
 def test_invalid_definitions_are_rejected(build) -> None:

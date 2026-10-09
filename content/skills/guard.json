@@ -2,8 +2,8 @@
   "schema": 1,
   "id": "guard",
   "name": "Guard",
-  "targeting": {"type": "cell", "side": ["self"], "max_distance": 0, "requires_alive": true},
+  "max_distance": 0,
   "effects": [
-    {"type": "apply_status", "status_id": "guard", "turns": 1}
+    {"on": {"type": "units", "side": ["self"]}, "effect": {"type": "apply_status", "status_id": "guard", "turns": 1}}
   ]
 }

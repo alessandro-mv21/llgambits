@@ -13,19 +13,26 @@ from src.sim.events import DamagedEvent
 from src.web.lab_session import DamagePreview, LabSession
 
 
-def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
+def skill_draft(
+    skill_id: str = "spark",
+    effects: list[dict[str, Any]] | None = None,
+    **changes: Any,
+) -> dict[str, Any]:
+    # each effect goes to the enemies in the area, or to its cells if it
+    # creates a zone
+    def on(effect: dict[str, Any]) -> dict[str, Any]:
+        if effect["type"] == "create_zone":
+            return {"type": "cells"}
+        return {"type": "units", "side": ["enemy"], "requires_alive": True}
+
+    effects = effects or [{"type": "damage", "power": 1}]
     data: dict[str, Any] = {
         "schema": 1,
         "id": skill_id,
         "name": "Scintilla",
         "description": "",
-        "targeting": {
-            "type": "cell",
-            "side": ["enemy"],
-            "max_distance": 3,
-            "requires_alive": True,
-        },
-        "effects": [{"type": "damage", "power": 1}],
+        "max_distance": 3,
+        "effects": [{"on": on(effect), "effect": effect} for effect in effects],
     }
     return data | changes
 
@@ -98,7 +105,7 @@ def test_saved_skill_is_in_the_catalog_and_used_by_a_scenario(
     draft["units"][1]["skills"] = ["spark"]  # blue acts first: same speed, smaller id
     session.start_scenario(session.scenario_from_draft(draft))
 
-    assert session.skill_targets() == {"spark": [session.state.unit("red").position]}
+    assert session.skill_aims() == {"spark": [session.state.unit("red").position]}
 
 
 def test_invalid_skill_draft_is_not_saved(session: LabSession, tmp_path: Path) -> None:
@@ -107,7 +114,7 @@ def test_invalid_skill_draft_is_not_saved(session: LabSession, tmp_path: Path) -
     with pytest.raises(ContentFileError) as caught:
         session.save_skill_draft(bad, is_new=True)
 
-    assert caught.value.field == "effects[0]"
+    assert caught.value.field == "effects[0].effect"
     assert not (tmp_path / "skills").exists()
 
 
@@ -288,7 +295,7 @@ def test_skill_naming_an_unknown_status_is_rejected(
     with pytest.raises(ContentFileError) as caught:
         session.save_skill_draft(draft, is_new=True)
 
-    assert caught.value.field == "effects[0].status_id"
+    assert caught.value.field == "effects[0].effect.status_id"
     assert "spark" not in session.skills
 
 
@@ -307,7 +314,7 @@ def test_deleting_a_status_leaves_out_the_skills_applying_it(
 
     assert "spark" not in session.skills
     [error] = session.skill_errors
-    assert error.field == "effects[0].status_id"
+    assert error.field == "effects[0].effect.status_id"
 
 
 def test_project_statuses_cannot_be_changed_or_deleted(
@@ -417,7 +424,7 @@ def test_skill_creating_an_unknown_zone_is_rejected(session: LabSession) -> None
     with pytest.raises(ContentFileError) as caught:
         session.save_skill_draft(draft, is_new=True)
 
-    assert caught.value.field == "effects[0].zone_id"
+    assert caught.value.field == "effects[0].effect.zone_id"
 
 
 def test_deleting_a_zone_leaves_out_the_skills_creating_it(
@@ -433,4 +440,6 @@ def test_deleting_a_zone_leaves_out_the_skills_creating_it(
     session.delete_zone("fire")
 
     assert "spark" not in session.skills
-    assert [error.field for error in session.skill_errors] == ["effects[0].zone_id"]
+    assert [error.field for error in session.skill_errors] == [
+        "effects[0].effect.zone_id"
+    ]

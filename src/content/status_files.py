@@ -24,7 +24,7 @@ from src.content.files import (
     write_text,
 )
 from src.content.skill_files import (
-    TAGGED_LISTS,
+    STATUS_TAGGED,
     EffectFile,
     effect_file,
     skill_only_error,
@@ -135,7 +135,7 @@ def _status_from_text(text: str, path: Path) -> StatusDef:
     try:
         file = StatusFile.model_validate_json(text)
     except ValidationError as error:
-        raise validation_error(path, error, TAGGED_LISTS) from error
+        raise validation_error(path, error, STATUS_TAGGED) from error
     check_id_matches_file(path, file.id)
 
     modifiers = []
@@ -191,7 +191,7 @@ def save_status(status: StatusDef, directory: Path) -> Path:
     try:
         file = StatusFile.from_def(status)
     except ValidationError as error:
-        raise validation_error(path, error, TAGGED_LISTS) from error
+        raise validation_error(path, error, STATUS_TAGGED) from error
     write_text(path, file.model_dump_json(by_alias=True, indent=2))
     return path
 

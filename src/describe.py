@@ -5,6 +5,7 @@ scenarios change. Nothing here depends on an interface.
 """
 
 from dataclasses import asdict
+from typing import assert_never
 
 from src.sim.elements import Element
 from src.sim.events import (
@@ -27,18 +28,22 @@ from src.sim.events import (
 )
 from src.sim.skills import (
     ApplyStatusDef,
+    AreaShape,
+    CellsInArea,
     CreateZoneDef,
     DamageDef,
     EffectDef,
-    EffectRecipient,
     GainAPDef,
     HealDef,
     LoseHpDef,
     MaxHpDamageDef,
+    Recipients,
+    Relation,
     RemoveStatusDef,
     SkillDef,
-    TargetingShape,
-    TargetSide,
+    SkillEffect,
+    SkillUser,
+    UnitsInArea,
 )
 from src.sim.state import BattleOutcome
 from src.sim.statuses import Status, Trigger
@@ -49,21 +54,21 @@ TEAM_NAMES = {Team.PLAYER: "Player", Team.OPPONENT: "Opponent"}
 """Display name of each team."""
 
 _SIDE_TEXTS = {
-    TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY: "any unit",
-    TargetSide.ALLY | TargetSide.ENEMY: "any other unit",
+    Relation.SELF | Relation.ALLY | Relation.ENEMY: "any unit",
+    Relation.ALLY | Relation.ENEMY: "any other unit",
 }
 """Names of the side combinations that read better as a whole."""
 
 _SIDE_PARTS = {
-    TargetSide.ALLY: "an ally",
-    TargetSide.ENEMY: "an enemy",
-    TargetSide.SELF: "self",
+    Relation.ALLY: "an ally",
+    Relation.ENEMY: "an enemy",
+    Relation.SELF: "self",
 }
 """Name of each relation in a skill description, in the order they are joined."""
 
 
-def describe_side(side: TargetSide) -> str:
-    """Name the units a targeting side selects, such as "an ally or self".
+def describe_side(side: Relation) -> str:
+    """Name the units a side selects, such as "an ally or self".
 
     Args:
         side: One relation or a combination of them.
@@ -222,20 +227,52 @@ def describe_zone(zone: Zone) -> str:
 
 
 def describe_effect(effect: EffectDef) -> str:
-    """Describe one effect of a skill in a few words.
+    """Describe what one effect does in a few words, whoever receives it.
 
     Args:
         effect: The effect definition.
 
     Returns:
-        A short phrase such as "fire damage 150% of attack", starting with
-        "self:" for an effect that goes to the user; effects without a
-        dedicated text are shown with their class name and fields.
+        A short phrase such as "fire damage 150% of attack"; effects without
+        a dedicated text are shown with their class name and fields.
     """
-    text = _effect_text(effect)
-    if effect.recipient == EffectRecipient.SELF:
-        return f"self: {text}"
-    return text
+    return _effect_text(effect)
+
+
+def describe_recipients(on: Recipients) -> str:
+    """Name who receives an effect of a skill, such as "an enemy" or "user".
+
+    Args:
+        on: The recipients of the effect.
+
+    Returns:
+        The units its filter selects, with ", KO included" when it keeps
+        knocked out units; "user" for the skill's user; "cells" for the cells
+        of the area.
+    """
+    match on:
+        case UnitsInArea(side=side, requires_alive=requires_alive):
+            text = describe_side(side)
+            return text if requires_alive else f"{text}, KO included"
+        case SkillUser():
+            return "user"
+        case CellsInArea():
+            return "cells"
+        case _:
+            assert_never(on)
+
+
+def describe_skill_effect(skill_effect: SkillEffect) -> str:
+    """Describe one effect of a skill with its recipients.
+
+    Args:
+        skill_effect: The effect and its recipients.
+
+    Returns:
+        A phrase such as "an enemy: fire damage 150% of attack".
+    """
+    on = describe_recipients(skill_effect.on)
+    return f"{on}: {describe_effect(skill_effect.effect)}"
 
 
 def _duration(turns: int | None) -> str:
@@ -269,27 +306,22 @@ def _effect_text(effect: EffectDef) -> str:
 
 
 def describe_skill(skill: SkillDef) -> str:
-    """Describe a skill in one line: name, ID, targeting and effects.
+    """Describe a skill in one line: name, ID, range, area and effects.
 
     Args:
         skill: The skill definition.
 
     Returns:
-        A line such as "Attack (attack): an enemy within 1 · 2 damage"; an
-        area skill adds its shape, as in "any unit within 4, ball of radius 1
-        around the aimed cell"; a skill with a cost ends with it, as in
-        "costs 3 AP".
+        A line such as "Attack (attack): within 1 · an enemy: damage 2% of
+        attack"; a skill aimed only at its user's cell reads "own cell"; an
+        area skill adds its shape, as in "within 4, ball of radius 1 around
+        the aimed cell"; a skill with a cost ends with it, as in "costs 3 AP".
     """
-    targeting = skill.targeting
-    target = describe_side(targeting.side)
-    if targeting.side != TargetSide.SELF:
-        target += f" within {targeting.max_distance}"
-    if not targeting.requires_alive:
-        target += ", KO included"
-    area = targeting.targeting_area
-    if area.shape != TargetingShape.POINT:
-        target += f", {area.shape} of radius {area.radius} around the aimed cell"
-    parts = [target, *(describe_effect(effect) for effect in skill.effects)]
+    reach = f"within {skill.max_distance}" if skill.max_distance else "own cell"
+    area = skill.area
+    if area.shape != AreaShape.POINT:
+        reach += f", {area.shape} of radius {area.radius} around the aimed cell"
+    parts = [reach, *(describe_skill_effect(effect) for effect in skill.effects)]
     if skill.cost_ap:
         parts.append(f"costs {skill.cost_ap} AP")
     return f"{skill.name} ({skill.id}): {' · '.join(parts)}"

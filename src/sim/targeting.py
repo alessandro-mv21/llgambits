@@ -1,6 +1,10 @@
-"""What a unit could choose: where to move, where to aim a skill and whom it hits.
+"""What a unit could choose: where to move, where to aim a skill and whom it reaches.
 
-These queries apply geometry and targeting rules only. They ignore whose turn
+Vocabulary: the aim is the cell a skill is pointed at, within the skill's
+max_distance; the area is the cells covered around the aim; the recipients of
+an effect are the units or cells of the area it goes to.
+
+These queries apply geometry and the skills' rules only. They ignore whose turn
 it is and which turn resources are already spent; commands check those.
 """
 
@@ -8,7 +12,15 @@ from typing import assert_never
 
 from src.sim.board import BoardPosition, reachable_positions
 from src.sim.modifiers import Stat
-from src.sim.skills import TargetingRule, TargetingShape, TargetSide
+from src.sim.skills import (
+    Area,
+    AreaShape,
+    CellsInArea,
+    Relation,
+    SkillDef,
+    SkillUser,
+    UnitsInArea,
+)
 from src.sim.state import BattleState
 from src.sim.unit import BattleUnit
 
@@ -104,7 +116,7 @@ def shortest_path(
     )
 
 
-def relation(actor: BattleUnit, other: BattleUnit) -> TargetSide:
+def relation(actor: BattleUnit, other: BattleUnit) -> Relation:
     """Tell how a unit relates to another.
 
     Args:
@@ -116,179 +128,171 @@ def relation(actor: BattleUnit, other: BattleUnit) -> TargetSide:
         ENEMY otherwise.
     """
     if other.id == actor.id:
-        return TargetSide.SELF
+        return Relation.SELF
     if other.team == actor.team:
-        return TargetSide.ALLY
-    return TargetSide.ENEMY
+        return Relation.ALLY
+    return Relation.ENEMY
 
 
 def candidate_aims(
-    state: BattleState, unit_id: str, rule: TargetingRule
+    state: BattleState, unit_id: str, skill: SkillDef
 ) -> list[BoardPosition]:
     """List the cells a unit could aim a skill at, by distance alone.
 
-    Pure geometry: whether the skill would affect anyone there is checked by
-    recipients.
+    Pure geometry: whether the skill would reach anything there is checked by
+    aim_reaches_something.
 
     Args:
         state: The battle state.
         unit_id: ID of the unit using the skill.
-        rule: The skill's targeting rule.
+        skill: The skill.
 
     Returns:
-        The cells of the board within rule.max_distance of the unit, in the
+        The cells of the board within skill.max_distance of the unit, in the
         order of Board.ball.
     """
     unit = state.unit(unit_id)
-    return state.board.ball(unit.position, rule.max_distance)
+    return state.board.ball(unit.position, skill.max_distance)
 
 
 def area_cells(
-    state: BattleState, rule: TargetingRule, cell: BoardPosition
+    state: BattleState, area: Area, aim: BoardPosition
 ) -> list[BoardPosition]:
-    """List the cells a skill aimed at a cell would affect.
+    """List the cells an area covers around an aim.
 
     Pure geometry: units are not considered, obstacles are included.
 
     Args:
         state: The battle state.
-        rule: The skill's targeting rule.
-        cell: The aimed cell.
+        area: The skill's area.
+        aim: The aimed cell.
 
     Returns:
-        The cells of rule.targeting_area around cell that lie on the board,
-        ordered by distance from cell, then by row (y), then by column (x).
+        The cells of the area around aim that lie on the board, ordered by
+        distance from aim, then by row (y), then by column (x).
     """
-    area = rule.targeting_area
     match area.shape:
-        case TargetingShape.POINT:
-            return [cell] if state.board.in_bounds(cell) else []
-        case TargetingShape.BALL:
-            return state.board.ball(cell, area.radius)
-        case TargetingShape.CROSS:
-            return state.board.cross(cell, area.radius)
+        case AreaShape.POINT:
+            return [aim] if state.board.in_bounds(aim) else []
+        case AreaShape.BALL:
+            return state.board.ball(aim, area.radius)
+        case AreaShape.CROSS:
+            return state.board.cross(aim, area.radius)
         case _:
             assert_never(area.shape)
 
 
-def _affected_unit_id(
-    state: BattleState, unit_id: str, rule: TargetingRule, cell: BoardPosition
-) -> str | None:
-    """Return the unit on a cell if the skill affects it, else None.
+def is_selected(
+    state: BattleState, actor_id: str, selector: UnitsInArea, unit: BattleUnit
+) -> bool:
+    """Tell whether a unit matches the filter of an effect.
+
+    Where the unit stands is not checked here; see units_in_area.
 
     Args:
         state: The battle state.
-        unit_id: ID of the unit using the skill.
-        rule: The skill's targeting rule.
-        cell: A cell of the area.
+        actor_id: ID of the unit using the skill.
+        selector: The filter of the effect.
+        unit: The unit to check.
 
     Returns:
-        The ID of the unit on the cell when it matches rule.side and, if
-        rule.requires_alive, is alive; otherwise None.
+        True if its relation to the actor is in selector.side and, when
+        selector.requires_alive, it is alive.
     """
-    actor = state.unit(unit_id)
-    other = state.unit_at(cell)
-    if other is None or relation(actor, other) not in rule.side:
-        return None
-    if rule.requires_alive and not other.is_alive:
-        return None
-    return other.id
+    if relation(state.unit(actor_id), unit) not in selector.side:
+        return False
+    return unit.is_alive or not selector.requires_alive
 
 
-def recipients(
-    state: BattleState, unit_id: str, rule: TargetingRule, cell: BoardPosition
+def units_in_area(
+    state: BattleState,
+    actor_id: str,
+    selector: UnitsInArea,
+    cells: list[BoardPosition],
 ) -> list[str]:
-    """List the units a skill aimed at a cell would affect.
-
-    Distance is not checked here; see candidate_aims.
+    """List the units on some cells that match the filter of an effect.
 
     Args:
         state: The battle state.
-        unit_id: ID of the unit using the skill.
-        rule: The skill's targeting rule.
-        cell: The aimed cell.
+        actor_id: ID of the unit using the skill.
+        selector: The filter of the effect.
+        cells: The cells of the area, in order.
 
     Returns:
-        IDs of the units in the area (see area_cells) that match rule.side
-        and, when rule.requires_alive, are alive; in the order of the area,
-        so the closest to the aimed cell come first. Empty if there are none.
+        IDs of the selected units, in the order of cells, so the closest to
+        the aim come first. Empty if there are none.
     """
     return [
-        affected
-        for area_cell in area_cells(state, rule, cell)
-        if (affected := _affected_unit_id(state, unit_id, rule, area_cell)) is not None
+        unit.id
+        for cell in cells
+        if (unit := state.unit_at(cell)) is not None
+        and is_selected(state, actor_id, selector, unit)
     ]
 
 
-def free_area_cells(
-    state: BattleState, rule: TargetingRule, cell: BoardPosition
-) -> list[BoardPosition]:
-    """List the cells of an area that cell effects act on: those not obstacles.
+def free_cells(state: BattleState, cells: list[BoardPosition]) -> list[BoardPosition]:
+    """List the cells that cell effects act on: those that are not obstacles.
 
     Args:
         state: The battle state.
-        rule: The skill's targeting rule.
-        cell: The aimed cell.
+        cells: The cells of the area, in order.
 
     Returns:
-        The cells of area_cells that are not obstacles, in the same order.
+        The cells that are not obstacles, in the same order.
     """
-    return [c for c in area_cells(state, rule, cell) if not state.board.is_blocked(c)]
+    return [cell for cell in cells if not state.board.is_blocked(cell)]
 
 
-def aim_affects_something(
-    state: BattleState,
-    unit_id: str,
-    rule: TargetingRule,
-    cell: BoardPosition,
-    *,
-    has_cell_effects: bool = False,
+def aim_reaches_something(
+    state: BattleState, actor_id: str, skill: SkillDef, aim: BoardPosition
 ) -> bool:
-    """Tell whether a skill aimed at a cell would affect anything.
+    """Tell whether a skill aimed at a cell has a recipient for some effect.
 
-    Distance is not checked here; see candidate_aims.
+    Distance is not checked here; see candidate_aims. SkillUser effects do
+    not count.
 
     Args:
         state: The battle state.
-        unit_id: ID of the unit using the skill.
-        rule: The skill's targeting rule.
-        cell: The aimed cell.
-        has_cell_effects: Whether the skill has effects that act on cells
-            (see SkillDef.has_cell_effects).
+        actor_id: ID of the unit using the skill.
+        skill: The skill.
+        aim: The aimed cell.
 
     Returns:
-        True if the skill has recipients there, or has cell effects and its
-        area holds at least one cell that is not an obstacle.
+        True if an effect for UnitsInArea selects a unit of the area, or an
+        effect for CellsInArea has a cell of the area that is not an obstacle.
     """
-    if has_cell_effects and free_area_cells(state, rule, cell):
-        return True
-    return bool(recipients(state, unit_id, rule, cell))
+    cells = area_cells(state, skill.area, aim)
+    for skill_effect in skill.effects:
+        match skill_effect.on:
+            case UnitsInArea() as selector:
+                if units_in_area(state, actor_id, selector, cells):
+                    return True
+            case CellsInArea():
+                if free_cells(state, cells):
+                    return True
+            case SkillUser():
+                pass
+            case _:
+                assert_never(skill_effect.on)
+    return False
 
 
 def valid_aims(
-    state: BattleState,
-    unit_id: str,
-    rule: TargetingRule,
-    *,
-    has_cell_effects: bool = False,
+    state: BattleState, actor_id: str, skill: SkillDef
 ) -> list[BoardPosition]:
-    """List the cells a unit can aim a skill at: candidates that affect something.
+    """List the cells a unit can aim a skill at: candidates that reach something.
 
     Args:
         state: The battle state.
-        unit_id: ID of the unit using the skill.
-        rule: The skill's targeting rule.
-        has_cell_effects: Whether the skill has effects that act on cells,
-            which make any cell with a free cell in its area a valid aim.
+        actor_id: ID of the unit using the skill.
+        skill: The skill.
 
     Returns:
-        The cells of candidate_aims where aim_affects_something is true, in
+        The cells of candidate_aims where aim_reaches_something is true, in
         the same order.
     """
     return [
-        cell
-        for cell in candidate_aims(state, unit_id, rule)
-        if aim_affects_something(
-            state, unit_id, rule, cell, has_cell_effects=has_cell_effects
-        )
+        aim
+        for aim in candidate_aims(state, actor_id, skill)
+        if aim_reaches_something(state, actor_id, skill, aim)
     ]

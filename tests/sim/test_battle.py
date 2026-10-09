@@ -29,9 +29,7 @@ def test_run_pauses_after_each_action_and_stops_after_final_ko() -> None:
     target.current_hp = 2
     commands: list[Command] = [
         MoveCommand(actor_id="a", path=(BoardPosition(1, 0),)),
-        UseSkillCommand(
-            actor_id="a", skill_id="attack", target_position=BoardPosition(2, 0)
-        ),
+        UseSkillCommand(actor_id="a", skill_id="attack", aim=BoardPosition(2, 0)),
     ]
     pending = iter(commands)
     battle = Battle(

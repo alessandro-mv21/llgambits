@@ -7,23 +7,17 @@ from src.sim.board import Board, BoardPosition
 from src.sim.commands import EndTurnCommand
 from src.sim.events import APGainedEvent, DamagedEvent, Event, KOEvent
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
-from src.sim.skills import (
-    GainAPDef,
-    MaxHpDamageDef,
-    SkillDef,
-    TargetingRule,
-    TargetSide,
-)
+from src.sim.skills import GainAPDef, MaxHpDamageDef, Relation, SkillDef, UnitsInArea
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
-from src.sim.testing import create_test_unit, use_skill
+from src.sim.testing import create_test_unit, effects_on, use_skill
 from src.sim.unit import Team
 
 RECHARGE = SkillDef(
     id="recharge",
     name="Recharge",
-    targeting=TargetingRule(side=TargetSide.ALLY, max_distance=2),
-    effects=(GainAPDef(amount=3),),
+    max_distance=2,
+    effects=effects_on(UnitsInArea(side=Relation.ALLY), GainAPDef(amount=3)),
 )
 POISON = StatusDef(
     id="poison", name="Poison", periodic=(MaxHpDamageDef(max_hp_percent=20),)

@@ -2,14 +2,9 @@
   "schema": 1,
   "id": "blast",
   "name": "Blast",
-  "targeting": {
-    "type": "cell",
-    "side": ["self", "ally", "enemy"],
-    "max_distance": 4,
-    "requires_alive": true,
-    "area": {"shape": "ball", "radius": 1}
-  },
+  "max_distance": 4,
+  "area": {"shape": "ball", "radius": 1},
   "effects": [
-    {"type": "damage", "power": 150}
+    {"on": {"type": "units", "side": ["self", "ally", "enemy"]}, "effect": {"type": "damage", "power": 150}}
   ]
 }

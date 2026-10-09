@@ -79,7 +79,7 @@ def _status_catalog(
     catalog = {status.id: status for status in statuses}
     if len(catalog) != len(statuses):
         raise ValueError("Status IDs must be unique.")
-    owners = [(f"Skill {skill.id}", skill.effects) for skill in skills.values()]
+    owners = [(f"Skill {skill.id}", skill.effect_defs) for skill in skills.values()]
     owners += [(f"Status {status.id}", status.periodic) for status in statuses]
     owners += [(f"Zone {zone.id}", zone.on_enter + zone.on_stay) for zone in zone_defs]
     for owner, effects in owners:
@@ -156,7 +156,7 @@ def _zone_catalog(
     if len(catalog) != len(zone_defs):
         raise ValueError("Zone IDs must be unique.")
     for skill in skills.values():
-        for effect in skill.effects:
+        for effect in skill.effect_defs:
             if isinstance(effect, CreateZoneDef) and effect.zone_id not in catalog:
                 raise ValueError(
                     f"Skill {skill.id} creates unknown zone {effect.zone_id}."

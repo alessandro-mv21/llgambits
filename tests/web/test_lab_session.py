@@ -101,7 +101,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
         use_skill(session.state, "paperino", "attack", "pluto"),
     )
     assert session.state.outcome == BattleOutcome(winner=Team.OPPONENT)
-    assert all(targets == [] for targets in session.skill_targets().values())
+    assert all(targets == [] for targets in session.skill_aims().values())
     assert session.destinations() == {}
     before = deepcopy(session.state)
     history = list(session.history)
@@ -117,7 +117,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
 def target_units(session: LabSession) -> dict[str, list[str]]:
     return {
         skill_id: units_at(session.state, cells)
-        for skill_id, cells in session.skill_targets().items()
+        for skill_id, cells in session.skill_aims().items()
     }
 
 
@@ -134,7 +134,7 @@ def test_skill_targets_follow_each_skill_and_the_spent_action():
         session,
         use_skill(session.state, "paperina", "heal_half", "pippo"),
     )
-    assert session.skill_targets() == {
+    assert session.skill_aims() == {
         "attack": [],
         "fireball": [],
         "mark": [],

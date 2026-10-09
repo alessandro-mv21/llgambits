@@ -15,19 +15,22 @@ from src.content.skill_files import (
 from src.sim.elements import Element
 from src.sim.skills import (
     POINT_AREA,
+    Area,
+    AreaShape,
+    CellsInArea,
     CreateZoneDef,
     DamageDef,
-    EffectRecipient,
     GainAPDef,
     HealDef,
     LoseHpDef,
+    Relation,
     RemoveStatusDef,
     SkillDef,
-    TargetingArea,
-    TargetingRule,
-    TargetingShape,
-    TargetSide,
+    SkillEffect,
+    SkillUser,
+    UnitsInArea,
 )
+from src.sim.testing import effects_on
 
 
 def valid_data(skill_id: str = "strike") -> dict[str, Any]:
@@ -36,14 +39,14 @@ def valid_data(skill_id: str = "strike") -> dict[str, Any]:
         "id": skill_id,
         "name": "Colpo",
         "description": "Colpo da mischia.",
-        "targeting": {
-            "type": "cell",
-            "side": ["enemy"],
-            "max_distance": 1,
-            "requires_alive": True,
-            "area": {"shape": "point", "radius": 0},
-        },
-        "effects": [{"type": "damage", "power": 3, "element": "wind"}],
+        "max_distance": 1,
+        "area": {"shape": "point", "radius": 0},
+        "effects": [
+            {
+                "on": {"type": "units", "side": ["enemy"], "requires_alive": True},
+                "effect": {"type": "damage", "power": 3, "element": "wind"},
+            }
+        ],
         "cost_ap": 2,
     }
 
@@ -77,23 +80,26 @@ def test_project_skills_load() -> None:
         "attack": SkillDef(
             id="attack",
             name="Attack",
-            targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
-            effects=(DamageDef(power=100),),
+            max_distance=1,
+            effects=effects_on(UnitsInArea(side=Relation.ENEMY), DamageDef(power=100)),
         ),
         "fireball": SkillDef(
             id="fireball",
             name="Fireball",
-            targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=10),
-            effects=(DamageDef(power=250, element=Element.FIRE),),
+            max_distance=10,
+            effects=effects_on(
+                UnitsInArea(side=Relation.ENEMY),
+                DamageDef(power=250, element=Element.FIRE),
+            ),
         ),
         "heal_half": SkillDef(
             id="heal_half",
             name="Heal",
-            targeting=TargetingRule(
-                side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY,
-                max_distance=10,
+            max_distance=10,
+            effects=effects_on(
+                UnitsInArea(side=Relation.SELF | Relation.ALLY | Relation.ENEMY),
+                HealDef(max_hp_percent=50),
             ),
-            effects=(HealDef(max_hp_percent=50),),
         ),
     }
 
@@ -102,10 +108,12 @@ def test_saved_skill_loads_back_unchanged(tmp_path: Path) -> None:
     skill = SkillDef(
         id="drain",
         name="Risucchio",
-        targeting=TargetingRule(
-            side=TargetSide.SELF | TargetSide.ALLY, max_distance=2, requires_alive=False
+        max_distance=2,
+        effects=effects_on(
+            UnitsInArea(side=Relation.SELF | Relation.ALLY, requires_alive=False),
+            DamageDef(power=1),
+            HealDef(max_hp_percent=25),
         ),
-        effects=(DamageDef(power=1), HealDef(max_hp_percent=25)),
     )
 
     path = save_skill(skill, tmp_path / "skills")
@@ -132,32 +140,33 @@ def test_cost_ap_defaults_to_zero(tmp_path: Path) -> None:
 
 
 def test_gain_ap_effect_is_loaded_and_saved(tmp_path: Path) -> None:
-    data = with_change(["effects", 0], {"type": "gain_ap", "amount": 2})
+    data = with_change(["effects", 0, "effect"], {"type": "gain_ap", "amount": 2})
     skill = load_skill(write(tmp_path, "strike.json", data))
 
     saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
 
-    assert skill.effects == (GainAPDef(amount=2),)
+    assert skill.effect_defs == (GainAPDef(amount=2),)
     assert saved == data
 
 
 def test_remove_status_effect_is_loaded_and_saved(tmp_path: Path) -> None:
-    data = with_change(["effects", 0], {"type": "remove_status", "status_id": "poison"})
+    effect = {"type": "remove_status", "status_id": "poison"}
+    data = with_change(["effects", 0, "effect"], effect)
     skill = load_skill(write(tmp_path, "strike.json", data))
 
     saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
 
-    assert skill.effects == (RemoveStatusDef(status_id="poison"),)
+    assert skill.effect_defs == (RemoveStatusDef(status_id="poison"),)
     assert saved == data
 
 
 def test_requires_alive_defaults_to_true(tmp_path: Path) -> None:
     data = valid_data()
-    del data["targeting"]["requires_alive"]
+    del data["effects"][0]["on"]["requires_alive"]
 
     skill = load_skill(write(tmp_path, "strike.json", data))
 
-    assert skill.targeting.requires_alive
+    assert skill.effects[0].on == UnitsInArea(side=Relation.ENEMY, requires_alive=True)
 
 
 def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
@@ -181,32 +190,55 @@ def with_change(path: list[str | int], value: Any) -> dict[str, Any]:
         (with_change(["schema"], 2), "schema"),
         (with_change(["id"], "other"), "id"),
         (with_change(["name"], ""), "name"),
-        (with_change(["targeting"], "unit"), "targeting"),
-        (with_change(["targeting", "type"], "area"), "targeting.type"),
-        (with_change(["targeting", "type"], "unit"), "targeting.type"),
-        (with_change(["targeting", "area", "shape"], "cone"), "targeting.area.shape"),
-        (with_change(["targeting", "area", "radius"], 1), "targeting"),  # point
-        (
-            with_change(["targeting", "area"], {"shape": "ball", "radius": 0}),
-            "targeting",
-        ),
-        (with_change(["targeting", "side"], "enemy"), "targeting.side"),
-        (with_change(["targeting", "side"], []), "targeting.side"),
-        (with_change(["targeting", "side"], ["friends"]), "targeting.side[0]"),
-        (with_change(["targeting", "side"], ["enemy", "enemy"]), "targeting"),
-        (with_change(["targeting", "max_distance"], "3"), "targeting.max_distance"),
-        (with_change(["targeting", "max_distance"], -1), "targeting"),
-        (with_change(["targeting", "max_distnce"], 1), "targeting.max_distnce"),
+        (with_change(["max_distance"], "3"), "max_distance"),
+        (with_change(["max_distance"], -1), "max_distance"),
+        (with_change(["max_distnce"], 1), "max_distnce"),
+        (with_change(["area", "shape"], "cone"), "area.shape"),
+        (with_change(["area", "radius"], 1), "area"),  # point
+        (with_change(["area"], {"shape": "ball", "radius": 0}), "area"),
         (with_change(["effects"], []), "effects"),
-        (with_change(["effects", 0, "type"], "burn"), "effects[0]"),
-        (with_change(["effects", 0, "power"], ...), "effects[0].power"),
-        (with_change(["effects", 0, "power"], True), "effects[0].power"),
+        (with_change(["effects", 0, "on", "type"], "everyone"), "effects[0].on"),
+        (with_change(["effects", 0, "on", "side"], "enemy"), "effects[0].on.side"),
+        (with_change(["effects", 0, "on", "side"], []), "effects[0].on.side"),
         (
-            with_change(["effects", 0], {"type": "heal", "max_hp_percent": 150}),
+            with_change(["effects", 0, "on", "side"], ["friends"]),
+            "effects[0].on.side[0]",
+        ),
+        (
+            with_change(["effects", 0, "on", "side"], ["enemy", "enemy"]),
+            "effects[0].on",
+        ),
+        (with_change(["effects", 0, "on"], ...), "effects[0].on"),
+        (with_change(["effects", 0, "effect", "type"], "burn"), "effects[0].effect"),
+        (
+            with_change(["effects", 0, "effect", "power"], ...),
+            "effects[0].effect.power",
+        ),
+        (
+            with_change(["effects", 0, "effect", "power"], True),
+            "effects[0].effect.power",
+        ),
+        (
+            with_change(
+                ["effects", 0, "effect"], {"type": "heal", "max_hp_percent": 150}
+            ),
+            "effects[0].effect",
+        ),
+        (
+            with_change(["effects", 0, "effect"], {"type": "gain_ap", "amount": -1}),
+            "effects[0].effect",
+        ),
+        (
+            with_change(
+                ["effects", 0, "effect"],
+                {"type": "create_zone", "zone_id": "fire", "turns": 2},
+            ),
             "effects[0]",
         ),
+        (with_change(["effects", 0, "on"], {"type": "cells"}), "effects[0]"),
+        (with_change(["effects", 0, "on"], {"type": "user"}), "effects"),
+        (with_change(["effects", 0, "recipient"], "self"), "effects[0].recipient"),
         (with_change(["cost_ap"], -1), "cost_ap"),
-        (with_change(["effects", 0], {"type": "gain_ap", "amount": -1}), "effects[0]"),
         (with_change(["cooldown"], 2), "cooldown"),
     ],
 )
@@ -264,8 +296,8 @@ def test_save_rejects_ids_that_are_not_file_names(tmp_path: Path) -> None:
     skill = SkillDef(
         id="../escape",
         name="Fuga",
-        targeting=TargetingRule(side=TargetSide.SELF, max_distance=0),
-        effects=(HealDef(max_hp_percent=10),),
+        max_distance=0,
+        effects=effects_on(UnitsInArea(side=Relation.SELF), HealDef(max_hp_percent=10)),
     )
 
     with pytest.raises(ContentFileError):
@@ -275,43 +307,45 @@ def test_save_rejects_ids_that_are_not_file_names(tmp_path: Path) -> None:
 
 
 def test_side_is_saved_in_the_order_of_the_format(tmp_path: Path) -> None:
-    data = with_change(["targeting", "side"], ["enemy", "self"])
+    data = with_change(["effects", 0, "on", "side"], ["enemy", "self"])
     skill = load_skill(write(tmp_path, "strike.json", data))
 
     path = save_skill(skill, tmp_path / "out")
 
-    assert skill.targeting.side == TargetSide.SELF | TargetSide.ENEMY
-    assert json.loads(path.read_text())["targeting"]["side"] == ["self", "enemy"]
+    on = skill.effects[0].on
+    assert isinstance(on, UnitsInArea)
+    assert on.side == Relation.SELF | Relation.ENEMY
+    saved = json.loads(path.read_text())
+    assert saved["effects"][0]["on"]["side"] == ["self", "enemy"]
 
 
 def test_area_defaults_to_the_aimed_cell(tmp_path: Path) -> None:
     data = valid_data()
-    del data["targeting"]["area"]
+    del data["area"]
 
     skill = load_skill(write(tmp_path, "strike.json", data))
 
-    assert skill.targeting.targeting_area == POINT_AREA
+    assert skill.area == POINT_AREA
 
 
 def test_area_is_loaded(tmp_path: Path) -> None:
-    data = with_change(["targeting", "area"], {"shape": "cross", "radius": 2})
+    data = with_change(["area"], {"shape": "cross", "radius": 2})
 
     skill = load_skill(write(tmp_path, "strike.json", data))
 
-    assert skill.targeting.targeting_area == TargetingArea(
-        shape=TargetingShape.CROSS, radius=2
-    )
+    assert skill.area == Area(shape=AreaShape.CROSS, radius=2)
 
 
 def test_create_zone_effect_is_loaded_and_saved(tmp_path: Path) -> None:
     effect = {"type": "create_zone", "zone_id": "fire", "turns": 2}
-    data = with_change(["effects", 0], effect)
+    data = with_change(["effects", 0], {"on": {"type": "cells"}, "effect": effect})
     skill = load_skill(write(tmp_path, "strike.json", data))
 
     saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
 
-    assert skill.effects == (CreateZoneDef(zone_id="fire", turns=2),)
-    assert skill.has_cell_effects
+    assert skill.effects == (
+        SkillEffect(on=CellsInArea(), effect=CreateZoneDef(zone_id="fire", turns=2)),
+    )
     assert saved == data
 
 
@@ -325,39 +359,18 @@ def test_description_defaults_to_empty(tmp_path: Path) -> None:
 
 
 def test_lose_hp_on_the_user_is_loaded_and_saved(tmp_path: Path) -> None:
-    effect = {"type": "lose_hp", "max_hp_percent": 20, "recipient": "self"}
-    data = with_change(["effects", 0], effect)
+    data = valid_data()
+    data["effects"].append(
+        {
+            "on": {"type": "user"},
+            "effect": {"type": "lose_hp", "max_hp_percent": 20},
+        }
+    )
     skill = load_skill(write(tmp_path, "strike.json", data))
 
     saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
 
-    assert skill.effects == (
-        LoseHpDef(max_hp_percent=20, recipient=EffectRecipient.SELF),
+    assert skill.effects[1] == SkillEffect(
+        on=SkillUser(), effect=LoseHpDef(max_hp_percent=20)
     )
     assert saved == data
-
-
-def test_recipient_defaults_to_the_targets_and_is_not_written(
-    tmp_path: Path,
-) -> None:
-    skill = load_skill(write(tmp_path, "strike.json", valid_data()))
-
-    saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
-
-    assert skill.effects[0].recipient == EffectRecipient.TARGETS
-    assert "recipient" not in saved["effects"][0]
-
-
-def test_cell_effects_cannot_go_to_the_user(tmp_path: Path) -> None:
-    effect = {
-        "type": "create_zone",
-        "zone_id": "fire",
-        "turns": 2,
-        "recipient": "self",
-    }
-    data = with_change(["effects", 0], effect)
-
-    with pytest.raises(ContentFileError) as caught:
-        load_skill(write(tmp_path, "strike.json", data))
-
-    assert caught.value.field == "effects[0]"

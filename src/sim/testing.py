@@ -5,7 +5,15 @@ from src.sim.commands import UseSkillCommand
 from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
 from src.sim.damage import DamageResult, DamageStep, DamageStepName
 from src.sim.dice import Dice
-from src.sim.skills import DamageDef, SkillDef, TargetingRule, TargetSide
+from src.sim.skills import (
+    DamageDef,
+    EffectDef,
+    Recipients,
+    Relation,
+    SkillDef,
+    SkillEffect,
+    UnitsInArea,
+)
 from src.sim.state import BattleState
 from src.sim.unit import BattleUnit, Team, UnitStats
 
@@ -39,11 +47,26 @@ class FixedDice(Dice):
         return self.always_critical
 
 
+def effects_on(on: Recipients, *effects: EffectDef) -> tuple[SkillEffect, ...]:
+    """Send some effects to the same recipients, for a skill's effects.
+
+    Args:
+        on: The recipients of every effect.
+        effects: What the effects do, in order.
+
+    Returns:
+        One SkillEffect per effect, in the same order.
+    """
+    return tuple(SkillEffect(on=on, effect=effect) for effect in effects)
+
+
 ATTACK = SkillDef(
     id="attack",
     name="Attack",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
-    effects=(DamageDef(power=2),),
+    max_distance=1,
+    effects=(
+        SkillEffect(on=UnitsInArea(side=Relation.ENEMY), effect=DamageDef(power=2)),
+    ),
 )
 """A melee attack for tests, independent of the skill files.
 
@@ -145,7 +168,7 @@ def use_skill(
     return UseSkillCommand(
         actor_id=actor_id,
         skill_id=skill_id,
-        target_position=state.unit(target_id).position,
+        aim=state.unit(target_id).position,
     )
 
 

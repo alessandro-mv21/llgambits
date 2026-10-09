@@ -105,6 +105,14 @@ costruire, non quando esiste nel catalogo.
   `turns`, `consumed_by`), catalogo per ID; al massimo uno stato per tipo
   sull'unità, e riapplicarlo lo sostituisce. Il KO svuota gli stati; un'unità
   KO non ne riceve.
+- ✓ **Destinatari per effetto (9 ottobre):** `TargetingRule` ed
+  `EffectRecipient` sono stati sostituiti. La skill ha `max_distance` (dove si
+  mira) e `area` (le celle attorno alla mira); ogni effetto è uno
+  `SkillEffect(on, effect)`, con `on` tra `UnitsInArea(side, requires_alive)`,
+  `SkillUser` e `CellsInArea`. `EffectDef` dice solo cosa fa. Una mira è
+  valida se almeno un effetto non `user` vi ha un destinatario. Vocabolario:
+  mira (`aim`), area, destinatari; `TargetSide` → `Relation`,
+  `target_position` → `aim`. Vedi [Abilità](skills.md#destinatari).
 - ✓ **Durata sull'effetto (9 ottobre):** `turns` è uscito da `StatusDef` e
   `ZoneDef` ed è passato su `ApplyStatusDef`, `CreateZoneDef` (obbligatorio,
   `null` per nessun limite) e sulle zone dello scenario (`ZonePlacement`,

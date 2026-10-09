@@ -42,7 +42,7 @@ def test_commands_match_engine_and_preview_is_read_only(tmp_path):
     session = ArenaSession(user_root=tmp_path)
     actor = session.current_unit_id
     skill_id, aims = next(
-        (key, cells) for key, cells in session.skill_targets().items() if cells
+        (key, cells) for key, cells in session.skill_aims().items() if cells
     )
     cell = aims[0]
     before = copy.deepcopy(session.state)
@@ -56,7 +56,7 @@ def test_commands_match_engine_and_preview_is_read_only(tmp_path):
     assert session.state == before
     direct = ArenaSession(user_root=tmp_path)
     events = direct.execute(
-        UseSkillCommand(actor_id=actor, skill_id=skill_id, target_position=cell),
+        UseSkillCommand(actor_id=actor, skill_id=skill_id, aim=cell),
         revision=direct.revision,
     )
     response = session.command(

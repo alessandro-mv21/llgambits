@@ -8,16 +8,10 @@ from src.sim.commands import EndTurnCommand, UseSkillCommand
 from src.sim.effects import ApplyStatusEffect
 from src.sim.events import StatusAppliedEvent
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
-from src.sim.skills import (
-    ApplyStatusDef,
-    DamageDef,
-    SkillDef,
-    TargetingRule,
-    TargetSide,
-)
+from src.sim.skills import ApplyStatusDef, DamageDef, Relation, SkillDef, UnitsInArea
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
-from src.sim.testing import create_test_unit, use_skill
+from src.sim.testing import create_test_unit, effects_on, use_skill
 from src.sim.unit import Team
 
 SLOW = StatusDef(
@@ -28,12 +22,14 @@ SLOW = StatusDef(
 FROST = SkillDef(
     id="frost",
     name="Frost",
-    targeting=TargetingRule(
-        side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY,
-        max_distance=5,
-        requires_alive=False,
+    max_distance=5,
+    effects=effects_on(
+        UnitsInArea(
+            side=Relation.SELF | Relation.ALLY | Relation.ENEMY, requires_alive=False
+        ),
+        DamageDef(power=1),
+        ApplyStatusDef(status_id="slow", turns=2),
     ),
-    effects=(DamageDef(power=1), ApplyStatusDef(status_id="slow", turns=2)),
 )
 
 

@@ -158,14 +158,14 @@ function render() {
     current.skills
       .map((id, i) => {
         const s = b.skills[id];
-        const glyph = s.effects.some((e) => e.type === "heal")
+        const glyph = s.effects.some(({ effect: e }) => e.type === "heal")
           ? "✧"
-          : s.effects.some((e) => e.type === "create_zone")
+          : s.effects.some(({ effect: e }) => e.type === "create_zone")
             ? "▧"
-            : s.effects.some((e) => e.type.includes("status"))
+            : s.effects.some(({ effect: e }) => e.type.includes("status"))
               ? "◉"
               : "⟡";
-        return `<button class="action-card ${mode === id ? "active" : ""}" data-action="${esc(id)}" ${busy || !b.targets[id]?.length ? "disabled" : ""} title="${esc(s.summary)}"><span class="action-top"><span class="glyph">${glyph}</span><span>${s.cost_ap} AP · ${i < 9 ? i + 1 : "—"}</span></span><strong>${esc(s.name)}</strong></button>`;
+        return `<button class="action-card ${mode === id ? "active" : ""}" data-action="${esc(id)}" ${busy || !b.aims[id]?.length ? "disabled" : ""} title="${esc(s.summary)}"><span class="action-top"><span class="glyph">${glyph}</span><span>${s.cost_ap} AP · ${i < 9 ? i + 1 : "—"}</span></span><strong>${esc(s.name)}</strong></button>`;
       })
       .join("");
   $("actions")
@@ -191,7 +191,7 @@ function render() {
       .join("") +
     (mode === "inspect"
       ? ""
-      : (mode === "move" ? b.moves : b.targets[mode] || [])
+      : (mode === "move" ? b.moves : b.aims[mode] || [])
           .map(
             (p) =>
               `<button data-cell="${p.x},${p.y}">Cella ${p.x}, ${p.y}</button>`,
@@ -276,7 +276,7 @@ async function cellClick(cell) {
     if (occupant) inspect(occupant.id);
     return;
   }
-  const valid = (mode === "move" ? b.moves : b.targets[mode] || []).some(
+  const valid = (mode === "move" ? b.moves : b.aims[mode] || []).some(
     (p) => p.x === cell.x && p.y === cell.y,
   );
   if (!valid) {
@@ -470,7 +470,7 @@ document.addEventListener("keydown", (e) => {
     command({ action: "end" });
   } else if (/^[1-9]$/.test(e.key)) {
     const id = unitName(snapshot.battle.current).skills[Number(e.key) - 1];
-    if (snapshot.battle.targets[id]?.length) setMode(id);
+    if (snapshot.battle.aims[id]?.length) setMode(id);
   }
 });
 window.addEventListener("beforeunload", (e) => {

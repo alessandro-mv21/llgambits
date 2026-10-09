@@ -759,9 +759,9 @@ def effects_from_def(
         actor_id: ID of the unit using the skill, or that applied the status;
             None for effects of a zone without a source, which cannot deal
             DamageDef damage.
-        target_id: ID of the unit the effect goes to: a recipient of the
-            skill, its user for an effect whose recipient is SELF, or the
-            status's bearer. The caller resolves effect_def.recipient.
+        target_id: ID of the unit the effect goes to: one of its recipients
+            in a skill (see SkillEffect), the status's bearer or the unit on
+            the zone's cell.
         damage_kind: The kind of the damage this use deals: DIRECT from a
             skill, INDIRECT from a status. Ignored by effects that deal none.
 

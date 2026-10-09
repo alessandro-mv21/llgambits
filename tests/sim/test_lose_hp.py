@@ -8,45 +8,50 @@ from src.sim.commands import IllegalCommandError, UseSkillCommand
 from src.sim.effects import ApplyStatusEffect, LoseHpEffect
 from src.sim.events import DamagedEvent, HpLostEvent, KOEvent
 from src.sim.skills import (
+    Area,
+    AreaShape,
     CreateZoneDef,
     DamageDef,
-    EffectRecipient,
     GainAPDef,
     LoseHpDef,
+    Relation,
     SkillDef,
-    TargetingArea,
-    TargetingRule,
-    TargetingShape,
-    TargetSide,
+    SkillEffect,
+    SkillUser,
+    UnitsInArea,
 )
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef, Trigger
 from src.sim.testing import create_test_unit, use_skill
 from src.sim.unit import Team
 
-SELF = EffectRecipient.SELF
-
 BLOOD_STRIKE = SkillDef(
     id="blood_strike",
     name="Blood Strike",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=1),
-    effects=(LoseHpDef(max_hp_percent=30, recipient=SELF), DamageDef(power=3)),
+    max_distance=1,
+    effects=(
+        SkillEffect(on=SkillUser(), effect=LoseHpDef(max_hp_percent=30)),
+        SkillEffect(on=UnitsInArea(side=Relation.ENEMY), effect=DamageDef(power=3)),
+    ),
 )
 BLOOD_BLAST = SkillDef(
     id="blood_blast",
     name="Blood Blast",
-    targeting=TargetingRule(
-        side=TargetSide.ENEMY,
-        max_distance=3,
-        targeting_area=TargetingArea(shape=TargetingShape.BALL, radius=1),
+    max_distance=3,
+    area=Area(shape=AreaShape.BALL, radius=1),
+    effects=(
+        SkillEffect(on=UnitsInArea(side=Relation.ENEMY), effect=DamageDef(power=1)),
+        SkillEffect(on=SkillUser(), effect=LoseHpDef(max_hp_percent=10)),
     ),
-    effects=(DamageDef(power=1), LoseHpDef(max_hp_percent=10, recipient=SELF)),
 )
 SIPHON = SkillDef(
     id="siphon",
     name="Siphon",
-    targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=3),
-    effects=(GainAPDef(amount=1, recipient=SELF),),
+    max_distance=3,
+    effects=(
+        SkillEffect(on=UnitsInArea(side=Relation.ENEMY), effect=DamageDef(power=1)),
+        SkillEffect(on=SkillUser(), effect=GainAPDef(amount=1)),
+    ),
 )
 MARK = StatusDef(id="mark", name="Mark", consumed_by=Trigger.HIT_RECEIVED)
 
@@ -159,9 +164,7 @@ def test_skill_goes_on_after_its_user_is_knocked_out(state: BattleState) -> None
 
 def test_self_effects_do_not_make_an_aim_valid(state: BattleState) -> None:
     empty_cell = BoardPosition(0, 2)
-    command = UseSkillCommand(
-        actor_id="a", skill_id="siphon", target_position=empty_cell
-    )
+    command = UseSkillCommand(actor_id="a", skill_id="siphon", aim=empty_cell)
 
     with pytest.raises(IllegalCommandError):
         execute_command(state, command)
@@ -169,7 +172,7 @@ def test_self_effects_do_not_make_an_aim_valid(state: BattleState) -> None:
 
 def test_cell_effects_cannot_go_to_the_user() -> None:
     with pytest.raises(ValueError):
-        CreateZoneDef(zone_id="fire", turns=None, recipient=SELF)
+        SkillEffect(on=SkillUser(), effect=CreateZoneDef(zone_id="fire", turns=None))
 
 
 @pytest.mark.parametrize("percent", [-1, 101])

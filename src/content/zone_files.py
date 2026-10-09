@@ -23,7 +23,6 @@ from src.content.files import (
     write_text,
 )
 from src.content.skill_files import (
-    TAGGED_LISTS,
     EffectFile,
     effect_file,
     skill_only_error,
@@ -40,7 +39,7 @@ CONTENT_ZONES_DIR = CONTENT_ROOT / "zones"
 USER_ZONES_DIR = USER_ROOT / "zones"
 """Zones created or modified by the editor, not under version control."""
 
-ZONE_TAGGED_LISTS = (*TAGGED_LISTS, "on_enter", "on_stay")
+ZONE_TAGGED = ("on_enter", "on_stay")
 """Lists whose items have a "type" field, for the error locations."""
 
 
@@ -139,7 +138,7 @@ def _zone_from_text(text: str, path: Path) -> ZoneDef:
     try:
         file = ZoneFile.model_validate_json(text)
     except ValidationError as error:
-        raise validation_error(path, error, ZONE_TAGGED_LISTS) from error
+        raise validation_error(path, error, ZONE_TAGGED) from error
     check_id_matches_file(path, file.id)
     on_enter = _effects(file.on_enter, "on_enter", path)
     on_stay = _effects(file.on_stay, "on_stay", path)
@@ -188,7 +187,7 @@ def save_zone(zone: ZoneDef, directory: Path) -> Path:
     try:
         file = ZoneFile.from_def(zone)
     except ValidationError as error:
-        raise validation_error(path, error, ZONE_TAGGED_LISTS) from error
+        raise validation_error(path, error, ZONE_TAGGED) from error
     write_text(path, file.model_dump_json(by_alias=True, indent=2))
     return path
 

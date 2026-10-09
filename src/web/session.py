@@ -136,9 +136,9 @@ class ArenaSession(LabSession):
                     {**asdict(p), "cost": cost}
                     for p, cost in self.destinations().items()
                 ],
-                "targets": {
+                "aims": {
                     key: [asdict(p) for p in cells]
-                    for key, cells in self.skill_targets().items()
+                    for key, cells in self.skill_aims().items()
                 },
                 "skills": {
                     key: {**skill_to_data(s), "summary": describe_skill(s)}
@@ -173,7 +173,7 @@ class ArenaSession(LabSession):
                 command = UseSkillCommand(
                     actor_id=actor,
                     skill_id=data["skill"],
-                    target_position=BoardPosition(**data["cell"]),
+                    aim=BoardPosition(**data["cell"]),
                 )
             case "end":
                 command = EndTurnCommand(actor_id=actor)
@@ -191,18 +191,18 @@ class ArenaSession(LabSession):
             skill = data["skill"]
             if skill not in self.state.unit(self.current_unit_id).skill_ids:
                 raise ValueError("This unit does not have that skill.")
-            cells, targets = self.area_preview(skill, cell)
+            cells, recipients = self.area_preview(skill, cell)
             damage = {}
-            for target in targets:
-                if prediction := self.damage_preview(skill, target):
-                    damage[target] = asdict(prediction)
+            for unit_id in recipients:
+                if prediction := self.damage_preview(skill, unit_id):
+                    damage[unit_id] = asdict(prediction)
             return {
                 "cells": [asdict(p) for p in cells],
-                "targets": targets,
+                "recipients": recipients,
                 "damage": damage,
             }
         return {
             "cells": [asdict(p) for p in self.path_to(cell)],
-            "targets": [],
+            "recipients": [],
             "damage": {},
         }

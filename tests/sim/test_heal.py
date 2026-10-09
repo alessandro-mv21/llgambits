@@ -9,18 +9,19 @@ from src.sim.commands import IllegalCommandError, UseSkillCommand
 from src.sim.damage import DamageHit, DamageKind
 from src.sim.effects import DamageEffect, HealEffect
 from src.sim.events import HealedEvent
-from src.sim.skills import DamageDef, HealDef, SkillDef, TargetingRule, TargetSide
+from src.sim.skills import DamageDef, HealDef, Relation, SkillDef, UnitsInArea
 from src.sim.state import BattleState
-from src.sim.testing import create_test_unit, units_at, use_skill
+from src.sim.testing import create_test_unit, effects_on, units_at, use_skill
 from src.sim.unit import Team
 
 HEAL = SkillDef(
     id="heal",
     name="Cura",
-    targeting=TargetingRule(
-        side=TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY, max_distance=2
+    max_distance=2,
+    effects=effects_on(
+        UnitsInArea(side=Relation.SELF | Relation.ALLY | Relation.ENEMY),
+        HealDef(max_hp_percent=50),
     ),
-    effects=(HealDef(max_hp_percent=50),),
 )
 
 
@@ -107,7 +108,7 @@ def test_heal_skill_spends_action(state: BattleState) -> None:
 def test_heal_skill_with_any_side_targets_every_unit_in_range(
     state: BattleState,
 ) -> None:
-    assert units_at(state, UseSkillCommand.targets_in_range(state, "a", "heal")) == [
+    assert units_at(state, UseSkillCommand.valid_aims(state, "a", "heal")) == [
         "a",
         "ally",
         "enemy",

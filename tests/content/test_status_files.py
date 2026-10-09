@@ -17,11 +17,12 @@ from src.sim.skills import (
     ApplyStatusDef,
     DamageDef,
     MaxHpDamageDef,
+    Relation,
     SkillDef,
-    TargetingRule,
-    TargetSide,
+    UnitsInArea,
 )
 from src.sim.statuses import StatusDef, Trigger
+from src.sim.testing import effects_on
 
 
 def valid_data(status_id: str = "burn") -> dict[str, Any]:
@@ -92,8 +93,12 @@ def test_skill_applying_a_status_loads_back_unchanged(tmp_path: Path) -> None:
     skill = SkillDef(
         id="dart",
         name="Dart",
-        targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=3),
-        effects=(DamageDef(power=50), ApplyStatusDef(status_id="poison", turns=3)),
+        max_distance=3,
+        effects=effects_on(
+            UnitsInArea(side=Relation.ENEMY),
+            DamageDef(power=50),
+            ApplyStatusDef(status_id="poison", turns=3),
+        ),
     )
 
     assert load_skill(save_skill(skill, tmp_path)) == skill
@@ -140,11 +145,11 @@ def test_statuses_cannot_create_zones(tmp_path: Path) -> None:
     assert caught.value.field == "periodic[0]"
 
 
-def test_statuses_cannot_choose_a_recipient(tmp_path: Path) -> None:
+def test_status_effects_have_no_recipient(tmp_path: Path) -> None:
+    # the bearer receives them; only skills say who receives an effect
     data = changed(["periodic", 0, "recipient"], "self")
 
     with pytest.raises(ContentFileError) as caught:
         load_status(write(tmp_path, data))
 
     assert caught.value.field == "periodic[0].recipient"
-    assert caught.value.reason == "only skills can choose a recipient"

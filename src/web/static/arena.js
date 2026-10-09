@@ -208,7 +208,7 @@ export class Arena {
     const targets =
       this.mode === "move"
         ? this.battle.moves
-        : this.battle.targets[this.mode] || [];
+        : this.battle.aims[this.mode] || [];
     for (let sum = 0; sum < b.width + b.height - 1; sum++)
       for (let x = 0; x < b.width; x++) {
         const y = sum - x;

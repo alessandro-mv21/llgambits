@@ -2,8 +2,8 @@
   "schema": 1,
   "id": "fireball",
   "name": "Fireball",
-  "targeting": {"type": "cell", "side": ["enemy"], "max_distance": 10, "requires_alive": true},
+  "max_distance": 10,
   "effects": [
-    {"type": "damage", "power": 250, "element": "fire"}
+    {"on": {"type": "units", "side": ["enemy"]}, "effect": {"type": "damage", "power": 250, "element": "fire"}}
   ]
 }

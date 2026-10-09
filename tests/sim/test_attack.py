@@ -11,16 +11,18 @@ from src.sim.commands import (
     MoveCommand,
     UseSkillCommand,
 )
-from src.sim.skills import DamageDef
+from src.sim.skills import DamageDef, Relation, UnitsInArea
 from src.sim.state import BattleState
-from src.sim.testing import ATTACK, create_test_unit, units_at, use_skill
+from src.sim.testing import ATTACK, create_test_unit, effects_on, units_at, use_skill
 from src.sim.unit import Team
 
 ATTACK_DAMAGE = 2
 REACH_ATTACK = replace(
     ATTACK,
-    targeting=replace(ATTACK.targeting, max_distance=2),
-    effects=(DamageDef(power=ATTACK_DAMAGE),),
+    max_distance=2,
+    effects=effects_on(
+        UnitsInArea(side=Relation.ENEMY), DamageDef(power=ATTACK_DAMAGE)
+    ),
 )
 
 
@@ -50,9 +52,7 @@ def state() -> BattleState:
 
 
 def test_legal_targets_are_enemies_in_range(state: BattleState) -> None:
-    assert units_at(state, UseSkillCommand.targets_in_range(state, "a", "attack")) == [
-        "b"
-    ]
+    assert units_at(state, UseSkillCommand.valid_aims(state, "a", "attack")) == ["b"]
 
 
 def test_attack_damages_target_and_spends_action(state: BattleState) -> None:
