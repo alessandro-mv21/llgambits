@@ -95,7 +95,12 @@ def test_lose_hp_amount_is_rounded_down(state: BattleState) -> None:
 
 def test_lose_hp_is_not_a_hit(state: BattleState) -> None:
     apply_effects(
-        state, [ApplyStatusEffect(source_id="a", target_id="e1", status_id="mark")]
+        state,
+        [
+            ApplyStatusEffect(
+                source_id="a", target_id="e1", status_id="mark", turns=None
+            )
+        ],
     )
 
     lose_hp(state, "e1", 10)
@@ -164,7 +169,7 @@ def test_self_effects_do_not_make_an_aim_valid(state: BattleState) -> None:
 
 def test_cell_effects_cannot_go_to_the_user() -> None:
     with pytest.raises(ValueError):
-        CreateZoneDef(zone_id="fire", recipient=SELF)
+        CreateZoneDef(zone_id="fire", turns=None, recipient=SELF)
 
 
 @pytest.mark.parametrize("percent", [-1, 101])

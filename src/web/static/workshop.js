@@ -70,10 +70,15 @@ const effectDefaults = {
   },
   heal: { type: "heal", max_hp_percent: 25, recipient: "targets" },
   lose_hp: { type: "lose_hp", max_hp_percent: 10, recipient: "targets" },
-  apply_status: { type: "apply_status", status_id: "", recipient: "targets" },
+  apply_status: {
+    type: "apply_status",
+    status_id: "",
+    turns: 2,
+    recipient: "targets",
+  },
   remove_status: { type: "remove_status", status_id: "", recipient: "targets" },
   gain_ap: { type: "gain_ap", amount: 1, recipient: "targets" },
-  create_zone: { type: "create_zone", zone_id: "" },
+  create_zone: { type: "create_zone", zone_id: "", turns: 3 },
 };
 const stats = {
   max_hp: 30,
@@ -118,11 +123,10 @@ function template(kind) {
       ...base,
       modifiers: [],
       periodic: [],
-      turns: null,
       consumed_by: null,
     };
   if (kind === "zones")
-    return { ...base, on_enter: [], on_stay: [], turns: null, move_cost: 1 };
+    return { ...base, on_enter: [], on_stay: [], move_cost: 1 };
   return {
     ...base,
     board: { width: 6, height: 6, obstacles: [] },
@@ -501,6 +505,7 @@ export class Workshop {
         value = {
           position: { x: 0, y: 0 },
           zone: this.catalog.zones[0]?.data.id || "",
+          turns: null,
         };
       else if (key === "modifiers")
         value = { stat: "attack", op: "add", value: 1 };

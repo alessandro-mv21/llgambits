@@ -12,6 +12,19 @@ from typing import assert_never
 from src.sim.elements import Element
 
 
+def check_turns(turns: int | None) -> None:
+    """Check a duration in turns, as given to a status or a zone.
+
+    Args:
+        turns: How many turns something lasts; None for no limit.
+
+    Raises:
+        ValueError: If turns is less than 1.
+    """
+    if turns is not None and turns < 1:
+        raise ValueError(f"turns must be >= 1 or None, got {turns}")
+
+
 class TargetSide(Flag):
     """How a unit relates to the unit using a skill; members combine with |.
 
@@ -230,13 +243,26 @@ class LoseHpDef(EffectDef):
 
 @dataclass(frozen=True, kw_only=True)
 class ApplyStatusDef(EffectDef):
-    """Put a status on the chosen target, replacing one of the same kind.
+    """Put a status on the chosen target for some turns.
+
+    If the target already has a status of the same kind, it is replaced and
+    keeps the longer of the two durations.
 
     Attributes:
         status_id: ID of a status in the battle's status catalog.
+        turns: How many starts of the bearer's turns the status lasts; None
+            for no limit. With 1 it ends at the start of the bearer's next turn.
+
+    Raises:
+        ValueError: If turns is less than 1.
     """
 
     status_id: str
+    turns: int | None
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        check_turns(self.turns)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -290,15 +316,26 @@ class CellEffectDef(EffectDef):
 
 @dataclass(frozen=True, kw_only=True)
 class CreateZoneDef(CellEffectDef):
-    """Put a zone on the cell, replacing the one there, if any.
+    """Put a zone on the cell for some turns, replacing the one there, if any.
 
     A unit standing on the cell is affected as if it had entered it.
 
     Attributes:
         zone_id: ID of a zone in the battle's zone catalog.
+        turns: How many turn starts, of any unit, the zone lasts; None for no
+            limit. With 1 it ends at the start of the next turn.
+
+    Raises:
+        ValueError: If recipient is not TARGETS or turns is less than 1.
     """
 
     zone_id: str
+    turns: int | None
+
+    def __post_init__(self) -> None:
+        """Validate the fields, as listed under Raises."""
+        super().__post_init__()
+        check_turns(self.turns)
 
 
 @dataclass(frozen=True, kw_only=True)

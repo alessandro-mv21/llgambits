@@ -73,7 +73,6 @@ class StatusFile(_FileModel):
     description: str = ""
     modifiers: list[ModifierFile] = []
     periodic: list[EffectFile] = []
-    turns: int | None = None
     consumed_by: Trigger | None = None
 
     @classmethod
@@ -94,7 +93,6 @@ class StatusFile(_FileModel):
                 for m in status.modifiers
             ],
             periodic=[effect_file(effect) for effect in status.periodic],
-            turns=status.turns,
             consumed_by=status.consumed_by,
         )
 
@@ -154,18 +152,14 @@ def _status_from_text(text: str, path: Path) -> StatusDef:
             raise ContentFileError(path, f"periodic[{index}]", str(error)) from error
     if error := skill_only_error(periodic, "periodic", path):
         raise error
-    try:
-        return StatusDef(
-            id=file.id,
-            name=file.name,
-            description=file.description,
-            modifiers=tuple(modifiers),
-            periodic=tuple(periodic),
-            turns=file.turns,
-            consumed_by=file.consumed_by,
-        )
-    except ValueError as error:
-        raise ContentFileError(path, "turns", str(error)) from error
+    return StatusDef(
+        id=file.id,
+        name=file.name,
+        description=file.description,
+        modifiers=tuple(modifiers),
+        periodic=tuple(periodic),
+        consumed_by=file.consumed_by,
+    )
 
 
 def status_to_data(status: StatusDef) -> dict[str, Any]:

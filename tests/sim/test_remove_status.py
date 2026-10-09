@@ -24,7 +24,7 @@ from src.sim.unit import Team
 
 ANYONE = TargetSide.SELF | TargetSide.ALLY | TargetSide.ENEMY
 
-POISON = StatusDef(id="poison", name="Poison", turns=3)
+POISON = StatusDef(id="poison", name="Poison")
 FRAILTY = StatusDef(
     id="frailty",
     name="Frailty",
@@ -86,7 +86,12 @@ def give(state: BattleState, unit_id: str, *status_ids: str) -> None:
     apply_effects(
         state,
         [
-            ApplyStatusEffect(source_id="a", target_id=unit_id, status_id=status_id)
+            ApplyStatusEffect(
+                source_id="a",
+                target_id=unit_id,
+                status_id=status_id,
+                turns=3 if status_id == "poison" else None,
+            )
             for status_id in status_ids
         ],
     )

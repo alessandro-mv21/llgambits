@@ -11,7 +11,7 @@ from src.content.scenario_files import (
     load_scenario_catalog,
     save_scenario,
 )
-from src.content.scenarios import ScenarioError, ZonePlacement, start_battle
+from src.content.scenarios import ScenarioError, start_battle
 from src.content.skill_files import CONTENT_SKILLS_DIR, load_skill_catalog_or_raise
 from src.content.status_files import (
     CONTENT_STATUSES_DIR,
@@ -20,7 +20,7 @@ from src.content.status_files import (
 from src.sim.board import BoardPosition
 from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
 from src.sim.skills import DamageDef, MaxHpDamageDef
-from src.sim.zones import ZoneDef
+from src.sim.zones import ZoneDef, ZonePlacement
 
 
 def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
@@ -157,8 +157,10 @@ def test_max_ap_defaults_and_fills_the_units(tmp_path: Path) -> None:
     assert scenario.units[1].new_unit().current_ap == 4
 
 
-def zone(x: int, y: int, zone_id: str = "fire") -> dict[str, Any]:
-    return {"position": {"x": x, "y": y}, "zone": zone_id}
+def zone(
+    x: int, y: int, zone_id: str = "fire", turns: int | None = None
+) -> dict[str, Any]:
+    return {"position": {"x": x, "y": y}, "zone": zone_id, "turns": turns}
 
 
 def changed(change) -> dict[str, Any]:
@@ -224,6 +226,7 @@ def changed(change) -> dict[str, Any]:
             "zones[1].position",
         ),
         (changed(lambda d: d.update(zones=[zone(1, 1, "Fire")])), "zones[0].zone"),
+        (changed(lambda d: d.update(zones=[zone(1, 1, turns=0)])), "zones[0].turns"),
     ],
 )
 def test_invalid_files_report_the_field(tmp_path: Path, data: Any, field: str) -> None:
@@ -267,13 +270,13 @@ def test_starting_a_scenario_with_a_missing_skill_fails(tmp_path: Path) -> None:
 
 
 def test_zones_are_loaded_and_saved(tmp_path: Path) -> None:
-    data = changed(lambda d: d.update(zones=[zone(0, 0), zone(2, 1, "mud")]))
+    data = changed(lambda d: d.update(zones=[zone(0, 0, turns=3), zone(2, 1, "mud")]))
     scenario = load_scenario(write(tmp_path, "duel.json", data))
 
     path = save_scenario(scenario, tmp_path / "out")
 
     assert scenario.zones == (
-        ZonePlacement(position=BoardPosition(0, 0), zone_id="fire"),
+        ZonePlacement(position=BoardPosition(0, 0), zone_id="fire", turns=3),
         ZonePlacement(position=BoardPosition(2, 1), zone_id="mud"),
     )
     assert json.loads(path.read_text()) == data
@@ -299,14 +302,13 @@ def test_unknown_zones_are_errors_only_when_the_zones_are_known(
 
 
 def test_scenario_zones_start_without_a_source(tmp_path: Path) -> None:
-    scenario = load_scenario(
-        write(tmp_path, "duel.json", changed(lambda d: d.update(zones=[zone(1, 1)])))
-    )
+    data = changed(lambda d: d.update(zones=[zone(1, 1, turns=2)]))
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
     fire = ZoneDef(id="fire", name="Fire", on_stay=(MaxHpDamageDef(max_hp_percent=10),))
 
     state = start_battle(scenario, {}, {}, {"fire": fire})
 
-    assert state.zones == {BoardPosition(1, 1): fire.new_zone(source_id=None)}
+    assert state.zones == {BoardPosition(1, 1): fire.new_zone(source_id=None, turns=2)}
 
 
 def test_scenario_zone_that_needs_a_source_is_rejected(tmp_path: Path) -> None:

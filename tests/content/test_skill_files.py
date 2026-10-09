@@ -304,12 +304,13 @@ def test_area_is_loaded(tmp_path: Path) -> None:
 
 
 def test_create_zone_effect_is_loaded_and_saved(tmp_path: Path) -> None:
-    data = with_change(["effects", 0], {"type": "create_zone", "zone_id": "fire"})
+    effect = {"type": "create_zone", "zone_id": "fire", "turns": 2}
+    data = with_change(["effects", 0], effect)
     skill = load_skill(write(tmp_path, "strike.json", data))
 
     saved = json.loads(save_skill(skill, tmp_path / "out").read_text())
 
-    assert skill.effects == (CreateZoneDef(zone_id="fire"),)
+    assert skill.effects == (CreateZoneDef(zone_id="fire", turns=2),)
     assert skill.has_cell_effects
     assert saved == data
 
@@ -348,7 +349,12 @@ def test_recipient_defaults_to_the_targets_and_is_not_written(
 
 
 def test_cell_effects_cannot_go_to_the_user(tmp_path: Path) -> None:
-    effect = {"type": "create_zone", "zone_id": "fire", "recipient": "self"}
+    effect = {
+        "type": "create_zone",
+        "zone_id": "fire",
+        "turns": 2,
+        "recipient": "self",
+    }
     data = with_change(["effects", 0], effect)
 
     with pytest.raises(ContentFileError) as caught:

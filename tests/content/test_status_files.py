@@ -32,7 +32,6 @@ def valid_data(status_id: str = "burn") -> dict[str, Any]:
         "description": "Brucia a ogni turno.",
         "modifiers": [{"stat": "incoming_damage", "op": "multiply", "value": 120}],
         "periodic": [{"type": "max_hp_damage", "max_hp_percent": 5}],
-        "turns": 2,
         "consumed_by": None,
     }
 
@@ -56,7 +55,6 @@ def test_project_statuses_load() -> None:
         modifiers=(
             StatModifier(stat=Stat.INCOMING_DAMAGE, op=ModifierOp.MULTIPLY, value=200),
         ),
-        turns=2,
         consumed_by=Trigger.HIT_RECEIVED,
     )
 
@@ -72,7 +70,6 @@ def test_status_file_is_read(tmp_path: Path) -> None:
             StatModifier(stat=Stat.INCOMING_DAMAGE, op=ModifierOp.MULTIPLY, value=120),
         ),
         periodic=(MaxHpDamageDef(max_hp_percent=5),),
-        turns=2,
     )
 
 
@@ -84,7 +81,7 @@ def test_saved_status_loads_back_unchanged(tmp_path: Path) -> None:
             StatModifier(stat=Stat.OUTGOING_DAMAGE, op=ModifierOp.MULTIPLY, value=200),
             StatModifier(stat=Stat.SPEED, op=ModifierOp.ADD, value=-10),
         ),
-        periodic=(DamageDef(power=10), ApplyStatusDef(status_id="focus")),
+        periodic=(DamageDef(power=10), ApplyStatusDef(status_id="focus", turns=None)),
         consumed_by=Trigger.HIT_DEALT,
     )
 
@@ -96,7 +93,7 @@ def test_skill_applying_a_status_loads_back_unchanged(tmp_path: Path) -> None:
         id="dart",
         name="Dart",
         targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=3),
-        effects=(DamageDef(power=50), ApplyStatusDef(status_id="poison")),
+        effects=(DamageDef(power=50), ApplyStatusDef(status_id="poison", turns=3)),
     )
 
     assert load_skill(save_skill(skill, tmp_path)) == skill
@@ -114,7 +111,8 @@ def changed(path: list[str | int], value: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("data", "field"),
     [
-        (changed(["turns"], 0), "turns"),
+        # the duration belongs to the effects applying the status
+        (changed(["turns"], 2), "turns"),
         (changed(["consumed_by"], "hit"), "consumed_by"),
         (changed(["modifiers", 0, "stat"], "luck"), "modifiers[0].stat"),
         (changed(["modifiers", 0, "value"], -5), "modifiers[0]"),
@@ -132,7 +130,9 @@ def test_invalid_files_report_the_field(
 
 
 def test_statuses_cannot_create_zones(tmp_path: Path) -> None:
-    data = changed(["periodic", 0], {"type": "create_zone", "zone_id": "fire"})
+    data = changed(
+        ["periodic", 0], {"type": "create_zone", "zone_id": "fire", "turns": 2}
+    )
 
     with pytest.raises(ContentFileError) as caught:
         load_status(write(tmp_path, data))

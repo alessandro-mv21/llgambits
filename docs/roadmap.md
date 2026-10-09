@@ -105,6 +105,12 @@ costruire, non quando esiste nel catalogo.
   `turns`, `consumed_by`), catalogo per ID; al massimo uno stato per tipo
   sull'unità, e riapplicarlo lo sostituisce. Il KO svuota gli stati; un'unità
   KO non ne riceve.
+- ✓ **Durata sull'effetto (9 ottobre):** `turns` è uscito da `StatusDef` e
+  `ZoneDef` ed è passato su `ApplyStatusDef`, `CreateZoneDef` (obbligatorio,
+  `null` per nessun limite) e sulle zone dello scenario (`ZonePlacement`,
+  facoltativo). Riapplicare uno stato tiene la durata maggiore tra i turni
+  rimasti e quelli nuovi; una zona nuova sostituisce la vecchia, durata
+  compresa. Vedi [Stati](statuses.md) e [Zone](zones.md).
 - ✓ **Durata in turni di chi porta lo stato:** all'inizio del suo turno
   (`StartTurnEffect`, anche per il primo turno con `begin_battle`) prima gli
   effetti periodici, poi il conteggio; a 0 lo stato scade. Uno stato con

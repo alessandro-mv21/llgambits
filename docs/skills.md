@@ -128,9 +128,9 @@ nomi delle classi Python; la corrispondenza è una tabella esplicita nel codice.
 | `max_hp_damage` | `effects` | `MaxHpDamageDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. `element`: come per `damage` |
 | `heal` | `effects` | `HealDef` | `max_hp_percent`: intero tra 0 e 100 |
 | `lose_hp` | `effects` | `LoseHpDef` | `max_hp_percent`: intero tra 0 e 100, percentuale degli HP massimi del bersaglio. **Non è danno:** nessun passo della formula, non conta come colpo (non consuma `hit_received`), ma può mandare KO. Con `recipient: self` è il prezzo in HP di una skill |
-| `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md) |
+| `apply_status` | `effects` | `ApplyStatusDef` | `status_id`: ID di uno stato del catalogo, vedi [Stati](statuses.md); `turns`: obbligatorio, intero ≥ 1 o `null` per nessun limite. Riapplicato tiene la durata maggiore |
 | `remove_status` | `effects` | `RemoveStatusDef` | `status_id`: ID di uno stato del catalogo; lo toglie al bersaglio se ce l'ha, altrimenti non fa nulla |
-| `create_zone` | `effects` | `CreateZoneDef` | `zone_id`: ID di una [zona](zones.md) del catalogo. **Effetto di cella:** si applica a ogni cella dell'area che non è un ostacolo, non ai destinatari; solo nelle skill |
+| `create_zone` | `effects` | `CreateZoneDef` | `zone_id`: ID di una [zona](zones.md) del catalogo; `turns`: obbligatorio, intero ≥ 1 o `null` per nessun limite. **Effetto di cella:** si applica a ogni cella dell'area che non è un ostacolo, non ai destinatari; solo nelle skill |
 | `gain_ap` | `effects` | `GainAPDef` | `amount`: intero ≥ 0, punti azione dati al bersaglio, senza superare il suo `max_ap` |
 
 ### Destinatario

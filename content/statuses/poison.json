@@ -6,6 +6,5 @@
   "periodic": [
     {"type": "max_hp_damage", "max_hp_percent": 5}
   ],
-  "turns": 3,
   "consumed_by": null
 }

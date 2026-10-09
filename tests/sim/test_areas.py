@@ -27,12 +27,12 @@ def rule(side: TargetSide = ANYONE, area: TargetingArea = BLAST_AREA) -> Targeti
     return TargetingRule(side=side, max_distance=5, targeting_area=area)
 
 
-SLOW = StatusDef(id="slow", name="Slow", turns=2)
+SLOW = StatusDef(id="slow", name="Slow")
 BLAST = SkillDef(
     id="blast",
     name="Blast",
     targeting=rule(),
-    effects=(DamageDef(power=2), ApplyStatusDef(status_id="slow")),
+    effects=(DamageDef(power=2), ApplyStatusDef(status_id="slow", turns=2)),
 )
 
 

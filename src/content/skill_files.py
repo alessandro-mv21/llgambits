@@ -237,15 +237,22 @@ class ApplyStatusFile(_EffectFileModel):
     """An effect object of type "apply_status"; see ApplyStatusDef.
 
     The status must exist in the status catalog; the catalogs check it, not
-    this model.
+    this model. turns is required: null for a status without a turn limit.
     """
 
     type: Literal["apply_status"] = "apply_status"
     status_id: str = Field(pattern=ID_PATTERN)
+    turns: int | None
 
     def to_def(self) -> ApplyStatusDef:
-        """Build the engine's effect definition."""
-        return ApplyStatusDef(status_id=self.status_id, recipient=self.recipient)
+        """Build the engine's effect definition.
+
+        Raises:
+            ValueError: If the values are rejected by ApplyStatusDef.
+        """
+        return ApplyStatusDef(
+            status_id=self.status_id, turns=self.turns, recipient=self.recipient
+        )
 
 
 class RemoveStatusFile(_EffectFileModel):
@@ -267,19 +274,23 @@ class CreateZoneFile(_EffectFileModel):
     """An effect object of type "create_zone"; see CreateZoneDef.
 
     Only skills may have it; the zone must exist in the zone catalog, which
-    the catalogs check, not this model.
+    the catalogs check, not this model. turns is required: null for a zone
+    without a turn limit.
     """
 
     type: Literal["create_zone"] = "create_zone"
     zone_id: str = Field(pattern=ID_PATTERN)
+    turns: int | None
 
     def to_def(self) -> CreateZoneDef:
         """Build the engine's effect definition.
 
         Raises:
-            ValueError: If the recipient is not "targets".
+            ValueError: If the values are rejected by CreateZoneDef.
         """
-        return CreateZoneDef(zone_id=self.zone_id, recipient=self.recipient)
+        return CreateZoneDef(
+            zone_id=self.zone_id, turns=self.turns, recipient=self.recipient
+        )
 
 
 class GainAPFile(_EffectFileModel):
@@ -333,14 +344,16 @@ def effect_file(effect: EffectDef) -> AnyEffectFile:
             return HealFile(max_hp_percent=percent, recipient=recipient)
         case LoseHpDef(max_hp_percent=percent, recipient=recipient):
             return LoseHpFile(max_hp_percent=percent, recipient=recipient)
-        case ApplyStatusDef(status_id=status_id, recipient=recipient):
-            return ApplyStatusFile(status_id=status_id, recipient=recipient)
+        case ApplyStatusDef(status_id=status_id, turns=turns, recipient=recipient):
+            return ApplyStatusFile(
+                status_id=status_id, turns=turns, recipient=recipient
+            )
         case RemoveStatusDef(status_id=status_id, recipient=recipient):
             return RemoveStatusFile(status_id=status_id, recipient=recipient)
         case GainAPDef(amount=amount, recipient=recipient):
             return GainAPFile(amount=amount, recipient=recipient)
-        case CreateZoneDef(zone_id=zone_id, recipient=recipient):
-            return CreateZoneFile(zone_id=zone_id, recipient=recipient)
+        case CreateZoneDef(zone_id=zone_id, turns=turns, recipient=recipient):
+            return CreateZoneFile(zone_id=zone_id, turns=turns, recipient=recipient)
         case _:
             raise TypeError(f"Unsupported effect definition: {type(effect).__name__}")
 

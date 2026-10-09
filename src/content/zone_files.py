@@ -53,8 +53,7 @@ class _FileModel(BaseModel):
 class ZoneFile(_FileModel):
     """The content of a zone file; see ZoneDef.
 
-    on_enter and on_stay may be absent, and then are empty; turns may be
-    absent, and then the zone lasts until the battle ends; move_cost may be
+    on_enter and on_stay may be absent, and then are empty; move_cost may be
     absent, and then is 1.
     """
 
@@ -64,7 +63,6 @@ class ZoneFile(_FileModel):
     description: str = ""
     on_enter: list[EffectFile] = []
     on_stay: list[EffectFile] = []
-    turns: int | None = None
     move_cost: int = 1
 
     @classmethod
@@ -82,7 +80,6 @@ class ZoneFile(_FileModel):
             description=zone.description,
             on_enter=[effect_file(effect) for effect in zone.on_enter],
             on_stay=[effect_file(effect) for effect in zone.on_stay],
-            turns=zone.turns,
             move_cost=zone.move_cost,
         )
 
@@ -149,21 +146,17 @@ def _zone_from_text(text: str, path: Path) -> ZoneDef:
     for field, effects in (("on_enter", on_enter), ("on_stay", on_stay)):
         if error := skill_only_error(effects, field, path):
             raise error
-    # each limit is checked alone, so the error points at its field
-    for field in ("turns", "move_cost"):
-        try:
-            ZoneDef(id=file.id, name=file.name, **{field: getattr(file, field)})
-        except ValueError as error:
-            raise ContentFileError(path, field, str(error)) from error
-    return ZoneDef(
-        id=file.id,
-        name=file.name,
-        description=file.description,
-        on_enter=on_enter,
-        on_stay=on_stay,
-        turns=file.turns,
-        move_cost=file.move_cost,
-    )
+    try:
+        return ZoneDef(
+            id=file.id,
+            name=file.name,
+            description=file.description,
+            on_enter=on_enter,
+            on_stay=on_stay,
+            move_cost=file.move_cost,
+        )
+    except ValueError as error:
+        raise ContentFileError(path, "move_cost", str(error)) from error
 
 
 def zone_to_data(zone: ZoneDef) -> dict[str, Any]:

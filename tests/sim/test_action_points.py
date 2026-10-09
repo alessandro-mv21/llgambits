@@ -26,7 +26,7 @@ RECHARGE = SkillDef(
     effects=(GainAPDef(amount=3),),
 )
 POISON = StatusDef(
-    id="poison", name="Poison", periodic=(MaxHpDamageDef(max_hp_percent=20),), turns=2
+    id="poison", name="Poison", periodic=(MaxHpDamageDef(max_hp_percent=20),)
 )
 FOCUS = StatusDef(
     id="focus",
@@ -90,7 +90,7 @@ def test_unit_at_max_ap_gains_nothing_and_emits_no_event() -> None:
 
 def test_status_modifier_changes_ap_per_turn() -> None:
     state = battle()
-    state.unit("b").statuses["focus"] = FOCUS.new_status("b")
+    state.unit("b").statuses["focus"] = FOCUS.new_status("b", turns=None)
     state.unit("b").current_ap = 0
 
     end_turn(state)
@@ -100,7 +100,7 @@ def test_status_modifier_changes_ap_per_turn() -> None:
 
 def test_ap_are_regained_before_periodic_effects() -> None:
     state = battle()
-    state.unit("b").statuses["poison"] = POISON.new_status("a")
+    state.unit("b").statuses["poison"] = POISON.new_status("a", turns=2)
     state.unit("b").current_ap = 0
     state.unit("b").current_hp = 1
 

@@ -1,7 +1,7 @@
 """Battle setup and execution: building the state, running commands and effects."""
 
 from collections import deque
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import Command
@@ -23,7 +23,7 @@ from src.sim.state import BattleOutcome, BattleState, TurnState
 from src.sim.statuses import StatusDef
 from src.sim.timeline import next_unit_id, turn_delay
 from src.sim.unit import BattleUnit, Team
-from src.sim.zones import Zone, ZoneDef
+from src.sim.zones import Zone, ZoneDef, ZonePlacement
 
 MAX_EFFECTS_PER_COMMAND = 1000
 """Most effects one command may apply; exceeding it signals effects triggering each other in a loop."""
@@ -171,7 +171,7 @@ def _zone_catalog(
 
 def _initial_zones(
     board: Board,
-    placements: Mapping[BoardPosition, str],
+    placements: Sequence[ZonePlacement],
     zone_defs: Mapping[str, ZoneDef],
     statuses: Mapping[str, StatusDef],
 ) -> dict[BoardPosition, Zone]:
@@ -179,7 +179,7 @@ def _initial_zones(
 
     Args:
         board: The grid of the battle.
-        placements: The ID of the zone on each cell.
+        placements: The zones and their cells.
         zone_defs: The zone catalog, by ID.
         statuses: The status catalog, by ID.
 
@@ -187,13 +187,16 @@ def _initial_zones(
         A fresh zone on each cell, without a source.
 
     Raises:
-        ValueError: If a cell is outside the board or an obstacle, a zone is
-            not in the catalog, or a zone has an effect that needs a source
-            (see needs_source).
+        ValueError: If a cell is outside the board, an obstacle or the cell
+            of an earlier placement, a zone is not in the catalog, or a zone
+            has an effect that needs a source (see needs_source).
     """
     zones: dict[BoardPosition, Zone] = {}
-    for cell, zone_id in placements.items():
+    for placement in placements:
+        cell, zone_id = placement.position, placement.zone_id
         where = f"({cell.x}, {cell.y})"
+        if cell in zones:
+            raise ValueError(f"Zone {zone_id} at {where} is on another zone.")
         if not board.in_bounds(cell):
             raise ValueError(f"Zone {zone_id} at {where} is outside the board.")
         if board.is_blocked(cell):
@@ -207,7 +210,7 @@ def _initial_zones(
                     f"Zone {zone_id} at {where} has no source, but one of its "
                     "effects needs one."
                 )
-        zones[cell] = definition.new_zone(source_id=None)
+        zones[cell] = definition.new_zone(source_id=None, turns=placement.turns)
     return zones
 
 
@@ -234,7 +237,7 @@ def new_battle_state(
     skills: list[SkillDef] | None = None,
     statuses: list[StatusDef] | None = None,
     zone_defs: list[ZoneDef] | None = None,
-    zones: Mapping[BoardPosition, str] | None = None,
+    zones: Sequence[ZonePlacement] = (),
     seed: int = DEFAULT_SEED,
 ) -> BattleState:
     """Build the initial state of a battle.
@@ -248,8 +251,7 @@ def new_battle_state(
         skills: The skill catalog of the battle.
         statuses: The status catalog of the battle.
         zone_defs: The zone catalog of the battle.
-        zones: The ID of the zone on each cell at the start, without a
-            source.
+        zones: The zones on the board at the start, without a source.
         seed: Seed of the battle's random draws; see Dice.
 
     Returns:
@@ -275,7 +277,7 @@ def new_battle_state(
         skills=skill_catalog,
         statuses=status_catalog,
         zone_defs=zone_catalog,
-        zones=_initial_zones(board, zones or {}, zone_catalog, status_catalog),
+        zones=_initial_zones(board, zones, zone_catalog, status_catalog),
         dice=Dice(seed),
     )
     for team in Team:

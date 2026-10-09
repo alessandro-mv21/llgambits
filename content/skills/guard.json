@@ -4,6 +4,6 @@
   "name": "Guard",
   "targeting": {"type": "cell", "side": ["self"], "max_distance": 0, "requires_alive": true},
   "effects": [
-    {"type": "apply_status", "status_id": "guard"}
+    {"type": "apply_status", "status_id": "guard", "turns": 1}
   ]
 }

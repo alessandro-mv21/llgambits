@@ -4,6 +4,6 @@
   "name": "Mark",
   "targeting": {"type": "cell", "side": ["enemy"], "max_distance": 4, "requires_alive": true},
   "effects": [
-    {"type": "apply_status", "status_id": "mark"}
+    {"type": "apply_status", "status_id": "mark", "turns": 2}
   ]
 }

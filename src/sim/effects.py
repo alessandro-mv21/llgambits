@@ -42,7 +42,7 @@ from src.sim.skills import (
     RemoveStatusDef,
 )
 from src.sim.state import BattleState, TurnState
-from src.sim.statuses import Trigger
+from src.sim.statuses import Trigger, longer_turns
 from src.sim.timeline import next_unit_id, turn_delay
 from src.sim.unit import BattleUnit
 
@@ -398,17 +398,21 @@ class ApplyStatusEffect(Effect):
             without a source.
         target_id: ID of the unit receiving it.
         status_id: ID of a status in the battle's catalog.
+        turns: How many starts of the target's turns the status lasts; None
+            for no limit.
     """
 
     source_id: str | None
     target_id: str
     status_id: str
+    turns: int | None
 
     def apply(self, state: BattleState) -> EffectResult:
         """Give the target a fresh instance of the status.
 
-        A status of the same kind already on the target is replaced. A knocked
-        out target receives nothing.
+        A status of the same kind already on the target is replaced by one
+        from the new source that lasts the longer of the turns it had left
+        and turns. A knocked out target receives nothing.
 
         Returns:
             No child effects; a StatusAppliedEvent, followed by an
@@ -418,7 +422,10 @@ class ApplyStatusEffect(Effect):
         target = state.unit(self.target_id)
         if not target.is_alive:
             return [], []
-        status = state.status_def(self.status_id).new_status(self.source_id)
+        turns = self.turns
+        if old := target.statuses.get(self.status_id):
+            turns = longer_turns(old.remaining_turns, turns)
+        status = state.status_def(self.status_id).new_status(self.source_id, turns)
         hp_lost = target.add_status(status)
         event = StatusAppliedEvent(
             source_id=self.source_id,
@@ -698,11 +705,14 @@ class CreateZoneEffect(Effect):
         source_id: ID of the unit creating the zone; None for no source.
         cell: The cell of the zone; never an obstacle.
         zone_id: ID of a zone in the battle's catalog.
+        turns: How many turn starts, of any unit, the zone lasts; None for no
+            limit.
     """
 
     source_id: str | None
     cell: BoardPosition
     zone_id: str
+    turns: int | None
 
     def apply(self, state: BattleState) -> EffectResult:
         """Put a fresh zone on the cell and trigger it on the unit there.
@@ -722,7 +732,8 @@ class CreateZoneEffect(Effect):
         if state.board.is_blocked(self.cell):
             raise ValueError(f"Cannot create a zone on the obstacle at {self.cell}.")
         old_zone = state.zones.get(self.cell)
-        state.zones[self.cell] = state.zone_defs[self.zone_id].new_zone(self.source_id)
+        definition = state.zone_defs[self.zone_id]
+        state.zones[self.cell] = definition.new_zone(self.source_id, self.turns)
         created = ZoneCreatedEvent(
             cell=self.cell,
             zone_id=self.zone_id,
@@ -779,9 +790,12 @@ def effects_from_def(
                 source_id=actor_id, target_id=target_id, max_hp_percent=percent
             )
             return [lose_hp]
-        case ApplyStatusDef(status_id=status_id):
+        case ApplyStatusDef(status_id=status_id, turns=turns):
             apply_status = ApplyStatusEffect(
-                source_id=actor_id, target_id=target_id, status_id=status_id
+                source_id=actor_id,
+                target_id=target_id,
+                status_id=status_id,
+                turns=turns,
             )
             return [apply_status]
         case RemoveStatusDef(status_id=status_id):
@@ -812,8 +826,11 @@ def cell_effects_from_def(
         TypeError: If the type of effect_def is not supported.
     """
     match effect_def:
-        case CreateZoneDef(zone_id=zone_id):
-            return [CreateZoneEffect(source_id=actor_id, cell=cell, zone_id=zone_id)]
+        case CreateZoneDef(zone_id=zone_id, turns=turns):
+            create_zone = CreateZoneEffect(
+                source_id=actor_id, cell=cell, zone_id=zone_id, turns=turns
+            )
+            return [create_zone]
         case _:
             raise TypeError(
                 f"Unsupported cell effect definition: {type(effect_def).__name__}"

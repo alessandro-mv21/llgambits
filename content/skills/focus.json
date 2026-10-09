@@ -4,6 +4,6 @@
   "name": "Focus",
   "targeting": {"type": "cell", "side": ["self"], "max_distance": 0, "requires_alive": true},
   "effects": [
-    {"type": "apply_status", "status_id": "focus"}
+    {"type": "apply_status", "status_id": "focus", "turns": 2}
   ]
 }

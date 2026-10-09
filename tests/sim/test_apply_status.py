@@ -2,9 +2,10 @@ from dataclasses import replace
 
 import pytest
 
-from src.sim.battle import execute_command, new_battle_state
+from src.sim.battle import apply_effects, execute_command, new_battle_state
 from src.sim.board import Board, BoardPosition
 from src.sim.commands import EndTurnCommand, UseSkillCommand
+from src.sim.effects import ApplyStatusEffect
 from src.sim.events import StatusAppliedEvent
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.skills import (
@@ -23,7 +24,6 @@ SLOW = StatusDef(
     id="slow",
     name="Slow",
     modifiers=(StatModifier(stat=Stat.MOVEMENT_RANGE, op=ModifierOp.ADD, value=-2),),
-    turns=2,
 )
 FROST = SkillDef(
     id="frost",
@@ -33,7 +33,7 @@ FROST = SkillDef(
         max_distance=5,
         requires_alive=False,
     ),
-    effects=(DamageDef(power=1), ApplyStatusDef(status_id="slow")),
+    effects=(DamageDef(power=1), ApplyStatusDef(status_id="slow", turns=2)),
 )
 
 
@@ -88,6 +88,39 @@ def test_applying_it_again_replaces_it(state: BattleState) -> None:
     assert list(target.statuses) == ["slow"]
     assert target.statuses["slow"].source_id == "b"
     assert target.statuses["slow"].remaining_turns == 2
+
+
+def test_applying_it_again_keeps_the_longer_duration(state: BattleState) -> None:
+    execute_command(state, frost(state, "a", "c"))
+    execute_command(state, EndTurnCommand(actor_id="a"))
+    target = state.unit("c")
+    target.statuses["slow"] = replace(target.statuses["slow"], remaining_turns=5)
+
+    execute_command(state, frost(state, "b", "c"))
+
+    assert target.statuses["slow"].source_id == "b"
+    assert target.statuses["slow"].remaining_turns == 5
+
+
+@pytest.mark.parametrize(("old", "new"), [(None, 2), (2, None)])
+def test_a_duration_without_limit_is_the_longest(
+    state: BattleState, old: int | None, new: int | None
+) -> None:
+    def apply(turns: int | None) -> None:
+        effect = ApplyStatusEffect(
+            source_id="a", target_id="c", status_id="slow", turns=turns
+        )
+        apply_effects(state, [effect])
+
+    apply(old)
+    apply(new)
+
+    assert state.unit("c").statuses["slow"].remaining_turns is None
+
+
+def test_apply_status_turns_below_one_are_rejected() -> None:
+    with pytest.raises(ValueError, match="turns"):
+        ApplyStatusDef(status_id="slow", turns=0)
 
 
 def test_knocked_out_unit_receives_no_status(state: BattleState) -> None:

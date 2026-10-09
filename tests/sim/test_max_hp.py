@@ -22,12 +22,13 @@ def max_hp_status(status_id: str, op: ModifierOp, value: int, **changes) -> Stat
     return StatusDef(id=status_id, name=status_id, modifiers=(modifier,), **changes)
 
 
-FRAILTY = max_hp_status("frailty", ModifierOp.MULTIPLY, 50, turns=2)
-VIGOUR = max_hp_status("vigour", ModifierOp.ADD, 10, turns=1)
+FRAILTY = max_hp_status("frailty", ModifierOp.MULTIPLY, 50)
+VIGOUR = max_hp_status("vigour", ModifierOp.ADD, 10)
 BLESSING = max_hp_status(
     "blessing", ModifierOp.ADD, 10, consumed_by=Trigger.HIT_RECEIVED
 )
 WITHER = max_hp_status("wither", ModifierOp.MULTIPLY, 0)
+TURNS = {"frailty": 2, "vigour": 1}
 
 
 @pytest.fixture
@@ -47,7 +48,12 @@ def state() -> BattleState:
 
 
 def apply(state: BattleState, target_id: str, status_id: str):
-    effect = ApplyStatusEffect(source_id="a", target_id=target_id, status_id=status_id)
+    effect = ApplyStatusEffect(
+        source_id="a",
+        target_id=target_id,
+        status_id=status_id,
+        turns=TURNS.get(status_id),
+    )
     return apply_effects(state, [effect])
 
 

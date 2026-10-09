@@ -16,7 +16,7 @@ from src.sim.skills import SkillDef
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
 from src.sim.unit import BattleUnit, Team, UnitStats
-from src.sim.zones import ZoneDef
+from src.sim.zones import ZoneDef, ZonePlacement
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -53,19 +53,6 @@ class UnitSetup:
             boss=self.boss,
             skill_ids=self.skill_ids,
         )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ZonePlacement:
-    """A zone on a cell at the start of a battle, without a source.
-
-    Attributes:
-        position: The cell of the zone.
-        zone_id: ID of a zone in the zone catalog.
-    """
-
-    position: BoardPosition
-    zone_id: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -290,5 +277,5 @@ def start_battle(
         list(skills.values()),
         list(statuses.values()),
         list(zone_defs.values()),
-        {zone.position: zone.zone_id for zone in scenario.zones},
+        scenario.zones,
     )

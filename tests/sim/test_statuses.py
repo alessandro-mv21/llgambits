@@ -37,15 +37,15 @@ def test_every_stat_but_the_damage_multipliers_is_a_base_stat() -> None:
 @pytest.mark.parametrize("turns", [0, -1])
 def test_turns_below_one_are_rejected(turns: int) -> None:
     with pytest.raises(ValueError):
-        status_def("poison", turns=turns)
+        status_def("poison").new_status("b", turns=turns)
 
 
 def test_new_status_starts_with_all_its_turns() -> None:
-    status = status_def("poison", turns=3).new_status("b")
+    status = status_def("poison").new_status("b", turns=3)
 
     assert status.source_id == "b"
     assert status.remaining_turns == 3
-    assert status_def("mark").new_status("b").remaining_turns is None
+    assert status_def("mark").new_status("b", turns=None).remaining_turns is None
 
 
 def test_without_statuses_stats_are_the_base_ones() -> None:
@@ -64,7 +64,7 @@ def test_statuses_combine_their_modifiers() -> None:
         status_def("mark", multiply(Stat.INCOMING_DAMAGE, 200)),
         status_def("guard", multiply(Stat.INCOMING_DAMAGE, 50)),
     ]:
-        unit.statuses[definition.id] = definition.new_status("b")
+        unit.statuses[definition.id] = definition.new_status("b", turns=None)
 
     assert unit.stat(Stat.MOVEMENT_RANGE) == 5
     assert unit.stat(Stat.INCOMING_DAMAGE) == 100
@@ -73,10 +73,10 @@ def test_statuses_combine_their_modifiers() -> None:
 
 def test_same_status_again_replaces_the_old_one() -> None:
     unit = create_test_unit(BoardPosition(0, 0))
-    poison = status_def("poison", turns=3)
-    unit.statuses[poison.id] = poison.new_status("b")
+    poison = status_def("poison")
+    unit.statuses[poison.id] = poison.new_status("b", turns=3)
 
-    unit.statuses[poison.id] = poison.new_status("c")
+    unit.statuses[poison.id] = poison.new_status("c", turns=3)
 
     assert list(unit.statuses) == ["poison"]
     assert unit.statuses["poison"].source_id == "c"
@@ -94,7 +94,7 @@ def test_effective_stats_drive_movement_and_turn_order() -> None:
     slow = status_def(
         "slow", multiply(Stat.MOVEMENT_RANGE, 50), multiply(Stat.SPEED, 50)
     )
-    state.unit("a").statuses[slow.id] = slow.new_status("b")
+    state.unit("a").statuses[slow.id] = slow.new_status("b", turns=None)
 
     assert set(reachable_destinations(state, "a")) == {BoardPosition(1, 0)}
     # tick 1000: "b" wins the tie with a higher effective speed, then "a" keeps

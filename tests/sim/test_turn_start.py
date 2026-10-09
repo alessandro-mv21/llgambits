@@ -19,9 +19,9 @@ from src.sim.testing import ATTACK, create_test_unit, use_skill
 from src.sim.unit import Team
 
 POISON = StatusDef(
-    id="poison", name="Poison", periodic=(MaxHpDamageDef(max_hp_percent=20),), turns=2
+    id="poison", name="Poison", periodic=(MaxHpDamageDef(max_hp_percent=20),)
 )
-GUARD = StatusDef(id="guard", name="Guard", turns=1)
+GUARD = StatusDef(id="guard", name="Guard")
 BLESSING = StatusDef(id="blessing", name="Blessing")
 MARK = StatusDef(id="mark", name="Mark", consumed_by=Trigger.HIT_RECEIVED)
 
@@ -45,8 +45,10 @@ def battle(*opponents: str) -> BattleState:
     return new_battle_state(Board(5, 5), units, [ATTACK])
 
 
-def give(state: BattleState, unit_id: str, status: StatusDef) -> None:
-    state.unit(unit_id).statuses[status.id] = status.new_status("a")
+def give(
+    state: BattleState, unit_id: str, status: StatusDef, turns: int | None = None
+) -> None:
+    state.unit(unit_id).statuses[status.id] = status.new_status("a", turns)
 
 
 def end_turn(state: BattleState) -> list[Event]:
@@ -68,7 +70,7 @@ def test_end_of_turn_starts_the_next_one() -> None:
 
 def test_poison_hits_at_each_turn_start_then_expires() -> None:
     state = battle("b")
-    give(state, "b", POISON)
+    give(state, "b", POISON, turns=2)
 
     first = end_turn(state)  # a -> b: first hit, 1 turn left
     assert state.unit("b").current_hp == 8
@@ -87,7 +89,7 @@ def test_poison_hits_at_each_turn_start_then_expires() -> None:
 
 def test_one_turn_status_lasts_until_the_next_own_turn() -> None:
     state = battle("b")
-    give(state, "a", GUARD)
+    give(state, "a", GUARD, turns=1)
 
     end_turn(state)  # a -> b
     assert "guard" in state.unit("a").statuses
@@ -110,7 +112,7 @@ def test_status_without_turn_limit_never_expires() -> None:
 
 def test_poison_knockout_at_turn_start_passes_the_turn() -> None:
     state = battle("b", "c")
-    give(state, "b", POISON)
+    give(state, "b", POISON, turns=2)
     state.unit("b").current_hp = 1
 
     events = end_turn(state)  # a -> b dies of poison -> c
@@ -123,7 +125,7 @@ def test_poison_knockout_at_turn_start_passes_the_turn() -> None:
 
 def test_poison_knockout_of_the_last_unit_ends_the_battle() -> None:
     state = battle("b")
-    give(state, "b", POISON)
+    give(state, "b", POISON, turns=2)
     state.unit("b").current_hp = 1
 
     events = end_turn(state)
@@ -135,7 +137,7 @@ def test_poison_knockout_of_the_last_unit_ends_the_battle() -> None:
 def test_knockouts_in_a_row_at_turn_start_are_all_skipped() -> None:
     state = battle("b", "c", "d")
     for unit_id in ["b", "c"]:
-        give(state, unit_id, POISON)
+        give(state, unit_id, POISON, turns=2)
         state.unit(unit_id).current_hp = 1
 
     end_turn(state)  # a -> b dies -> c dies -> d
@@ -157,7 +159,7 @@ def test_mark_is_consumed_by_the_next_hit() -> None:
 
 def test_first_turn_starts_like_any_other() -> None:
     state = battle("b")
-    give(state, "a", POISON)
+    give(state, "a", POISON, turns=2)
 
     events = begin_battle(state)
 
@@ -168,7 +170,7 @@ def test_first_turn_starts_like_any_other() -> None:
 
 def test_indirect_damage_does_not_consume_the_mark() -> None:
     state = battle("b")
-    give(state, "b", POISON)
+    give(state, "b", POISON, turns=2)
     give(state, "b", MARK)
 
     end_turn(state)  # a -> b: the poison hits "b"

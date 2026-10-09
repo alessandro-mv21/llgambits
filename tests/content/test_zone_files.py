@@ -20,8 +20,7 @@ def valid_data(zone_id: str = "fire") -> dict[str, Any]:
         "on_enter": [
             {"type": "max_hp_damage", "max_hp_percent": 10, "element": "fire"}
         ],
-        "on_stay": [{"type": "apply_status", "status_id": "burn"}],
-        "turns": 3,
+        "on_stay": [{"type": "apply_status", "status_id": "burn", "turns": 2}],
         "move_cost": 2,
     }
 
@@ -41,8 +40,7 @@ def test_zone_file_is_read(tmp_path: Path) -> None:
         name="Fire",
         description="Brucia chi entra o resta.",
         on_enter=(MaxHpDamageDef(max_hp_percent=10, element=Element.FIRE),),
-        on_stay=(ApplyStatusDef(status_id="burn"),),
-        turns=3,
+        on_stay=(ApplyStatusDef(status_id="burn", turns=2),),
         move_cost=2,
     )
 
@@ -69,7 +67,8 @@ def changed(field: str, value: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("data", "field"),
     [
-        (changed("turns", 0), "turns"),
+        # the duration belongs to whoever creates the zone
+        (changed("turns", 3), "turns"),
         (changed("move_cost", 0), "move_cost"),
         (changed("on_stay", [{"type": "heal", "max_hp_percent": 150}]), "on_stay[0]"),
         (changed("on_enter", [{"type": "explode"}]), "on_enter[0]"),
@@ -87,17 +86,17 @@ def test_invalid_files_report_the_field(
 
 def test_catalog_collects_errors(tmp_path: Path) -> None:
     write(tmp_path, valid_data())
-    write(tmp_path, changed("turns", 0) | {"id": "mud"}, "mud.json")
+    write(tmp_path, changed("move_cost", 0) | {"id": "mud"}, "mud.json")
 
     zones, errors = load_zone_catalog([tmp_path, tmp_path / "missing"])
 
     assert [zone.id for zone in zones] == ["fire"]
-    assert [error.field for error in errors] == ["turns"]
+    assert [error.field for error in errors] == ["move_cost"]
 
 
 @pytest.mark.parametrize("field", ["on_enter", "on_stay"])
 def test_zones_cannot_create_zones(tmp_path: Path, field: str) -> None:
-    data = changed(field, [{"type": "create_zone", "zone_id": "fire"}])
+    data = changed(field, [{"type": "create_zone", "zone_id": "fire", "turns": 2}])
 
     with pytest.raises(ContentFileError) as caught:
         load_zone(write(tmp_path, data))

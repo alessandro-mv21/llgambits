@@ -6,6 +6,5 @@
     {"stat": "outgoing_damage", "op": "multiply", "value": 200}
   ],
   "periodic": [],
-  "turns": 2,
   "consumed_by": "hit_dealt"
 }

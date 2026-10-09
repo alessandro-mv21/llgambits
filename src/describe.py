@@ -238,6 +238,13 @@ def describe_effect(effect: EffectDef) -> str:
     return text
 
 
+def _duration(turns: int | None) -> str:
+    """Describe a duration as a suffix: " for 2 turns", or "" for no limit."""
+    if turns is None:
+        return ""
+    return f" for {turns} turn{'s' if turns != 1 else ''}"
+
+
 def _effect_text(effect: EffectDef) -> str:
     """Describe what an effect does, whoever it goes to; see describe_effect."""
     match effect:
@@ -249,14 +256,14 @@ def _effect_text(effect: EffectDef) -> str:
             return f"heals {percent}% of max HP"
         case LoseHpDef(max_hp_percent=percent):
             return f"loses {percent}% of max HP"
-        case ApplyStatusDef(status_id=status_id):
-            return f"applies {status_id}"
+        case ApplyStatusDef(status_id=status_id, turns=turns):
+            return f"applies {status_id}{_duration(turns)}"
         case RemoveStatusDef(status_id=status_id):
             return f"removes {status_id}"
         case GainAPDef(amount=amount):
             return f"gives {amount} AP"
-        case CreateZoneDef(zone_id=zone_id):
-            return f"creates {zone_id} on the area"
+        case CreateZoneDef(zone_id=zone_id, turns=turns):
+            return f"creates {zone_id} on the area{_duration(turns)}"
         case _:
             return f"{type(effect).__name__}: {asdict(effect)}"
 

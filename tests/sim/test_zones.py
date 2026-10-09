@@ -40,24 +40,39 @@ from src.sim.statuses import StatusDef
 from src.sim.targeting import path_cost, reachable_destinations
 from src.sim.testing import create_test_unit, use_skill
 from src.sim.unit import Team
-from src.sim.zones import ZoneDef
+from src.sim.zones import ZoneDef, ZonePlacement
 
 A_CELL = BoardPosition(0, 0)
 B_CELL = BoardPosition(2, 0)
 
-BURN = StatusDef(id="burn", name="Burn", turns=2)
+BURN = StatusDef(id="burn", name="Burn")
 POISON = StatusDef(id="poison", name="Poison", periodic=(DamageDef(power=10),))
-ECHO = StatusDef(id="echo", name="Echo", periodic=(ApplyStatusDef(status_id="echo"),))
+ECHO = StatusDef(
+    id="echo", name="Echo", periodic=(ApplyStatusDef(status_id="echo", turns=None),)
+)
 FIRE = ZoneDef(
     id="fire",
     name="Fire",
-    on_stay=(MaxHpDamageDef(max_hp_percent=10), ApplyStatusDef(status_id="burn")),
-    turns=3,
+    on_stay=(
+        MaxHpDamageDef(max_hp_percent=10),
+        ApplyStatusDef(status_id="burn", turns=2),
+    ),
 )
 SPRING = ZoneDef(id="spring", name="Spring")
 SPARKS = ZoneDef(id="sparks", name="Sparks", on_stay=(DamageDef(power=50),))
-SICK = ZoneDef(id="sick", name="Sick", on_stay=(ApplyStatusDef(status_id="poison"),))
+SICK = ZoneDef(
+    id="sick", name="Sick", on_stay=(ApplyStatusDef(status_id="poison", turns=None),)
+)
 ZONES = [FIRE, SPRING, SPARKS, SICK]
+ZONE_TURNS = {"fire": 3}
+
+
+def placements(zones: dict[BoardPosition, str]) -> list[ZonePlacement]:
+    # fire lasts 3 turns, the other zones have no limit
+    return [
+        ZonePlacement(position=cell, zone_id=zone_id, turns=ZONE_TURNS.get(zone_id))
+        for cell, zone_id in zones.items()
+    ]
 
 
 def battle(zones: dict[BoardPosition, str], board: Board | None = None) -> BattleState:
@@ -71,7 +86,7 @@ def battle(zones: dict[BoardPosition, str], board: Board | None = None) -> Battl
         [],
         [BURN, POISON, ECHO],
         ZONES,
-        zones,
+        placements(zones),
     )
 
 
@@ -139,7 +154,7 @@ def test_zone_does_not_act_on_a_knocked_out_unit() -> None:
 
 def test_zone_with_a_source_uses_its_attack() -> None:
     state = battle({})
-    state.zones[B_CELL] = SPARKS.new_zone(source_id="a")
+    state.zones[B_CELL] = SPARKS.new_zone(source_id="a", turns=None)
 
     events = apply_effects(state, [ZoneStayEffect(unit_id="b")])
 
@@ -170,7 +185,9 @@ def test_invalid_starting_zones_are_rejected(
 
 
 def test_zone_naming_an_unknown_status_is_rejected() -> None:
-    lost = ZoneDef(id="lost", name="Lost", on_stay=(ApplyStatusDef(status_id="x"),))
+    lost = ZoneDef(
+        id="lost", name="Lost", on_stay=(ApplyStatusDef(status_id="x", turns=None),)
+    )
 
     with pytest.raises(ValueError, match="Zone lost names unknown status x"):
         new_battle_state(
@@ -187,19 +204,44 @@ def test_needs_source_follows_statuses_without_looping() -> None:
     statuses = {status.id: status for status in (BURN, POISON, ECHO)}
 
     assert needs_source(DamageDef(power=1), statuses)
-    assert needs_source(ApplyStatusDef(status_id="poison"), statuses)
-    assert not needs_source(ApplyStatusDef(status_id="burn"), statuses)
-    assert not needs_source(ApplyStatusDef(status_id="echo"), statuses)
+    assert needs_source(ApplyStatusDef(status_id="poison", turns=None), statuses)
+    assert not needs_source(ApplyStatusDef(status_id="burn", turns=None), statuses)
+    assert not needs_source(ApplyStatusDef(status_id="echo", turns=None), statuses)
     assert not needs_source(MaxHpDamageDef(max_hp_percent=5), statuses)
 
 
-@pytest.mark.parametrize(
-    ("changes", "message"),
-    [({"turns": 0}, "turns"), ({"move_cost": 0}, "move_cost")],
-)
-def test_zone_definition_limits(changes: dict[str, int], message: str) -> None:
-    with pytest.raises(ValueError, match=message):
-        ZoneDef(id="z", name="Z", **changes)
+def test_zone_move_cost_below_one_is_rejected() -> None:
+    with pytest.raises(ValueError, match="move_cost"):
+        ZoneDef(id="z", name="Z", move_cost=0)
+
+
+def test_zone_turns_below_one_are_rejected() -> None:
+    with pytest.raises(ValueError, match="turns"):
+        SPRING.new_zone(source_id=None, turns=0)
+    with pytest.raises(ValueError, match="turns"):
+        ZonePlacement(position=A_CELL, zone_id="spring", turns=0)
+    with pytest.raises(ValueError, match="turns"):
+        CreateZoneDef(zone_id="spring", turns=0)
+
+
+def test_two_starting_zones_on_one_cell_are_rejected() -> None:
+    twice = [
+        ZonePlacement(position=A_CELL, zone_id="spring"),
+        ZonePlacement(position=A_CELL, zone_id="fire"),
+    ]
+
+    with pytest.raises(ValueError, match="on another zone"):
+        new_battle_state(
+            Board(3, 3),
+            [
+                create_test_unit(A_CELL, unit_id="a"),
+                create_test_unit(B_CELL, unit_id="b", team=Team.OPPONENT),
+            ],
+            [],
+            [BURN, POISON, ECHO],
+            ZONES,
+            twice,
+        )
 
 
 # Entering
@@ -224,7 +266,7 @@ def walk_state(zones: dict[BoardPosition, str], hp: int = 30) -> BattleState:
             create_test_unit(BoardPosition(0, 1), unit_id="c"),
         ],
         zone_defs=[EMBERS],
-        zones=zones,
+        zones=placements(zones),
     )
     state.unit("a").current_hp = hp
     return state
@@ -272,7 +314,7 @@ def test_entering_uses_the_zone_source() -> None:
     state = walk_state({})
     state.zones[BoardPosition(1, 0)] = ZoneDef(
         id="sparks", name="Sparks", on_enter=(DamageDef(power=5),)
-    ).new_zone(source_id="b")
+    ).new_zone(source_id="b", turns=None)
 
     events = walk(state)
 
@@ -295,7 +337,7 @@ def mud_state(mud: list[BoardPosition]) -> BattleState:
             create_test_unit(BoardPosition(3, 1), unit_id="b", team=Team.OPPONENT),
         ],
         zone_defs=[MUD],
-        zones=dict.fromkeys(mud, "mud"),
+        zones=placements(dict.fromkeys(mud, "mud")),
     )
 
 
@@ -334,7 +376,7 @@ FIRE_WALL = SkillDef(
         max_distance=5,
         targeting_area=TargetingArea(shape=TargetingShape.CROSS, radius=1),
     ),
-    effects=(DamageDef(power=10), CreateZoneDef(zone_id="embers")),
+    effects=(DamageDef(power=10), CreateZoneDef(zone_id="embers", turns=None)),
 )
 
 
@@ -386,11 +428,15 @@ def test_unit_under_a_new_zone_is_affected_as_if_it_entered() -> None:
 
 def test_new_zone_replaces_the_old_one() -> None:
     state = creation_state()
-    state.zones[BoardPosition(2, 0)] = MUD.new_zone(source_id=None)
+    state.zones[BoardPosition(2, 0)] = MUD.new_zone(source_id=None, turns=None)
 
     events = apply_effects(
         state,
-        [CreateZoneEffect(source_id="a", cell=BoardPosition(2, 0), zone_id="embers")],
+        [
+            CreateZoneEffect(
+                source_id="a", cell=BoardPosition(2, 0), zone_id="embers", turns=None
+            )
+        ],
     )
 
     assert events == [
@@ -408,7 +454,7 @@ SCORCH = SkillDef(
     id="scorch",
     name="Scorch",
     targeting=TargetingRule(side=TargetSide.ENEMY, max_distance=5),
-    effects=(CreateZoneDef(zone_id="embers"),),
+    effects=(CreateZoneDef(zone_id="embers", turns=None),),
 )
 SCORCH_AREA = SkillDef(
     id="scorch_area",
@@ -418,7 +464,7 @@ SCORCH_AREA = SkillDef(
         max_distance=5,
         targeting_area=TargetingArea(shape=TargetingShape.BALL, radius=1),
     ),
-    effects=(CreateZoneDef(zone_id="embers"),),
+    effects=(CreateZoneDef(zone_id="embers", turns=None),),
 )
 
 
@@ -476,6 +522,20 @@ def test_aim_on_an_obstacle_with_free_cells_around_is_valid_for_an_area() -> Non
     )
 
 
+def test_created_zone_lasts_the_turns_of_the_skill() -> None:
+    timed = replace(SCORCH, effects=(CreateZoneDef(zone_id="embers", turns=2),))
+    state = aim_state(timed)
+
+    execute_command(
+        state,
+        UseSkillCommand(
+            actor_id="a", skill_id="scorch", target_position=BoardPosition(2, 0)
+        ),
+    )
+
+    assert state.zones[BoardPosition(2, 0)].remaining_turns == 2
+
+
 def test_skill_without_cell_effects_still_needs_a_unit() -> None:
     state = aim_state(replace(FIRE_WALL, effects=(DamageDef(power=1),)))
     skill_id = FIRE_WALL.id
@@ -494,7 +554,13 @@ def test_skill_without_cell_effects_still_needs_a_unit() -> None:
     ("changes", "message"),
     [
         (
-            {"skills": [replace(SCORCH, effects=(CreateZoneDef(zone_id="lava"),))]},
+            {
+                "skills": [
+                    replace(
+                        SCORCH, effects=(CreateZoneDef(zone_id="lava", turns=None),)
+                    )
+                ]
+            },
             "creates unknown zone lava",
         ),
         (
@@ -503,7 +569,7 @@ def test_skill_without_cell_effects_still_needs_a_unit() -> None:
                     StatusDef(
                         id="trail",
                         name="Trail",
-                        periodic=(CreateZoneDef(zone_id="embers"),),
+                        periodic=(CreateZoneDef(zone_id="embers", turns=None),),
                     )
                 ]
             },
@@ -516,7 +582,7 @@ def test_skill_without_cell_effects_still_needs_a_unit() -> None:
                     ZoneDef(
                         id="spread",
                         name="Spread",
-                        on_enter=(CreateZoneDef(zone_id="embers"),),
+                        on_enter=(CreateZoneDef(zone_id="embers", turns=None),),
                     ),
                 ]
             },

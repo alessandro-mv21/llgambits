@@ -258,7 +258,6 @@ def status_draft(status_id: str = "burn", **changes: Any) -> dict[str, Any]:
         "description": "",
         "modifiers": [],
         "periodic": [{"type": "max_hp_damage", "max_hp_percent": 5}],
-        "turns": 2,
         "consumed_by": None,
     }
     return data | changes
@@ -267,7 +266,9 @@ def status_draft(status_id: str = "burn", **changes: Any) -> dict[str, Any]:
 def test_saved_status_can_be_applied_by_a_saved_skill(session: LabSession) -> None:
     session.save_status_draft(status_draft(), is_new=True)
     session.save_skill_draft(
-        skill_draft(effects=[{"type": "apply_status", "status_id": "burn"}]),
+        skill_draft(
+            effects=[{"type": "apply_status", "status_id": "burn", "turns": 2}]
+        ),
         is_new=True,
     )
 
@@ -279,7 +280,10 @@ def test_saved_status_can_be_applied_by_a_saved_skill(session: LabSession) -> No
 def test_skill_naming_an_unknown_status_is_rejected(
     session: LabSession, effect_type: str
 ) -> None:
-    draft = skill_draft(effects=[{"type": effect_type, "status_id": "ghost"}])
+    effect: dict[str, Any] = {"type": effect_type, "status_id": "ghost"}
+    if effect_type == "apply_status":
+        effect["turns"] = 2
+    draft = skill_draft(effects=[effect])
 
     with pytest.raises(ContentFileError) as caught:
         session.save_skill_draft(draft, is_new=True)
@@ -293,7 +297,9 @@ def test_deleting_a_status_leaves_out_the_skills_applying_it(
 ) -> None:
     session.save_status_draft(status_draft(), is_new=True)
     session.save_skill_draft(
-        skill_draft(effects=[{"type": "apply_status", "status_id": "burn"}]),
+        skill_draft(
+            effects=[{"type": "apply_status", "status_id": "burn", "turns": 2}]
+        ),
         is_new=True,
     )
 
@@ -341,14 +347,13 @@ def zone_draft(zone_id: str = "fire", **changes: Any) -> dict[str, Any]:
         "description": "",
         "on_enter": [],
         "on_stay": [{"type": "max_hp_damage", "max_hp_percent": 10}],
-        "turns": 3,
         "move_cost": 1,
     }
     return data | changes
 
 
 def zone_at(x: int, zone_id: str = "fire") -> dict[str, Any]:
-    return {"position": {"x": x, "y": 0}, "zone": zone_id}
+    return {"position": {"x": x, "y": 0}, "zone": zone_id, "turns": 3}
 
 
 def test_saved_zone_placed_by_a_scenario_acts_in_battle(
@@ -370,7 +375,9 @@ def test_saved_zone_placed_by_a_scenario_acts_in_battle(
 
 
 def test_zone_naming_an_unknown_status_is_rejected(session: LabSession) -> None:
-    draft = zone_draft(on_stay=[{"type": "apply_status", "status_id": "ghost"}])
+    draft = zone_draft(
+        on_stay=[{"type": "apply_status", "status_id": "ghost", "turns": 2}]
+    )
 
     with pytest.raises(ContentFileError) as caught:
         session.save_zone_draft(draft, is_new=True)
@@ -403,7 +410,9 @@ def test_deleting_a_zone_leaves_out_the_scenarios_placing_it(
 
 
 def test_skill_creating_an_unknown_zone_is_rejected(session: LabSession) -> None:
-    draft = skill_draft(effects=[{"type": "create_zone", "zone_id": "lava"}])
+    draft = skill_draft(
+        effects=[{"type": "create_zone", "zone_id": "lava", "turns": 2}]
+    )
 
     with pytest.raises(ContentFileError) as caught:
         session.save_skill_draft(draft, is_new=True)
@@ -416,7 +425,7 @@ def test_deleting_a_zone_leaves_out_the_skills_creating_it(
 ) -> None:
     session.save_zone_draft(zone_draft(), is_new=True)
     session.save_skill_draft(
-        skill_draft(effects=[{"type": "create_zone", "zone_id": "fire"}]),
+        skill_draft(effects=[{"type": "create_zone", "zone_id": "fire", "turns": 2}]),
         is_new=True,
     )
     assert "spark" in session.skills

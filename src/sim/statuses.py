@@ -1,15 +1,16 @@
 """Statuses: temporary conditions a unit carries, such as poison or a guard.
 
 A StatusDef describes a kind of status as data: the stat modifiers it grants,
-the effects it applies at the start of each of its bearer's turns, and when it
-ends. A Status is one instance of it on a unit.
+the effects it applies at the start of each of its bearer's turns, and the
+event that consumes it. A Status is one instance of it on a unit; its duration
+is chosen by whoever applies it, not by the definition.
 """
 
 from dataclasses import dataclass
 from enum import StrEnum
 
 from src.sim.modifiers import StatModifier
-from src.sim.skills import EffectDef
+from src.sim.skills import EffectDef, check_turns
 
 
 class Trigger(StrEnum):
@@ -26,9 +27,9 @@ class StatusDef:
     """Definition of a kind of status.
 
     Every part is optional: a status with no modifiers and no periodic
-    effects is a plain tag that other rules can check. The two ways of ending
-    combine; a status with neither lasts until it is removed or its bearer is
-    knocked out.
+    effects is a plain tag that other rules can check. A status ends when its
+    turns run out, when consumed_by happens, when it is removed or when its
+    bearer is knocked out, whichever comes first.
 
     Attributes:
         id: Unique identifier, used to reference the status from skills.
@@ -38,13 +39,8 @@ class StatusDef:
         modifiers: Stat modifiers active while the status lasts.
         periodic: Effects applied to the bearer at the start of each of its
             turns, in order.
-        turns: How many starts of the bearer's turns the status lasts; None
-            for no limit. With 1 it ends at the start of the bearer's next turn.
         consumed_by: An event that ends the status right after it happens;
             the status still applies to that event. None if no event ends it.
-
-    Raises:
-        ValueError: If turns is less than 1.
     """
 
     id: str
@@ -52,25 +48,25 @@ class StatusDef:
     description: str = ""
     modifiers: tuple[StatModifier, ...] = ()
     periodic: tuple[EffectDef, ...] = ()
-    turns: int | None = None
     consumed_by: Trigger | None = None
 
-    def __post_init__(self) -> None:
-        """Validate the fields, as listed under Raises."""
-        if self.turns is not None and self.turns < 1:
-            raise ValueError(f"turns must be >= 1 or None, got {self.turns}")
-
-    def new_status(self, source_id: str | None) -> Status:
+    def new_status(self, source_id: str | None, turns: int | None) -> Status:
         """Create a fresh instance of this status.
 
         Args:
             source_id: ID of the unit that applied it; None when a zone
                 without a source applied it.
+            turns: How many starts of the bearer's turns it lasts; None for
+                no limit.
 
         Returns:
             A status with all its turns remaining.
+
+        Raises:
+            ValueError: If turns is less than 1.
         """
-        return Status(definition=self, source_id=source_id, remaining_turns=self.turns)
+        check_turns(turns)
+        return Status(definition=self, source_id=source_id, remaining_turns=turns)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -84,9 +80,24 @@ class Status:
         source_id: ID of the unit that applied it; None when a zone without
             a source applied it.
         remaining_turns: Starts of the bearer's turns left before it ends;
-            None if the definition has no turn limit.
+            None if it has no turn limit.
     """
 
     definition: StatusDef
     source_id: str | None
     remaining_turns: int | None
+
+
+def longer_turns(first: int | None, second: int | None) -> int | None:
+    """Pick the longer of two durations in turns.
+
+    Args:
+        first: A duration; None for no limit.
+        second: Another duration; None for no limit.
+
+    Returns:
+        The longer duration; None, the longest, if either is None.
+    """
+    if first is None or second is None:
+        return None
+    return max(first, second)

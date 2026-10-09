@@ -20,11 +20,14 @@ un'unità può starci sopra.
   Gli effetti di un passo si applicano prima del passo successivo; se l'unità
   va KO si ferma su quella cella, e nel proprio turno il turno finisce. La
   cella di partenza non conta.
-- **`turns`:** durata in turni **di tutti**: a ogni inizio turno, di qualunque
-  unità, ogni zona con un limite perde un turno e sparisce a 0
+- **Durata:** non fa parte della definizione. La sceglie chi crea la zona: il
+  campo `turns` dell'effetto `create_zone` di una skill, oppure quello della
+  zona nello scenario. Si contano i turni **di tutti**: a ogni inizio turno, di
+  qualunque unità, ogni zona con un limite perde un turno e sparisce a 0
   (`ZoneRemovedEvent`). Una zona da 3 turni messa prima del primo turno agisce
-  nei turni 1 e 2 e sparisce all'inizio del turno 3. Senza `turns` dura tutta
-  la battaglia.
+  nei turni 1 e 2 e sparisce all'inizio del turno 3. Con `turns` a `null` dura
+  tutta la battaglia. Una zona creata su una cella che ne ha già una la
+  sostituisce, durata compresa.
 - **`move_cost`:** movimento speso per entrare nella cella (1 senza zona). Un
   percorso costa la somma delle celle in cui entra, partenza esclusa, e deve
   costare al massimo `movement_range`. Destinazioni raggiungibili e percorso
@@ -56,7 +59,6 @@ Un file JSON per zona: `content/zones/<id>.json` (progetto, versionato) e
   "name": "Fire",
   "on_enter": [],
   "on_stay": [{"type": "max_hp_damage", "max_hp_percent": 10}],
-  "turns": 3,
   "move_cost": 1
 }
 ```
@@ -66,7 +68,6 @@ Un file JSON per zona: `content/zones/<id>.json` (progetto, versionato) e
 | `schema`, `id`, `name` | | Come per stati e skill |
 | `description` | stringa | Facoltativo, `""` se assente; testo libero, come per stati e skill |
 | `on_enter`, `on_stay` | lista di effetti | Facoltativi, `[]` se assenti; gli oggetti effetto delle [skill](skills.md) |
-| `turns` | intero o `null` | Facoltativo; ≥ 1, oppure `null` (o assente) per nessun limite |
 | `move_cost` | intero | Facoltativo, `1` se assente; ≥ 1 |
 
 Gli effetti che nominano uno stato devono nominarne uno del catalogo, come per

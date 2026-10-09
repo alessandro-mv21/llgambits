@@ -25,15 +25,11 @@ from src.content.files import (
     validation_error,
     write_text,
 )
-from src.content.scenarios import (
-    ScenarioDef,
-    UnitSetup,
-    ZonePlacement,
-    scenario_problems,
-)
+from src.content.scenarios import ScenarioDef, UnitSetup, scenario_problems
 from src.sim.board import Board, BoardPosition
 from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_CRIT_CHANCE, DEFAULT_MAX_AP
 from src.sim.unit import Team, UnitStats
+from src.sim.zones import ZonePlacement
 
 SCHEMA_VERSION = 1
 """Version of the scenario file format written and accepted by this module."""
@@ -139,10 +135,14 @@ class UnitFile(_FileModel):
 
 
 class ZonePlacementFile(_FileModel):
-    """An object of the "zones" list; see ZonePlacement."""
+    """An object of the "zones" list; see ZonePlacement.
+
+    turns may be absent, and then the zone has no turn limit.
+    """
 
     position: PositionFile
     zone: str = Field(pattern=ID_PATTERN)
+    turns: int | None = Field(default=None, ge=1)
 
 
 class ScenarioFile(_FileModel):
@@ -184,6 +184,7 @@ class ScenarioFile(_FileModel):
                 ZonePlacementFile(
                     position=PositionFile(x=zone.position.x, y=zone.position.y),
                     zone=zone.zone_id,
+                    turns=zone.turns,
                 )
                 for zone in scenario.zones
             ],
@@ -283,6 +284,7 @@ def _scenario_from_text(
             ZonePlacement(
                 position=BoardPosition(zone.position.x, zone.position.y),
                 zone_id=zone.zone,
+                turns=zone.turns,
             )
             for zone in file.zones
         ),

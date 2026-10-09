@@ -61,7 +61,7 @@ dallo stesso stato iniziale.
 | `units[].stats` | I campi di `UnitStats`, con le sue regole (per esempio `speed` > 0). `max_ap` è facoltativo, `DEFAULT_MAX_AP` (10) se assente, ≥ 0; ogni unità inizia la battaglia con `max_ap` punti azione. `ap_per_turn` è facoltativo, `DEFAULT_AP_PER_TURN` (1) se assente, ≥ 0: AP recuperati a inizio turno, senza superare `max_ap`. `fire_resistance`, `ice_resistance`, `lightning_resistance`, `wind_resistance` sono facoltativi, `0` se assenti, tra −100 e 100; vedi [Elementi](skills.md#elementi). `crit_chance` è facoltativo, `DEFAULT_CRIT_CHANCE` se assente, tra 0 e 100: probabilità % che un colpo diretto sia critico |
 | `units[].current_hp` | Tra 1 e `max_hp`; se assente vale `max_hp` |
 | `units[].skills` | ID di abilità del catalogo, senza ripetizioni; predefinito `[]` |
-| `zones` | Facoltativo, `[]` se assente. Oggetti `{"position": {"x", "y"}, "zone": ID}`: celle dentro la board, non ostacoli, una zona per cella (anche sotto un'unità); `zone` è l'ID di una [zona](zones.md) del catalogo, senza effetti che richiedono una fonte |
+| `zones` | Facoltativo, `[]` se assente. Oggetti `{"position": {"x", "y"}, "zone": ID, "turns": N}`; `turns` è facoltativo, ≥ 1, `null` o assente per una zona che dura tutta la battaglia: celle dentro la board, non ostacoli, una zona per cella (anche sotto un'unità); `zone` è l'ID di una [zona](zones.md) del catalogo, senza effetti che richiedono una fonte |
 
 L'ordine di `units` è l'ordine di visualizzazione e, a parità di tempo e
 velocità, non conta: la timeline decide per ID.

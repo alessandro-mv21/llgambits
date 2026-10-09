@@ -15,12 +15,20 @@ parte è facoltativa e si combina con le altre:
   una sola volta;
 - **effetti periodici**, applicati a chi porta lo stato all'inizio di ogni suo
   turno, prima del conteggio; usano gli stessi oggetti effetto delle skill;
-- **durata** in turni di chi lo porta (`turns`), e/o **consumo** da un evento
-  (`consumed_by`): lo stato vale ancora per l'evento che lo consuma.
+- **consumo** da un evento (`consumed_by`): lo stato vale ancora per l'evento
+  che lo consuma.
+
+La **durata** in turni di chi lo porta non fa parte della definizione: la
+sceglie chi applica lo stato, nel campo `turns` dell'effetto `apply_status`.
+Lo stesso veleno può durare 2 turni con una skill e 4 con un'altra. Uno stato
+finisce quando scadono i turni, quando avviene `consumed_by`, quando viene
+rimosso o quando chi lo porta va KO, a seconda di cosa succede prima.
 
 Uno stato senza modificatori né effetti è un'etichetta che altre regole possono
-leggere. Un'unità ha al massimo uno stato per tipo: riapplicarlo lo sostituisce,
-con durata piena e nuova fonte. Stati **diversi** sulla stessa statistica si
+leggere. Un'unità ha al massimo uno stato per tipo: riapplicarlo lo sostituisce
+con la nuova fonte e tiene la **durata maggiore** tra i turni rimasti e quelli
+del nuovo effetto (`null`, nessun limite, è la maggiore). Un veleno da 1 turno
+su uno con 3 turni rimasti non lo accorcia. Stati **diversi** sulla stessa statistica si
 combinano: Marchio (×200) e un secondo stato ×125 danno ×250. Il KO svuota gli
 stati; un'unità KO non ne riceve.
 
@@ -51,7 +59,6 @@ Esempio, `content/statuses/mark.json`:
     {"stat": "incoming_damage", "op": "multiply", "value": 200}
   ],
   "periodic": [],
-  "turns": 2,
   "consumed_by": "hit_received"
 }
 ```
@@ -64,7 +71,6 @@ Esempio, `content/statuses/mark.json`:
 | `description` | stringa | Facoltativo, `""` se assente; testo libero, come per le skill |
 | `modifiers` | lista | Oggetti `{stat, op, value}`; facoltativa |
 | `periodic` | lista | Oggetti effetto del formato delle skill, senza `recipient` (vanno sempre a chi porta lo stato); facoltativa |
-| `turns` | intero o `null` | ≥ 1; `null` per nessun limite |
 | `consumed_by` | stringa o `null` | `hit_received`, `hit_dealt`, oppure `null` |
 
 Valori di `stat`: `max_hp`, `attack`, `defence`, `speed`, `movement_range`,
@@ -90,11 +96,9 @@ esclude le skill che lo nominano finché non vengono modificate.
 
 ## Contenuti del progetto
 
-| Stato | Effetto | Durata |
-|---|---|---|
-| `poison` | 5% degli HP massimi a inizio turno | 3 turni |
-| `guard` | danno ricevuto ×50% | 1 turno |
-| `mark` | danno ricevuto ×200% | consumato dal prossimo colpo ricevuto, al massimo 2 turni |
-| `focus` | danno inflitto ×200% | consumato dal prossimo colpo inflitto, al massimo 2 turni |
-
-Le skill `poison_dart`, `guard`, `mark` e `focus` li applicano.
+| Stato | Effetto | Fine | Applicato da (durata) |
+|---|---|---|---|
+| `poison` | 5% degli HP massimi a inizio turno | turni | `poison_dart` (3 turni) |
+| `guard` | danno ricevuto ×50% | turni | `guard` (1 turno) |
+| `mark` | danno ricevuto ×200% | prossimo colpo ricevuto o turni | `mark` (2 turni) |
+| `focus` | danno inflitto ×200% | prossimo colpo inflitto o turni | `focus` (2 turni) |

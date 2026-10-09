@@ -67,7 +67,7 @@ def give(
 ) -> None:
     modifier = StatModifier(stat=stat, op=op, value=value)
     status = StatusDef(id=f"{stat}_{value}", name="Test", modifiers=(modifier,))
-    state.unit(unit_id).statuses[status.id] = status.new_status("a")
+    state.unit(unit_id).statuses[status.id] = status.new_status("a", turns=None)
 
 
 def totals(state: BattleState, damage_hit: DamageHit) -> list[tuple[str, int]]:
@@ -231,7 +231,7 @@ def test_indirect_elemental_damage_is_resisted(state: BattleState) -> None:
 def test_resisted_hit_still_counts_as_a_hit(state: BattleState) -> None:
     resist(state, "b", fire_resistance=100)
     mark = StatusDef(id="mark", name="Mark", consumed_by=Trigger.HIT_RECEIVED)
-    state.unit("b").statuses["mark"] = mark.new_status("a")
+    state.unit("b").statuses["mark"] = mark.new_status("a", turns=None)
 
     events = apply_effects(
         state, [DamageEffect(hit=hit(DamageDef(power=150, element=Element.FIRE)))]
