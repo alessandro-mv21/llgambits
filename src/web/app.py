@@ -39,6 +39,9 @@ def create_app(
         )
         if request.url.path.startswith("/api"):
             response.headers["Cache-Control"] = "no-store"
+        else:
+            # revalidate the page and its scripts, so an edit is never stale
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
     @app.get("/")
