@@ -1,19 +1,16 @@
 import json
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 
 from src.content.files import CONTENT_ROOT, ContentFileError
 from src.content.scenario_files import CONTENT_SCENARIOS_DIR
 from src.content.scenarios import ScenarioError
-from src.content.skill_files import EffectFile
-from src.gui.presentation import EFFECT_FORMS
-from src.gui.session import DamagePreview, DebugSession
-from src.gui.view import _json_default, _state_data
 from src.sim.board import BoardPosition
 from src.sim.config import ROLL_MAX, ROLL_MIN
 from src.sim.events import DamagedEvent
+from src.web.lab_session import DamagePreview, LabSession
 
 
 def skill_draft(skill_id: str = "spark", **changes: Any) -> dict[str, Any]:
@@ -74,11 +71,11 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
 
 
 @pytest.fixture
-def session(tmp_path: Path) -> DebugSession:
-    return DebugSession(content_root=CONTENT_ROOT, user_root=tmp_path)
+def session(tmp_path: Path) -> LabSession:
+    return LabSession(content_root=CONTENT_ROOT, user_root=tmp_path)
 
 
-def test_session_starts_the_default_scenario(session: DebugSession) -> None:
+def test_session_starts_the_default_scenario(session: LabSession) -> None:
     assert session.scenario.id == "two_vs_two"
     assert list(session.state.units) == ["pippo", "pluto", "paperino", "paperina"]
     assert {"attack", "fireball", "heal_half", "poison_dart"} <= set(session.skills)
@@ -89,7 +86,7 @@ def test_session_starts_the_default_scenario(session: DebugSession) -> None:
 
 
 def test_saved_skill_is_in_the_catalog_and_used_by_a_scenario(
-    session: DebugSession, tmp_path: Path
+    session: LabSession, tmp_path: Path
 ) -> None:
     session.save_skill_draft(skill_draft(), is_new=True)
 
@@ -104,9 +101,7 @@ def test_saved_skill_is_in_the_catalog_and_used_by_a_scenario(
     assert session.skill_targets() == {"spark": [session.state.unit("red").position]}
 
 
-def test_invalid_skill_draft_is_not_saved(
-    session: DebugSession, tmp_path: Path
-) -> None:
+def test_invalid_skill_draft_is_not_saved(session: LabSession, tmp_path: Path) -> None:
     bad = skill_draft(effects=[{"type": "heal", "max_hp_percent": 150}])
 
     with pytest.raises(ContentFileError) as caught:
@@ -116,14 +111,14 @@ def test_invalid_skill_draft_is_not_saved(
     assert not (tmp_path / "skills").exists()
 
 
-def test_new_skill_cannot_reuse_a_project_id(session: DebugSession) -> None:
+def test_new_skill_cannot_reuse_a_project_id(session: LabSession) -> None:
     with pytest.raises(ContentFileError) as caught:
         session.save_skill_draft(skill_draft("fireball"), is_new=True)
 
     assert caught.value.field == "id"
 
 
-def test_project_skills_cannot_be_changed_or_deleted(session: DebugSession) -> None:
+def test_project_skills_cannot_be_changed_or_deleted(session: LabSession) -> None:
     with pytest.raises(ContentFileError):
         session.save_skill_draft(skill_draft("fireball"), is_new=False)
     with pytest.raises(ValueError):
@@ -131,7 +126,7 @@ def test_project_skills_cannot_be_changed_or_deleted(session: DebugSession) -> N
 
 
 def test_user_skill_can_be_changed_and_deleted(
-    session: DebugSession, tmp_path: Path
+    session: LabSession, tmp_path: Path
 ) -> None:
     session.save_skill_draft(skill_draft(), is_new=True)
     session.save_skill_draft(skill_draft(name="Scintilla forte"), is_new=False)
@@ -144,7 +139,7 @@ def test_user_skill_can_be_changed_and_deleted(
 
 
 def test_restart_fails_and_keeps_the_battle_when_a_skill_is_gone(
-    session: DebugSession,
+    session: LabSession,
 ) -> None:
     session.save_skill_draft(skill_draft(), is_new=True)
     draft = scenario_draft()
@@ -168,30 +163,17 @@ def test_invalid_user_files_are_reported_without_blocking_the_battle(
     (tmp_path / "scenarios").mkdir()
     (tmp_path / "scenarios" / "empty.json").write_text("{}", encoding="utf-8")
 
-    session = DebugSession(content_root=CONTENT_ROOT, user_root=tmp_path)
+    session = LabSession(content_root=CONTENT_ROOT, user_root=tmp_path)
 
     assert [error.path.name for error in session.skill_errors] == ["broken.json"]
     assert [error.path.name for error in session.scenario_errors] == ["empty.json"]
     assert session.scenario.id == "two_vs_two"
 
 
-def test_editor_forms_cover_every_effect_type_of_the_format() -> None:
-    union = get_args(EffectFile)[0]
-    models = {model.model_fields["type"].default: model for model in get_args(union)}
-
-    assert set(EFFECT_FORMS) == set(models)
-    for effect_type, (_, params) in EFFECT_FORMS.items():
-        # the recipient has its own choice in every row, not a form parameter
-        assert set(params) == set(models[effect_type].model_fields) - {
-            "type",
-            "recipient",
-        }
-
-
 # Scenarios
 
 
-def test_unsaved_draft_can_be_played(session: DebugSession, tmp_path: Path) -> None:
+def test_unsaved_draft_can_be_played(session: LabSession, tmp_path: Path) -> None:
     session.start_scenario(session.scenario_from_draft(scenario_draft()))
 
     assert session.scenario.id == "duel"
@@ -200,7 +182,7 @@ def test_unsaved_draft_can_be_played(session: DebugSession, tmp_path: Path) -> N
     assert not (tmp_path / "scenarios").exists()
 
 
-def test_restart_replays_the_same_scenario(session: DebugSession) -> None:
+def test_restart_replays_the_same_scenario(session: LabSession) -> None:
     session.start_scenario(session.scenario_from_draft(scenario_draft()))
     session.state.unit("blue").current_hp = 1
 
@@ -210,7 +192,7 @@ def test_restart_replays_the_same_scenario(session: DebugSession) -> None:
     assert session.state.unit("blue").current_hp == 10
 
 
-def test_invalid_scenario_draft_reports_the_field(session: DebugSession) -> None:
+def test_invalid_scenario_draft_reports_the_field(session: LabSession) -> None:
     draft = scenario_draft()
     draft["units"][1]["position"] = {"x": 0, "y": 0}
 
@@ -220,7 +202,7 @@ def test_invalid_scenario_draft_reports_the_field(session: DebugSession) -> None
     assert caught.value.field == "units[1].position"
 
 
-def test_scenario_draft_with_unknown_skill_is_rejected(session: DebugSession) -> None:
+def test_scenario_draft_with_unknown_skill_is_rejected(session: LabSession) -> None:
     draft = scenario_draft()
     draft["units"][1]["skills"] = ["meteor"]
 
@@ -230,9 +212,7 @@ def test_scenario_draft_with_unknown_skill_is_rejected(session: DebugSession) ->
     assert caught.value.field == "units[1].skills[0]"
 
 
-def test_saved_scenario_is_in_the_catalog(
-    session: DebugSession, tmp_path: Path
-) -> None:
+def test_saved_scenario_is_in_the_catalog(session: LabSession, tmp_path: Path) -> None:
     session.save_scenario_draft(scenario_draft(), is_new=True)
 
     saved = json.loads((tmp_path / "scenarios" / "duel.json").read_text())
@@ -242,7 +222,7 @@ def test_saved_scenario_is_in_the_catalog(
 
 
 def test_project_scenarios_cannot_be_changed_or_deleted(
-    session: DebugSession,
+    session: LabSession,
 ) -> None:
     project = json.loads((CONTENT_SCENARIOS_DIR / "two_vs_two.json").read_text())
 
@@ -255,7 +235,7 @@ def test_project_scenarios_cannot_be_changed_or_deleted(
 
 
 def test_deleting_the_played_scenario_keeps_the_battle(
-    session: DebugSession,
+    session: LabSession,
 ) -> None:
     session.save_scenario_draft(scenario_draft(), is_new=True)
     session.start_scenario(session.scenarios["duel"])
@@ -284,7 +264,7 @@ def status_draft(status_id: str = "burn", **changes: Any) -> dict[str, Any]:
     return data | changes
 
 
-def test_saved_status_can_be_applied_by_a_saved_skill(session: DebugSession) -> None:
+def test_saved_status_can_be_applied_by_a_saved_skill(session: LabSession) -> None:
     session.save_status_draft(status_draft(), is_new=True)
     session.save_skill_draft(
         skill_draft(effects=[{"type": "apply_status", "status_id": "burn"}]),
@@ -297,7 +277,7 @@ def test_saved_status_can_be_applied_by_a_saved_skill(session: DebugSession) -> 
 
 @pytest.mark.parametrize("effect_type", ["apply_status", "remove_status"])
 def test_skill_naming_an_unknown_status_is_rejected(
-    session: DebugSession, effect_type: str
+    session: LabSession, effect_type: str
 ) -> None:
     draft = skill_draft(effects=[{"type": effect_type, "status_id": "ghost"}])
 
@@ -309,7 +289,7 @@ def test_skill_naming_an_unknown_status_is_rejected(
 
 
 def test_deleting_a_status_leaves_out_the_skills_applying_it(
-    session: DebugSession,
+    session: LabSession,
 ) -> None:
     session.save_status_draft(status_draft(), is_new=True)
     session.save_skill_draft(
@@ -325,7 +305,7 @@ def test_deleting_a_status_leaves_out_the_skills_applying_it(
 
 
 def test_project_statuses_cannot_be_changed_or_deleted(
-    session: DebugSession,
+    session: LabSession,
 ) -> None:
     with pytest.raises(ContentFileError):
         session.save_status_draft(status_draft("poison"), is_new=False)
@@ -333,7 +313,7 @@ def test_project_statuses_cannot_be_changed_or_deleted(
         session.delete_status("poison")
 
 
-def test_damage_preview_matches_the_hit(session: DebugSession) -> None:
+def test_damage_preview_matches_the_hit(session: LabSession) -> None:
     # paperina (ATTACK 20) on pippo (DEFENCE 5): attack 20 - 5 = 15; fireball
     # is fire, so DEFENCE does not apply and pippo has no fire resistance: 50.
     # Each value applies a roll, rounded down: the central one, ROLL_MIN, ROLL_MAX
@@ -372,7 +352,7 @@ def zone_at(x: int, zone_id: str = "fire") -> dict[str, Any]:
 
 
 def test_saved_zone_placed_by_a_scenario_acts_in_battle(
-    session: DebugSession, tmp_path: Path
+    session: LabSession, tmp_path: Path
 ) -> None:
     session.save_zone_draft(zone_draft(), is_new=True)
     assert (tmp_path / "zones" / "fire.json").is_file()
@@ -389,7 +369,7 @@ def test_saved_zone_placed_by_a_scenario_acts_in_battle(
     assert session.state.zones[BoardPosition(3, 0)].remaining_turns == 2
 
 
-def test_zone_naming_an_unknown_status_is_rejected(session: DebugSession) -> None:
+def test_zone_naming_an_unknown_status_is_rejected(session: LabSession) -> None:
     draft = zone_draft(on_stay=[{"type": "apply_status", "status_id": "ghost"}])
 
     with pytest.raises(ContentFileError) as caught:
@@ -399,7 +379,7 @@ def test_zone_naming_an_unknown_status_is_rejected(session: DebugSession) -> Non
     assert "fire" not in session.zones
 
 
-def test_scenario_zone_that_needs_a_source_is_rejected(session: DebugSession) -> None:
+def test_scenario_zone_that_needs_a_source_is_rejected(session: LabSession) -> None:
     session.save_zone_draft(
         zone_draft(on_stay=[{"type": "damage", "power": 50}]), is_new=True
     )
@@ -411,7 +391,7 @@ def test_scenario_zone_that_needs_a_source_is_rejected(session: DebugSession) ->
 
 
 def test_deleting_a_zone_leaves_out_the_scenarios_placing_it(
-    session: DebugSession,
+    session: LabSession,
 ) -> None:
     session.save_zone_draft(zone_draft(), is_new=True)
     session.save_scenario_draft(scenario_draft(zones=[zone_at(1)]), is_new=True)
@@ -422,19 +402,7 @@ def test_deleting_a_zone_leaves_out_the_scenarios_placing_it(
     assert [error.field for error in session.scenario_errors] == ["zones[0].zone"]
 
 
-def test_state_with_zones_is_shown_as_json(session: DebugSession) -> None:
-    session.save_zone_draft(zone_draft(), is_new=True)
-    session.start_scenario(
-        session.scenario_from_draft(scenario_draft(zones=[zone_at(1)]))
-    )
-
-    data = json.loads(json.dumps(_state_data(session.state), default=_json_default))
-
-    assert data["zones"][0]["cell"] == {"x": 1, "y": 0}
-    assert data["zones"][0]["definition"]["id"] == "fire"
-
-
-def test_skill_creating_an_unknown_zone_is_rejected(session: DebugSession) -> None:
+def test_skill_creating_an_unknown_zone_is_rejected(session: LabSession) -> None:
     draft = skill_draft(effects=[{"type": "create_zone", "zone_id": "lava"}])
 
     with pytest.raises(ContentFileError) as caught:
@@ -444,7 +412,7 @@ def test_skill_creating_an_unknown_zone_is_rejected(session: DebugSession) -> No
 
 
 def test_deleting_a_zone_leaves_out_the_skills_creating_it(
-    session: DebugSession,
+    session: LabSession,
 ) -> None:
     session.save_zone_draft(zone_draft(), is_new=True)
     session.save_skill_draft(

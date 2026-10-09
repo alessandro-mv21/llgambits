@@ -2,7 +2,6 @@ from copy import deepcopy
 
 import pytest
 
-from src.gui.session import DebugSession, StaleInputError
 from src.sim.board import BoardPosition
 from src.sim.commands import (
     EndTurnCommand,
@@ -14,6 +13,7 @@ from src.sim.events import DamagedEvent, KOEvent, MovedEvent
 from src.sim.state import BattleOutcome
 from src.sim.testing import plain_hit_result, units_at, use_skill
 from src.sim.unit import Team
+from src.web.lab_session import LabSession, StaleInputError
 
 
 def run(session, command):
@@ -21,7 +21,7 @@ def run(session, command):
 
 
 def test_sessions_are_isolated_and_move_updates_availability():
-    first, second = DebugSession(), DebugSession()
+    first, second = LabSession(), LabSession()
     events = run(first, MoveCommand.to(first.state, "paperina", BoardPosition(2, 0)))
     assert events == (
         MovedEvent(
@@ -38,7 +38,7 @@ def test_sessions_are_isolated_and_move_updates_availability():
 
 
 def test_illegal_action_changes_neither_state_nor_history():
-    session = DebugSession()
+    session = LabSession()
     before = deepcopy(session.state)
     with pytest.raises(IllegalCommandError):
         run(
@@ -51,7 +51,7 @@ def test_illegal_action_changes_neither_state_nor_history():
 
 
 def test_duplicate_callback_and_callbacks_before_reset_are_rejected():
-    session = DebugSession()
+    session = LabSession()
     command = EndTurnCommand(actor_id="paperina")
     run(session, command)
     before = deepcopy(session.state)
@@ -68,7 +68,7 @@ def test_duplicate_callback_and_callbacks_before_reset_are_rejected():
 
 def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     # every attack deals 20 - 5 defence = 15: two attacks knock out a unit at 30 HP
-    session = DebugSession()
+    session = LabSession()
     for unit in session.state.units.values():
         unit.current_hp = 30
     for target in ["pippo", "pluto", "paperina", "paperino"]:
@@ -114,7 +114,7 @@ def test_full_battle_keeps_ko_body_and_stops_after_defeat():
     assert session.state.outcome is None
 
 
-def target_units(session: DebugSession) -> dict[str, list[str]]:
+def target_units(session: LabSession) -> dict[str, list[str]]:
     return {
         skill_id: units_at(session.state, cells)
         for skill_id, cells in session.skill_targets().items()
@@ -122,7 +122,7 @@ def target_units(session: DebugSession) -> dict[str, list[str]]:
 
 
 def test_skill_targets_follow_each_skill_and_the_spent_action():
-    session = DebugSession()
+    session = LabSession()
     assert target_units(session) == {
         "attack": ["pippo"],
         "fireball": ["pippo", "pluto"],

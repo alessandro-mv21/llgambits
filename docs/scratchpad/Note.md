@@ -25,9 +25,9 @@ Il perimetro verificabile proposto è nella [roadmap](../roadmap.md).
 - Python è anche un progetto di apprendimento. L'utente scrive il motore;
   l'assistente spiega e revisiona, implementando quanto richiesto esplicitamente.
   Per la GUI l'utente ha autorizzato un contributo maggiore dell'assistente.
-- NiceGUI nel browser, ambiente Python/uv e avvio semplice. Il precedente
-  frontend React/Vite con adattatore FastAPI è stato rimosso su richiesta:
-  nessuna toolchain Node o build frontend separata da reintrodurre.
+- Webapp nel browser servita da FastAPI, JavaScript statico senza build,
+  ambiente Python/uv e avvio semplice. Ha sostituito la GUI NiceGUI: nessuna
+  toolchain Node o build frontend separata da introdurre.
 - Il motore valida azioni, applica effetti e produce eventi. CLI e GUI mostrano
   dati e raccolgono comandi; i controller scelgono azioni.
 - Non occorre modellare già il codice Python come quello Godot. Servono regole

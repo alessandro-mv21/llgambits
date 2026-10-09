@@ -1,7 +1,7 @@
 # Laboratorio grafico ed editor
 
 **Proposta per il traguardo 2.** Per avviare la GUI già disponibile vedere
-[gui.md](gui.md). Oggi non esistono editor, salvataggi o anteprima degli effetti.
+[arena.md](arena.md). Oggi non esistono editor, salvataggi o anteprima degli effetti.
 
 ## Ciclo di lavoro
 

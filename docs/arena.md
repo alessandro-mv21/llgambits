@@ -1,8 +1,7 @@
 # Arena e officina
 
-La nuova interfaccia è una webapp autonoma: Canvas 2D, CSS e moduli JavaScript
-nel browser, con un server FastAPI che esegue il motore Python. Non usa NiceGUI,
-non richiede Node, una compilazione o servizi esterni.
+L'interfaccia è una webapp autonoma: Canvas 2D, CSS e moduli JavaScript
+nel browser, con un server FastAPI che esegue il motore Python. Non richiede Node, una compilazione o servizi esterni.
 
 ## Avvio e condivisione
 
@@ -84,16 +83,13 @@ editabile, non una nuova regola di combattimento.
 
 - `src/web/app.py`: HTTP, sessioni isolate e file statici. I token di sessione
   sono in memoria nel browser; le modifiche sono serializzate sul server.
-- `src/web/session.py`: adattatore che riusa `DebugSession`, i formati di
+- `src/web/session.py`: adattatore sopra `LabSession` (`src/web/lab_session.py`), i formati di
   `src/content`, le query e i comandi del simulatore.
 - `src/web/static/arena.js`: proiezione isometrica, pedine, riproduzione degli
   eventi e sintesi audio. Non decide danni, legalità, bersagli o percorsi.
 - `src/web/static/app.js`: interazione della battaglia e visualizzazione dati.
 - `src/web/static/workshop.js`: moduli di contenuto, importazione/esportazione.
 - `src/sim/`: invariato. Il frontend invia solo comandi e legge i risultati.
-
-La vecchia UI resta avviabile con `uv run python -m src.gui.app` come riferimento.
-La nuova app riusa solo la sua sessione Python, che non importa NiceGUI.
 
 ## Verifiche
 
@@ -104,7 +100,8 @@ uv run ruff format --check src
 uvx pyright src
 ```
 
-I test API in `tests/web/test_api.py` controllano isolamento, revisioni, legalità,
+I test in `tests/web/test_lab_session*.py` coprono la sessione: cataloghi,
+salvataggi, reset e anteprime. I test API in `tests/web/test_api.py` controllano isolamento, revisioni, legalità,
 parità con i comandi del motore, catalogo vuoto, salvataggio e protezione dei file.
 I test browser sono facoltativi e usano cataloghi e directory temporanee:
 

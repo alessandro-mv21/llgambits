@@ -173,9 +173,8 @@ def test_project_content_and_paths_are_protected(client):
     assert client.get("/static/../../pyproject.toml").status_code == 404
 
 
-def test_static_app_uses_no_nicegui(client):
+def test_static_app_is_served_with_security_headers(client):
     result = client.get("/")
     assert result.status_code == 200
-    assert "NICEGUI" not in result.text
     assert "frame-ancestors 'none'" in result.headers["content-security-policy"]
     assert client.get("/static/app.js").status_code == 200

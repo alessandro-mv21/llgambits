@@ -1,4 +1,4 @@
-"""Connection between the debug GUI and the simulator, with no NiceGUI code.
+"""Connection between the web arena and the simulator, with no web code.
 
 A session owns one battle, the history of the commands executed on it, the
 lab's skill and scenario catalogs and the scenario being played. It executes
@@ -93,7 +93,7 @@ class DamagePreview:
     high: int
 
 
-class DebugSession:
+class LabSession:
     """One battle, its command history and the lab's content catalogs.
 
     Statuses, zones, skills and scenarios are read from a project directory

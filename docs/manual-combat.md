@@ -1,7 +1,7 @@
 # Combattimento manuale attuale
 
 **Implementato al 25 settembre 2026; traguardo 1 concluso.**
-Avvio e comandi grafici nella [guida NiceGUI](gui.md).
+Avvio e comandi grafici nella [guida della webapp](arena.md).
 
 ## Regole disponibili
 

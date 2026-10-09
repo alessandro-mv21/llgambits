@@ -6,7 +6,7 @@ Stato verificato il 25 settembre 2026. Per i nuovi contratti vedere
 ## Percorso di un comando
 
 ```text
-CLI / controller oppure click NiceGUI
+CLI / controller oppure comando dalla webapp
   → Command
   → execute_command: validate → resolve
   → apply_effects: applica effetto → figli ed eventi
@@ -38,13 +38,13 @@ CLI / controller oppure click NiceGUI
 | `src/sim/testing.py` | `create_test_unit` e una skill `ATTACK` per i test |
 | `src/describe.py` | Descrizioni in inglese di eventi e skill generate dai dati, comuni a CLI e GUI |
 | `src/cli/cli.py` | Input, introduzione generata dai dati (`render_intro`) e griglia ASCII (`render_state`) |
-| `src/gui/session.py` | Sessione, storico, reset e protezione dai click obsoleti |
-| `src/gui/view.py`, `widgets.py`, `presentation.py` | Pannelli, widget di base e descrizioni leggibili |
-| `src/gui/draft_editor.py`, `effect_list.py`, `scenario_editor.py`, `skill_editor.py`, `status_editor.py` | Schede Scenarios, Skills e Statuses: base comune degli editor, liste di effetti e form specifici |
+| `src/web/lab_session.py` | Sessione: cataloghi, battaglia, storico, reset, salvataggi e protezione dai comandi obsoleti |
+| `src/web/session.py`, `app.py` | Serializzazione per il browser e server HTTP (FastAPI) |
+| `src/web/static/` | Arena isometrica e officina in JavaScript, senza build |
 
 `Battle.run()` è un generatore sincrono che guida i controller e restituisce gli
-eventi di un'azione alla volta. La GUI riceve invece i click nel proprio ciclo
-e chiama `DebugSession.execute()`. Non aspetta input dal terminale.
+eventi di un'azione alla volta. La webapp riceve invece i comandi via HTTP
+e chiama `LabSession.execute()`. Non aspetta input dal terminale.
 
 ## Contratti esistenti da preservare
 

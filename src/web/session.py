@@ -11,13 +11,13 @@ from src.content.skill_files import skill_to_data
 from src.content.status_files import status_to_data
 from src.content.zone_files import zone_to_data
 from src.describe import describe_event, describe_skill, describe_status, describe_zone
-from src.gui.session import DebugSession
 from src.sim.battle import begin_battle
 from src.sim.board import BoardPosition
 from src.sim.commands import EndTurnCommand, MoveCommand, UseSkillCommand
 from src.sim.events import Event
 from src.sim.modifiers import Stat
 from src.sim.timeline import preview_turns
+from src.web.lab_session import LabSession
 
 SERIALIZERS = {
     "skills": skill_to_data,
@@ -41,7 +41,7 @@ def event_data(event: Event) -> dict[str, Any]:
     }
 
 
-class ArenaSession(DebugSession):
+class ArenaSession(LabSession):
     """Reuse the tested adapter, but start from any catalog, including an empty one.
 
     Content is shared on disk; battle state belongs only to this browser session.

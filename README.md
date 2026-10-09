@@ -13,7 +13,6 @@ Stato attuale: motore di combattimento manuale Python con abilità, stati, zone 
 - `content/` — contenuti del progetto in JSON; `user/` (non versionata) per quelli creati dall'editor
 - `src/cli/` — input e output da terminale
 - `src/web/` — arena web animata, audio, officina e server Python
-- `src/gui/` — precedente GUI NiceGUI e sessione riutilizzata dalla nuova arena
 - `scripts/` — entry point da terminale
 - `tests/` — test pytest
 - `docs/` — guide correnti, proposte di design e note; `archive/` conserva lo storico
@@ -47,5 +46,4 @@ Non servono Node o una build frontend. Ogni pagina ha una battaglia indipendente
 i contenuti salvati in `user/` restano disponibili. **Ctrl+C** ferma il server.
 Opzioni: `--port 8081`, `--no-browser`, `--host 0.0.0.0` per una rete fidata.
 
-[Guida della nuova webapp, condivisione e verifiche](docs/arena.md).
-La precedente UI di debug rimane disponibile con `uv run python -m src.gui.app`.
+[Guida della webapp, condivisione e verifiche](docs/arena.md).
