@@ -145,6 +145,8 @@ export class Workshop {
     this.isNew = true;
     this.editable = true;
     this.pending = false;
+    // Board editor: "obstacle", or the index of the unit being placed.
+    this.tool = "obstacle";
     $("content-tabs").innerHTML = Object.entries(labels)
       .filter(([k]) => ["skills", "statuses", "zones", "scenarios"].includes(k))
       .map(([key, label]) => `<button data-kind="${key}">${label}</button>`)
@@ -257,6 +259,7 @@ export class Workshop {
     this.isNew = isNew;
     this.editable = editable;
     this.dirty = isNew;
+    this.tool = "obstacle";
     $("code-mode").checked = false;
     $("editor-error").textContent = "";
     this.renderEditor();
@@ -347,6 +350,7 @@ export class Workshop {
   changed() {
     this.dirty = true;
     $("editor-error").textContent = "";
+    if (this.boardEl?.isConnected) this.renderBoard();
   }
   objectFields(object, container, path, root = false) {
     const grid = document.createElement("div");
@@ -355,6 +359,11 @@ export class Workshop {
     for (const [key, value] of Object.entries(object)) {
       if (key === "schema") continue;
       const p = [...path, key];
+      // Positions and obstacles of a scenario are edited on the board grid.
+      if (this.kind === "scenarios") {
+        if (key === "obstacles" && path.join() === "board") continue;
+        if (key === "position" && path[0] === "units") continue;
+      }
       if (Array.isArray(value)) {
         this.arrayField(object, key, container, p);
         continue;
@@ -368,6 +377,8 @@ export class Workshop {
         summary.textContent = labels[key] || key;
         details.append(summary);
         this.objectFields(value, details, p);
+        if (this.kind === "scenarios" && root && key === "board")
+          this.boardEditor(details);
         container.append(details);
         continue;
       }
@@ -452,6 +463,117 @@ export class Workshop {
       );
     }
   }
+  boardEditor(container) {
+    const section = document.createElement("section");
+    section.className = "board-editor";
+    container.append(section);
+    this.boardEl = section;
+    this.renderBoard();
+  }
+  // Click a unit to pick it, then an empty cell to move it there. With the
+  // obstacle tool, a click on a free cell adds or removes an obstacle.
+  renderBoard() {
+    const board = this.draft.board;
+    const units = this.draft.units ?? [];
+    const width = Math.max(0, Math.min(Number(board.width) || 0, 40));
+    const height = Math.max(0, Math.min(Number(board.height) || 0, 40));
+    const at = (list, x, y) =>
+      list.findIndex((p) => p && p.x === x && p.y === y);
+    const unitAt = (x, y) => at(units.map((u) => u.position), x, y);
+    const inside = (p) => p && p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
+    if (typeof this.tool === "number" && !units[this.tool])
+      this.tool = "obstacle";
+
+    const tools = document.createElement("div");
+    tools.className = "board-tools";
+    const tool = (label, value, className = "") => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `board-tool ${className} ${this.tool === value ? "active" : ""}`;
+      b.textContent = label;
+      b.disabled = !this.editable;
+      b.onclick = () => {
+        this.tool = value;
+        this.renderBoard();
+      };
+      tools.append(b);
+    };
+    tool("▦ Ostacoli", "obstacle");
+    units.forEach((u, i) =>
+      tool(
+        (u.team === "opponent" ? "◆ " : "◇ ") +
+          (u.id || "unità " + (i + 1)) +
+          (inside(u.position) ? "" : " · fuori campo"),
+        i,
+        u.team === "opponent" ? "opponent" : "player",
+      ),
+    );
+
+    const grid = document.createElement("div");
+    grid.className = "board-grid";
+    grid.style.gridTemplateColumns = `repeat(${width}, minmax(0, 1fr))`;
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "board-cell";
+        cell.disabled = !this.editable;
+        const u = unitAt(x, y);
+        const obstacle = at(board.obstacles ?? [], x, y);
+        let name = `Cella ${x}, ${y}`;
+        if (u >= 0) {
+          const unit = units[u];
+          cell.classList.add(unit.team === "opponent" ? "opponent" : "player");
+          if (this.tool === u) cell.classList.add("active");
+          cell.textContent = unit.team === "opponent" ? "◆" : "◇";
+          name += " · " + (unit.id || "unità " + (u + 1));
+          cell.onclick = () => {
+            this.tool = u;
+            this.renderBoard();
+          };
+        } else {
+          if (obstacle >= 0) {
+            cell.classList.add("obstacle");
+            name += " · ostacolo";
+          }
+          cell.onclick = () => this.placeOn(x, y, obstacle);
+        }
+        cell.title = name;
+        cell.setAttribute("aria-label", name);
+        grid.append(cell);
+      }
+
+    const hint = document.createElement("p");
+    hint.className = "field-help";
+    hint.textContent =
+      this.tool === "obstacle"
+        ? "Clicca una cella libera per aggiungere o togliere un ostacolo. Clicca un'unità per spostarla."
+        : `Clicca una cella libera per spostare ${units[this.tool].id || "l'unità"}.`;
+    this.boardEl.replaceChildren(tools, grid, hint);
+  }
+  freeCell() {
+    const { board, units } = this.draft;
+    const taken = [...(board.obstacles ?? []), ...units.map((u) => u.position)];
+    for (let y = 0; y < board.height; y++)
+      for (let x = 0; x < board.width; x++)
+        if (!taken.some((p) => p && p.x === x && p.y === y)) return [x, y];
+    return [0, 0];
+  }
+  placeOn(x, y, obstacle) {
+    const board = this.draft.board;
+    if (this.tool === "obstacle") {
+      board.obstacles ??= [];
+      if (obstacle >= 0) board.obstacles.splice(obstacle, 1);
+      else board.obstacles.push({ x, y });
+    } else {
+      if (obstacle >= 0) {
+        toast("La cella è occupata da un ostacolo.", true);
+        return;
+      }
+      this.draft.units[this.tool].position = { x, y };
+    }
+    this.changed();
+  }
   arrayField(object, key, container, path) {
     const array = object[key],
       section = document.createElement("section"),
@@ -488,7 +610,7 @@ export class Workshop {
       } else if (key === "units") {
         let n = array.length + 1;
         while (array.some((u) => u.id === "unit_" + n)) n++;
-        value = newUnit("unit_" + n, "player", 0, 0);
+        value = newUnit("unit_" + n, "player", ...this.freeCell());
       } else if (key === "obstacles") value = { x: 0, y: 0 };
       else if (key === "zones")
         value = {
