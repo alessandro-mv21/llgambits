@@ -171,15 +171,18 @@ function render() {
   $("actions")
     .querySelectorAll("[data-action]")
     .forEach((el) => (el.onclick = () => setMode(el.dataset.action)));
-  $("hint").textContent = busy
-    ? "La battaglia prende forma…"
-    : b.over
-      ? "Battaglia conclusa. Puoi ispezionare le unità o ricominciare."
-      : mode === "move"
-        ? "Scegli una cella illuminata. Il percorso viene calcolato dal motore."
-        : mode === "inspect"
-          ? "Ispeziona una pedina oppure scegli movimento o un’abilità."
-          : b.skills[mode]?.summary;
+  const skill = !busy && !b.over && b.skills[mode];
+  $("hint").innerHTML = skill
+    ? (skill.description
+        ? `<span class="hint-description">${esc(skill.description)}</span>`
+        : "") + esc(skill.summary)
+    : busy
+      ? "La battaglia prende forma…"
+      : b.over
+        ? "Battaglia conclusa. Puoi ispezionare le unità o ricominciare."
+        : mode === "move"
+          ? "Scegli una cella illuminata. Il percorso viene calcolato dal motore."
+          : "Ispeziona una pedina oppure scegli movimento o un’abilità.";
   renderInspector();
   renderLog();
   $("board-access").innerHTML =

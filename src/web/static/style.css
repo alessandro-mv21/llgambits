@@ -526,6 +526,13 @@ canvas {
   min-height: 16px;
   line-height: 1.5;
 }
+.hint-description {
+  display: block;
+  font-size: 12px;
+  color: var(--text);
+  margin-bottom: 4px;
+  white-space: pre-line;
+}
 .inspector-portrait {
   height: 120px;
   display: grid;

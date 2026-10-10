@@ -44,9 +44,8 @@ class UnitStats:
         defence: Subtracted from every direct physical hit the unit receives.
         speed: Initiative; a unit waits BASE_DELAY // speed ticks between
             its turns, so higher speed means more frequent turns.
-        max_ap: Action points of a unit at the start of the battle, and the
-            most it can have; skills spend them. Unlike the other statistics,
-            no modifier changes it.
+        max_ap: The most action points a unit can have; skills spend them.
+            Unlike the other statistics, no modifier changes it.
         ap_per_turn: Action points regained at the start of each of the
             unit's turns, up to max_ap.
         fire_resistance: Percentage removed from the fire damage the unit

@@ -44,6 +44,7 @@ const labels = {
   stats: "Statistiche",
   max_hp: "HP massimi",
   current_hp: "HP iniziali",
+  current_ap: "AP iniziali",
   max_ap: "AP massimi",
   ap_per_turn: "AP per turno",
   attack: "Attacco",
@@ -97,6 +98,7 @@ const newUnit = (id = "unit_1", team = "player", x = 1, y = 1) => ({
   position: { x, y },
   stats: { ...stats },
   current_hp: 30,
+  current_ap: 3,
   boss: false,
   skills: [],
 });
@@ -406,7 +408,7 @@ export class Workshop {
         input.type =
           typeof value === "boolean"
             ? "checkbox"
-            : typeof value === "number" || ["turns", "current_hp"].includes(key)
+            : typeof value === "number" || ["turns", "current_hp", "current_ap"].includes(key)
               ? "number"
               : "text";
         if (input.type === "checkbox") input.checked = value;

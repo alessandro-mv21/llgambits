@@ -2,7 +2,7 @@
 
 A scenario definition is immutable; every battle started from it gets fresh
 units. Its rules (units on the board and off obstacles, distinct cells and
-ids, both teams present, valid starting HP, known skills, zones on distinct
+ids, both teams present, valid starting HP and AP, known skills, zones on distinct
 cells of the board off obstacles, known zones without effects that need a
 source) are reported with the path of the field involved, so files and editors can show them in place.
 """
@@ -29,6 +29,8 @@ class UnitSetup:
         position: The cell the unit starts on.
         base_stats: The unit's statistics, before any modifier.
         current_hp: Hit points at the start, between 1 and base_stats.max_hp.
+        current_ap: Action points at the start, between 0 and
+            base_stats.max_ap.
         boss: Whether the unit is a boss of its team.
         skill_ids: IDs of the skills the unit can use, in display order.
     """
@@ -38,18 +40,19 @@ class UnitSetup:
     position: BoardPosition
     base_stats: UnitStats
     current_hp: int
+    current_ap: int
     boss: bool = False
     skill_ids: tuple[str, ...] = ()
 
     def new_unit(self) -> BattleUnit:
-        """Build a new battle unit in this starting state, with full action points."""
+        """Build a new battle unit in this starting state."""
         return BattleUnit(
             id=self.id,
             position=self.position,
             team=self.team,
             base_stats=self.base_stats,
             current_hp=self.current_hp,
-            current_ap=self.base_stats.max_ap,
+            current_ap=self.current_ap,
             boss=self.boss,
             skill_ids=self.skill_ids,
         )
@@ -159,6 +162,14 @@ def scenario_problems(
                     f"{field}.current_hp",
                     f"must be between 1 and max_hp ({unit.base_stats.max_hp}), "
                     f"got {unit.current_hp}",
+                )
+            )
+        if not 0 <= unit.current_ap <= unit.base_stats.max_ap:
+            problems.append(
+                ScenarioError(
+                    f"{field}.current_ap",
+                    f"must be between 0 and max_ap ({unit.base_stats.max_ap}), "
+                    f"got {unit.current_ap}",
                 )
             )
         if len(set(unit.skill_ids)) != len(unit.skill_ids):

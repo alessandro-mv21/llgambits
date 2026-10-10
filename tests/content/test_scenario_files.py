@@ -18,7 +18,7 @@ from src.content.status_files import (
     load_status_catalog_or_raise,
 )
 from src.sim.board import BoardPosition
-from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP
+from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP, DEFAULT_STARTING_AP
 from src.sim.skills import DamageDef, MaxHpDamageDef
 from src.sim.zones import ZoneDef, ZonePlacement
 
@@ -43,6 +43,7 @@ def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
             "crit_chance": 25,
         },
         "current_hp": 10,
+        "current_ap": 5,
         "boss": False,
         "skills": [],
     }
@@ -144,17 +145,40 @@ def test_current_hp_defaults_to_max_hp(tmp_path: Path) -> None:
     assert scenario.units[0].current_hp == 10
 
 
-def test_max_ap_defaults_and_fills_the_units(tmp_path: Path) -> None:
+def test_max_ap_and_ap_per_turn_default(tmp_path: Path) -> None:
     data = valid_data()
     del data["units"][0]["stats"]["max_ap"]
     del data["units"][0]["stats"]["ap_per_turn"]
-    data["units"][1]["stats"]["max_ap"] = 4
 
     scenario = load_scenario(write(tmp_path, "duel.json", data))
 
     assert scenario.units[0].base_stats.max_ap == DEFAULT_MAX_AP
     assert scenario.units[0].base_stats.ap_per_turn == DEFAULT_AP_PER_TURN
-    assert scenario.units[1].new_unit().current_ap == 4
+
+
+def test_units_start_with_their_current_ap(tmp_path: Path) -> None:
+    scenario = load_scenario(write(tmp_path, "duel.json", valid_data()))
+
+    assert scenario.units[0].new_unit().current_ap == 5
+
+
+def test_current_ap_defaults_to_the_starting_ap(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["units"][0]["current_ap"]
+
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    assert scenario.units[0].current_ap == DEFAULT_STARTING_AP
+
+
+def test_current_ap_default_does_not_exceed_max_ap(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["units"][0]["current_ap"]
+    data["units"][0]["stats"]["max_ap"] = DEFAULT_STARTING_AP - 1
+
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    assert scenario.units[0].current_ap == DEFAULT_STARTING_AP - 1
 
 
 def zone(
@@ -199,6 +223,8 @@ def changed(change) -> dict[str, Any]:
         (changed(lambda d: d["units"][1]["position"].update(x=0)), "units[1].position"),
         (changed(lambda d: d["units"][0].update(current_hp=11)), "units[0].current_hp"),
         (changed(lambda d: d["units"][0].update(current_hp=0)), "units[0].current_hp"),
+        (changed(lambda d: d["units"][0].update(current_ap=11)), "units[0].current_ap"),
+        (changed(lambda d: d["units"][0].update(current_ap=-1)), "units[0].current_ap"),
         (changed(lambda d: d["units"][0]["stats"].update(speed=0)), "units[0].stats"),
         (
             changed(lambda d: d["units"][0]["stats"].update(speed="fast")),

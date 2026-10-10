@@ -27,7 +27,12 @@ from src.content.files import (
 )
 from src.content.scenarios import ScenarioDef, UnitSetup, scenario_problems
 from src.sim.board import Board, BoardPosition
-from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_CRIT_CHANCE, DEFAULT_MAX_AP
+from src.sim.config import (
+    DEFAULT_AP_PER_TURN,
+    DEFAULT_CRIT_CHANCE,
+    DEFAULT_MAX_AP,
+    DEFAULT_STARTING_AP,
+)
 from src.sim.unit import Team, UnitStats
 from src.sim.zones import ZonePlacement
 
@@ -94,8 +99,9 @@ class StatsFile(_FileModel):
 class UnitFile(_FileModel):
     """An object of the "units" list; see UnitSetup.
 
-    current_hp may be absent, and then equals stats.max_hp; boss may be
-    absent, and then is false.
+    current_hp may be absent, and then equals stats.max_hp; current_ap may be
+    absent, and then equals DEFAULT_STARTING_AP, or stats.max_ap if lower;
+    boss may be absent, and then is false.
     """
 
     id: str = Field(pattern=ID_PATTERN)
@@ -103,6 +109,7 @@ class UnitFile(_FileModel):
     position: PositionFile
     stats: StatsFile
     current_hp: int | None = None
+    current_ap: int | None = None
     boss: bool = False
     skills: list[str] = []
 
@@ -129,6 +136,7 @@ class UnitFile(_FileModel):
                 crit_chance=stats.crit_chance,
             ),
             current_hp=unit.current_hp,
+            current_ap=unit.current_ap,
             boss=unit.boss,
             skills=list(unit.skill_ids),
         )
@@ -270,6 +278,11 @@ def _scenario_from_text(
                 position=BoardPosition(unit.position.x, unit.position.y),
                 base_stats=stats,
                 current_hp=stats.max_hp if unit.current_hp is None else unit.current_hp,
+                current_ap=(
+                    min(DEFAULT_STARTING_AP, stats.max_ap)
+                    if unit.current_ap is None
+                    else unit.current_ap
+                ),
                 boss=unit.boss,
                 skill_ids=tuple(unit.skills),
             )
