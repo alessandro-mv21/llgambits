@@ -103,6 +103,24 @@ function unitName(id) {
 function hpBar(u) {
   return `<div class="hp-label"><span>HP</span><span>${u.hp} / ${u.max_hp}</span></div><div class="health"><i style="width:${Math.max(0, Math.min(100, (u.hp / u.max_hp) * 100))}%"></i></div>`;
 }
+// One diamond per point of max AP, filled for the ones the unit has.
+function apPips(u) {
+  const pips = Array.from(
+    { length: u.max_ap },
+    (_, i) => `<i class="${i < u.ap ? "full" : ""}"></i>`,
+  ).join("");
+  return `<span class="ap-pips" role="img" aria-label="${u.ap} su ${u.max_ap} AP" title="${u.ap} / ${u.max_ap} AP">${pips}</span>`;
+}
+// Stats where a higher value is worse for the unit.
+const lowerIsBetter = ["incoming_damage"];
+// The current value of a stat, and its base when a modifier changed it.
+function statValue(u, key) {
+  const now = u.stats[key],
+    base = u.base_stats[key];
+  if (now === base) return `<strong>${now}</strong>`;
+  const good = now > base !== lowerIsBetter.includes(key);
+  return `<strong class="${good ? "buffed" : "debuffed"}" title="Base ${base}">${now}</strong> <span class="stat-base">${now > base ? "▲" : "▼"} base ${base}</span>`;
+}
 function render() {
   const b = snapshot?.battle;
   $("empty-arena").hidden = !!b;
@@ -127,7 +145,7 @@ function render() {
   }
   const current = unitName(b.current);
   $("resources").innerHTML =
-    `${b.turn_state.has_moved ? "○" : "●"} Movimento &nbsp; ${b.turn_state.has_acted ? "○" : "●"} Azione<br>${current.ap} / ${current.max_ap} AP`;
+    `${b.turn_state.has_moved ? "○" : "●"} Movimento &nbsp; ${b.turn_state.has_acted ? "○" : "●"} Azione<br><span class="ap-line">${apPips(current)}<span>${current.ap} / ${current.max_ap} AP</span></span>`;
   $("roster").innerHTML = ["player", "opponent"]
     .map(
       (team) =>
@@ -136,7 +154,7 @@ function render() {
           .filter((u) => u.team === team)
           .map(
             (u) =>
-              `<button class="unit-card ${team} ${u.id === b.current ? "current" : ""} ${u.id === selected ? "selected" : ""} ${!u.alive ? "ko" : ""}" data-unit="${esc(u.id)}" aria-label="Ispeziona ${esc(u.id)}"><div class="unit-line"><span class="unit-emblem">${u.boss ? "♜" : "◇"}</span><div style="min-width:0"><div class="unit-name">${esc(u.id)}</div><small>${!u.alive ? "KO · ostacolo" : u.id === b.current ? "IN AZIONE" : `${u.ap} AP · ${u.statuses.length} stati`}</small></div></div>${hpBar(u)}</button>`,
+              `<button class="unit-card ${team} ${u.id === b.current ? "current" : ""} ${u.id === selected ? "selected" : ""} ${!u.alive ? "ko" : ""}" data-unit="${esc(u.id)}" aria-label="Ispeziona ${esc(u.id)}"><div class="unit-line"><span class="unit-emblem">${u.boss ? "♜" : "◇"}</span><div style="min-width:0"><div class="unit-name">${esc(u.id)}</div><small>${!u.alive ? "KO · ostacolo" : u.id === b.current ? "IN AZIONE" : `${apPips(u)} · ${u.statuses.length} stati`}</small></div></div>${hpBar(u)}</button>`,
           )
           .join(""),
     )
@@ -224,7 +242,7 @@ function renderInspector() {
   if (!u) return;
   $("inspector").className = u.team;
   $("inspector").innerHTML =
-    `<div class="inspector-portrait"><span class="portrait-glyph">${u.boss ? "♜" : "◇"}</span></div><div><h2>${esc(u.id)}</h2><div class="identity">SQUADRA ${u.team === "player" ? "I" : "II"} · ${u.alive ? `CELLA ${u.position.x}, ${u.position.y}` : "KO · OSTACOLO"}${u.boss ? " · BOSS" : ""}</div>${hpBar(u)}<div class="hp-label"><span>PUNTI AZIONE</span><span>${u.ap} / ${u.max_ap}</span></div></div><div class="stat-grid">${[
+    `<div class="inspector-portrait"><span class="portrait-glyph">${u.boss ? "♜" : "◇"}</span></div><div><h2>${esc(u.id)}</h2><div class="identity">SQUADRA ${u.team === "player" ? "I" : "II"} · ${u.alive ? `CELLA ${u.position.x}, ${u.position.y}` : "KO · OSTACOLO"}${u.boss ? " · BOSS" : ""}</div>${hpBar(u)}<div class="hp-label"><span>PUNTI AZIONE</span><span>${u.ap} / ${u.max_ap}</span></div>${apPips(u)}</div><div class="stat-grid">${[
       ["attack", "Attacco"],
       ["defence", "Difesa"],
       ["speed", "Velocità"],
@@ -232,14 +250,14 @@ function renderInspector() {
     ]
       .map(
         ([key, name]) =>
-          `<div><small>${name}</small><strong>${u.stats[key]}</strong></div>`,
+          `<div><small>${name}</small>${statValue(u, key)}</div>`,
       )
       .join(
         "",
       )}</div><div><span class="eyebrow">STATI ATTIVI</span><p>${u.statuses.length ? u.statuses.map((s) => `<span class="tag status-tag" title="${esc(s.text)}">${esc(s.name)} · ${s.turns ?? "∞"}</span>`).join("") : "Nessuno stato attivo."}</p></div><div><span class="eyebrow">ABILITÀ</span><p>${u.skills.map((id) => `<span class="tag" title="${esc(snapshot.battle.skills[id].summary)}">${esc(snapshot.battle.skills[id].name)}</span>`).join("") || "Nessuna abilità assegnata."}</p></div><details><summary>Tutte le statistiche</summary><div class="all-stats">${Object.entries(
       u.stats,
     )
-      .map(([key, val]) => `<span>${esc(key)}</span><span>${val}</span>`)
+      .map(([key]) => `<span>${esc(key)}</span><span>${statValue(u, key)}</span>`)
       .join("")}</div></details>`;
 }
 function renderLog() {

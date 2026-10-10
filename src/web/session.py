@@ -14,8 +14,9 @@ from src.describe import describe_event, describe_skill, describe_status, descri
 from src.sim.battle import begin_battle
 from src.sim.board import BoardPosition
 from src.sim.commands import EndTurnCommand, MoveCommand, UseSkillCommand
+from src.sim.config import BASE_DAMAGE_MULTIPLIER
 from src.sim.events import Event
-from src.sim.modifiers import Stat
+from src.sim.modifiers import DAMAGE_MULTIPLIERS, Stat
 from src.sim.timeline import preview_turns
 from src.web.lab_session import LabSession
 
@@ -103,7 +104,13 @@ class ArenaSession(LabSession):
                     "alive": unit.is_alive,
                     "boss": unit.boss,
                     "stats": {stat.value: unit.stat(stat) for stat in Stat},
-                    "base_stats": asdict(unit.base_stats),
+                    # the values stat() starts from, before any modifier
+                    "base_stats": {
+                        stat.value: BASE_DAMAGE_MULTIPLIER
+                        if stat in DAMAGE_MULTIPLIERS
+                        else getattr(unit.base_stats, stat.value)
+                        for stat in Stat
+                    },
                     "skills": list(unit.skill_ids),
                     "statuses": [
                         {

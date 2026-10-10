@@ -361,6 +361,38 @@ h2 {
 .opponent .health > i {
   background: var(--red);
 }
+.ap-pips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+.ap-pips > i {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid #c6e5a066;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.ap-pips > i.full {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.ap-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.unit-card .ap-pips {
+  gap: 3px;
+}
+.unit-card .ap-pips > i {
+  width: 5px;
+  height: 5px;
+}
 .roster-note {
   border-top: 1px solid var(--line);
   margin-top: 28px;
@@ -575,6 +607,22 @@ canvas {
 }
 .stat-grid strong {
   font-size: 17px;
+  font-weight: 400;
+}
+.stat-grid .buffed,
+.all-stats .buffed {
+  color: var(--accent);
+}
+.stat-grid .debuffed,
+.all-stats .debuffed {
+  color: var(--red);
+}
+.stat-base {
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.all-stats strong {
   font-weight: 400;
 }
 .tag {
