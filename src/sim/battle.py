@@ -312,10 +312,10 @@ def resolve_consequences(state: BattleState) -> list[Event]:
 
     1. If at most one team is left undefeated, the battle ends: that team
        wins, or it is a draw if none is left. The turn does not change.
-    2. Otherwise, if the unit whose turn it is has been knocked out, its turn
-       ends and the next unit's turn starts. That start can knock out the
-       next unit too, for example through a periodic effect, so both checks
-       run again.
+    2. Otherwise, if the unit whose turn it is has been knocked out or has
+       ended its turn (turn_state.is_ending), its turn ends and the next
+       unit's turn starts. That start can knock out the next unit too, for
+       example through a periodic effect, so both checks run again.
 
     Args:
         state: The battle state to modify in place.
@@ -334,7 +334,7 @@ def resolve_consequences(state: BattleState) -> list[Event]:
             events.append(BattleEndedEvent(winner=winner))
             return events
         current_id = state.turn_state.unit_id
-        if state.unit(current_id).is_alive:
+        if state.unit(current_id).is_alive and not state.turn_state.is_ending:
             return events
         events.extend(apply_effects(state, [EndTurnEffect(unit_id=current_id)]))
 

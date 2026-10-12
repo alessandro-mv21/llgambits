@@ -1,7 +1,7 @@
 # Zone
 
-Aggiornata il 6 ottobre 2026. **Implementato (Z1-Z4):** definizione, zone
-nello scenario e create dalle skill, durata, effetti su chi inizia il turno
+Aggiornata il 12 ottobre 2026. **Implementato (Z1-Z4):** definizione, zone
+nello scenario e create dalle skill, durata, effetti su chi finisce il turno
 sulla cella e su chi ci entra, costo di movimento, formato dei file, scheda
 Zones, pennello nell'editor degli scenari e visualizzazione in Battle e nella
 CLI. Le decisioni sono in [roadmap](roadmap.md), sezione *Decisioni per 2.5*.
@@ -12,8 +12,9 @@ Effetti legati a una cella della board, descritti come dati (`ZoneDef`), per
 esempio fuoco o fango. Una cella ha al massimo una zona, mai su un ostacolo;
 un'unità può starci sopra.
 
-- **`on_stay`:** effetti applicati, in ordine, a chi **inizia il turno** sulla
-  cella. Usano gli stessi oggetti effetto delle skill e sono indiretti, come i
+- **`on_stay`:** effetti applicati, in ordine, a chi **finisce il turno** sulla
+  cella, cioè chi ci resta dopo essersi mosso o non si è mosso: chi viene
+  preso da una zona nuova ha un turno per uscirne. Usano gli stessi oggetti effetto delle skill e sono indiretti, come i
   periodici degli stati: niente difesa, niente consumo `hit_*`.
 - **`on_enter`:** effetti su chi entra nella cella, a ogni passo del percorso,
   destinazione compresa: attraversare tre celle di fuoco vuol dire tre colpi.
@@ -25,7 +26,7 @@ un'unità può starci sopra.
   zona nello scenario. Si contano i turni **di tutti**: a ogni inizio turno, di
   qualunque unità, ogni zona con un limite perde un turno e sparisce a 0
   (`ZoneRemovedEvent`). Una zona da 3 turni messa prima del primo turno agisce
-  nei turni 1 e 2 e sparisce all'inizio del turno 3. Con `turns` a `null` dura
+  alla fine dei turni 1 e 2 e sparisce all'inizio del turno 3. Con `turns` a `null` dura
   tutta la battaglia. Una zona creata su una cella che ne ha già una la
   sostituisce, durata compresa.
 - **`move_cost`:** movimento speso per entrare nella cella (1 senza zona). Un
@@ -37,8 +38,15 @@ un'unità può starci sopra.
 
 **Inizio turno di un'unità**, in ordine: le zone perdono un turno (quelle che
 scadono non agiscono più), l'unità recupera gli AP, agiscono e scalano i suoi
-stati, poi agisce la zona sotto di lei. Uno stato messo dalla zona inizia così
-con tutti i suoi turni.
+stati.
+
+**Fine turno di un'unità** (`EndTurnCommand`): agisce la zona sotto di lei, poi
+il turno passa. Il passaggio avviene nelle conseguenze del comando, dopo il
+controllo dell'esito: se la zona decide la battaglia, il turno successivo non
+inizia. Chi va KO durante il proprio turno non riceve l'`on_stay`. Uno stato
+messo dalla zona scala al successivo inizio turno di chi lo porta: con `turns`
+1 dura fino a quel momento, quindi conta per il calcolo del turno successivo
+(per esempio Slow allunga l'attesa) ma non durante il turno.
 
 **Fonte.** Gli effetti di una zona hanno come fonte chi l'ha creata. Le zone
 dello scenario **non hanno fonte**: negli eventi compare *The terrain*, e non

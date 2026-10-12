@@ -27,7 +27,7 @@ _RULES = (
     "  A knocked out unit stays on the grid and keeps blocking its cell.",
     "  'move X Y' walks a shortest path, one cell at a time.",
     "  Obstacles (#) block movement but not skills.",
-    "  Zones (~) act on the units that enter them or start their turn on them.",
+    "  Zones (~) act on the units that enter them or end their turn on them.",
     "  A team loses when all its bosses are knocked out, or all its units if it",
     "  has no boss; if both teams lose with the same command, it is a draw.",
     "  A unit knocked out during its own turn loses the rest of the turn.",

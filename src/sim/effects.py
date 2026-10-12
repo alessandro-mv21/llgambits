@@ -360,6 +360,22 @@ class SpendActionEffect(Effect):
 
 
 @dataclass(frozen=True, kw_only=True)
+class EndingTurnEffect(Effect):
+    """Mark the current turn as ending; resolve_consequences then passes it on.
+
+    Attributes:
+        unit_id: ID of the unit whose turn is ending.
+    """
+
+    unit_id: str
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Set turn_state.is_ending; emit no events."""
+        state.turn_state.is_ending = True
+        return [], []
+
+
+@dataclass(frozen=True, kw_only=True)
 class EndTurnEffect(Effect):
     """End a unit's turn and choose the next unit, whose turn then starts.
 
@@ -500,7 +516,7 @@ class AdvanceStatusesEffect(Effect):
 
 @dataclass(frozen=True, kw_only=True)
 class StartTurnEffect(Effect):
-    """Start a unit's turn: zones count down, then its statuses and its zone act.
+    """Start a unit's turn: zones count down, then its statuses act.
 
     Attributes:
         unit_id: ID of the unit whose turn starts.
@@ -515,14 +531,14 @@ class StartTurnEffect(Effect):
         the unit gains its action points, so a unit knocked out by a periodic
         effect has already received them; the periodic effects of each status
         apply, in status order, with the unit that applied the status as
-        source and the bearer as target; the statuses count down; last, the
-        zone under the unit acts, so a status it applies starts with all its
-        turns.
+        source and the bearer as target; last, the statuses count down. The
+        zone under the unit acts at the end of the turn instead, see
+        EndTurnCommand.
 
         Returns:
             An AdvanceZonesEffect, a GainAPEffect for the unit's effective
-            ap_per_turn, the periodic effects, an AdvanceStatusesEffect and a
-            ZoneStayEffect; and a TurnStartedEvent.
+            ap_per_turn, the periodic effects and an AdvanceStatusesEffect;
+            and a TurnStartedEvent.
         """
         state.turns_passed += 1
         unit = state.unit(self.unit_id)
@@ -541,7 +557,6 @@ class StartTurnEffect(Effect):
                     )
                 )
         effects.append(AdvanceStatusesEffect(unit_id=self.unit_id))
-        effects.append(ZoneStayEffect(unit_id=self.unit_id))
         return effects, [TurnStartedEvent(unit_id=self.unit_id)]
 
 

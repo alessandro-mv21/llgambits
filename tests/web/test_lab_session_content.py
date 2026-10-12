@@ -8,6 +8,7 @@ from src.content.files import CONTENT_ROOT, ContentFileError
 from src.content.scenario_files import CONTENT_SCENARIOS_DIR
 from src.content.scenarios import ScenarioError
 from src.sim.board import BoardPosition
+from src.sim.commands import EndTurnCommand
 from src.sim.config import ROLL_MAX, ROLL_MIN
 from src.sim.events import DamagedEvent
 from src.web.lab_session import DamagePreview, LabSession
@@ -375,11 +376,15 @@ def test_saved_zone_placed_by_a_scenario_acts_in_battle(
         session.scenario_from_draft(scenario_draft(zones=[zone_at(3)]))
     )
 
-    damaged = [e for e in session.start_events if isinstance(e, DamagedEvent)]
+    assert session.state.zones[BoardPosition(3, 0)].remaining_turns == 2
+    assert not any(isinstance(e, DamagedEvent) for e in session.start_events)
+
+    events = session.execute(EndTurnCommand(actor_id="blue"), revision=session.revision)
+
+    damaged = [e for e in events if isinstance(e, DamagedEvent)]
     assert [(e.source_id, e.target_id, e.damage) for e in damaged] == [
         (None, "blue", 1)
     ]
-    assert session.state.zones[BoardPosition(3, 0)].remaining_turns == 2
 
 
 def test_zone_naming_an_unknown_status_is_rejected(session: LabSession) -> None:

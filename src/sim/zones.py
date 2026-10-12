@@ -28,7 +28,7 @@ class ZoneDef:
         description: Free text for whoever reads or edits the zone; the
             rules ignore it.
         on_enter: Effects applied, in order, to a unit entering the cell.
-        on_stay: Effects applied, in order, to a unit starting its turn on
+        on_stay: Effects applied, in order, to a unit ending its turn on
             the cell.
         move_cost: Movement points needed to enter the cell.
 

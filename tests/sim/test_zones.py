@@ -18,9 +18,11 @@ from src.sim.commands import (
 )
 from src.sim.effects import CreateZoneEffect, ZoneStayEffect
 from src.sim.events import (
+    BattleEndedEvent,
     DamagedEvent,
     MovedEvent,
     StatusAppliedEvent,
+    TurnStartedEvent,
     ZoneCreatedEvent,
     ZoneRemovedEvent,
 )
@@ -96,10 +98,11 @@ def end_turn(state: BattleState) -> list:
     return execute_command(state, EndTurnCommand(actor_id=state.turn_state.unit_id))
 
 
-def test_zone_acts_on_the_unit_starting_its_turn_there() -> None:
+def test_zone_acts_on_the_unit_ending_its_turn_there() -> None:
     state = battle({A_CELL: "fire"})
+    begin_battle(state)
 
-    events = begin_battle(state)
+    events = end_turn(state)
 
     damaged = [e for e in events if isinstance(e, DamagedEvent)]
     assert len(damaged) == 1
@@ -107,8 +110,52 @@ def test_zone_acts_on_the_unit_starting_its_turn_there() -> None:
     assert damaged[0].target_id == "a"
     assert damaged[0].damage == 3
     assert StatusAppliedEvent(source_id=None, target_id="a", status_id="burn") in events
-    # the zone acts after the statuses count down, so Burn keeps both turns
+    # the zone acts before the turn passes to "b"
+    kinds = [type(e).__name__ for e in events]
+    assert kinds.index("DamagedEvent") < kinds.index("TurnEndedEvent")
+
+
+def test_zone_does_not_act_at_the_start_of_a_turn() -> None:
+    state = battle({A_CELL: "fire"})
+
+    events = begin_battle(state)
+
+    assert not any(isinstance(e, DamagedEvent) for e in events)
+
+
+def test_leaving_the_zone_before_ending_the_turn_avoids_it() -> None:
+    state = battle({A_CELL: "fire"})
+    begin_battle(state)
+
+    execute_command(state, MoveCommand(actor_id="a", path=(BoardPosition(0, 1),)))
+    events = end_turn(state)
+
+    assert not any(isinstance(e, DamagedEvent) for e in events)
+
+
+def test_status_from_the_zone_counts_down_at_the_next_start() -> None:
+    state = battle({A_CELL: "fire"})
+    begin_battle(state)
+    end_turn(state)
     assert state.unit("a").statuses["burn"].remaining_turns == 2
+
+    end_turn(state)
+
+    assert state.turn_state.unit_id == "a"
+    assert state.unit("a").statuses["burn"].remaining_turns == 1
+
+
+def test_knockout_by_the_zone_ends_the_battle_before_the_next_turn() -> None:
+    state = battle({A_CELL: "fire"})
+    begin_battle(state)
+    state.unit("a").current_hp = 1
+
+    events = end_turn(state)
+
+    assert state.outcome is not None
+    assert state.outcome.winner == Team.OPPONENT
+    assert isinstance(events[-1], BattleEndedEvent)
+    assert not any(isinstance(e, TurnStartedEvent) for e in events)
 
 
 def test_zone_ignores_units_elsewhere() -> None:
@@ -120,8 +167,8 @@ def test_zone_ignores_units_elsewhere() -> None:
 
 
 def test_zone_runs_out_after_its_turns_and_stops_acting() -> None:
-    # placed before the first turn with 3 turns: it acts in turns 1 and 2
-    # (a, then b) and is gone at the start of turn 3, before a acts
+    # placed before the first turn with 3 turns: it acts at the end of turns
+    # 1 and 2 (a, then b) and is gone at the start of turn 3
     state = battle({A_CELL: "fire"})
     begin_battle(state)
     assert state.zones[A_CELL].remaining_turns == 2

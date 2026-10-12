@@ -247,7 +247,10 @@ usano per l'entrata e il costo di movimento.
     nel turno N sparisce all'inizio del turno N+3. I tick restano solo per la
     timeline.
   - **Inizio turno:** zone scadute, AP, periodici degli stati, conteggio degli
-    stati, `on_stay` della zona sotto l'unità.
+    stati, `on_stay` della zona sotto l'unità. *Cambiato il 12 ottobre:
+    `on_stay` agisce a fine turno (`EndTurnCommand` → `ZoneStayEffect`,
+    `EndingTurnEffect`; il turno passa in `resolve_consequences`), così chi
+    viene preso da una zona nuova può uscirne; vedi [Zone](zones.md).*
   - **Entrata:** gli `on_enter` sono figli del `MoveEffect` del passo; tre
     celle di fuoco, tre colpi; un KO ferma il percorso.
   - **Costo:** somma dei `move_cost` delle celle in cui si entra ≤

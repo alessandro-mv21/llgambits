@@ -32,7 +32,7 @@ const labels = {
   turns: "Durata in turni",
   consumed_by: "Consumato da",
   on_enter: "Entrando nella zona",
-  on_stay: "Inizio turno nella zona",
+  on_stay: "Fine turno nella zona",
   move_cost: "Costo movimento",
   board: "Campo",
   width: "Larghezza",

@@ -22,11 +22,14 @@ class TurnState:
         unit_id: ID of the unit whose turn it is.
         has_moved: Whether the unit has already moved this turn.
         has_acted: Whether the unit has already attacked or used a skill.
+        is_ending: Whether the unit has ended its turn; resolve_consequences
+            then passes the turn to the next unit, unless the battle is over.
     """
 
     unit_id: str
     has_moved: bool = False
     has_acted: bool = False
+    is_ending: bool = False
 
 
 @dataclass(frozen=True)

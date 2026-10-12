@@ -12,11 +12,12 @@ from src.sim.board import BoardPosition, distance
 from src.sim.damage import DamageKind
 from src.sim.effects import (
     Effect,
-    EndTurnEffect,
+    EndingTurnEffect,
     MoveEffect,
     SpendActionEffect,
     SpendAPEffect,
     SpendMoveEffect,
+    ZoneStayEffect,
     cell_effects_from_def,
     effects_from_def,
 )
@@ -371,11 +372,19 @@ class UseSkillCommand(Command):
 
 @dataclass(frozen=True, kw_only=True)
 class EndTurnCommand(Command):
-    """End the actor's turn; always legal for the unit whose turn it is."""
+    """End the actor's turn; always legal for the unit whose turn it is.
+
+    The zone under the actor acts first; the turn then passes to the next
+    unit through resolve_consequences, so a battle decided by the zone ends
+    before anyone else's turn starts.
+    """
 
     def _validate(self, state: BattleState) -> None:
         """Add no rules beyond the shared ones."""
 
     def resolve(self, state: BattleState) -> list[Effect]:
-        """Return a single EndTurnEffect."""
-        return [EndTurnEffect(unit_id=self.actor_id)]
+        """Return a ZoneStayEffect for the actor and an EndingTurnEffect."""
+        return [
+            ZoneStayEffect(unit_id=self.actor_id),
+            EndingTurnEffect(unit_id=self.actor_id),
+        ]
