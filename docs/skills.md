@@ -197,7 +197,7 @@ chiunque stia sulla cella.
 |---|---|---|
 | `point` (predefinita) | 0 (predefinito) | Solo la cella mirata: la skill "su unità" |
 | `ball` | ≥ 1 | Le celle entro `radius` passi (distanza Manhattan): un rombo |
-| `cross` | ≥ 1 | Le celle nella stessa riga o colonna, fino a `radius` passi |
+| `cross` | ≥ 1 | Le celle nella stessa riga o colonna, fino a `radius` passi, **esclusa la cella mirata**: con `max_distance` 0 non colpisce chi usa la skill |
 
 Le celle fuori dalla board sono escluse; gli ostacoli no (non bloccano le
 skill). I destinatari sono ordinati per distanza dalla cella mirata, poi per

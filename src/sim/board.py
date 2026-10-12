@@ -118,12 +118,13 @@ class Board:
     def cross(self, center: BoardPosition, radius: int) -> list[BoardPosition]:
         """List the cells of the board in the row or column of a cell, up to a distance.
 
+        The center itself is not part of the cross: only the four arms are.
         Pure geometry, like ball: obstacles and units are ignored, cells
         outside the board are left out.
 
         Args:
-            center: The cell at the middle of the cross.
-            radius: How many cells each arm reaches; 0 gives only the center.
+            center: The cell at the middle of the cross, excluded.
+            radius: How many cells each arm reaches; 0 gives no cell.
 
         Returns:
             The cells, ordered by distance from the center, then by row (y),
@@ -140,6 +141,7 @@ class Board:
         cells |= {
             BoardPosition(center.x, center.y + d) for d in range(-radius, radius + 1)
         }
+        cells.discard(center)
         return sorted(
             (c for c in cells if self.in_bounds(c)),
             key=lambda c: (distance(center, c), c.y, c.x),

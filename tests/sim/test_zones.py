@@ -40,7 +40,7 @@ from src.sim.skills import (
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
 from src.sim.targeting import path_cost, reachable_destinations
-from src.sim.testing import create_test_unit, effects_on, use_skill
+from src.sim.testing import create_test_unit, effects_on
 from src.sim.unit import Team
 from src.sim.zones import ZoneDef, ZonePlacement
 
@@ -385,10 +385,11 @@ FIRE_WALL = SkillDef(
 
 
 def creation_state() -> BattleState:
-    # "a" on (0, 0) aims at "b" on (2, 1); the cross around it covers (2, 0),
-    # (1, 1), (3, 1) and (2, 2), and (1, 1) is an obstacle
+    # "a" on (0, 0) aims at CROSS_AIM (2, 2), below "b" on (2, 1); the cross
+    # around it, center excluded, covers (2, 1), (1, 2) and (3, 2), and (1, 2)
+    # is an obstacle
     return new_battle_state(
-        Board(4, 3, obstacles=frozenset({BoardPosition(1, 1)})),
+        Board(4, 3, obstacles=frozenset({BoardPosition(1, 2)})),
         [
             create_test_unit(A_CELL, unit_id="a", speed=110, skill_ids=("fire_wall",)),
             create_test_unit(
@@ -400,17 +401,17 @@ def creation_state() -> BattleState:
     )
 
 
+CROSS_AIM = BoardPosition(2, 2)
+
+
 def test_skill_creates_zones_on_its_area_but_not_on_obstacles() -> None:
     state = creation_state()
 
-    events = execute_command(state, use_skill(state, "a", "fire_wall", "b"))
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="fire_wall", aim=CROSS_AIM)
+    )
 
-    assert set(state.zones) == {
-        BoardPosition(2, 1),
-        BoardPosition(2, 0),
-        BoardPosition(3, 1),
-        BoardPosition(2, 2),
-    }
+    assert set(state.zones) == {BoardPosition(2, 1), BoardPosition(3, 2)}
     assert all(zone.source_id == "a" for zone in state.zones.values())
     created = [e for e in events if isinstance(e, ZoneCreatedEvent)]
     assert created[0] == ZoneCreatedEvent(
@@ -421,7 +422,9 @@ def test_skill_creates_zones_on_its_area_but_not_on_obstacles() -> None:
 def test_unit_under_a_new_zone_is_affected_as_if_it_entered() -> None:
     state = creation_state()
 
-    events = execute_command(state, use_skill(state, "a", "fire_wall", "b"))
+    events = execute_command(
+        state, UseSkillCommand(actor_id="a", skill_id="fire_wall", aim=CROSS_AIM)
+    )
 
     # the skill's hit first, then the zone appears under "b" and burns it
     damaged = [e for e in events if isinstance(e, DamagedEvent)]
@@ -496,8 +499,10 @@ def test_skill_creating_zones_can_aim_at_empty_cells_but_not_obstacles() -> None
 
     assert BoardPosition(2, 0) in aims
     assert BoardPosition(1, 1) not in aims
-    # the cross of fire_wall around (3, 2) holds only obstacles and (3, 2)
-    assert BoardPosition(3, 2) in UseSkillCommand.valid_aims(state, "a", "fire_wall")
+    # the cross of fire_wall around (3, 2) holds only obstacles: its center
+    # is not part of it
+    fire_wall_aims = UseSkillCommand.valid_aims(state, "a", "fire_wall")
+    assert BoardPosition(3, 2) not in fire_wall_aims
     execute_command(
         state,
         UseSkillCommand(actor_id="a", skill_id="scorch", aim=BoardPosition(2, 0)),

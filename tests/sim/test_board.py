@@ -49,7 +49,6 @@ def test_ball_rejects_a_negative_radius() -> None:
 
 def test_cross_reaches_along_row_and_column() -> None:
     assert BOARD.cross(BoardPosition(2, 2), 2) == [
-        BoardPosition(2, 2),
         BoardPosition(2, 1),
         BoardPosition(1, 2),
         BoardPosition(3, 2),
@@ -60,8 +59,12 @@ def test_cross_reaches_along_row_and_column() -> None:
     ]
 
 
-def test_cross_of_radius_zero_is_the_center() -> None:
-    assert BOARD.cross(BoardPosition(1, 1), 0) == [BoardPosition(1, 1)]
+def test_cross_leaves_out_its_center() -> None:
+    assert BoardPosition(1, 1) not in BOARD.cross(BoardPosition(1, 1), 1)
+
+
+def test_cross_of_radius_zero_is_empty() -> None:
+    assert BOARD.cross(BoardPosition(1, 1), 0) == []
 
 
 def test_cross_rejects_a_negative_radius() -> None:
