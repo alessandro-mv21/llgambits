@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "glass_cannon",
+  "name": "Glass Cannon",
+  "description": "Expedition 33: deal 25% more damage, but take 25% more damage.",
+  "modifiers": [
+    {"stat": "outgoing_damage", "op": "multiply", "value": 125},
+    {"stat": "incoming_damage", "op": "multiply", "value": 125}
+  ]
+}

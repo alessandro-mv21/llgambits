@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from src.content.files import CONTENT_ROOT, USER_ROOT
+from src.content.passive_files import passive_to_data
 from src.content.scenario_files import scenario_to_data
 from src.content.scenarios import ScenarioDef, start_battle
 from src.content.skill_files import skill_to_data
@@ -21,12 +22,14 @@ from src.sim.timeline import preview_turns
 from src.web.lab_session import LabSession
 
 SERIALIZERS = {
+    "passives": passive_to_data,
     "skills": skill_to_data,
     "statuses": status_to_data,
     "zones": zone_to_data,
     "scenarios": scenario_to_data,
 }
 SINGULAR = {
+    "passives": "passive",
     "skills": "skill",
     "statuses": "status",
     "zones": "zone",
@@ -62,7 +65,9 @@ class ArenaSession(LabSession):
 
     def start_scenario(self, scenario: ScenarioDef) -> None:
         self._read_content()
-        state = start_battle(scenario, self.skills, self.statuses, self.zones)
+        state = start_battle(
+            scenario, self.skills, self.statuses, self.zones, self.passives
+        )
         events = tuple(begin_battle(state))
         self.scenario = scenario
         self.state = state
@@ -112,6 +117,14 @@ class ArenaSession(LabSession):
                         for stat in Stat
                     },
                     "skills": list(unit.skill_ids),
+                    "passives": [
+                        {
+                            "id": passive.id,
+                            "name": passive.name,
+                            "text": passive.description,
+                        }
+                        for passive in unit.passives
+                    ],
                     "statuses": [
                         {
                             "id": status.definition.id,

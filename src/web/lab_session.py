@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from src.content.files import CONTENT_ROOT, USER_ROOT, ContentFileError
+from src.content.passive_files import (
+    load_passive_catalog,
+    passive_from_data,
+    save_passive,
+)
 from src.content.scenario_files import (
     DEFAULT_SCENARIO_ID,
     load_scenario_catalog,
@@ -43,6 +48,7 @@ from src.sim.commands import (
 from src.sim.config import ROLL_MAX, ROLL_MIN
 from src.sim.damage import DamageHit, DamageKind, DamageRoll, compute_damage
 from src.sim.events import Event
+from src.sim.passives import PassiveDef
 from src.sim.skills import DamageDef, MaxHpDamageDef, SkillDef, UnitsInArea
 from src.sim.statuses import StatusDef
 from src.sim.targeting import (
@@ -97,14 +103,17 @@ class DamagePreview:
 class LabSession:
     """One battle, its command history and the lab's content catalogs.
 
-    Statuses, zones, skills and scenarios are read from a project directory
-    and a user directory, each with a "statuses", a "zones", a "skills" and a
-    "scenarios" subdirectory; the editors write only in the user one. Content changes apply to the next
+    Passives, statuses, zones, skills and scenarios are read from a project
+    directory and a user directory, each with a "passives", a "statuses", a
+    "zones", a "skills" and a "scenarios" subdirectory; the editors write only
+    in the user one. Content changes apply to the next
     battle: reset restarts the same scenario, start_scenario changes it.
 
     Attributes:
         content_root: Directory of the project's content, never written.
         user_root: Directory where the editors save content.
+        passives: Valid passives of both directories, by ID.
+        passive_errors: Problems of the passive files left out of the catalog.
         statuses: Valid statuses of both directories, by ID.
         status_errors: Problems of the status files left out of the catalog.
         zones: Valid zones of both directories, by ID; every status they
@@ -113,8 +122,8 @@ class LabSession:
         skills: Valid skills of both directories, by ID; every status they
             apply is in the status catalog.
         skill_errors: Problems of the skill files left out of the catalog.
-        scenarios: Valid scenarios of both directories, by ID; their skills
-            and zones are in the catalogs, and their zones need no source.
+        scenarios: Valid scenarios of both directories, by ID; their skills,
+            zones and passives are in the catalogs, and their zones need no source.
         scenario_errors: Problems of the scenario files left out of the catalog.
         scenario: The scenario being played, possibly an unsaved draft.
         state: The battle state.
@@ -139,6 +148,8 @@ class LabSession:
         """
         self.content_root = content_root
         self.user_root = user_root
+        self.passives: dict[str, PassiveDef] = {}
+        self.passive_errors: list[ContentFileError] = []
         self.statuses: dict[str, StatusDef] = {}
         self.status_errors: list[ContentFileError] = []
         self.zones: dict[str, ZoneDef] = {}
@@ -149,7 +160,9 @@ class LabSession:
         self.scenario_errors: list[ContentFileError] = []
         self._read_content()
         self.scenario = self.scenarios[DEFAULT_SCENARIO_ID]
-        self.state = start_battle(self.scenario, self.skills, self.statuses, self.zones)
+        self.state = start_battle(
+            self.scenario, self.skills, self.statuses, self.zones, self.passives
+        )
         self.start_events = tuple(begin_battle(self.state))
         self.history: list[CommandRecord] = []
         self.revision = 0
@@ -161,11 +174,15 @@ class LabSession:
     def _read_content(self) -> None:
         """Read the catalogs, each checked against the ones it depends on.
 
-        Statuses are read first, then zones and skills: a zone or skill that
-        names an unknown status, or a skill that creates an unknown zone, is
-        left out, with its error. Scenarios are
-        checked against the skills and zones read.
+        Passives and statuses are read first, then zones and skills: a zone
+        or skill that names an unknown status, or a skill that creates an
+        unknown zone, is left out, with its error. Scenarios are checked
+        against the skills, zones and passives read.
         """
+        passives, self.passive_errors = load_passive_catalog(
+            [self.content_root / "passives", self.user_dir("passives")]
+        )
+        self.passives = {passive.id: passive for passive in passives}
         statuses, self.status_errors = load_status_catalog(
             [self.content_root / "statuses", self.user_dir("statuses")]
         )
@@ -207,6 +224,7 @@ class LabSession:
             [self.content_root / "scenarios", self.user_dir("scenarios")],
             self.skills.keys(),
             self.zones.keys(),
+            self.passives.keys(),
         )
         self.scenarios = {}
         for scenario in scenarios:
@@ -285,7 +303,9 @@ class LabSession:
                 for instance because one of its skills was deleted.
         """
         self._read_content()
-        state = start_battle(self.scenario, self.skills, self.statuses, self.zones)
+        state = start_battle(
+            self.scenario, self.skills, self.statuses, self.zones, self.passives
+        )
         self.state = state
         self.start_events = tuple(begin_battle(state))
         self.history.clear()
@@ -313,7 +333,7 @@ class LabSession:
         """Tell whether a skill or scenario comes from the user directory.
 
         Args:
-            kind: "statuses", "zones", "skills" or "scenarios".
+            kind: "passives", "statuses", "zones", "skills" or "scenarios".
             item_id: ID of the item.
         """
         return (self.user_dir(kind) / f"{item_id}.json").is_file()
@@ -431,6 +451,49 @@ class LabSession:
         (self.user_dir("statuses") / f"{status_id}.json").unlink()
         self._read_content()
 
+    def save_passive_draft(self, data: dict[str, Any], *, is_new: bool) -> PassiveDef:
+        """Check a passive draft and save it in the user directory.
+
+        The catalogs are read again, so the passive is available at once.
+
+        Args:
+            data: The draft, as content of a passive file.
+            is_new: Whether the draft creates a passive rather than changing
+                an existing user passive.
+
+        Returns:
+            The saved passive definition.
+
+        Raises:
+            ContentFileError: If the draft breaks the format, a new passive
+                reuses an existing id, or an existing passive is not a user
+                passive.
+        """
+        directory = self.user_dir("passives")
+        path = directory / f"{data.get('id', '')}.json"
+        passive = passive_from_data(data, path)
+        self._check_can_save("passives", passive.id, self.passives, is_new=is_new)
+        save_passive(passive, directory)
+        self._read_content()
+        return passive
+
+    def delete_passive(self, passive_id: str) -> None:
+        """Delete a user passive file.
+
+        Scenarios that assign the passive become invalid until they are
+        changed.
+
+        Args:
+            passive_id: ID of a user passive.
+
+        Raises:
+            ValueError: If the passive is not a user passive.
+        """
+        if not self.is_user_file("passives", passive_id):
+            raise ValueError(f"{passive_id} is not a user passive")
+        (self.user_dir("passives") / f"{passive_id}.json").unlink()
+        self._read_content()
+
     def save_zone_draft(self, data: dict[str, Any], *, is_new: bool) -> ZoneDef:
         """Check a zone draft and save it in the user directory.
 
@@ -479,7 +542,7 @@ class LabSession:
         self._read_content()
 
     def scenario_from_draft(self, data: dict[str, Any]) -> ScenarioDef:
-        """Check a scenario draft against the format, its rules, the skills and the zones.
+        """Check a scenario draft against the format, its rules and the catalogs.
 
         Args:
             data: The draft, as content of a scenario file.
@@ -491,7 +554,9 @@ class LabSession:
             ContentFileError: If the draft breaks the format or a rule.
         """
         path = self.user_dir("scenarios") / f"{data.get('id', '')}.json"
-        scenario = scenario_from_data(data, path, self.skills.keys(), self.zones.keys())
+        scenario = scenario_from_data(
+            data, path, self.skills.keys(), self.zones.keys(), self.passives.keys()
+        )
         if problems := sourceless_zone_problems(scenario, self.zones, self.statuses):
             raise ContentFileError(path, problems[0].field, problems[0].reason)
         return scenario

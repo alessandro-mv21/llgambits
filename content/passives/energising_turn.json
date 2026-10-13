@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "energising_turn",
+  "name": "Energising Turn",
+  "description": "Expedition 33: +1 AP on turn start.",
+  "modifiers": [
+    {"stat": "ap_per_turn", "op": "add", "value": 1}
+  ]
+}

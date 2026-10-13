@@ -17,6 +17,7 @@ Gambit e LLM vengono dopo.
 | [Abilità](skills.md) | Come comporre contenuti con primitive del motore; formato dei file | Proposta; formato implementato |
 | [Scenari](scenarios.md) | Formato e regole degli scenari su file, editor | Implementato |
 | [Stati](statuses.md) | Stati sulle unità: regole, formato dei file, editor | Implementato |
+| [Passive](passives.md) | Tratti permanenti delle unità: regole, formato dei file, editor | Implementato (primo passo) |
 | [Zone](zones.md) | Effetti legati alle celle: regole, formato dei file, editor | Implementato |
 | [Laboratorio ed editor](combat-lab.md) | Creazione, taratura, salvataggio e prove nella GUI | Proposta |
 | [Arena e officina](arena.md) | Webapp, animazioni, audio, contenuti e condivisione | Implementato |

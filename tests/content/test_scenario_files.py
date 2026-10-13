@@ -19,6 +19,8 @@ from src.content.status_files import (
 )
 from src.sim.board import BoardPosition
 from src.sim.config import DEFAULT_AP_PER_TURN, DEFAULT_MAX_AP, DEFAULT_STARTING_AP
+from src.sim.modifiers import ModifierOp, Stat, StatModifier
+from src.sim.passives import PassiveDef
 from src.sim.skills import DamageDef, MaxHpDamageDef
 from src.sim.zones import ZoneDef, ZonePlacement
 
@@ -46,6 +48,7 @@ def unit(unit_id: str, team: str, x: int, y: int = 0, **changes: Any) -> dict:
         "current_ap": 5,
         "boss": False,
         "skills": [],
+        "passives": [],
     }
     return data | changes
 
@@ -347,3 +350,76 @@ def test_scenario_zone_that_needs_a_source_is_rejected(tmp_path: Path) -> None:
         start_battle(scenario, {}, {}, {"fire": fire})
 
     assert caught.value.field == "zones[0].zone"
+
+
+FRAIL = PassiveDef(
+    id="frail",
+    name="Frail",
+    modifiers=(StatModifier(stat=Stat.MAX_HP, op=ModifierOp.ADD, value=-4),),
+)
+
+
+def test_passives_are_loaded_saved_and_given_to_the_units(tmp_path: Path) -> None:
+    data = changed(lambda d: d["units"][0].update(passives=["frail"]))
+    scenario = load_scenario(write(tmp_path, "duel.json", data), passive_ids={"frail"})
+
+    assert scenario.units[0].passive_ids == ("frail",)
+    assert load_scenario(save_scenario(scenario, tmp_path / "saved")) == scenario
+    state = start_battle(scenario, {}, passives={"frail": FRAIL})
+    assert state.unit("red").passives == (FRAIL,)
+    assert state.unit("blue").passives == ()
+
+
+def test_starting_hp_is_capped_by_a_passive_lowering_max_hp(tmp_path: Path) -> None:
+    data = changed(lambda d: d["units"][0].update(passives=["frail"]))
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    state = start_battle(scenario, {}, passives={"frail": FRAIL})
+
+    assert state.unit("red").current_hp == 6
+
+
+def test_passives_default_to_none(tmp_path: Path) -> None:
+    data = valid_data()
+    del data["units"][0]["passives"]
+
+    assert load_scenario(write(tmp_path, "duel.json", data)).units[0].passive_ids == ()
+
+
+def test_unknown_passives_are_errors_only_when_the_passives_are_known(
+    tmp_path: Path,
+) -> None:
+    path = write(
+        tmp_path,
+        "duel.json",
+        changed(lambda d: d["units"][1].update(passives=["frail", "lucky"])),
+    )
+
+    load_scenario(path)
+    with pytest.raises(ContentFileError) as caught:
+        load_scenario(path, passive_ids={"frail"})
+
+    assert caught.value.field == "units[1].passives[1]"
+
+
+def test_repeated_passive_is_an_error(tmp_path: Path) -> None:
+    path = write(
+        tmp_path,
+        "duel.json",
+        changed(lambda d: d["units"][0].update(passives=["frail", "frail"])),
+    )
+
+    with pytest.raises(ContentFileError) as caught:
+        load_scenario(path)
+
+    assert caught.value.field == "units[0].passives"
+
+
+def test_starting_a_scenario_with_a_missing_passive_fails(tmp_path: Path) -> None:
+    data = changed(lambda d: d["units"][0].update(passives=["frail"]))
+    scenario = load_scenario(write(tmp_path, "duel.json", data))
+
+    with pytest.raises(ScenarioError) as caught:
+        start_battle(scenario, {})
+
+    assert caught.value.field == "units[0].passives[0]"

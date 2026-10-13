@@ -1,10 +1,10 @@
 """Reading and writing scenarios as JSON files, one file per scenario.
 
 The format is described in docs/scenarios.md (schema 1). Units reference
-skills by id; the skills themselves live in their own files. The pydantic
+skills and passives by id; those live in their own files. The pydantic
 models check the shape of a file; obstacles are checked while building the
 board; the other rules between fields (units on the board, distinct cells,
-known skills, zones...) are those of scenarios.scenario_problems.
+known skills and passives, zones...) are those of scenarios.scenario_problems.
 """
 
 import json
@@ -101,7 +101,8 @@ class UnitFile(_FileModel):
 
     current_hp may be absent, and then equals stats.max_hp; current_ap may be
     absent, and then equals DEFAULT_STARTING_AP, or stats.max_ap if lower;
-    boss may be absent, and then is false.
+    boss may be absent, and then is false; skills and passives may be absent,
+    and then are empty.
     """
 
     id: str = Field(pattern=ID_PATTERN)
@@ -112,6 +113,7 @@ class UnitFile(_FileModel):
     current_ap: int | None = None
     boss: bool = False
     skills: list[str] = []
+    passives: list[str] = []
 
     @classmethod
     def from_setup(cls, unit: UnitSetup) -> Self:
@@ -139,6 +141,7 @@ class UnitFile(_FileModel):
             current_ap=unit.current_ap,
             boss=unit.boss,
             skills=list(unit.skill_ids),
+            passives=list(unit.passive_ids),
         )
 
 
@@ -203,6 +206,7 @@ def load_scenario(
     path: Path,
     skill_ids: Collection[str] | None = None,
     zone_ids: Collection[str] | None = None,
+    passive_ids: Collection[str] | None = None,
 ) -> ScenarioDef:
     """Read a scenario definition from a file.
 
@@ -213,6 +217,8 @@ def load_scenario(
             are errors.
         zone_ids: IDs of the available zones; when given, unknown zones are
             errors.
+        passive_ids: IDs of the available passives; when given, unknown
+            passives are errors.
 
     Returns:
         The scenario definition.
@@ -222,7 +228,7 @@ def load_scenario(
             format or breaks a scenario rule; the message gives the file,
             the field and the reason.
     """
-    return _scenario_from_text(read_text(path), path, skill_ids, zone_ids)
+    return _scenario_from_text(read_text(path), path, skill_ids, zone_ids, passive_ids)
 
 
 def scenario_from_data(
@@ -230,6 +236,7 @@ def scenario_from_data(
     path: Path,
     skill_ids: Collection[str] | None = None,
     zone_ids: Collection[str] | None = None,
+    passive_ids: Collection[str] | None = None,
 ) -> ScenarioDef:
     """Build a scenario definition from decoded file content, such as a draft.
 
@@ -242,6 +249,8 @@ def scenario_from_data(
             are errors.
         zone_ids: IDs of the available zones; when given, unknown zones are
             errors.
+        passive_ids: IDs of the available passives; when given, unknown
+            passives are errors.
 
     Returns:
         The scenario definition.
@@ -249,7 +258,7 @@ def scenario_from_data(
     Raises:
         ContentFileError: If the content breaks the format or a rule.
     """
-    return _scenario_from_text(json.dumps(data), path, skill_ids, zone_ids)
+    return _scenario_from_text(json.dumps(data), path, skill_ids, zone_ids, passive_ids)
 
 
 def _scenario_from_text(
@@ -257,6 +266,7 @@ def _scenario_from_text(
     path: Path,
     skill_ids: Collection[str] | None,
     zone_ids: Collection[str] | None,
+    passive_ids: Collection[str] | None,
 ) -> ScenarioDef:
     """Parse and check the text of a scenario file; see load_scenario."""
     try:
@@ -285,6 +295,7 @@ def _scenario_from_text(
                 ),
                 boss=unit.boss,
                 skill_ids=tuple(unit.skills),
+                passive_ids=tuple(unit.passives),
             )
         )
     scenario = ScenarioDef(
@@ -302,7 +313,7 @@ def _scenario_from_text(
             for zone in file.zones
         ),
     )
-    if problems := scenario_problems(scenario, skill_ids, zone_ids):
+    if problems := scenario_problems(scenario, skill_ids, zone_ids, passive_ids):
         raise ContentFileError(path, problems[0].field, problems[0].reason)
     return scenario
 
@@ -376,6 +387,7 @@ def load_scenario_catalog(
     directories: Iterable[Path],
     skill_ids: Collection[str] | None = None,
     zone_ids: Collection[str] | None = None,
+    passive_ids: Collection[str] | None = None,
 ) -> tuple[list[ScenarioDef], list[ContentFileError]]:
     """Read every scenario file in some directories, collecting errors.
 
@@ -387,10 +399,13 @@ def load_scenario_catalog(
             unknown skills are errors.
         zone_ids: IDs of the available zones; when given, scenarios with
             unknown zones are errors.
+        passive_ids: IDs of the available passives; when given, scenarios
+            with unknown passives are errors.
 
     Returns:
         The valid scenarios and the errors of the other files.
     """
     return load_catalog(
-        directories, lambda path: load_scenario(path, skill_ids, zone_ids)
+        directories,
+        lambda path: load_scenario(path, skill_ids, zone_ids, passive_ids),
     )

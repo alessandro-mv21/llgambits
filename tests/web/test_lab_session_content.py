@@ -11,6 +11,7 @@ from src.sim.board import BoardPosition
 from src.sim.commands import EndTurnCommand
 from src.sim.config import ROLL_MAX, ROLL_MIN
 from src.sim.events import DamagedEvent
+from src.sim.modifiers import Stat
 from src.web.lab_session import DamagePreview, LabSession
 
 
@@ -62,6 +63,7 @@ def scenario_draft(scenario_id: str = "duel", **changes: Any) -> dict[str, Any]:
             "current_ap": 3,
             "boss": False,
             "skills": skills,
+            "passives": [],
         }
 
     data: dict[str, Any] = {
@@ -448,4 +450,42 @@ def test_deleting_a_zone_leaves_out_the_skills_creating_it(
     assert "spark" not in session.skills
     assert [error.field for error in session.skill_errors] == [
         "effects[0].effect.zone_id"
+    ]
+
+
+def passive_draft(passive_id: str = "sturdy") -> dict[str, Any]:
+    return {
+        "schema": 1,
+        "id": passive_id,
+        "name": "Sturdy",
+        "description": "",
+        "modifiers": [{"stat": "defence", "op": "add", "value": 3}],
+    }
+
+
+def test_saved_passive_is_given_to_the_units_of_a_scenario(
+    session: LabSession,
+) -> None:
+    session.save_passive_draft(passive_draft(), is_new=True)
+    draft = scenario_draft()
+    draft["units"][0]["passives"] = ["sturdy"]
+
+    session.start_scenario(session.scenario_from_draft(draft))
+
+    assert session.state.unit("red").stat(Stat.DEFENCE) == 3
+
+
+def test_deleting_a_passive_leaves_out_the_scenarios_using_it(
+    session: LabSession,
+) -> None:
+    session.save_passive_draft(passive_draft(), is_new=True)
+    draft = scenario_draft()
+    draft["units"][1]["passives"] = ["sturdy"]
+    session.save_scenario_draft(draft, is_new=True)
+
+    session.delete_passive("sturdy")
+
+    assert "duel" not in session.scenarios
+    assert [error.field for error in session.scenario_errors] == [
+        "units[1].passives[0]"
     ]

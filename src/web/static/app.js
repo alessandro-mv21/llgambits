@@ -254,7 +254,7 @@ function renderInspector() {
       )
       .join(
         "",
-      )}</div><div><span class="eyebrow">STATI ATTIVI</span><p>${u.statuses.length ? u.statuses.map((s) => `<span class="tag status-tag" title="${esc(s.text)}">${esc(s.name)} · ${s.turns ?? "∞"}</span>`).join("") : "Nessuno stato attivo."}</p></div><div><span class="eyebrow">ABILITÀ</span><p>${u.skills.map((id) => `<span class="tag" title="${esc(snapshot.battle.skills[id].summary)}">${esc(snapshot.battle.skills[id].name)}</span>`).join("") || "Nessuna abilità assegnata."}</p></div><details><summary>Tutte le statistiche</summary><div class="all-stats">${Object.entries(
+      )}</div><div><span class="eyebrow">STATI ATTIVI</span><p>${u.statuses.length ? u.statuses.map((s) => `<span class="tag status-tag" title="${esc(s.text)}">${esc(s.name)} · ${s.turns ?? "∞"}</span>`).join("") : "Nessuno stato attivo."}</p></div><div><span class="eyebrow">PASSIVE</span><p>${u.passives.length ? u.passives.map((p) => `<span class="tag" title="${esc(p.text)}">${esc(p.name)}</span>`).join("") : "Nessuna passiva."}</p></div><div><span class="eyebrow">ABILITÀ</span><p>${u.skills.map((id) => `<span class="tag" title="${esc(snapshot.battle.skills[id].summary)}">${esc(snapshot.battle.skills[id].name)}</span>`).join("") || "Nessuna abilità assegnata."}</p></div><details><summary>Tutte le statistiche</summary><div class="all-stats">${Object.entries(
       u.stats,
     )
       .map(([key]) => `<span>${esc(key)}</span><span>${statValue(u, key)}</span>`)

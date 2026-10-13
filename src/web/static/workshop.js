@@ -2,6 +2,7 @@ import { $, esc, download, toast, confirmAction } from "./ui.js";
 const labels = {
   skills: "Abilità",
   statuses: "Stati",
+  passives: "Passive",
   zones: "Zone",
   scenarios: "Scenari",
   id: "Identificatore",
@@ -101,6 +102,7 @@ const newUnit = (id = "unit_1", team = "player", x = 1, y = 1) => ({
   current_ap: 3,
   boss: false,
   skills: [],
+  passives: [],
 });
 function template(kind) {
   const base = { schema: 1, id: "", name: "", description: "" };
@@ -121,6 +123,7 @@ function template(kind) {
     };
   if (kind === "zones")
     return { ...base, on_enter: [], on_stay: [], move_cost: 1 };
+  if (kind === "passives") return { ...base, modifiers: [] };
   return {
     ...base,
     board: { width: 6, height: 6, obstacles: [] },
@@ -150,7 +153,7 @@ export class Workshop {
     // Board editor: "obstacle", or the index of the unit being placed.
     this.tool = "obstacle";
     $("content-tabs").innerHTML = Object.entries(labels)
-      .filter(([k]) => ["skills", "statuses", "zones", "scenarios"].includes(k))
+      .filter(([k]) => ["skills", "statuses", "passives", "zones", "scenarios"].includes(k))
       .map(([key, label]) => `<button data-kind="${key}">${label}</button>`)
       .join("");
     $("content-tabs")
@@ -587,15 +590,19 @@ export class Workshop {
     const controls = document.createElement("div");
     controls.className = "array-controls";
     let select = null;
-    if (effectArrays.includes(key) || key === "skills" || key === "side") {
+    if (
+      effectArrays.includes(key) ||
+      ["skills", "passives"].includes(key) ||
+      key === "side"
+    ) {
       select = document.createElement("select");
       select.setAttribute("aria-label", "Aggiungi a " + (labels[key] || key));
       const options = effectArrays.includes(key)
         ? Object.keys(effectDefaults).filter(
             (k) => key === "effects" || !cellEffects.includes(k),
           )
-        : key === "skills"
-          ? this.catalog.skills.map((i) => i.data.id)
+        : ["skills", "passives"].includes(key)
+          ? this.catalog[key].map((i) => i.data.id)
           : choices.side;
       options.forEach((o) => select.add(new Option(o, o)));
       controls.append(select);

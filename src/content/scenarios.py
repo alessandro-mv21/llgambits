@@ -2,9 +2,10 @@
 
 A scenario definition is immutable; every battle started from it gets fresh
 units. Its rules (units on the board and off obstacles, distinct cells and
-ids, both teams present, valid starting HP and AP, known skills, zones on distinct
-cells of the board off obstacles, known zones without effects that need a
-source) are reported with the path of the field involved, so files and editors can show them in place.
+ids, both teams present, valid starting HP and AP, known skills and passives,
+zones on distinct cells of the board off obstacles, known zones without
+effects that need a source) are reported with the path of the field
+involved, so files and editors can show them in place.
 """
 
 from collections.abc import Collection, Mapping
@@ -12,6 +13,8 @@ from dataclasses import dataclass
 
 from src.sim.battle import needs_source, new_battle_state
 from src.sim.board import Board, BoardPosition
+from src.sim.modifiers import Stat
+from src.sim.passives import PassiveDef
 from src.sim.skills import SkillDef
 from src.sim.state import BattleState
 from src.sim.statuses import StatusDef
@@ -33,6 +36,7 @@ class UnitSetup:
             base_stats.max_ap.
         boss: Whether the unit is a boss of its team.
         skill_ids: IDs of the skills the unit can use, in display order.
+        passive_ids: IDs of the unit's passives, in display order.
     """
 
     id: str
@@ -43,10 +47,26 @@ class UnitSetup:
     current_ap: int
     boss: bool = False
     skill_ids: tuple[str, ...] = ()
+    passive_ids: tuple[str, ...] = ()
 
-    def new_unit(self) -> BattleUnit:
-        """Build a new battle unit in this starting state."""
-        return BattleUnit(
+    def new_unit(self, passives: Mapping[str, PassiveDef] | None = None) -> BattleUnit:
+        """Build a new battle unit in this starting state.
+
+        current_hp is lowered to the effective max HP when a passive brings
+        it below current_hp.
+
+        Args:
+            passives: The passive catalog, by ID; it must contain every
+                passive of the unit.
+
+        Returns:
+            The unit, with its passives.
+
+        Raises:
+            KeyError: If a passive of the unit is missing from passives.
+        """
+        passives = passives or {}
+        unit = BattleUnit(
             id=self.id,
             position=self.position,
             team=self.team,
@@ -55,7 +75,10 @@ class UnitSetup:
             current_ap=self.current_ap,
             boss=self.boss,
             skill_ids=self.skill_ids,
+            passives=tuple(passives[passive_id] for passive_id in self.passive_ids),
         )
+        unit.current_hp = min(unit.current_hp, unit.stat(Stat.MAX_HP))
+        return unit
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -104,6 +127,7 @@ def scenario_problems(
     scenario: ScenarioDef,
     skill_ids: Collection[str] | None = None,
     zone_ids: Collection[str] | None = None,
+    passive_ids: Collection[str] | None = None,
 ) -> list[ScenarioError]:
     """List every rule a scenario breaks.
 
@@ -113,6 +137,8 @@ def scenario_problems(
             every unit must be among them.
         zone_ids: IDs of the available zones; when given, every zone of the
             scenario must be among them.
+        passive_ids: IDs of the available passives; when given, every passive
+            of every unit must be among them.
 
     Returns:
         The problems, in the order of the fields; empty for a valid scenario.
@@ -179,6 +205,16 @@ def scenario_problems(
                 problems.append(
                     ScenarioError(
                         f"{field}.skills[{skill_index}]", f"unknown skill {skill_id!r}"
+                    )
+                )
+        if len(set(unit.passive_ids)) != len(unit.passive_ids):
+            problems.append(ScenarioError(f"{field}.passives", "a passive is repeated"))
+        for passive_index, passive_id in enumerate(unit.passive_ids):
+            if passive_ids is not None and passive_id not in passive_ids:
+                problems.append(
+                    ScenarioError(
+                        f"{field}.passives[{passive_index}]",
+                        f"unknown passive {passive_id!r}",
                     )
                 )
     if {unit.team for unit in scenario.units} != set(Team):
@@ -258,6 +294,7 @@ def start_battle(
     skills: Mapping[str, SkillDef],
     statuses: Mapping[str, StatusDef] | None = None,
     zone_defs: Mapping[str, ZoneDef] | None = None,
+    passives: Mapping[str, PassiveDef] | None = None,
 ) -> BattleState:
     """Start a new battle from a scenario, with fresh units.
 
@@ -267,24 +304,28 @@ def start_battle(
         statuses: The status catalog of the battle, by ID; it must contain
             every status the skills and zones apply.
         zone_defs: The zone catalog of the battle, by ID.
+        passives: The passive catalog of the battle, by ID.
 
     Returns:
         The state at the start of the first turn.
 
     Raises:
-        ScenarioError: The first rule the scenario breaks, including skills
-            and zones missing from the catalogs and zones with effects that
+        ScenarioError: The first rule the scenario breaks, including skills,
+            zones and passives missing from the catalogs and zones with effects that
             need a source.
     """
     statuses = statuses or {}
     zone_defs = zone_defs or {}
-    if problems := scenario_problems(scenario, skills.keys(), zone_defs.keys()):
+    passives = passives or {}
+    if problems := scenario_problems(
+        scenario, skills.keys(), zone_defs.keys(), passives.keys()
+    ):
         raise problems[0]
     if problems := sourceless_zone_problems(scenario, zone_defs, statuses):
         raise problems[0]
     return new_battle_state(
         scenario.board,
-        [unit.new_unit() for unit in scenario.units],
+        [unit.new_unit(passives) for unit in scenario.units],
         list(skills.values()),
         list(statuses.values()),
         list(zone_defs.values()),

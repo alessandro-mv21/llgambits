@@ -21,6 +21,7 @@ from src.sim.modifiers import (
     StatModifier,
     apply_modifiers,
 )
+from src.sim.passives import PassiveDef
 from src.sim.statuses import Status
 
 
@@ -115,6 +116,7 @@ class BattleUnit:
             defeated once all of them are knocked out.
         skill_ids: IDs of the skills the unit can use, all present in the
             battle's skill catalog.
+        passives: The unit's passives, kept for the whole battle.
         statuses: The unit's active statuses, by status definition ID, in
             the order they were first applied; a unit has at most one status
             per definition. Change them only through add_status,
@@ -130,6 +132,7 @@ class BattleUnit:
     current_ap: int
     boss: bool = False
     skill_ids: tuple[str, ...] = ()
+    passives: tuple[PassiveDef, ...] = ()
     statuses: dict[str, Status] = field(default_factory=dict)
 
     @property
@@ -184,7 +187,9 @@ class BattleUnit:
         return excess
 
     def modifiers(self) -> Iterator[StatModifier]:
-        """Yield the stat modifiers of every active status, in status order."""
+        """Yield the stat modifiers of the passives, then of the active statuses."""
+        for passive in self.passives:
+            yield from passive.modifiers
         for status in self.statuses.values():
             yield from status.definition.modifiers
 
@@ -196,8 +201,8 @@ class BattleUnit:
                 name, or BASE_DAMAGE_MULTIPLIER for a damage multiplier.
 
         Returns:
-            The base value with the modifiers of the active statuses applied,
-            within the limits of the statistic.
+            The base value with the modifiers of the passives and of the
+            active statuses applied, within the limits of the statistic.
         """
         if stat in DAMAGE_MULTIPLIERS:
             base = BASE_DAMAGE_MULTIPLIER
