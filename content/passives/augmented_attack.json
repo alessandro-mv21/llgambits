@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "augmented_attack",
+  "name": "Augmented Attack",
+  "description": "Expedition 33: 50% increased Base Attack damage.",
+  "modifiers": [
+    {
+      "stat": "outgoing_damage", "op": "multiply", "value": 150,
+      "condition": {"type": "skill_is", "skill_id": "attack"}
+    }
+  ]
+}

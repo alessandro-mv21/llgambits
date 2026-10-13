@@ -259,13 +259,21 @@ def skill_use_effects(
                 for unit_id in units_in_area(state, actor_id, selector, cells):
                     effects.extend(
                         effects_from_def(
-                            effect_def, actor_id, unit_id, damage_kind=DamageKind.DIRECT
+                            effect_def,
+                            actor_id,
+                            unit_id,
+                            damage_kind=DamageKind.DIRECT,
+                            skill_id=skill.id,
                         )
                     )
             case SkillUser():
                 effects.extend(
                     effects_from_def(
-                        effect_def, actor_id, actor_id, damage_kind=DamageKind.DIRECT
+                        effect_def,
+                        actor_id,
+                        actor_id,
+                        damage_kind=DamageKind.DIRECT,
+                        skill_id=skill.id,
                     )
                 )
             case CellsInArea():

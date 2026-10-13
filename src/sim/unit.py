@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from src.sim.board import BoardPosition
+from src.sim.conditions import HitContext
 from src.sim.config import (
     BASE_DAMAGE_MULTIPLIER,
     BASE_DELAY,
@@ -186,19 +187,42 @@ class BattleUnit:
         self.current_hp -= excess
         return excess
 
-    def modifiers(self) -> Iterator[StatModifier]:
-        """Yield the stat modifiers of the passives, then of the active statuses."""
+    def modifiers(
+        self, stat: Stat, hit: HitContext | None = None
+    ) -> Iterator[StatModifier]:
+        """Yield the active modifiers of a statistic.
+
+        The modifiers of the passives come first, then those of the active
+        statuses. A modifier with a condition is yielded only when the
+        condition holds for this unit and hit.
+
+        Args:
+            stat: The statistic; modifiers of other statistics are skipped
+                before their conditions are evaluated.
+            hit: The hit being computed, seen from this unit; None outside a
+                hit, which leaves out the modifiers whose condition needs one.
+        """
+        for modifier in self._all_modifiers():
+            if modifier.stat != stat:
+                continue
+            if modifier.condition is None or modifier.condition.holds(self, hit):
+                yield modifier
+
+    def _all_modifiers(self) -> Iterator[StatModifier]:
+        """Yield every modifier of the passives, then of the active statuses."""
         for passive in self.passives:
             yield from passive.modifiers
         for status in self.statuses.values():
             yield from status.definition.modifiers
 
-    def stat(self, stat: Stat) -> int:
+    def stat(self, stat: Stat, hit: HitContext | None = None) -> int:
         """Compute the effective value of a statistic.
 
         Args:
             stat: The statistic. Its base is the base_stats field of the same
                 name, or BASE_DAMAGE_MULTIPLIER for a damage multiplier.
+            hit: The hit being computed, seen from this unit, for the
+                conditional modifiers; None outside a hit.
 
         Returns:
             The base value with the modifiers of the passives and of the
@@ -208,4 +232,4 @@ class BattleUnit:
             base = BASE_DAMAGE_MULTIPLIER
         else:
             base = getattr(self.base_stats, stat.value)
-        return apply_modifiers(stat, base, self.modifiers())
+        return apply_modifiers(stat, base, self.modifiers(stat, hit))

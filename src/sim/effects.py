@@ -766,6 +766,7 @@ def effects_from_def(
     target_id: str,
     *,
     damage_kind: DamageKind,
+    skill_id: str | None = None,
 ) -> list[Effect]:
     """Turn one effect description into effects for a specific use.
 
@@ -779,6 +780,8 @@ def effects_from_def(
             the zone's cell.
         damage_kind: The kind of the damage this use deals: DIRECT from a
             skill, INDIRECT from a status. Ignored by effects that deal none.
+        skill_id: ID of the skill being used; None outside a skill. Recorded
+            in the hits, for the conditions that look at the skill.
 
     Returns:
         The effects that apply the description to these units.
@@ -793,6 +796,7 @@ def effects_from_def(
                 target_id=target_id,
                 kind=damage_kind,
                 damage_definition=effect_def,
+                skill_id=skill_id,
             )
             return [DamageEffect(hit=hit)]
         case HealDef(max_hp_percent=percent):

@@ -35,6 +35,10 @@ CONTENT_PASSIVES_DIR = CONTENT_ROOT / "passives"
 USER_PASSIVES_DIR = USER_ROOT / "passives"
 """Passives created or modified by the editor, not under version control."""
 
+PASSIVE_TAGGED = ("condition",)
+"""Fields of passive files whose objects have a "type"; see
+skill_files.SKILL_TAGGED."""
+
 
 class _FileModel(BaseModel):
     """Base of the file models: unknown fields and type conversions are errors."""
@@ -63,10 +67,7 @@ class PassiveFile(_FileModel):
             id=passive.id,
             name=passive.name,
             description=passive.description,
-            modifiers=[
-                ModifierFile(stat=m.stat, op=m.op, value=m.value)
-                for m in passive.modifiers
-            ],
+            modifiers=[ModifierFile.from_def(m) for m in passive.modifiers],
         )
 
 
@@ -108,7 +109,7 @@ def _passive_from_text(text: str, path: Path) -> PassiveDef:
     try:
         file = PassiveFile.model_validate_json(text)
     except ValidationError as error:
-        raise validation_error(path, error) from error
+        raise validation_error(path, error, PASSIVE_TAGGED) from error
     check_id_matches_file(path, file.id)
 
     modifiers = []
@@ -154,7 +155,7 @@ def save_passive(passive: PassiveDef, directory: Path) -> Path:
     try:
         file = PassiveFile.from_def(passive)
     except ValidationError as error:
-        raise validation_error(path, error) from error
+        raise validation_error(path, error, PASSIVE_TAGGED) from error
     write_text(path, file.model_dump_json(by_alias=True, indent=2))
     return path
 

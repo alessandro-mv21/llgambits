@@ -32,6 +32,10 @@ const labels = {
   periodic: "Effetti periodici",
   turns: "Durata in turni",
   consumed_by: "Consumato da",
+  condition: "Condizione",
+  subject: "Soggetto",
+  percent: "Percentuale",
+  skill_id: "Abilità",
   on_enter: "Entrando nella zona",
   on_stay: "Fine turno nella zona",
   move_cost: "Costo movimento",
@@ -79,6 +83,12 @@ const skillEffect = (type) => ({
   on: structuredClone(cellEffects.includes(type) ? onDefaults.cells : onDefaults.units),
   effect: structuredClone(effectDefaults[type]),
 });
+// A modifier's condition: absent (null) or one of these objects.
+const conditionDefaults = {
+  hp_below: { type: "hp_below", subject: "bearer", percent: 50 },
+  has_status: { type: "has_status", subject: "other", status_id: "" },
+  skill_is: { type: "skill_is", skill_id: "attack" },
+};
 const stats = {
   max_hp: 30,
   movement_range: 3,
@@ -138,6 +148,7 @@ const choices = {
   op: ["add", "multiply"],
   consumed_by: ["", "hit_received", "hit_dealt"],
   side: ["self", "ally", "enemy"],
+  subject: ["bearer", "other"],
 };
 const effectArrays = ["effects", "periodic", "on_enter", "on_stay"];
 export class Workshop {
@@ -344,6 +355,9 @@ export class Workshop {
     if (["zone_id", "zone"].includes(key))
       return ["", ...this.catalog.zones.map((i) => i.data.id)];
     if (key === "stat") return this.catalog.stats;
+    if (key === "skill_id") return this.catalog.skills.map((i) => i.data.id);
+    if (key === "condition" || (key === "type" && path.at(-1) === "condition"))
+      return ["", ...Object.keys(conditionDefaults)];
     if (choices[key]) return choices[key];
     if (key === "type" && path.at(-1) === "on") return Object.keys(onDefaults);
     if (key === "type" && path.some((p) => effectArrays.includes(p)))
@@ -435,6 +449,17 @@ export class Workshop {
               : input.value === "" && key === "consumed_by"
                 ? null
                 : input.value;
+        // choosing a condition type replaces the whole condition; "" removes it
+        if (key === "condition" || (key === "type" && path.at(-1) === "condition")) {
+          const owner =
+            key === "condition"
+              ? object
+              : path.slice(0, -1).reduce((o, k) => o[k], this.draft);
+          owner.condition = next ? structuredClone(conditionDefaults[next]) : null;
+          this.changed();
+          this.renderForm();
+          return;
+        }
         const defaults = path.at(-1) === "on" ? onDefaults : effectDefaults;
         if (key === "type" && defaults[next]) {
           for (const k of Object.keys(object)) delete object[k];
@@ -628,7 +653,7 @@ export class Workshop {
           turns: null,
         };
       else if (key === "modifiers")
-        value = { stat: "attack", op: "add", value: 1 };
+        value = { stat: "attack", op: "add", value: 1, condition: null };
       else if (select) {
         if (!select.value) return;
         value = select.value;

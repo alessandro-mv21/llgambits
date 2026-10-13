@@ -7,7 +7,7 @@ the effect objects of the skill format.
 import json
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -29,6 +29,7 @@ from src.content.skill_files import (
     effect_file,
     skill_only_error,
 )
+from src.sim.conditions import Condition, HasStatus, HpBelow, SkillIs, Subject
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.statuses import StatusDef, Trigger
 
@@ -48,20 +49,108 @@ class _FileModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
 
+class HpBelowFile(_FileModel):
+    """A "condition" object of type "hp_below"; see HpBelow."""
+
+    type: Literal["hp_below"]
+    subject: Subject
+    percent: int
+
+    def to_def(self) -> HpBelow:
+        """Build the engine's condition.
+
+        Raises:
+            ValueError: If the values are rejected by HpBelow.
+        """
+        return HpBelow(subject=self.subject, percent=self.percent)
+
+
+class HasStatusFile(_FileModel):
+    """A "condition" object of type "has_status"; see HasStatus."""
+
+    type: Literal["has_status"]
+    subject: Subject
+    status_id: str = Field(pattern=ID_PATTERN)
+
+    def to_def(self) -> HasStatus:
+        """Build the engine's condition."""
+        return HasStatus(subject=self.subject, status_id=self.status_id)
+
+
+class SkillIsFile(_FileModel):
+    """A "condition" object of type "skill_is"; see SkillIs."""
+
+    type: Literal["skill_is"]
+    skill_id: str = Field(pattern=ID_PATTERN)
+
+    def to_def(self) -> SkillIs:
+        """Build the engine's condition."""
+        return SkillIs(skill_id=self.skill_id)
+
+
+ConditionFile = Annotated[
+    HpBelowFile | HasStatusFile | SkillIsFile, Field(discriminator="type")
+]
+"""Any "condition" object, told apart by its "type"."""
+
+
+def condition_file(condition: Condition) -> HpBelowFile | HasStatusFile | SkillIsFile:
+    """Describe an engine condition as a "condition" object.
+
+    Raises:
+        TypeError: If the condition has no representation in the format.
+    """
+    match condition:
+        case HpBelow(subject=subject, percent=percent):
+            return HpBelowFile(type="hp_below", subject=subject, percent=percent)
+        case HasStatus(subject=subject, status_id=status_id):
+            return HasStatusFile(
+                type="has_status", subject=subject, status_id=status_id
+            )
+        case SkillIs(skill_id=skill_id):
+            return SkillIsFile(type="skill_is", skill_id=skill_id)
+        case _:
+            raise TypeError(f"Unsupported condition: {type(condition).__name__}")
+
+
 class ModifierFile(_FileModel):
-    """An object of the "modifiers" list; see StatModifier."""
+    """An object of the "modifiers" list; see StatModifier.
+
+    condition may be absent, and then the modifier is always active.
+    """
 
     stat: Stat
     op: ModifierOp
     value: int
+    condition: ConditionFile | None = None
+
+    @classmethod
+    def from_def(cls, modifier: StatModifier) -> Self:
+        """Describe an engine modifier, with every field."""
+        return cls(
+            stat=modifier.stat,
+            op=modifier.op,
+            value=modifier.value,
+            condition=(
+                None
+                if modifier.condition is None
+                else condition_file(modifier.condition)
+            ),
+        )
 
     def to_def(self) -> StatModifier:
         """Build the engine's modifier.
 
         Raises:
-            ValueError: If the values are rejected by StatModifier.
+            ValueError: If the values are rejected by StatModifier or by the
+                condition.
         """
-        return StatModifier(stat=self.stat, op=self.op, value=self.value)
+        return StatModifier(
+            stat=self.stat,
+            op=self.op,
+            value=self.value,
+            condition=None if self.condition is None else self.condition.to_def(),
+        )
 
 
 class StatusFile(_FileModel):
@@ -88,10 +177,7 @@ class StatusFile(_FileModel):
             id=status.id,
             name=status.name,
             description=status.description,
-            modifiers=[
-                ModifierFile(stat=m.stat, op=m.op, value=m.value)
-                for m in status.modifiers
-            ],
+            modifiers=[ModifierFile.from_def(m) for m in status.modifiers],
             periodic=[effect_file(effect) for effect in status.periodic],
             consumed_by=status.consumed_by,
         )

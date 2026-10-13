@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "at_deaths_door",
+  "name": "At Death's Door",
+  "description": "Expedition 33: deal 50% more damage if Health is below 10%.",
+  "modifiers": [
+    {
+      "stat": "outgoing_damage", "op": "multiply", "value": 150,
+      "condition": {"type": "hp_below", "subject": "bearer", "percent": 10}
+    }
+  ]
+}

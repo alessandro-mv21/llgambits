@@ -8,8 +8,12 @@ is undone when a modifier ends: it simply stops being passed in.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from src.sim.config import BASE_DELAY
+
+if TYPE_CHECKING:
+    from src.sim.conditions import Condition
 
 
 class Stat(StrEnum):
@@ -92,14 +96,20 @@ class StatModifier:
         op: How value is combined with the statistic.
         value: For ADD, the amount added, negative for a penalty; for
             MULTIPLY, a percentage, where 100 leaves the value unchanged.
+        condition: When the modifier is active; None for always. Evaluated
+            whenever the statistic is read, for the unit carrying the
+            modifier and the hit being computed, if any; see Condition.holds.
 
     Raises:
-        ValueError: If op is MULTIPLY and value is negative.
+        ValueError: If op is MULTIPLY and value is negative, or if a modifier
+            of MAX_HP has a condition: conditions on HP read the max HP, so
+            it must not depend on them.
     """
 
     stat: Stat
     op: ModifierOp
     value: int
+    condition: Condition | None = None
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
@@ -107,6 +117,8 @@ class StatModifier:
             raise ValueError(
                 f"a multiplicative modifier cannot be negative, got {self.value}"
             )
+        if self.stat == Stat.MAX_HP and self.condition is not None:
+            raise ValueError("a modifier of max_hp cannot have a condition")
 
 
 def apply_modifiers(stat: Stat, base: int, modifiers: Iterable[StatModifier]) -> int:

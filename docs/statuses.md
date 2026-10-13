@@ -69,7 +69,7 @@ Esempio, `content/statuses/mark.json`:
 | `id` | stringa | Solo `a-z`, `0-9` e `_`; uguale al nome del file senza `.json` |
 | `name` | stringa | Nome visibile, non vuoto |
 | `description` | stringa | Facoltativo, `""` se assente; testo libero, come per le skill |
-| `modifiers` | lista | Oggetti `{stat, op, value}`; facoltativa |
+| `modifiers` | lista | Oggetti `{stat, op, value}` più `condition` facoltativa (vedi [Passive](passives.md#modificatori-condizionali)); facoltativa |
 | `periodic` | lista | Oggetti `effect` del formato delle skill, senza `on` (vanno sempre a chi porta lo stato); facoltativa |
 | `consumed_by` | stringa o `null` | `hit_received`, `hit_dealt`, oppure `null` |
 

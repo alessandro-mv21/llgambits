@@ -672,6 +672,7 @@ class LabSession:
                 target_id=target_id,
                 kind=DamageKind.DIRECT,
                 damage_definition=effect,
+                skill_id=skill_id,
             )
             for skill_effect in self.state.skills[skill_id].effects
             if isinstance(effect := skill_effect.effect, DamageDef | MaxHpDamageDef)

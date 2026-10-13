@@ -4,7 +4,9 @@ The calculation only reads the state, so it serves both DamageEffect, which
 applies the result, and any preview of the damage. The result records each
 step of the calculation, rounded down, so every step can be shown and checked.
 Direct and indirect damage have separate formulas, and the element of the
-damage decides how it is reduced; see compute_damage. Only direct hits have
+damage decides how it is reduced; see compute_damage. Every stat is read with
+the hit as context, so conditional modifiers that look at the other unit or
+at the skill apply. Only direct hits have
 a random part, the roll and the critical hit: it is drawn by draw_roll and
 passed to the calculation, which stays free of randomness.
 """
@@ -12,6 +14,7 @@ passed to the calculation, which stays free of randomness.
 from dataclasses import dataclass
 from enum import StrEnum
 
+from src.sim.conditions import HitContext
 from src.sim.config import CRIT_MULTIPLIER
 from src.sim.elements import RESISTANCES, Element
 from src.sim.modifiers import Stat
@@ -66,6 +69,8 @@ class DamageHit:
         kind: Whether it is a direct hit, which decides the formula.
         damage_definition: How the base damage is computed; read when the hit
             is resolved, so it uses the stats of that moment.
+        skill_id: ID of the skill dealing a direct hit, for the conditions
+            that look at it; None for indirect damage.
 
     Raises:
         ValueError: If source_id is None for a direct hit or a DamageDef,
@@ -76,6 +81,7 @@ class DamageHit:
     target_id: str
     kind: DamageKind
     damage_definition: DamageDef | MaxHpDamageDef
+    skill_id: str | None = None
 
     def __post_init__(self) -> None:
         """Validate the fields, as listed under Raises."""
@@ -89,6 +95,15 @@ class DamageHit:
     def element(self) -> Element:
         """The element of the damage, from its definition."""
         return self.damage_definition.element
+
+    def seen_by_source(self, state: BattleState) -> HitContext:
+        """The hit as the source sees it, for its conditional modifiers."""
+        return HitContext(other=state.unit(self.target_id), skill_id=self.skill_id)
+
+    def seen_by_target(self, state: BattleState) -> HitContext:
+        """The hit as the target sees it, for its conditional modifiers."""
+        source = None if self.source_id is None else state.unit(self.source_id)
+        return HitContext(other=source, skill_id=self.skill_id)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -156,7 +171,8 @@ def _base_damage(state: BattleState, hit: DamageHit) -> int:
     """
     match hit.damage_definition, hit.source_id:
         case DamageDef(power=power), str(source_id):
-            return state.unit(source_id).stat(Stat.ATTACK) * power // 100
+            attack = state.unit(source_id).stat(Stat.ATTACK, hit.seen_by_source(state))
+            return attack * power // 100
         case DamageDef(), None:
             raise ValueError("A damage definition needs a source unit.")
         case MaxHpDamageDef(max_hp_percent=percent), _:
@@ -175,7 +191,9 @@ def _resisted(state: BattleState, hit: DamageHit, damage: int) -> int:
         damage times (100 - resistance) percent, rounded down: a resistance
         of 50 halves it, one of -50 raises it by half.
     """
-    resistance = state.unit(hit.target_id).stat(RESISTANCES[hit.element])
+    resistance = state.unit(hit.target_id).stat(
+        RESISTANCES[hit.element], hit.seen_by_target(state)
+    )
     return damage * (100 - resistance) // 100
 
 
@@ -193,7 +211,7 @@ def draw_roll(state: BattleState, hit: DamageHit) -> DamageRoll:
     """
     if hit.kind == DamageKind.INDIRECT or hit.source_id is None:
         return NO_ROLL
-    chance = state.unit(hit.source_id).stat(Stat.CRIT_CHANCE)
+    chance = state.unit(hit.source_id).stat(Stat.CRIT_CHANCE, hit.seen_by_source(state))
     return DamageRoll(
         percent=state.dice.damage_roll(), critical=state.dice.critical(chance)
     )
@@ -228,13 +246,15 @@ def _direct_damage(
         raise ValueError("A direct hit needs a source unit.")
     source = state.unit(hit.source_id)
     target = state.unit(hit.target_id)
+    by_source = hit.seen_by_source(state)
+    by_target = hit.seen_by_target(state)
     steps: list[DamageStep] = []
 
     base = _base_damage(state, hit)
     steps.append(DamageStep(label=DamageStepName.BASE, total=base))
 
     if hit.element == Element.PHYSICAL:
-        reduced = max(0, base - target.stat(Stat.DEFENCE))
+        reduced = max(0, base - target.stat(Stat.DEFENCE, by_target))
         steps.append(DamageStep(label=DamageStepName.DEFENCE, total=reduced))
     else:
         reduced = _resisted(state, hit, base)
@@ -243,8 +263,8 @@ def _direct_damage(
     rolled = reduced * roll.percent // 100
     steps.append(DamageStep(label=DamageStepName.ROLL, total=rolled))
 
-    outgoing = source.stat(Stat.OUTGOING_DAMAGE)
-    incoming = target.stat(Stat.INCOMING_DAMAGE)
+    outgoing = source.stat(Stat.OUTGOING_DAMAGE, by_source)
+    incoming = target.stat(Stat.INCOMING_DAMAGE, by_target)
     multiplied = rolled * outgoing * incoming // (100 * 100)
     steps.append(DamageStep(label=DamageStepName.MULTIPLIER, total=multiplied))
 
@@ -282,7 +302,7 @@ def _indirect_damage(state: BattleState, hit: DamageHit) -> list[DamageStep]:
         damage = _resisted(state, hit, damage)
         steps.append(DamageStep(label=DamageStepName.ELEMENT, total=damage))
 
-    incoming = target.stat(Stat.INCOMING_DAMAGE)
+    incoming = target.stat(Stat.INCOMING_DAMAGE, hit.seen_by_target(state))
     multiplied = damage * incoming // 100
     steps.append(DamageStep(label=DamageStepName.MULTIPLIER, total=multiplied))
 

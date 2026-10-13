@@ -406,8 +406,9 @@ SKILL_TAGGED = ("on", "effect")
 """Fields of skill files whose objects have a "type": pydantic adds the type
 to error locations."""
 
-STATUS_TAGGED = ("periodic",)
-"""Lists of status files whose objects have a "type"; see SKILL_TAGGED."""
+STATUS_TAGGED = ("periodic", "condition")
+"""Fields and lists of status files whose objects have a "type"; see
+SKILL_TAGGED."""
 
 
 def load_skill(path: Path) -> SkillDef:

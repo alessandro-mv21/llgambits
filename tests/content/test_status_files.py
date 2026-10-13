@@ -12,6 +12,7 @@ from src.content.status_files import (
     load_status_catalog,
     save_status,
 )
+from src.sim.conditions import SkillIs
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
 from src.sim.skills import (
     ApplyStatusDef,
@@ -153,3 +154,22 @@ def test_status_effects_have_no_recipient(tmp_path: Path) -> None:
         load_status(write(tmp_path, data))
 
     assert caught.value.field == "periodic[0].recipient"
+
+
+def test_status_modifiers_can_have_conditions(tmp_path: Path) -> None:
+    data = valid_data()
+    data["modifiers"][0]["condition"] = {"type": "skill_is", "skill_id": "attack"}
+    status = load_status(write(tmp_path, data))
+
+    assert status.modifiers[0].condition == SkillIs(skill_id="attack")
+    assert load_status(save_status(status, tmp_path / "saved")) == status
+
+
+def test_invalid_condition_of_a_status_reports_the_field(tmp_path: Path) -> None:
+    data = valid_data()
+    data["modifiers"][0]["condition"] = {"type": "skill_is"}
+
+    with pytest.raises(ContentFileError) as caught:
+        load_status(write(tmp_path, data))
+
+    assert caught.value.field == "modifiers[0].condition.skill_id"
