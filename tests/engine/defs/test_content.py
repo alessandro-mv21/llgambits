@@ -332,3 +332,30 @@ def test_a_content_rebuilds_from_its_dump_without_defaults(model, data):
     content = model.model_validate({"format": 2, "name": "Name"} | data)
     dumped = content.model_dump(mode="json", by_alias=True, exclude_defaults=True)
     assert model.model_validate(dumped) == content
+
+
+def zone(x, y):
+    return {"zone": "fire", "cell": [x, y], "turns": None}
+
+
+@pytest.mark.parametrize(
+    ("zones", "message"),
+    [
+        ([zone(3, 0)], "cell (3, 0) is outside the 3x2 board"),
+        ([zone(0, 2)], "cell (0, 2) is outside the 3x2 board"),
+        ([zone(-1, 0)], "cell (-1, 0) is outside the 3x2 board"),
+        ([zone(1, 1), zone(0, 0), zone(1, 1)], "cell (1, 1) already has a zone"),
+    ],
+)
+def test_zones_lie_on_the_board_one_for_each_cell(zones, message):
+    with pytest.raises(ValidationError) as error:
+        ScenarioDef.model_validate(board(zones=zones))
+    [found] = error.value.errors()
+    assert found["loc"] == ("board", "zones")
+    assert found["msg"] == f"Value error, {message}"
+
+
+def test_zones_on_different_cells_of_the_board_are_accepted():
+    scenario_def = ScenarioDef.model_validate(board(zones=[zone(0, 0), zone(2, 1)]))
+    assert scenario_def.board is not None
+    assert [z.cell for z in scenario_def.board.zones] == [(0, 0), (2, 1)]

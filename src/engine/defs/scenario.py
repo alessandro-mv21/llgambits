@@ -42,6 +42,26 @@ class BoardZone(Def):
     turns: Annotated[int, Field(ge=1)] | None
 
 
+def _check_on_the_board(cell: Cell, info: ValidationInfo) -> None:
+    """Rejects a cell that is not part of the board being validated.
+
+    Nothing is checked if the size of the board is itself invalid.
+
+    Args:
+        cell: Cell to check.
+        info: Validation of a field of the board, which holds its size.
+
+    Raises:
+        ValueError: If the cell is outside the board.
+    """
+    width, height = info.data.get("width"), info.data.get("height")
+    if width is None or height is None:
+        return
+    x, y = cell
+    if not (0 <= x < width and 0 <= y < height):
+        raise ValueError(f"cell ({x}, {y}) is outside the {width}x{height} board")
+
+
 class BoardDef(Def):
     """Grid a battle is fought on.
 
@@ -55,7 +75,8 @@ class BoardDef(Def):
         elevation: Elevation of every cell, one row for each y, so that the
             elevation of `(x, y)` is `elevation[y][x]`; None if every cell is
             at 0.
-        zones: Zones present when the battle starts.
+        zones: Zones present when the battle starts, at most one on each
+            cell.
     """
 
     width: int = Field(ge=1)
@@ -69,14 +90,22 @@ class BoardDef(Def):
     def _obstacles_on_the_board(
         cls, value: list[Cell], info: ValidationInfo
     ) -> list[Cell]:
-        width, height = info.data.get("width"), info.data.get("height")
-        if width is None or height is None:
-            return value
-        for x, y in value:
-            if not (0 <= x < width and 0 <= y < height):
-                raise ValueError(
-                    f"cell ({x}, {y}) is outside the {width}x{height} board"
-                )
+        for cell in value:
+            _check_on_the_board(cell, info)
+        return value
+
+    @field_validator("zones")
+    @classmethod
+    def _one_zone_for_each_cell_of_the_board(
+        cls, value: list[BoardZone], info: ValidationInfo
+    ) -> list[BoardZone]:
+        taken: set[Cell] = set()
+        for zone in value:
+            _check_on_the_board(zone.cell, info)
+            if zone.cell in taken:
+                x, y = zone.cell
+                raise ValueError(f"cell ({x}, {y}) already has a zone")
+            taken.add(zone.cell)
         return value
 
     @field_validator("elevation")
