@@ -2,7 +2,7 @@
 
 Combattimento tattico a turni su griglia, giocato come un autobattler: il giocatore descrive in linguaggio naturale la strategia di ogni personaggio, un LLM la traduce in regole (stile gambit di FF XII) e la battaglia si risolve da sola.
 
-Stato attuale: motore di combattimento manuale Python con abilità, stati, zone e scenari configurabili. La nuova webapp offre un’arena isometrica animata e un’officina per creare e provare i contenuti. Gambit, LLM e Godot vengono dopo.
+Questo repository è un simulatore, cioè uno strumento di game design: il gioco vero sarà un progetto separato. Stato attuale: motore di combattimento con abilità, stati, passive, zone e scenari configurabili, con un'arena web e un'officina per creare e provare i contenuti. In corso la fase 1 (revisione e completamento del motore, narrativa, nuova UI); poi battaglie di esempio, gambit, LLM. Vedi la roadmap.
 
 [Documentazione](docs/README.md) · [Roadmap](docs/roadmap.md) · [Note e decisioni](docs/scratchpad/Note.md)
 

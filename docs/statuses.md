@@ -2,7 +2,7 @@
 
 Aggiornata il 28 settembre 2026. **Implementato:** motore, formato dei file,
 editor nella scheda Statuses e visualizzazione nella scheda Battle. Le regole
-decise sono in [roadmap](roadmap.md), sezione *Decisioni per 2.3*.
+decise sono in [roadmap del traguardo 2](archive/roadmap-traguardo-2.md), sezione *Decisioni per 2.3*.
 
 ## Cosa è uno stato
 

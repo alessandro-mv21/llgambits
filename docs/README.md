@@ -1,36 +1,53 @@
 # Documentazione
 
-Aggiornata il 25 settembre 2026. **Traguardo 1 chiuso:** combattimento manuale
-con CLI e NiceGUI. **Traguardo 2:** ampliare il motore e usare la GUI come
-laboratorio per creare abilità, configurare scenari e provare le meccaniche.
-Gambit e LLM vengono dopo.
+Aggiornata il 10 dicembre 2026. Il simulatore è uno strumento di game design:
+scopo e fasi nella [roadmap](roadmap.md). **Fase 1 in corso:** la revisione
+del motore è chiusa il 10 dicembre; segue l'implementazione, secondo il
+[piano del motore](superpowers/plans/2026-12-10-motore.md), poi la nuova UI.
 
 ## Percorso di lettura
 
 | Documento | Contenuto | Stato |
 |---|---|---|
-| [Note e decisioni](scratchpad/Note.md) | Direzione concordata e percorso a lungo termine | Decisioni |
-| [Roadmap](roadmap.md) | Incrementi, priorità e criteri di chiusura | Obiettivo concordato; piano proposto |
-| [Combattimento manuale](manual-combat.md) | Cosa permette oggi il motore | Implementato |
-| [Architettura](architecture.md) | Responsabilità attuali e confini da mantenere | Implementato + indicazioni |
-| [Meccaniche](mechanics-roadmap.md) | Azioni, effetti, eventi e regole da decidere | Proposta |
-| [Abilità](skills.md) | Come comporre contenuti con primitive del motore; formato dei file | Proposta; formato implementato |
+| [Roadmap](roadmap.md) | Scopo, fasi, punti aperti della fase 1, aree della revisione | Piano corrente |
+| [Note e decisioni](scratchpad/Note.md) | Decisioni da mantenere | Decisioni |
+| [Copertura del banco di prova](engine/coverage.md) | Perimetro dei combattimenti di riferimento, fuori perimetro, cosa il motore deve cambiare | Revisione chiusa il 10 dicembre |
+| [Revisione completa](engine/review/2026-12-10-revisione-completa.md) | Analisi della specifica con verifiche online; correzioni, scelte tecniche, decisioni del 10 dicembre | Definitiva |
+| [Piano del motore](superpowers/plans/2026-12-10-motore.md) | Implementazione del motore nuovo, compito per compito, con i test | Da rivedere |
+| [Eventi e reazioni](engine/events-and-reactions.md) | Come gli eventi fanno scattare le reazioni: ciclo, ordine, arresto | Deciso, da implementare |
+| [Il colpo](engine/hits.md) | Fasi del colpo, schivata, scudi, contrattacchi | Deciso, da implementare |
+| [La timeline](engine/timeline.md) | Prontezza, ritardi, turni extra e saltati, cariche | Deciso, da implementare |
+| [La regia](engine/direction.md) | Variabili, obiettivi, dialoghi, rinforzi, uscite dalla battaglia | Deciso, da implementare |
+| [Risorse e stati](engine/resources-and-statuses.md) | Risorse con nome (AP compresi), cariche, gruppi, turno saltato | Deciso, da implementare |
+| [Lo spazio](engine/space.md) | Altezza delle celle, orientamento, direzione del colpo; scenari senza griglia | Deciso, da implementare |
+| [Modificatori e condizioni](engine/conditions.md) | Calcolo delle statistiche, elementi, condizioni con e/o/non, quantità, condizioni sugli effetti | Deciso, da implementare |
+| [Comandi e legalità](engine/commands.md) | Struttura del turno, comandi, mosse legali, simulazione, controller automatico minimo | Deciso, da implementare |
+| [Contenuti, replay e fine della battaglia](engine/content.md) | Tipi di contenuto, modelli di unità, validazione, determinismo, replay, esiti e limiti | Deciso, da implementare |
+| [Il modello dei dati](engine/data-model.md) | Sintesi: vocabolari, definizioni, stato della battaglia, cosa è dato e cosa è codice | Deciso, da implementare |
+| [Combattimento manuale](manual-combat.md) | Cosa permette il motore | Da riassorbire nella specifica |
+| [Architettura](architecture.md) | Responsabilità dei moduli e confini | Ferma al 25 settembre; sarà sostituita dalla specifica |
+| [Meccaniche](mechanics-roadmap.md) | Vocabolario di azioni, effetti, eventi | Proposta superata; da riassorbire nella specifica |
+| [Abilità](skills.md) | Comporre skill con le primitive del motore; formato dei file | Implementato |
 | [Scenari](scenarios.md) | Formato e regole degli scenari su file, editor | Implementato |
 | [Stati](statuses.md) | Stati sulle unità: regole, formato dei file, editor | Implementato |
-| [Passive](passives.md) | Tratti permanenti delle unità: regole, formato dei file, editor | Implementato (primo passo) |
+| [Passive](passives.md) | Tratti permanenti delle unità, condizioni, reazioni | Implementato |
 | [Zone](zones.md) | Effetti legati alle celle: regole, formato dei file, editor | Implementato |
-| [Laboratorio ed editor](combat-lab.md) | Creazione, taratura, salvataggio e prove nella GUI | Proposta |
-| [Arena e officina](arena.md) | Webapp, animazioni, audio, contenuti e condivisione | Implementato |
+| [Laboratorio ed editor](combat-lab.md) | Idee per il laboratorio | Proposta superata dalla nuova UI |
+| [Arena e officina](arena.md) | Webapp attuale | Implementato; il frontend sarà rifatto |
 | [Riferimenti](references.md) | Giochi e idee utili, con fonti | Ispirazioni |
 
-Il codice descrive il comportamento effettivo; le guide marcate **Proposta**
-non certificano funzionalità disponibili. Prima di implementare un incremento,
-concordiamo le sue regole e aggiorniamo la guida pertinente. I nomi dei tipi
-futuri sono indicativi, non API già approvate.
+Il codice descrive il comportamento effettivo. Nessun documento è un vincolo
+di retrocompatibilità: regole e formati cambiano quando serve.
 
 ## Storico
 
-In [archive/](archive/) sono conservate le precedenti guide: alcune descrivono
-un altro prototipo con abilità v2 e motore browser duplicato. Non usarle per
-avviare il progetto o dedurre regole attuali. Gli altri appunti in `scratchpad/`
-restano materiale di ricerca; `scratchpad/Note.md` è il riepilogo corrente.
+In [archive/](archive/) ci sono:
+
+- la [roadmap dei traguardi 1–2](archive/roadmap-traguardo-2.md), con le
+  decisioni prese fino al 13 ottobre 2026: quelle marcate ✓ descrivono ancora
+  il motore;
+- guide di un prototipo precedente (abilità v2, motore browser duplicato):
+  non usarle per dedurre regole attuali.
+
+Gli appunti in `scratchpad/` sono materiale di ricerca;
+`scratchpad/Note.md` raccoglie le decisioni correnti.

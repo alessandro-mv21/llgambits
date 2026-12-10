@@ -4,7 +4,7 @@ Aggiornata il 12 ottobre 2026. **Implementato (Z1-Z4):** definizione, zone
 nello scenario e create dalle skill, durata, effetti su chi finisce il turno
 sulla cella e su chi ci entra, costo di movimento, formato dei file, scheda
 Zones, pennello nell'editor degli scenari e visualizzazione in Battle e nella
-CLI. Le decisioni sono in [roadmap](roadmap.md), sezione *Decisioni per 2.5*.
+CLI. Le decisioni sono in [roadmap del traguardo 2](archive/roadmap-traguardo-2.md), sezione *Decisioni per 2.5*.
 
 ## Cosa è una zona
 

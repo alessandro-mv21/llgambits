@@ -1,58 +1,35 @@
 # Note e decisioni correnti
 
-Aggiornate il 25 settembre 2026. [Indice delle guide](../README.md).
-
-## Percorso a lungo termine
-
-1. **Traguardo 1, concluso:** battaglia manuale Python, CLI e GUI NiceGUI leggibile.
-2. **Traguardo 2, prossimo:** motore di combattimento manuale più completo e
-   laboratorio grafico per comporre abilità, tarare parametri e creare scenari.
-   Prima definiamo le primitive e le regole, poi le usiamo nei contenuti;
-   ogni incremento deve essere provabile nella GUI.
-3. Gambit scritti a mano, che scelgono azioni attraverso le regole del motore.
-4. Prove grafiche dei gambit e spiegazione delle loro scelte.
-5. LLM che traduce strategie in gambit, con validazione e prove.
-6. Riscrittura in Godot dei comportamenti verificati.
-7. Ampliamento in Godot; Python resta un laboratorio vivo per nuove meccaniche.
-
-Il secondo traguardo è stato ampliato su richiesta dell'utente: vogliamo una
-partita manuale interessante e abbastanza contenuti da rendere sensate le
-successive prove di gambit e LLM. Il random controller è facoltativo e secondario.
-Il perimetro verificabile proposto è nella [roadmap](../roadmap.md).
+Aggiornate il 10 dicembre 2026. Il piano a fasi è nella
+[roadmap](../roadmap.md); [indice delle guide](../README.md).
 
 ## Decisioni da mantenere
 
-- Python è anche un progetto di apprendimento. L'utente scrive il motore;
-  l'assistente spiega e revisiona, implementando quanto richiesto esplicitamente.
-  Per la GUI l'utente ha autorizzato un contributo maggiore dell'assistente.
-- Webapp nel browser servita da FastAPI, JavaScript statico senza build,
-  ambiente Python/uv e avvio semplice. Ha sostituito la GUI NiceGUI: nessuna
-  toolchain Node o build frontend separata da introdurre.
-- Il motore valida azioni, applica effetti e produce eventi. CLI e GUI mostrano
-  dati e raccolgono comandi; i controller scelgono azioni.
-- Non occorre modellare già il codice Python come quello Godot. Servono regole
-  esplicite, confini chiari e scenari riproducibili con risultati attesi.
-- Una futura integrazione LLM può chiamare direttamente il motore Python.
-  L'eventuale protocollo del provider LLM è una questione separata.
-
-## Stato attuale
-
-Movimento con BFS, attacco a danno fisso, KO, fine turno, timeline deterministica,
-coda effetti con figli, eventi, controller umano e partita 2v2. La GUI permette
-di giocare, ispezionare unità e stato, leggere eventi e riavviare lo scenario.
-I corpi KO occupano ancora le celle. Abilità configurabili, stati temporanei,
-editor e salvataggi non sono implementati.
-
-## Prossima discussione
-
-Definire un primo incremento con **attacco configurabile e cura**, bersagli
-singoli e un'azione per turno. Concordare rappresentazione dell'abilità, formula
-del danno, legalità della cura e conseguenze osservabili. È una proposta di
-partenza, non una decisione già presa su formule o bilanciamento.
-
-La GUI potrà combinare primitive supportate per creare nuove abilità e stati.
-Una regola nuova, come il primo sistema di contrattacco, richiederà ancora codice
-Python e relativo supporto nell'editor. Non progettiamo adesso un linguaggio
-universale di scripting.
+- Il simulatore è uno strumento di game design, non il gioco. Il gioco vero
+  sarà riscritto da zero, per ora in Godot. Dal simulatore escono conoscenza
+  (motore, gambit, LLM) e un piccolo game engine per iniziare il design.
+- **Ruoli** (dal 9 dicembre): implementa l'assistente (motore, frontend, test,
+  documentazione) su un branch dedicato. L'utente rivede, decide il design e
+  prova. In precedenza il motore lo scriveva l'utente come progetto di
+  apprendimento Python; non è più un obiettivo.
+- Niente retrocompatibilità né codice vecchio da preservare, formati dei file
+  compresi. Si butta e si rifà quando serve.
+- Il motore valida i comandi, applica gli effetti e produce eventi. Le
+  interfacce mostrano dati e raccolgono comandi; i controller scelgono i
+  comandi. Gli eventi sono il contratto verso qualsiasi frontend.
+- Stesso seed e stessi comandi danno la stessa battaglia.
+- Frontend servito da Python, senza toolchain Node né build separata. Il
+  frontend attuale si può buttare e rifare.
+- L'LLM, quando arriverà, genera dati (la struttura dei gambit) fuori dalla
+  battaglia; non decide turno per turno.
+- Le regole del motore sono nella specifica, [docs/engine/](../engine/coverage.md),
+  decisa area per area e rivista il 10 dicembre. Le decisioni della revisione
+  (skill libere, azioni in carica annullabili, probabilità sugli effetti,
+  colpo concluso, diagonali, immunità, dialogo come effetto, pareggio, fuori
+  perimetro) sono nella
+  [revisione completa](../engine/review/2026-12-10-revisione-completa.md#6-decisioni-accettate-il-10-dicembre).
+- Il motore nuovo si scrive in `src/engine/`, accanto al vecchio, secondo il
+  [piano del motore](../superpowers/plans/2026-12-10-motore.md); il vecchio
+  codice si butta quando la nuova UI lo sostituisce.
 
 Le vecchie note dettagliate sono [conservate qui](../archive/Note.md).

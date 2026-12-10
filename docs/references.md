@@ -53,7 +53,7 @@ pubblica.
   [Toolhub](https://toolhub.software/articles/rpg-damage-formulas/).
 
 Scelta per llgambits (nostra): difesa sottrattiva dopo la base, con il gradino
-voluto; vedi *Decisioni per 2.3* in `roadmap.md`.
+voluto; vedi *Decisioni per 2.3* in `archive/roadmap-traguardo-2.md`.
 
 ## Come aggiungere altri riferimenti
 
