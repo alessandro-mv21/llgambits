@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 
 from src.sim.board import BoardPosition
+from src.sim.conditions import HitContext, Subject
 from src.sim.damage import DamageHit, DamageKind, compute_damage, draw_roll
 from src.sim.events import (
     APGainedEvent,
@@ -20,6 +21,7 @@ from src.sim.events import (
     HpLostEvent,
     KOEvent,
     MovedEvent,
+    ReactionFiredEvent,
     RemovalReason,
     StatusAppliedEvent,
     StatusRemovedEvent,
@@ -29,6 +31,7 @@ from src.sim.events import (
     ZoneRemovedEvent,
 )
 from src.sim.modifiers import Stat
+from src.sim.passives import ReactionTrigger
 from src.sim.skills import (
     ApplyStatusDef,
     CellEffectDef,
@@ -121,14 +124,17 @@ class DamageEffect(Effect):
         A knocked out target is not affected, so a hit queued before its
         knockout does nothing and draws nothing. The random part of a direct
         hit is drawn from the battle's dice when the hit is applied. A direct
-        hit then consumes the statuses of the
-        target whose consumed_by is HIT_RECEIVED and those of the source whose
+        hit then fires the reactions of the source to HIT_DEALT and those of
+        the target to HIT_RECEIVED, whose conditions see the statuses as they
+        were when the hit landed; then it consumes the statuses of the target
+        whose consumed_by is HIT_RECEIVED and those of the source whose
         consumed_by is HIT_DEALT: they still applied to this hit.
 
         Returns:
-            A KOEffect as child when the target reaches 0 HP; the DamagedEvent
-            followed by a StatusRemovedEvent per consumed status. Nothing if
-            the target was already knocked out.
+            A KOEffect as child when the target reaches 0 HP, followed by the
+            effects of the reactions; the DamagedEvent, a ReactionFiredEvent
+            per reaction and a StatusRemovedEvent per consumed status.
+            Nothing if the target was already knocked out.
         """
         target = state.unit(self.hit.target_id)
         if not target.is_alive:
@@ -146,19 +152,120 @@ class DamageEffect(Effect):
                 result=result,
             )
         ]
-        if self.hit.kind == DamageKind.DIRECT:
-            events.extend(
-                _consume_statuses(state, self.hit.target_id, Trigger.HIT_RECEIVED)
-            )
-            # a direct hit always has a source: DamageHit checks it
-            if self.hit.source_id is not None:
-                events.extend(
-                    _consume_statuses(state, self.hit.source_id, Trigger.HIT_DEALT)
-                )
         children: list[Effect] = []
         if not target.is_alive:
             children.append(KOEffect(unit_id=self.hit.target_id))
+        # a direct hit always has a source: DamageHit checks it
+        if self.hit.kind == DamageKind.DIRECT and self.hit.source_id is not None:
+            for bearer_id, trigger, seen in (
+                (
+                    self.hit.source_id,
+                    ReactionTrigger.HIT_DEALT,
+                    self.hit.seen_by_source(state),
+                ),
+                (
+                    self.hit.target_id,
+                    ReactionTrigger.HIT_RECEIVED,
+                    self.hit.seen_by_target(state),
+                ),
+            ):
+                reaction_effects, reaction_events = fire_reactions(
+                    state, bearer_id, trigger, seen
+                )
+                children.extend(reaction_effects)
+                events.extend(reaction_events)
+            events.extend(
+                _consume_statuses(state, self.hit.target_id, Trigger.HIT_RECEIVED)
+            )
+            events.extend(
+                _consume_statuses(state, self.hit.source_id, Trigger.HIT_DEALT)
+            )
         return children, events
+
+
+def fire_reactions(
+    state: BattleState,
+    bearer_id: str,
+    trigger: ReactionTrigger,
+    hit: HitContext | None,
+) -> EffectResult:
+    """Fire the reactions of a unit's passives to a trigger.
+
+    A knocked out unit does not react. A reaction fires when its condition
+    holds for the unit and the hit, unless it is limited to once per turn and
+    already fired in this turn. Its effects are built as indirect, with the
+    unit as source; those meant for the other unit of the hit are left out
+    when the hit has none.
+
+    Args:
+        state: The battle state; the turn records the reactions limited to
+            once per turn that fire.
+        bearer_id: ID of the unit whose passives react.
+        trigger: What happened to the unit.
+        hit: The hit seen from the unit, for HIT_DEALT and HIT_RECEIVED;
+            None for a trigger without a hit.
+
+    Returns:
+        The effects of every reaction that fires, in the order of the
+        passives and of their reactions, and a ReactionFiredEvent for each.
+    """
+    bearer = state.unit(bearer_id)
+    if not bearer.is_alive:
+        return [], []
+    effects: list[Effect] = []
+    events: list[Event] = []
+    fired = state.turn_state.fired_reactions
+    for passive in bearer.passives:
+        for index, reaction in enumerate(passive.reactions):
+            key = (bearer_id, passive.id, index)
+            if reaction.trigger != trigger or (reaction.once_per_turn and key in fired):
+                continue
+            if reaction.condition is not None and not reaction.condition.holds(
+                bearer, hit
+            ):
+                continue
+            if reaction.once_per_turn:
+                fired.add(key)
+            events.append(ReactionFiredEvent(unit_id=bearer_id, passive_id=passive.id))
+            for reaction_effect in reaction.effects:
+                match reaction_effect.to:
+                    case Subject.BEARER:
+                        recipient = bearer
+                    case Subject.OTHER:
+                        recipient = None if hit is None else hit.other
+                if recipient is None:
+                    continue
+                effects.extend(
+                    effects_from_def(
+                        reaction_effect.effect,
+                        bearer_id,
+                        recipient.id,
+                        damage_kind=DamageKind.INDIRECT,
+                    )
+                )
+    return effects, events
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartBattleEffect(Effect):
+    """Fire the reactions of every unit to the start of the battle."""
+
+    def apply(self, state: BattleState) -> EffectResult:
+        """Fire the BATTLE_START reactions of the units, in the state's order.
+
+        Returns:
+            The effects of the reactions as children, and a
+            ReactionFiredEvent per reaction.
+        """
+        effects: list[Effect] = []
+        events: list[Event] = []
+        for unit_id in state.units:
+            unit_effects, unit_events = fire_reactions(
+                state, unit_id, ReactionTrigger.BATTLE_START, None
+            )
+            effects.extend(unit_effects)
+            events.extend(unit_events)
+        return effects, events
 
 
 def _capped_events(unit: BattleUnit, hp_lost: int) -> list[Event]:

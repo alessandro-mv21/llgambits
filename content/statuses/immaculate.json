@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "immaculate",
+  "name": "Immaculate",
+  "description": "Deals 30% more damage until a hit is received. Applied by the Immaculate passive.",
+  "modifiers": [
+    {"stat": "outgoing_damage", "op": "multiply", "value": 130}
+  ],
+  "periodic": [],
+  "consumed_by": "hit_received"
+}

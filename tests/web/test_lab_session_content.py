@@ -90,7 +90,7 @@ def test_session_starts_the_default_scenario(session: LabSession) -> None:
     assert session.scenario.id == "two_vs_two"
     assert list(session.state.units) == ["pippo", "pluto", "paperino", "paperina"]
     assert {"attack", "fireball", "heal_half", "poison_dart"} <= set(session.skills)
-    assert set(session.statuses) == {"poison", "guard", "mark", "focus"}
+    assert {"poison", "guard", "mark", "focus"} <= set(session.statuses)
 
 
 # Skills
@@ -261,11 +261,11 @@ def test_deleting_the_played_scenario_keeps_the_battle(
 # Statuses
 
 
-def status_draft(status_id: str = "burn", **changes: Any) -> dict[str, Any]:
+def status_draft(status_id: str = "scorch", **changes: Any) -> dict[str, Any]:
     data: dict[str, Any] = {
         "schema": 1,
         "id": status_id,
-        "name": "Burn",
+        "name": "Scorch",
         "description": "",
         "modifiers": [],
         "periodic": [{"type": "max_hp_damage", "max_hp_percent": 5}],
@@ -278,12 +278,12 @@ def test_saved_status_can_be_applied_by_a_saved_skill(session: LabSession) -> No
     session.save_status_draft(status_draft(), is_new=True)
     session.save_skill_draft(
         skill_draft(
-            effects=[{"type": "apply_status", "status_id": "burn", "turns": 2}]
+            effects=[{"type": "apply_status", "status_id": "scorch", "turns": 2}]
         ),
         is_new=True,
     )
 
-    assert "burn" in session.statuses
+    assert "scorch" in session.statuses
     assert "spark" in session.skills
 
 
@@ -309,12 +309,12 @@ def test_deleting_a_status_leaves_out_the_skills_applying_it(
     session.save_status_draft(status_draft(), is_new=True)
     session.save_skill_draft(
         skill_draft(
-            effects=[{"type": "apply_status", "status_id": "burn", "turns": 2}]
+            effects=[{"type": "apply_status", "status_id": "scorch", "turns": 2}]
         ),
         is_new=True,
     )
 
-    session.delete_status("burn")
+    session.delete_status("scorch")
 
     assert "spark" not in session.skills
     [error] = session.skill_errors
@@ -489,3 +489,24 @@ def test_deleting_a_passive_leaves_out_the_scenarios_using_it(
     assert [error.field for error in session.scenario_errors] == [
         "units[1].passives[0]"
     ]
+
+
+def test_passive_naming_an_unknown_status_is_left_out(session: LabSession) -> None:
+    draft = passive_draft()
+    draft["reactions"] = [
+        {
+            "trigger": "hit_received",
+            "effects": [
+                {
+                    "to": "bearer",
+                    "effect": {"type": "apply_status", "status_id": "rage", "turns": 1},
+                }
+            ],
+        }
+    ]
+
+    with pytest.raises(ContentFileError) as caught:
+        session.save_passive_draft(draft, is_new=True)
+
+    assert caught.value.field == "reactions[0].effects[0].effect.status_id"
+    assert "sturdy" not in session.passives

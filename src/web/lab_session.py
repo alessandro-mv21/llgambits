@@ -13,6 +13,7 @@ from src.content.files import CONTENT_ROOT, USER_ROOT, ContentFileError
 from src.content.passive_files import (
     load_passive_catalog,
     passive_from_data,
+    passive_status_error,
     save_passive,
 )
 from src.content.scenario_files import (
@@ -174,15 +175,11 @@ class LabSession:
     def _read_content(self) -> None:
         """Read the catalogs, each checked against the ones it depends on.
 
-        Passives and statuses are read first, then zones and skills: a zone
-        or skill that names an unknown status, or a skill that creates an
-        unknown zone, is left out, with its error. Scenarios are checked
+        Statuses are read first, then passives, zones and skills: a passive,
+        zone or skill that names an unknown status, or a skill that creates
+        an unknown zone, is left out, with its error. Scenarios are checked
         against the skills, zones and passives read.
         """
-        passives, self.passive_errors = load_passive_catalog(
-            [self.content_root / "passives", self.user_dir("passives")]
-        )
-        self.passives = {passive.id: passive for passive in passives}
         statuses, self.status_errors = load_status_catalog(
             [self.content_root / "statuses", self.user_dir("statuses")]
         )
@@ -194,6 +191,16 @@ class LabSession:
             ):
                 self.status_errors.append(error)
                 del self.statuses[status.id]
+        passives, self.passive_errors = load_passive_catalog(
+            [self.content_root / "passives", self.user_dir("passives")]
+        )
+        self.passives = {}
+        for passive in passives:
+            path = self._file_of("passives", passive.id)
+            if error := passive_status_error(passive, self.statuses.keys(), path):
+                self.passive_errors.append(error)
+            else:
+                self.passives[passive.id] = passive
         zones, self.zone_errors = load_zone_catalog(
             [self.content_root / "zones", self.user_dir("zones")]
         )
@@ -465,13 +472,15 @@ class LabSession:
             The saved passive definition.
 
         Raises:
-            ContentFileError: If the draft breaks the format, a new passive
-                reuses an existing id, or an existing passive is not a user
-                passive.
+            ContentFileError: If the draft breaks the format, a reaction names
+                an unknown status, a new passive reuses an existing id, or an
+                existing passive is not a user passive.
         """
         directory = self.user_dir("passives")
         path = directory / f"{data.get('id', '')}.json"
         passive = passive_from_data(data, path)
+        if error := passive_status_error(passive, self.statuses.keys(), path):
+            raise error
         self._check_can_save("passives", passive.id, self.passives, is_new=is_new)
         save_passive(passive, directory)
         self._read_content()

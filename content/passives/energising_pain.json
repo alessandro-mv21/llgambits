@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "energising_pain",
+  "name": "Energising Pain",
+  "description": "Expedition 33: +1 AP on getting hit.",
+  "reactions": [
+    {
+      "trigger": "hit_received",
+      "effects": [
+        {"to": "bearer", "effect": {"type": "gain_ap", "amount": 1}}
+      ]
+    }
+  ]
+}

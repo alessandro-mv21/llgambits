@@ -13,7 +13,8 @@ from src.content.passive_files import (
 )
 from src.sim.conditions import HasStatus, HpBelow, SkillIs, Subject
 from src.sim.modifiers import ModifierOp, Stat, StatModifier
-from src.sim.passives import PassiveDef
+from src.sim.passives import PassiveDef, Reaction, ReactionEffect, ReactionTrigger
+from src.sim.skills import ApplyStatusDef, HealDef
 
 
 def valid_data(passive_id: str = "glass_cannon") -> dict[str, Any]:
@@ -52,6 +53,10 @@ def test_project_passives_load() -> None:
         "energising_turn",
         "at_deaths_door",
         "augmented_attack",
+        "immaculate",
+        "energising_pain",
+        "burning_mark",
+        "healing_fire",
     }
     assert catalog["energising_turn"].modifiers == (
         StatModifier(stat=Stat.AP_PER_TURN, op=ModifierOp.ADD, value=1),
@@ -163,3 +168,96 @@ def test_conditions_are_read_and_saved(
     assert passive.modifiers[0].condition == expected
     assert passive.modifiers[1].condition is None
     assert load_passive(save_passive(passive, tmp_path / "saved")) == passive
+
+
+HEALING_FIRE = {
+    "trigger": "hit_dealt",
+    "condition": {"type": "has_status", "subject": "other", "status_id": "burn"},
+    "effects": [{"to": "bearer", "effect": {"type": "heal", "max_hp_percent": 25}}],
+    "once_per_turn": True,
+}
+
+
+def with_reactions(*reactions: dict[str, Any]) -> dict[str, Any]:
+    return valid_data() | {"reactions": list(reactions)}
+
+
+def test_reactions_are_read_and_saved(tmp_path: Path) -> None:
+    battle_start = {
+        "trigger": "battle_start",
+        "effects": [
+            {
+                "to": "bearer",
+                "effect": {"type": "apply_status", "status_id": "focus", "turns": None},
+            }
+        ],
+    }
+    passive = load_passive(write(tmp_path, with_reactions(HEALING_FIRE, battle_start)))
+
+    assert passive.reactions == (
+        Reaction(
+            trigger=ReactionTrigger.HIT_DEALT,
+            condition=HasStatus(subject=Subject.OTHER, status_id="burn"),
+            effects=(
+                ReactionEffect(to=Subject.BEARER, effect=HealDef(max_hp_percent=25)),
+            ),
+            once_per_turn=True,
+        ),
+        Reaction(
+            trigger=ReactionTrigger.BATTLE_START,
+            effects=(
+                ReactionEffect(
+                    to=Subject.BEARER,
+                    effect=ApplyStatusDef(status_id="focus", turns=None),
+                ),
+            ),
+        ),
+    )
+    assert load_passive(save_passive(passive, tmp_path / "saved")) == passive
+
+
+@pytest.mark.parametrize(
+    ("reaction", "field"),
+    [
+        (HEALING_FIRE | {"effects": []}, "reactions[0].effects"),
+        (HEALING_FIRE | {"trigger": "turn_start"}, "reactions[0].trigger"),
+        (
+            HEALING_FIRE | {"effects": [{"to": "bearer", "effect": {"type": "heal"}}]},
+            "reactions[0].effects[0].effect.max_hp_percent",
+        ),
+        (
+            HEALING_FIRE
+            | {
+                "trigger": "battle_start",
+                "condition": None,
+                "effects": [
+                    {"to": "other", "effect": {"type": "gain_ap", "amount": 1}}
+                ],
+            },
+            "reactions[0]",
+        ),
+        (
+            HEALING_FIRE
+            | {
+                "effects": [
+                    {
+                        "to": "bearer",
+                        "effect": {
+                            "type": "create_zone",
+                            "zone_id": "fire",
+                            "turns": 1,
+                        },
+                    }
+                ]
+            },
+            "reactions[0]",
+        ),
+    ],
+)
+def test_invalid_reactions_report_the_field(
+    tmp_path: Path, reaction: dict[str, Any], field: str
+) -> None:
+    with pytest.raises(ContentFileError) as caught:
+        load_passive(write(tmp_path, with_reactions(reaction)))
+
+    assert caught.value.field == field

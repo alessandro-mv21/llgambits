@@ -19,6 +19,7 @@ from src.sim.events import (
     HpLostEvent,
     KOEvent,
     MovedEvent,
+    ReactionFiredEvent,
     StatusAppliedEvent,
     StatusRemovedEvent,
     TurnEndedEvent,
@@ -165,6 +166,8 @@ def describe_event(event: Event) -> str:
             return f"{uid} ends the turn."
         case TurnStartedEvent(unit_id=uid):
             return f"{uid}'s turn starts."
+        case ReactionFiredEvent(unit_id=uid, passive_id=passive):
+            return f"{passive} of {uid} triggers."
         case StatusAppliedEvent(source_id=uid, target_id=target, status_id=status):
             return f"{_source(uid)} applies {status} to {target}."
         case StatusRemovedEvent(unit_id=uid, status_id=status, reason=reason):

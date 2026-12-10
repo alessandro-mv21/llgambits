@@ -50,7 +50,7 @@ def test_project_statuses_load() -> None:
 
     assert errors == []
     catalog = {status.id: status for status in statuses}
-    assert set(catalog) == {"poison", "guard", "mark", "focus"}
+    assert set(catalog) == {"poison", "guard", "mark", "focus", "burn", "immaculate"}
     assert catalog["mark"] == StatusDef(
         id="mark",
         name="Mark",

@@ -8,7 +8,7 @@ from src.sim.commands import Command
 from src.sim.config import DEFAULT_SEED
 from src.sim.controller import Controller
 from src.sim.dice import Dice
-from src.sim.effects import Effect, EndTurnEffect, StartTurnEffect
+from src.sim.effects import Effect, EndTurnEffect, StartBattleEffect, StartTurnEffect
 from src.sim.events import BattleEndedEvent, Event
 from src.sim.skills import (
     ApplyStatusDef,
@@ -56,25 +56,29 @@ def _skill_catalog(
 
 
 def _status_catalog(
-    statuses: list[StatusDef], skills: dict[str, SkillDef], zone_defs: list[ZoneDef]
+    statuses: list[StatusDef],
+    skills: dict[str, SkillDef],
+    zone_defs: list[ZoneDef],
+    units: list[BattleUnit],
 ) -> dict[str, StatusDef]:
     """Index statuses by ID and check that every status the effects name is among them.
 
     The effects checked are those of the skills, the periodic effects of the
-    statuses and the effects of the zones; they name a status when they apply
-    or remove one.
+    statuses, the effects of the zones and those of the reactions of the
+    units' passives; they name a status when they apply or remove one.
 
     Args:
         statuses: The status definitions of the battle.
         skills: The skills of the battle, by ID.
         zone_defs: The zone definitions of the battle.
+        units: The units of the battle, with their passives.
 
     Returns:
         The statuses by ID.
 
     Raises:
         ValueError: If two statuses share an ID or an effect of a skill,
-            status or zone names a status that is not in the list.
+            status, zone or passive names a status that is not in the list.
     """
     catalog = {status.id: status for status in statuses}
     if len(catalog) != len(statuses):
@@ -82,6 +86,11 @@ def _status_catalog(
     owners = [(f"Skill {skill.id}", skill.effect_defs) for skill in skills.values()]
     owners += [(f"Status {status.id}", status.periodic) for status in statuses]
     owners += [(f"Zone {zone.id}", zone.on_enter + zone.on_stay) for zone in zone_defs]
+    owners += [
+        (f"Passive {passive.id}", passive.effect_defs)
+        for unit in units
+        for passive in unit.passives
+    ]
     for owner, effects in owners:
         for effect in effects:
             if (
@@ -217,16 +226,21 @@ def _initial_zones(
 def begin_battle(state: BattleState) -> list[Event]:
     """Start the first turn of a battle built with new_battle_state.
 
-    Call it once, before the first command: the first unit's turn starts like
-    any other, so its statuses act and count down.
+    Call it once, before the first command. The reactions of the units to
+    the start of the battle fire first; then the first unit's turn starts
+    like any other, so its statuses act and count down.
 
     Args:
         state: The battle state to modify in place.
 
     Returns:
-        The events of the first turn's start and of its consequences.
+        The events of the battle start, of the first turn's start and of
+        their consequences.
     """
-    events = apply_effects(state, [StartTurnEffect(unit_id=state.turn_state.unit_id)])
+    events = apply_effects(
+        state,
+        [StartBattleEffect(), StartTurnEffect(unit_id=state.turn_state.unit_id)],
+    )
     events.extend(resolve_consequences(state))
     return events
 
@@ -265,7 +279,9 @@ def new_battle_state(
             or a starting zone is rejected by _initial_zones.
     """
     skill_catalog = _skill_catalog(skills or [], units)
-    status_catalog = _status_catalog(statuses or [], skill_catalog, zone_defs or [])
+    status_catalog = _status_catalog(
+        statuses or [], skill_catalog, zone_defs or [], units
+    )
     zone_catalog = _zone_catalog(zone_defs or [], skill_catalog, status_catalog)
     units_by_id = {unit.id: unit for unit in units}
     next_turn_time = {unit.id: turn_delay(unit) for unit in units}

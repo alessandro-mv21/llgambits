@@ -36,6 +36,10 @@ const labels = {
   subject: "Soggetto",
   percent: "Percentuale",
   skill_id: "Abilità",
+  reactions: "Reazioni",
+  trigger: "Quando",
+  to: "Destinatario",
+  once_per_turn: "Una volta per turno",
   on_enter: "Entrando nella zona",
   on_stay: "Fine turno nella zona",
   move_cost: "Costo movimento",
@@ -89,6 +93,17 @@ const conditionDefaults = {
   has_status: { type: "has_status", subject: "other", status_id: "" },
   skill_is: { type: "skill_is", skill_id: "attack" },
 };
+// A reaction of a passive: its effects go to the bearer or the other unit.
+const reactionEffect = (type) => ({
+  to: "bearer",
+  effect: structuredClone(effectDefaults[type]),
+});
+const newReaction = () => ({
+  trigger: "hit_dealt",
+  condition: null,
+  effects: [reactionEffect("gain_ap")],
+  once_per_turn: false,
+});
 const stats = {
   max_hp: 30,
   movement_range: 3,
@@ -133,7 +148,7 @@ function template(kind) {
     };
   if (kind === "zones")
     return { ...base, on_enter: [], on_stay: [], move_cost: 1 };
-  if (kind === "passives") return { ...base, modifiers: [] };
+  if (kind === "passives") return { ...base, modifiers: [], reactions: [] };
   return {
     ...base,
     board: { width: 6, height: 6, obstacles: [] },
@@ -149,6 +164,8 @@ const choices = {
   consumed_by: ["", "hit_received", "hit_dealt"],
   side: ["self", "ally", "enemy"],
   subject: ["bearer", "other"],
+  to: ["bearer", "other"],
+  trigger: ["battle_start", "hit_dealt", "hit_received"],
 };
 const effectArrays = ["effects", "periodic", "on_enter", "on_stay"];
 export class Workshop {
@@ -624,7 +641,8 @@ export class Workshop {
       select.setAttribute("aria-label", "Aggiungi a " + (labels[key] || key));
       const options = effectArrays.includes(key)
         ? Object.keys(effectDefaults).filter(
-            (k) => key === "effects" || !cellEffects.includes(k),
+            // only a skill's own effects can act on cells
+            (k) => (key === "effects" && path.length === 1) || !cellEffects.includes(k),
           )
         : ["skills", "passives"].includes(key)
           ? this.catalog[key].map((i) => i.data.id)
@@ -638,7 +656,9 @@ export class Workshop {
     add.type = "button";
     add.onclick = () => {
       let value;
-      if (key === "effects") value = skillEffect(select.value);
+      if (key === "effects" && path[0] === "reactions")
+        value = reactionEffect(select.value);
+      else if (key === "effects") value = skillEffect(select.value);
       else if (effectArrays.includes(key)) {
         value = structuredClone(effectDefaults[select.value]);
       } else if (key === "units") {
@@ -654,6 +674,7 @@ export class Workshop {
         };
       else if (key === "modifiers")
         value = { stat: "attack", op: "add", value: 1, condition: null };
+      else if (key === "reactions") value = newReaction();
       else if (select) {
         if (!select.value) return;
         value = select.value;
@@ -674,7 +695,7 @@ export class Workshop {
       const text = document.createElement("span");
       text.textContent =
         typeof item === "object"
-          ? `${String(index + 1).padStart(2, "0")} · ${item.id || item.type || item.effect?.type || labels[key] || key}`
+          ? `${String(index + 1).padStart(2, "0")} · ${item.id || item.type || item.effect?.type || item.trigger || labels[key] || key}`
           : item;
       bar.append(text);
       const buttons = document.createElement("div");

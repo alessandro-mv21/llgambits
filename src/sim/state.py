@@ -24,12 +24,16 @@ class TurnState:
         has_acted: Whether the unit has already attacked or used a skill.
         is_ending: Whether the unit has ended its turn; resolve_consequences
             then passes the turn to the next unit, unless the battle is over.
+        fired_reactions: The reactions limited to once per turn that already
+            fired in this turn, as (bearer ID, passive ID, index of the
+            reaction in the passive).
     """
 
     unit_id: str
     has_moved: bool = False
     has_acted: bool = False
     is_ending: bool = False
+    fired_reactions: set[tuple[str, str, int]] = field(default_factory=set)
 
 
 @dataclass(frozen=True)

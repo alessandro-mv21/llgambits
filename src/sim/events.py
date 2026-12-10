@@ -148,6 +148,19 @@ class HpCappedEvent(Event):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ReactionFiredEvent(Event):
+    """A reaction of a unit's passive fired; its effects follow.
+
+    Attributes:
+        unit_id: ID of the unit carrying the passive.
+        passive_id: ID of the passive definition.
+    """
+
+    unit_id: str
+    passive_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class StatusAppliedEvent(Event):
     """A unit received a status, replacing any previous one of the same kind.
 

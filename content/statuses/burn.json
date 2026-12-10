@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "burn",
+  "name": "Burn",
+  "description": "Loses 5% of max HP as fire damage at the start of each turn.",
+  "modifiers": [],
+  "periodic": [
+    {"type": "max_hp_damage", "max_hp_percent": 5, "element": "fire"}
+  ],
+  "consumed_by": null
+}
