@@ -1,0 +1,99 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-12-10-motore.md
+
+Spec: docs/engine/ (indice: docs/engine/coverage.md), decisioni D1–D7 nella revisione completa.
+Branch: engine (da dev @ 0698225; commit autorizzati dall'utente su questo branch; push autorizzato ogni tanto (R12), niente merge).
+Ruling: branch `engine` nel checkout principale invece di un worktree separato — l'utente ha chiesto "crea il branch" e lavora sul checkout aperto nell'IDE — costo se sbagliato: nessuno, il branch si sposta in un worktree quando si vuole.
+Ruling: intestazioni "Compito N" rinominate "Task N" — lo richiede scripts/task-brief — nessun costo.
+
+## Pre-flight scan (10 dic)
+
+Spec letta durante la stesura del piano; si riconsulta sui punti in dubbio.
+
+### Compiti che condividono interfacce
+
+| Coppia | Produce → consuma | Esito |
+|---|---|---|
+| 1→10,24 | Dice, BattleDice, NeutralDice → stato, simulate | ok |
+| 2,3→4,5,6 | modelli e `tagged` → contenuti, caricamento, validazione | ok |
+| 2,3,4→26 | modelli → dump del replay con exclude_defaults | CONFLITTO, vedi R1 |
+| 3→9 | TRIGGER_EVENTS ↔ EventKind (test nel 9) | ok |
+| 5→6,10,26,27 | Catalog, build_catalog, helpers → tutti i test | ok |
+| 6→10,26 | resolve_unit, used_content | ok |
+| 7→10,12,16,18,22 | Grid, percorsi, orientamento | ok |
+| 8→14,20,25 | Racer, next_racer, forecast → racers, turn_order | ok |
+| 9→10,13+ | Event, HitSnapshot, chiavi di data → tutti gli effetti e i test | ok |
+| 10→11+ | BattleState e istanze (ordine dei campi usato posizionale nei test) | ok |
+| 11→12,13,18 | holds, stat, Context | ok |
+| 12→17,19,25 | skill_targets, in_reach, valid_aims | ok |
+| 13→14..22 | drain, Do, Call, HANDLERS, reactions, helpers Emit/ScriptedDice | ok |
+| 14→20 | NextEntry nomina ResolveCharge (nasce nel 20) | vedi R2 |
+| 14→15 | KnockOut → drop_status | ok (il 15 lo modifica) |
+| 15→18 | deal_damage → colpo | ok |
+| 16→17,22,25 | validate, legal_commands, occupied → skill, rinforzi, controller | ok |
+| 17→18,19,20 | UseSkill(unit, skill, aim, command, from_reaction) | ok |
+| 20→22 | cancel_charges → uscite | ok |
+| 25→26,28 | Runner, play_out → Recorder, CLI | ok |
+| 27→28 | fixture JSON → test della CLI | ok (ordine corretto) |
+
+### Ogni compito con se stesso (test contro regole)
+
+| Task | Esito |
+|---|---|
+| 1–5 | ok |
+| 6 | ok; CASES coerenti con la tabella delle regole |
+| 7, 8, 9 | ok; vettori ricontrollati (Dijkstra, attese, impronte) |
+| 10–12 | ok; numeri dei test ricalcolati |
+| 13–15 | ok; ordini delle reazioni e valori ricalcolati |
+| 16–19 | ok |
+| 20–22 | ok; turni e prontezze ricalcolati |
+| 23–26 | ok |
+| 27 | ok; numeri uguali alla specifica |
+| 28, 29 | ok |
+
+### Rulings dal pre-flight
+
+Ruling R1: i campi discriminatori dei contenuti (`type` degli effetti, `quantity` delle quantità, `format`, `id`) NON hanno un predefinito; solo i modelli dei comandi hanno `type` predefinito. `save_replay` scrive il Replay senza exclude_defaults (il `content` dentro è già un dict ridotto) — perché con un predefinito il dump con exclude_defaults del Task 26 perderebbe il discriminatore e il replay non si ricaricherebbe — costo se sbagliato: il test del Task 26 fallisce subito.
+Ruling R2: il Task 14 implementa solo il ramo dei turni di NextEntry (le cariche non possono ancora esistere); il ramo cariche e `ResolveCharge` sono del Task 20. In KnockOut il Task 14 emette `charge_canceled` direttamente; il 20 lo sposta in cancel_charges — perché un import di un modulo non ancora scritto romperebbe il 14 — costo se sbagliato: nessuno.
+Ruling R3: modelli dei subagent — implementatori e revisori per compito su sonnet (il piano descrive in prosa, non in codice completo); revisione finale sul modello più capace disponibile — dalla skill — costo se sbagliato: qualche giro di correzione in più.
+
+## Esecuzione
+
+Task 1: complete (commits 38f4390..c9a86f2, review clean)
+Task 1: minor (deferred): Pcg32.below(n) con n > 2**32 gira all'infinito (manca il limite superiore)
+Task 1: minor (deferred): nessun test del ramo di rigetto di below (serve un vettore con n grande, es. 2**31+1) — utile per il porting
+Task 1: minor (deferred): BattleDice senza valori letterali attesi per un seme
+Task 1: minor (deferred): exceeds_i64 senza test su un negativo oltre il limite e su 2**63
+
+Ruling R4 (sostituisce la parte sui revisori di R3): dalle revisioni successive a quella del Task 1, revisori per compito, re-review e revisione finale su opus; implementatori su sonnet — l'utente: "le review può farle anche opus se vuoi (da dopo)" — costo: più token per revisione.
+Task 2: complete (commits c9a86f2..2f9b7c6, review clean)
+Task 2: minor (deferred): model_copy(deep=True, update=...) su una Def modifica l'originale (override di model_copy in Def lo toglierebbe)
+Task 2: minor (deferred): contenitori list/dict nelle Def "congelate" restano mutabili e non hashabili
+Task 2: minor (deferred): populate_by_name accetta nei file grafie extra (from_), non quelle attraverso l'unione (not_)
+Task 2: minor (deferred): coercizione lasca ("80", true, 5.0 accettati come int); da decidere prima della fase 4 (contenuti generati da LLM)
+Task 2: minor (deferred): test round-trip usa exclude_unset invece di exclude_defaults; alcuni frammenti d'errore deboli; qualche docstring mancante
+Ruling R5: Def.__deepcopy__ resta come da piano; chi fonde modelli usa model_validate/model_copy(update=...) senza deep — nel Task 6 — costo se sbagliato: bug di definizioni mutate, visibile nei test dello scenario.
+Ruling R6: le Def restano con list/dict (i test del piano confrontano liste); il codice non muta mai contenitori delle definizioni e lo stato ne fa copie — da portare al Task 10 — costo se sbagliato: una definizione condivisa modificata da una battaglia.
+Ruling R7: populate_by_name resta (testo del piano) — costo: un file può usare `from_` invece di `from`; lo schema documenta solo l'alias.
+Nota per il Task 29: la bozza del formato in fondo a docs/engine/direction.md scrive gli effetti delle reazioni senza l'involucro {"to", "effect"}: va corretta.
+Task 3: complete (commits 2f9b7c6..0efeac0, review clean)
+Task 3: minor (deferred): il divieto di `role` con hit_dealt/hit_taken dipende da model_fields_set: un model_dump() completo non si ricarica (replay ok con exclude_defaults; attenzione per l'editor del piano 2)
+Task 3: minor (deferred): ordine delle chiavi nei dump diverso tra effetti; messaggio di lose_hp/heal senza il nome dell'effetto; sides/alive accettati e ignorati con to=cells/user, relation [] accettata; getattr(per, "percent"); mancano test di outcome accettato e once_per_turn
+Ruling R8: SkillDef.max_distance resta obbligatorio (la tabella del piano non dà un predefinito; la specifica non ne dice) — i file JSON del Task 27 devono scriverlo.
+Ruling R9: BoardDef rifiuta zone fuori dalla griglia o sulla stessa cella (il piano controllava solo gli ostacoli; lo stato tiene una zona per cella) — costo: nessuno.
+Task 4: complete (commits 0efeac0..cc39959, review clean)
+Task 4: minor (deferred): i controlli su liste di BoardDef (ostacoli, zone) e id obiettivi duplicati si fermano al primo errore e lo mettono sulla lista intera, non sull'elemento
+Task 4: minor (deferred): un comando scaricato con exclude_defaults perde `type` (già coperto da R1: save_replay non usa exclude_defaults; da ricordare al Task 26)
+Task 4: minor (deferred): UnitDef.skills predefinito [], ScenarioUnit.readiness senza minimo (legittimo: la prontezza può essere negativa); mancano test su start==max, max_distance==0, chiavi di variables, group non valido
+Esecuzione sospesa dal limite orario tra il 10 e il 12 dic; ripresa senza perdite (repository e ledger intatti).
+Task 5: complete (commits cc39959..1a8fd3c, review clean)
+Task 5: minor (deferred): file illeggibili (permessi) etichettati "invalid JSON" con il percorso due volte; RecursionError su JSON troppo annidato; un duplicato non è segnalato se il primo file non valida; mappe del Catalog mutabili (MappingProxyType); mancano test su ordine dei file, cartelle *.json, __deepcopy__, file non UTF-8
+Ruling R10: nel Task 6 `make_catalog` deve sollevare TypeError per tipi sconosciuti (un refuso come `skill=[...]` oggi dà un catalogo vuoto e i test passerebbero a vuoto) e per `scenario` insieme a `scenarios` — costo: nessuno.
+Ruling R11: `helpers.say(text)` restituisce l'effetto nudo (dialogo del narratore), come assume il piano (`to(None, say(..))`, `{"to": "user", "effect": say(..)}`); i test del Task 6 tornano alla forma del brief — costo: nessuno.
+Task 6: regole aggiunte oltre la tabella del brief (accettate): `other` negli obiettivi è errore; hit_dealt/hit_taken senza portatore è errore; riserva con posizione è errore; create_zone, enter.cell e use_skill/give_skill che richiedono la griglia sono errori in scenari senza griglia; i contenuti sono controllati per ogni scenario che li usa; gli stati applicati dalla direzione hanno una fonte (solo le zone no). refs.py 561 righe, validate.py 436: layout a tre file mantenuto.
+Task 6: review 1 — Needs fixes (1 Important: le skill solo nominate in un filtro/condizione/take_skill contano come usate e il controllo create_zone senza griglia scatta anche nei contesti skill → contenuto valido rifiutato; è nel ciclo di correzione)
+Task 6: minor (deferred): start>max causato da un modello di unità è segnalato su un percorso che non è nel file (units[i].resources.<id>), e accettato in silenzio se nessuno scenario usa il modello
+Task 6: minor (deferred): `_ROLES` inutilizzato (validate.py); modello di unità sconosciuto segnalato due volte, unificato solo perché le stringhe coincidono; "Value error, " scritto a mano in units.py (c'è `_VALUE_ERROR` in loading.py); Context costruiti con booleani posizionali; OBJECTIVE usato come contesto neutro; se la fusione delle statistiche fallisce non si seguono skill e passive scritte; `_effect` usa getattr invece dell'unione EffectDef; insieme degli ostacoli ricostruito per ogni unità; mancano test su enter.unit/to sconosciuti, cancel_hit, give/take_skill fuori dalla direzione, id doppio tra units e reserve, passiva condivisa che nomina un'unità presente in uno solo di due scenari
+Task 6: fix round 1/5 (1 addressed, 0 open; commits e5b7605..400b6c0)
+Task 6: minor (deferred): nessun test fissa il ramo "create_zone senza griglia" nei contesti di reazione (passiva, direzione): cancellarlo non farebbe fallire la suite
+Task 6: complete (commits 1a8fd3c..400b6c0, review 1 + re-review clean)
+Ruling R12: l'utente ha chiesto (12 dic) di pushare `engine` ogni tanto: dopo il Task 6 e poi circa ogni dieci compiti. Prima di ogni push il registro si copia in docs/superpowers/ledger/2026-12-10-motore/ (tracciato) così il lavoro è riprendibile da un'altra postazione. Nessun merge senza richiesta.
