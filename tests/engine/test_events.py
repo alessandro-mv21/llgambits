@@ -1,3 +1,5 @@
+import copy
+import dataclasses
 from types import MappingProxyType
 
 import pytest
@@ -160,7 +162,7 @@ def test_an_enum_in_the_data_is_fingerprinted_by_its_value():
 
 
 def test_strings_are_escaped_the_way_json_does_and_nothing_more():
-    text = 'It\'s "x" \\ a/b\n\t\x01 è'
+    text = 'It\'s "x" \\ a/b\n\t\x01 è <>&+\x0b\x1f\x7f\u2028'
     said = Event(
         EventKind.DIALOGUE,
         data={
@@ -171,10 +173,12 @@ def test_strings_are_escaped_the_way_json_does_and_nothing_more():
 
     assert canonical_json([said.to_json()]) == (
         r"""[{"cause":null,"data":{"id":"esc","lines":[{"speaker":"Ramza","""
-        r""""text":"It's \"x\" \\ a/b\n\t\u0001 è","unit":"ramza"}]},"""
+        r""""text":"It's \"x\" \\ a/b\n\t\u0001 è <>&+\u000b\u001f"""
+        "\x7f\u2028"
+        r"""","unit":"ramza"}]},"""
         r""""hit":null,"kind":"dialogue","subject":null}]"""
     )
-    assert fingerprint([said]) == "1eb3d2a604c9"
+    assert fingerprint([said]) == "153a07763f50"
 
 
 def test_an_event_does_not_follow_the_dictionary_it_was_built_from():
@@ -202,3 +206,23 @@ def test_events_without_data_do_not_share_it():
     assert first.data is not second.data
     assert isinstance(first.data, MappingProxyType)
     assert first == second
+
+
+def test_an_event_is_shared_by_deep_copies():
+    event = Event(EventKind.STEP, subject="ramza", data={"from": (3, 4), "to": (3, 3)})
+    battle_like = {"log": [event, DAMAGE]}
+
+    assert copy.deepcopy(event) is event
+    copied = copy.deepcopy(battle_like)
+    assert copied == battle_like
+    assert copied["log"][0] is event
+    assert copied["log"][1] is DAMAGE
+
+
+def test_an_event_can_still_be_copied_and_replaced():
+    assert copy.copy(DAMAGE) == DAMAGE
+    moved = dataclasses.replace(STEP, subject="ultima")
+
+    assert (moved.subject, moved.data) == ("ultima", STEP.data)
+    assert moved.to_json()["data"] == {"from": [3, 4], "to": [3, 3]}
+    assert isinstance(moved.data, MappingProxyType)

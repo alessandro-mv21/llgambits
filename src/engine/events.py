@@ -20,10 +20,11 @@ The canonical JSON is the list of `Event.to_json()` written as follows:
 - strings between double quotes, where exactly these characters are escaped:
   `"` as `\"`, `\` as `\\`, backspace, form feed, line feed, carriage return and
   tab as `\b`, `\f`, `\n`, `\r` and `\t`, and every other character from U+0000
-  to U+001F as `\u00xx` with `xx` two lowercase hexadecimal digits (`\u0001`).
+  to U+001F as `\u00xx` with `xx` two lowercase hexadecimal digits
+  (`\u0001`, `\u000b`, `\u001f`).
   Every other character is written as it is: `/`, `'`, `<`, `>`, `&`, `+`,
   DEL (U+007F), U+2028, U+2029 and all the non-ASCII ones (`Città`, not
-  `Città`). A port must not escape anything else: many serializers escape
+  `Citt\u00e0`). A port must not escape anything else: many serializers escape
   HTML-sensitive characters or quotes by default, which changes the hash of a
   line such as `Ramza's`.
 """
@@ -34,6 +35,7 @@ from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from hashlib import sha256
 from types import MappingProxyType
+from typing import Any, Self
 
 from src.engine.defs.base import Direction
 
@@ -227,7 +229,9 @@ class Event:
             the values themselves are never modified by the engine.
         hit: The hit, for the events that belong to one.
 
-    Events compare by value but cannot be hashed, because of `data`.
+    Events compare by value but cannot be hashed, because of `data`. They are
+    immutable by contract, so a deep copy of the state of a battle shares them
+    instead of copying them (a read-only mapping cannot be deep-copied anyway).
     """
 
     kind: EventKind
@@ -239,6 +243,17 @@ class Event:
     def __post_init__(self) -> None:
         """Replaces `data` with a read-only copy of it."""
         object.__setattr__(self, "data", MappingProxyType(dict(self.data)))
+
+    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
+        """Returns the event itself, which is safe to share.
+
+        Args:
+            memo: Objects already copied, unused.
+
+        Returns:
+            This same object.
+        """
+        return self
 
     def to_json(self) -> dict[str, object]:
         """Returns the event as plain JSON values.
