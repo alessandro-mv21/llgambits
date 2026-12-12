@@ -1,0 +1,230 @@
+"""Loading of content files and checks on each file by itself.
+
+Contents live in folders named after their kind, one JSON file each:
+
+    content/skills/fireball.json
+    user/scenarios/tower.json
+
+`read_documents` reads the files of some roots, `build_catalog` validates the
+documents and gathers them in a catalog. Neither looks at what a content
+refers to in another file.
+"""
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path, PurePath
+from typing import Any, cast
+
+from pydantic import ValidationError
+
+from src.engine.catalog import Catalog
+from src.engine.constants import FORMAT_VERSION
+from src.engine.content.errors import ContentError, ContentErrors, field_path
+from src.engine.defs.content import (
+    ContentDef,
+    ElementDef,
+    PassiveDef,
+    ResourceDef,
+    SkillDef,
+    StatusDef,
+    UnitDef,
+    ZoneDef,
+)
+from src.engine.defs.scenario import ScenarioDef
+
+ROOT = Path(__file__).resolve().parents[3]
+"""Folder of the project."""
+
+DEFAULT_ROOTS = (ROOT / "content", ROOT / "user")
+"""Where contents are read from: those of the game, then those of the user."""
+
+KINDS: dict[str, type[ContentDef]] = {
+    "elements": ElementDef,
+    "resources": ResourceDef,
+    "statuses": StatusDef,
+    "passives": PassiveDef,
+    "skills": SkillDef,
+    "zones": ZoneDef,
+    "units": UnitDef,
+    "scenarios": ScenarioDef,
+}
+"""Kinds of content: the name of the folder, and the model of its files."""
+
+_VALUE_ERROR = "Value error, "
+
+
+@dataclass(frozen=True)
+class Document:
+    """Content of a file, as read and not yet validated.
+
+    Attributes:
+        kind: Kind of content, a key of `KINDS`.
+        path: Where it comes from, for the errors; the name of the file must
+            be the id of the content.
+        data: What the file holds once parsed.
+    """
+
+    kind: str
+    path: str
+    data: object
+
+
+def read_documents(
+    roots: Sequence[Path],
+) -> tuple[list[Document], list[ContentError]]:
+    """Reads the content files found under some roots.
+
+    A root holds a folder for each kind of content (`skills`, `scenarios`...).
+    Files are read kind by kind, in the order of `KINDS`; within a kind, root
+    by root in the order given, and by file name within a root. Whatever is
+    not a `*.json` file in a folder of a kind is ignored, and so are the
+    other folders.
+
+    Args:
+        roots: Folders to read from.
+
+    Returns:
+        The documents of the files that hold valid JSON, and one error for
+        each file that cannot be read or parsed.
+    """
+    documents: list[Document] = []
+    errors: list[ContentError] = []
+    for kind in KINDS:
+        for root in roots:
+            folder = root / kind
+            if not folder.is_dir():
+                continue
+            for path in sorted(folder.glob("*.json")):
+                if not path.is_file():
+                    continue
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError) as error:
+                    errors.append(ContentError(str(path), "", f"invalid JSON: {error}"))
+                else:
+                    documents.append(Document(kind, str(path), data))
+    return documents, errors
+
+
+def _check_format(data: dict[str, Any]) -> str | None:
+    """Describes what is wrong with the version of the format of a document.
+
+    Args:
+        data: The fields of the document.
+
+    Returns:
+        The reason, or None if the version is the expected one.
+    """
+    version = data.get("format")
+    if type(version) is int and version == FORMAT_VERSION:
+        return None
+    seen = "missing" if "format" not in data else json.dumps(version)
+    return f"format {seen}, expected {FORMAT_VERSION}"
+
+
+def _validation_errors(path: str, error: ValidationError) -> list[ContentError]:
+    """Turns the errors of pydantic into errors with file and field.
+
+    Args:
+        path: File that was being validated.
+        error: What pydantic raised.
+
+    Returns:
+        One error for each one of pydantic.
+    """
+    return [
+        ContentError(
+            path,
+            field_path(item["loc"]),
+            item["msg"].removeprefix(_VALUE_ERROR),
+        )
+        for item in error.errors()
+    ]
+
+
+def build_catalog(documents: Sequence[Document]) -> Catalog:
+    """Validates documents and gathers them in a catalog.
+
+    For each document, in order: it has to be a JSON object; its `format` has
+    to be the current one, or the document is skipped; it has to pass the
+    validation of its kind; its file name has to be its id; and no document of
+    the same kind before it may have the same id. Every problem of every
+    document is reported, not only the first.
+
+    Args:
+        documents: Documents to load. Contents appear in the catalog in this
+            order.
+
+    Returns:
+        The catalog.
+
+    Raises:
+        ContentErrors: If any document has a problem.
+    """
+    errors: list[ContentError] = []
+    loaded: dict[str, dict[str, ContentDef]] = {kind: {} for kind in KINDS}
+    paths: dict[tuple[str, str], str] = {}
+    for document in documents:
+        data = document.data
+        if not isinstance(data, dict):
+            errors.append(ContentError(document.path, "", "expected a JSON object"))
+            continue
+        fields = cast(dict[str, Any], data)
+        problem = _check_format(fields)
+        if problem is not None:
+            errors.append(ContentError(document.path, "format", problem))
+            continue
+        try:
+            content = KINDS[document.kind].model_validate(fields)
+        except ValidationError as error:
+            errors.extend(_validation_errors(document.path, error))
+            continue
+        content_id: str = content.id
+        stem = PurePath(document.path).stem
+        if stem != content_id:
+            reason = f'file name "{stem}" does not match id "{content_id}"'
+            errors.append(ContentError(document.path, "id", reason))
+        elif (document.kind, content_id) in paths:
+            first = paths[(document.kind, content_id)]
+            reason = f'id "{content_id}" is already defined in {first}'
+            errors.append(ContentError(document.path, "id", reason))
+        else:
+            loaded[document.kind][content_id] = content
+            paths[(document.kind, content_id)] = document.path
+    if errors:
+        raise ContentErrors(tuple(errors))
+    return Catalog(
+        elements=cast(dict[str, ElementDef], loaded["elements"]),
+        resources=cast(dict[str, ResourceDef], loaded["resources"]),
+        statuses=cast(dict[str, StatusDef], loaded["statuses"]),
+        passives=cast(dict[str, PassiveDef], loaded["passives"]),
+        skills=cast(dict[str, SkillDef], loaded["skills"]),
+        zones=cast(dict[str, ZoneDef], loaded["zones"]),
+        units=cast(dict[str, UnitDef], loaded["units"]),
+        scenarios=cast(dict[str, ScenarioDef], loaded["scenarios"]),
+        paths=paths,
+    )
+
+
+def load_catalog(roots: Sequence[Path] = DEFAULT_ROOTS) -> Catalog:
+    """Reads the content files under some roots into a catalog.
+
+    Args:
+        roots: Folders to read from, the later ones after the earlier ones.
+
+    Returns:
+        The catalog.
+
+    Raises:
+        ContentErrors: With every problem found, in files that cannot be
+            parsed as well as in contents that do not validate.
+    """
+    documents, errors = read_documents(roots)
+    try:
+        catalog = build_catalog(documents)
+    except ContentErrors as raised:
+        raise ContentErrors((*errors, *raised.errors)) from None
+    if errors:
+        raise ContentErrors(tuple(errors))
+    return catalog

@@ -1,0 +1,120 @@
+"""Builders of content as plain dictionaries, laid out like the files.
+
+Each builder returns what a JSON file would hold, with the fields tests rarely
+change already filled in, so a test shows only what matters to it. `make_catalog`
+loads them through `build_catalog`, the way files are loaded.
+"""
+
+from typing import Any
+
+from src.engine.catalog import Catalog
+from src.engine.constants import FORMAT_VERSION
+from src.engine.content.loading import KINDS, Document, build_catalog
+
+Data = dict[str, Any]
+
+
+def stats(**fields: object) -> Data:
+    """Statistics of a unit: 100 HP, 10 attack, no defence, 100 speed, 3 moves."""
+    return {
+        "max_hp": 100,
+        "attack": 10,
+        "defence": 0,
+        "speed": 100,
+        "movement_range": 3,
+    } | fields
+
+
+def unit(
+    id: str,
+    team: str = "player",
+    at: tuple[int, int] | None = (0, 0),
+    **fields: Any,
+) -> Data:
+    """A unit of a scenario written in full, standing on `at` (none if None).
+
+    `stats` is given as the fields to change from `stats()`; any other field
+    replaces the one of the same name.
+    """
+    data: Data = {
+        "id": id,
+        "name": id.capitalize(),
+        "team": team,
+        "stats": stats(**fields.pop("stats", {})),
+    }
+    return data | ({"position": list(at)} if at is not None else {}) | fields
+
+
+def skill(id: str, *entries: Data, **fields: Any) -> Data:
+    """A skill that reaches adjacent cells and does `entries` in order."""
+    return {
+        "id": id,
+        "name": id.capitalize(),
+        "max_distance": 1,
+        "effects": list(entries),
+    } | fields
+
+
+def enemies(effect: Data, **fields: Any) -> Data:
+    """An effect entry of a skill, acting on the enemies in its area."""
+    return {"to": "units", "sides": ["enemy"], "effect": effect} | fields
+
+
+def to(who: str | None, effect: Data, **fields: Any) -> Data:
+    """An effect entry of a reaction, acting on `who` (no recipient if None)."""
+    return ({"to": who} if who is not None else {}) | {"effect": effect} | fields
+
+
+def say(text: str) -> Data:
+    """An effect entry of a reaction where the narrator says `text`."""
+    return to(
+        None,
+        {"type": "dialogue", "lines": [{"speaker": "Narrator", "text": text}]},
+    )
+
+
+def reaction(trigger: str | Data, *entries: Data, **fields: Any) -> Data:
+    """A reaction to an event, given by name or as a full trigger."""
+    return {
+        "trigger": {"event": trigger} if isinstance(trigger, str) else trigger,
+        "effects": list(entries),
+    } | fields
+
+
+def grid(width: int = 5, height: int = 5, **fields: Any) -> Data:
+    """A board of `width` by `height` cells."""
+    return {"width": width, "height": height} | fields
+
+
+def scenario(
+    *units: Data, board: Data | None = None, gridless: bool = False, **fields: Any
+) -> Data:
+    """The scenario `test`, on a 5 by 5 board unless `board` or `gridless`."""
+    data: Data = {"id": "test", "name": "Test", "units": list(units)}
+    if not gridless:
+        data["board"] = board if board is not None else grid()
+    return data | fields
+
+
+def make_catalog(scenario: Data | None = None, **content: list[Data]) -> Catalog:
+    """Loads contents given as dictionaries, through `build_catalog`.
+
+    Args:
+        scenario: The one scenario, if any.
+        **content: Lists of contents by kind (`skills=[...]`, `units=[...]`).
+
+    Returns:
+        The catalog; each content has the path `<kind>/<id>.json`.
+
+    Raises:
+        ContentErrors: If a content is not valid.
+    """
+    contents = dict(content)
+    if scenario is not None:
+        contents["scenarios"] = [scenario]
+    documents = [
+        Document(kind, f"{kind}/{data['id']}.json", {"format": FORMAT_VERSION} | data)
+        for kind in KINDS
+        for data in contents.get(kind, [])
+    ]
+    return build_catalog(documents)
