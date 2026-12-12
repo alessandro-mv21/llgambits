@@ -5,11 +5,16 @@ change already filled in, so a test shows only what matters to it. `make_catalog
 loads them through `build_catalog`, the way files are loaded.
 """
 
+from collections import deque
+from collections.abc import Sequence
 from typing import Any
 
+from src.engine.battle import Battle
 from src.engine.catalog import Catalog
 from src.engine.constants import FORMAT_VERSION
 from src.engine.content.loading import KINDS, Document, build_catalog
+from src.engine.effects.base import Applied, Effect
+from src.engine.events import Event
 from src.engine.setup import new_state
 from src.engine.state import BattleState
 
@@ -130,3 +135,43 @@ def make_catalog(scenario: Data | None = None, **content: list[Data]) -> Catalog
 def make_state(catalog: Catalog, seed: int = 1) -> BattleState:
     """The state a battle on the scenario `test` of `catalog` starts from."""
     return new_state(catalog, "test", seed)
+
+
+def make_battle(catalog: Catalog, seed: int = 1) -> Battle:
+    """A battle on the scenario `test` of `catalog`, not started."""
+    return Battle.create(catalog, "test", seed)
+
+
+class Emit:
+    """An effect that emits the events it is given and has the given children."""
+
+    def __init__(self, events: Sequence[Event], children: Sequence[Effect] = ()):
+        self.events = tuple(events)
+        self.children = tuple(children)
+
+    def apply(self, state: BattleState) -> Applied:
+        return Applied(self.events, self.children)
+
+
+class ScriptedDice:
+    """Dice that give the numbers they are told to, in order.
+
+    Asking for more numbers than were given is an `AssertionError`, so a test
+    also checks how many rolls the engine makes.
+    """
+
+    def __init__(self, percents: Sequence[int], rolls: Sequence[int] = ()):
+        self._percents = deque(percents)
+        self._rolls = deque(rolls)
+
+    def percent(self) -> int:
+        assert self._percents, "more percent rolls than the test scripted"
+        return self._percents.popleft()
+
+    def damage_roll(self) -> int:
+        assert self._rolls, "more damage rolls than the test scripted"
+        return self._rolls.popleft()
+
+    def left(self) -> tuple[int, int]:
+        """How many percent rolls and damage rolls are still to be given."""
+        return len(self._percents), len(self._rolls)

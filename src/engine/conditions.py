@@ -125,6 +125,23 @@ def other_of(me: str | None, event: Event) -> str | None:
     return event.subject if event.subject is not None else event.cause
 
 
+def event_context(me: str | None, event: Event) -> Context:
+    """Builds the context of a question about an event.
+
+    Every question about an event is asked through this function, so that the
+    other unit, the event and its hit always agree.
+
+    Args:
+        me: Id of the unit whose point of view it is, if any.
+        event: The event.
+
+    Returns:
+        The context with `me`, the other unit of the event for `me`
+        (`other_of`), the event and the hit of the event.
+    """
+    return Context(me, other_of(me, event), event, event.hit)
+
+
 def who(context: Context, of: str) -> str | None:
     """Resolves how a condition names a unit.
 

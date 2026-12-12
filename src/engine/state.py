@@ -19,7 +19,7 @@ from src.engine.defs.effects import DamageEffect
 from src.engine.defs.scenario import ScenarioDef
 from src.engine.defs.stats import Stats
 from src.engine.dice import Dice
-from src.engine.events import Event, HitSnapshot
+from src.engine.events import Event, EventKind, HitSnapshot
 from src.engine.space import Grid
 
 
@@ -270,6 +270,22 @@ class Outcome:
     reason: str
     turns: int
     objectives: tuple[str, ...] = ()
+
+    def to_event(self) -> Event:
+        """Builds the event that tells the battle is over.
+
+        Returns:
+            A `battle_ended` event with the result, the reason and the ids of
+            the objectives as a list of its own.
+        """
+        return Event(
+            EventKind.BATTLE_ENDED,
+            data={
+                "result": self.result,
+                "reason": self.reason,
+                "objectives": list(self.objectives),
+            },
+        )
 
 
 @dataclass
