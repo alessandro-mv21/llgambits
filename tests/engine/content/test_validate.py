@@ -789,6 +789,38 @@ def test_a_zone_can_name_its_creator_only_if_a_unit_creates_it():
     ]
 
 
+def test_a_zone_placed_without_a_source_still_has_roles_because_they_look_at_the_cell():
+    def board_zone(trigger, who="subject"):
+        return {
+            "id": "fire",
+            "name": "Fire",
+            "reactions": [reaction(trigger, to(who, HEAL))],
+        }
+
+    for role in ("subject", "cause"):
+        zone = board_zone({"event": "damage", "role": role}, who=role)
+        catalog = make_catalog(
+            zones=[zone], scenario=scenario(unit("a"), board=ON_THE_GRID)
+        )
+        assert "fire" in catalog.zones
+    # What really needs a bearer stays an error: a relation to it, a hit it deals
+    # or takes.
+    rejected = [
+        (
+            {"event": "damage", "cause": {"relation": ["enemy"]}},
+            "reactions[0].trigger.cause.relation: relation",
+        ),
+        ({"event": "hit_dealt"}, "reactions[0].trigger.event: hit_dealt"),
+    ]
+    for trigger, where in rejected:
+        errors = errors_of(
+            zones=[board_zone(trigger)],
+            scenario=scenario(unit("a"), board=ON_THE_GRID),
+        )
+        why = "needs a bearer, and a zone placed without a source has none"
+        assert errors == [f"zones/fire.json: {where} {why}"]
+
+
 def test_a_zone_created_by_the_direction_has_no_source_either():
     power = {"type": "damage", "power": 50}
     fire = {

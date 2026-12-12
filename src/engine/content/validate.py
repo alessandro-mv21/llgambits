@@ -231,6 +231,11 @@ class _Pass:
     def _trigger(self, field: str, trigger: TriggerDef, ctx: Context) -> None:
         """Checks that a trigger asks nothing of a bearer that is not there.
 
+        A role is not asked of the bearer but of the unit an event names: for a
+        zone it is the unit on its cell, which a zone placed without a source
+        can use as well. Only the direction of the battle, with neither a unit
+        nor a cell, cannot have one.
+
         Args:
             field: Path of the trigger.
             trigger: The trigger.
@@ -238,7 +243,7 @@ class _Pass:
         """
         if ctx.bearer:
             return
-        if trigger.role != "any":
+        if trigger.role != "any" and ctx.direction:
             self._needs_bearer(join(field, "role"), "role", ctx)
         if trigger.event in ("hit_dealt", "hit_taken"):
             self._needs_bearer(join(field, "event"), trigger.event, ctx)
