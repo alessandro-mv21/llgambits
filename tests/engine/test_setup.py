@@ -152,12 +152,12 @@ def test_the_resources_of_each_unit_are_its_own():
     cat = make_catalog(
         resources=[AP],
         scenario=scenario(
-            unit("a", resources={"ap": {"start": 5, "per_turn": 2}}),
+            unit("a", resources={"ap": {"max": 6, "start": 5, "per_turn": 2}}),
             unit("b", at=(1, 0)),
         ),
     )
     state = make_state(cat)
-    assert state.units["a"].resources == {"ap": ResourceValue(5, 10, 2)}
+    assert state.units["a"].resources == {"ap": ResourceValue(5, 6, 2)}
     assert state.units["b"].resources == {"ap": ResourceValue(3, 10, 1)}
     state.units["b"].resources["ap"].value = 0
     assert state.units["a"].resources["ap"].value == 5
