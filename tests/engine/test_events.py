@@ -1,3 +1,7 @@
+from types import MappingProxyType
+
+import pytest
+
 from src.engine.defs.base import Direction
 from src.engine.defs.reactions import TRIGGER_EVENTS
 from src.engine.events import (
@@ -116,6 +120,7 @@ def test_json_values_are_plain_lists_and_strings():
         },
     )
     data = enums.to_json()["data"]
+    assert data == {"after": "back", "nested": {"cells": [[1, 2]], "side": "side"}}
     assert isinstance(data, dict)
     assert type(data["after"]) is str
     assert type(data["nested"]["side"]) is str
@@ -142,3 +147,58 @@ def test_the_fingerprint_is_portable():
 
 def test_the_fingerprint_depends_on_the_order_of_the_events():
     assert fingerprint([SAY, STEP]) != fingerprint([STEP, SAY])
+
+
+def test_an_enum_in_the_data_is_fingerprinted_by_its_value():
+    turned = Event(
+        EventKind.UNIT_TURNED,
+        subject="ramza",
+        data={"before": None, "after": Direction.BACK, "reason": "step"},
+    )
+
+    assert fingerprint([turned]) == "c53e8a4dbfd7"
+
+
+def test_strings_are_escaped_the_way_json_does_and_nothing_more():
+    text = 'It\'s "x" \\ a/b\n\t\x01 è'
+    said = Event(
+        EventKind.DIALOGUE,
+        data={
+            "id": "esc",
+            "lines": [{"speaker": "Ramza", "unit": "ramza", "text": text}],
+        },
+    )
+
+    assert canonical_json([said.to_json()]) == (
+        r"""[{"cause":null,"data":{"id":"esc","lines":[{"speaker":"Ramza","""
+        r""""text":"It's \"x\" \\ a/b\n\t\u0001 è","unit":"ramza"}]},"""
+        r""""hit":null,"kind":"dialogue","subject":null}]"""
+    )
+    assert fingerprint([said]) == "1eb3d2a604c9"
+
+
+def test_an_event_does_not_follow_the_dictionary_it_was_built_from():
+    data = {"from": (3, 4), "to": (3, 3)}
+    event = Event(EventKind.STEP, subject="ramza", data=data)
+    before = fingerprint([event])
+
+    data["to"] = (9, 9)
+    data["extra"] = 1
+
+    assert event.data == {"from": (3, 4), "to": (3, 3)}
+    assert fingerprint([event]) == before
+
+
+def test_the_data_of_an_event_cannot_be_changed():
+    event = Event(EventKind.STEP, subject="ramza", data={"from": (3, 4), "to": (3, 3)})
+
+    with pytest.raises(TypeError):
+        event.data["to"] = (0, 0)
+
+
+def test_events_without_data_do_not_share_it():
+    first, second = Event(EventKind.TURN_ENDED), Event(EventKind.TURN_ENDED)
+
+    assert first.data is not second.data
+    assert isinstance(first.data, MappingProxyType)
+    assert first == second

@@ -1,4 +1,4 @@
-"""The events of a battle and their fingerprint.
+r"""The events of a battle and their fingerprint.
 
 Effects change the state of a battle and emit events; the interface, the log and
 the reactions read them. Every event has a kind, a cause (who provoked it), a
@@ -8,11 +8,24 @@ the damage of a hit, a snapshot of the hit.
 A list of events has a fingerprint: the first 12 hexadecimal digits of the
 SHA-256 of its canonical JSON. Two engines that follow the same rules produce the
 same fingerprint for the same battle, which is how a port is checked against the
-simulator. The canonical JSON is the list of `Event.to_json()` written with the
-keys of every object in alphabetical order (by code point), `,` and `:` as the
-only separators and no whitespace, strings in UTF-8 with the non-ASCII
-characters kept as they are (`"Città"`, not `"Citt\\u00e0"`), cells as lists
-and enums as their string value. All numbers are integers.
+simulator.
+
+The canonical JSON is the list of `Event.to_json()` written as follows:
+
+- the keys of every object in alphabetical order (by code point);
+- `,` and `:` as the only separators, with no whitespace anywhere;
+- cells and tuples as lists, enums as their string value, all numbers as
+  integers, `true`, `false` and `null` in lowercase;
+- the whole text encoded in UTF-8 before hashing;
+- strings between double quotes, where exactly these characters are escaped:
+  `"` as `\"`, `\` as `\\`, backspace, form feed, line feed, carriage return and
+  tab as `\b`, `\f`, `\n`, `\r` and `\t`, and every other character from U+0000
+  to U+001F as `\u00xx` with `xx` two lowercase hexadecimal digits (`\u0001`).
+  Every other character is written as it is: `/`, `'`, `<`, `>`, `&`, `+`,
+  DEL (U+007F), U+2028, U+2029 and all the non-ASCII ones (`Città`, not
+  `Città`). A port must not escape anything else: many serializers escape
+  HTML-sensitive characters or quotes by default, which changes the hash of a
+  line such as `Ramza's`.
 """
 
 import json
@@ -20,6 +33,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from hashlib import sha256
+from types import MappingProxyType
 
 from src.engine.defs.base import Direction
 
@@ -208,7 +222,12 @@ class Event:
         data: What triggers and conditions read; the keys depend on the kind
             (see `EventKind`). Values are integers, strings, booleans, `None`,
             enums, cells (tuples), and lists, tuples and mappings of those.
+            The event keeps a read-only shallow copy of the mapping it is
+            given, so changing that mapping later does not change the event;
+            the values themselves are never modified by the engine.
         hit: The hit, for the events that belong to one.
+
+    Events compare by value but cannot be hashed, because of `data`.
     """
 
     kind: EventKind
@@ -216,6 +235,10 @@ class Event:
     subject: str | None = None
     data: Mapping[str, object] = field(default_factory=dict)
     hit: HitSnapshot | None = None
+
+    def __post_init__(self) -> None:
+        """Replaces `data` with a read-only copy of it."""
+        object.__setattr__(self, "data", MappingProxyType(dict(self.data)))
 
     def to_json(self) -> dict[str, object]:
         """Returns the event as plain JSON values.
@@ -250,7 +273,8 @@ def canonical_json(value: object) -> str:
     """Writes a JSON value in the single form used for fingerprints.
 
     Keys of every object in alphabetical order, `,` and `:` as the only
-    separators (no spaces), non-ASCII characters as they are.
+    separators (no spaces), strings escaped as described in the module
+    docstring, non-ASCII characters as they are.
 
     Args:
         value: Dictionaries, lists, strings, integers, booleans and `None`.
