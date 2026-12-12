@@ -70,6 +70,8 @@ def test_an_unready_charge_does_not_go_before_a_ready_turn():
     assert next_racer([charge(1, 0, 50), turn("a", 1000, 100)]) == (0, "a")
     # Just below the threshold: 960 + 50 * 0 is not ready (its wait is 1).
     assert next_racer([turn("a", 1000, 100), charge(1, 960, 50)]) == (0, "a")
+    # One point below the threshold is still not ready (wait ceil(1 / 50) = 1).
+    assert next_racer([turn("a", 1000, 100), charge(1, 999, 50)]) == (0, "a")
 
 
 def test_readiness_decides_before_speed_and_order():
