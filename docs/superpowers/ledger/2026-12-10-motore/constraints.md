@@ -75,3 +75,7 @@ Il motore è la specifica per riscrivere il gioco in Godot (GDScript/C# troncano
 ## Eventi (Task 9)
 
 Un `Event` è immutabile per contratto e si condivide tra le copie dello stato (`__deepcopy__` restituisce `self`). Chi emette un evento costruisce `data` nuovo (con liste/dizionari propri) e non muta mai più un valore già emesso, né quello di un evento del log.
+
+## Language of working notes (12 Dec)
+
+New ledger entries (`progress.md`), rulings and notes are written in English from here on. Existing Italian lines are left as they are. The plan text (the source of the task briefs) stays in Italian and is not translated during execution: briefs are generated from it, and its code identifiers and test values must not change.
