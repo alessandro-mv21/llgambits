@@ -68,6 +68,8 @@ def test_charge_goes_before_turns_even_when_slower_and_less_ready():
 def test_an_unready_charge_does_not_go_before_a_ready_turn():
     assert next_racer([turn("a", 1000, 100), charge(1, 0, 50)]) == (0, "a")
     assert next_racer([charge(1, 0, 50), turn("a", 1000, 100)]) == (0, "a")
+    # Just below the threshold: 960 + 50 * 0 is not ready (its wait is 1).
+    assert next_racer([turn("a", 1000, 100), charge(1, 960, 50)]) == (0, "a")
 
 
 def test_readiness_decides_before_speed_and_order():
@@ -114,6 +116,13 @@ def test_negative_readiness_needs_more_time():
 def test_forecast_keeps_the_excess_readiness_of_a_turn():
     racers = [turn("a", 1500, 100), turn("b", 300, 100, 1)]
     assert forecast(racers, extra=[], count=3) == ["a", "a", "b"]
+
+
+def test_forecast_subtracts_exactly_the_threshold():
+    # a acts at 1000 and drops to 0; at t=10 both are at 1000 and order decides
+    # for b. Leaving a single point of excess on a would give the tie to a.
+    racers = [turn("a", 1000, 100, 1), turn("b", 0, 100, 0)]
+    assert forecast(racers, extra=[], count=2) == ["a", "b"]
 
 
 def test_forecast_removes_a_resolved_charge():

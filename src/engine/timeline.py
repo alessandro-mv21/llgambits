@@ -58,7 +58,7 @@ def wait(readiness: int, speed: int) -> int | None:
         return 0
     if speed == 0:
         return None
-    return -(-missing // speed)
+    return (missing + speed - 1) // speed
 
 
 def _advanced(racer: Racer, delta: int) -> Racer:
