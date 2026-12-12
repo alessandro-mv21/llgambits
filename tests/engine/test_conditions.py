@@ -327,6 +327,19 @@ def test_percentages_are_exact(state):
     ) == Amount(3, 1)
 
 
+def test_a_percentage_of_hp_is_of_the_unit_it_names_not_the_bearer(state):
+    # Verso has 80 maximum hit points, the bearer Tank 120.
+    context = Context(me="tank", other="verso")
+    below_10 = BELOW_10 | {"compare": BELOW_10["compare"] | {"of": "other"}}
+    state.units["verso"].hp = 7
+    assert check(state, below_10, context)  # 700 < 800
+    state.units["verso"].hp = 9
+    assert not check(
+        state, below_10, context
+    )  # 900 < 800; with Tank's maximum, 900 < 1200
+    assert read(state, below_10["compare"], context) == Amount(900, 80)
+
+
 def test_a_percentage_of_hp_is_of_the_effective_maximum(state):
     # Tank has 100 base and 120 effective maximum hit points.
     below_10 = BELOW_10 | {"op": "<"}
