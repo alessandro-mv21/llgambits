@@ -59,3 +59,18 @@ Copied verbatim from the plan (docs/superpowers/plans/2026-12-10-motore.md), sec
   followed by a blank line and:
   `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
   Never push (the controller pushes, per R12), merge, switch branches or rewrite history.
+
+## Review scope (richiesta dell'utente, 12 dic)
+
+Ogni reviewer, oltre a conformità alla specifica, bug e modi di fallire, giudica:
+- la **logica e il design** dell'implementazione: algoritmo più semplice possibile e corretto, niente ridondanze o fragilità, il codice si legge come la regola che implementa (serve a chi lo riscrive in un altro linguaggio), nomi e forme dei dati, niente duplicati o codice morto o troppo generale;
+- la **pulizia**: docstring accurate, commenti utili (non rumore né diario delle decisioni), struttura, leggibilità dei test;
+- la **forza dei test**: ogni regola della specifica deve far fallire almeno un test se viene tolta o invertita (mutazioni in memoria).
+
+## Divisione intera portabile (R14)
+
+Il motore è la specifica per riscrivere il gioco in Godot (GDScript/C# troncano verso zero, Python arrotonda per difetto). Dove serve l'arrotondamento per eccesso di a/b con a, b > 0 scrivere `(a + b - 1) // b`, mai `-(-a // b)`. Se una divisione può avere un operando negativo, dirlo nel docstring e fissare nella specifica la regola di arrotondamento scelta (con un esempio numerico).
+
+## Eventi (Task 9)
+
+Un `Event` è immutabile per contratto e si condivide tra le copie dello stato (`__deepcopy__` restituisce `self`). Chi emette un evento costruisce `data` nuovo (con liste/dizionari propri) e non muta mai più un valore già emesso, né quello di un evento del log.
