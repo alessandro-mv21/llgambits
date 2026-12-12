@@ -8,6 +8,7 @@ order: cells by distance, then y, then x, and neighbors up, down, left, right.
 import heapq
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any, Self
 
 from src.engine.defs.base import Cell, Direction, Facing
 from src.engine.defs.scenario import BoardDef
@@ -29,7 +30,9 @@ class Grid:
     """Rectangular grid of cells with fixed obstacles and elevations.
 
     Obstacles block the movement of units but not skills. Elevation limits the
-    steps of a unit (see `cheapest_paths`) and nothing else here.
+    steps of a unit (see `cheapest_paths`) and nothing else here. A grid never
+    changes during a battle, so a deep copy of it is the grid itself: copies of
+    a battle state share it.
 
     Attributes:
         width: Number of columns.
@@ -43,6 +46,17 @@ class Grid:
     height: int
     obstacles: frozenset[Cell]
     elevation: tuple[tuple[int, ...], ...]
+
+    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> Self:
+        """Returns the grid itself, which is safe to share.
+
+        Args:
+            memo: Objects already copied, unused.
+
+        Returns:
+            This same object.
+        """
+        return self
 
     @classmethod
     def from_board(cls, board: BoardDef) -> Grid:

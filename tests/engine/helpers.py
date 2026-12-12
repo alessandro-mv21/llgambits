@@ -10,6 +10,8 @@ from typing import Any
 from src.engine.catalog import Catalog
 from src.engine.constants import FORMAT_VERSION
 from src.engine.content.loading import KINDS, Document, build_catalog
+from src.engine.setup import new_state
+from src.engine.state import BattleState
 
 Data = dict[str, Any]
 
@@ -123,3 +125,8 @@ def make_catalog(scenario: Data | None = None, **content: list[Data]) -> Catalog
         for data in contents.get(kind, [])
     ]
     return build_catalog(documents)
+
+
+def make_state(catalog: Catalog, seed: int = 1) -> BattleState:
+    """The state a battle on the scenario `test` of `catalog` starts from."""
+    return new_state(catalog, "test", seed)
