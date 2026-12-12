@@ -147,12 +147,16 @@ class Ref:
         id: The id.
         field: Path of the field that holds it.
         source: For a zone, whether it is created with a source.
+        gives: Whether naming the id makes the content used. A skill named by
+            the filter of a trigger or taken away from a unit is only looked
+            up: nothing gives it to anyone.
     """
 
     kind: str
     id: str
     field: str
     source: bool = True
+    gives: bool = True
 
 
 def join(field: str, name: str) -> str:
@@ -353,8 +357,10 @@ def _effect_refs(field: str, effect: object, ctx: Context) -> Iterator[Ref]:
             yield Ref("zones", effect.zone, join(field, "zone"), ctx.source)
         case GainResourceEffect() | LoseResourceEffect() | SetResourceEffect():
             yield Ref("resources", effect.resource, join(field, "resource"))
-        case UseSkillEffect() | GiveSkillEffect() | TakeSkillEffect():
+        case UseSkillEffect() | GiveSkillEffect():
             yield Ref("skills", effect.skill, join(field, "skill"))
+        case TakeSkillEffect():
+            yield Ref("skills", effect.skill, join(field, "skill"), gives=False)
         case EnterEffect():
             yield Ref("unit", effect.unit, join(field, "unit"))
         case SetObjectiveEffect():
@@ -381,7 +387,7 @@ def _trigger_refs(field: str, trigger: TriggerDef) -> Iterator[Ref]:
     if trigger.target is not None:
         yield Ref("unit", trigger.target, join(field, "target"))
     if trigger.skill is not None:
-        yield Ref("skills", trigger.skill, join(field, "skill"))
+        yield Ref("skills", trigger.skill, join(field, "skill"), gives=False)
     if trigger.status is not None:
         yield Ref("statuses", trigger.status, join(field, "status"))
     if trigger.resource is not None:
@@ -409,7 +415,9 @@ def node_refs(node: Node) -> Iterator[Ref]:
             yield Ref("who", value.of, join(field, "of"))
         case HitCond():
             if value.hit.skill is not None:
-                yield Ref("skills", value.hit.skill, join(field, "hit.skill"))
+                yield Ref(
+                    "skills", value.hit.skill, join(field, "hit.skill"), gives=False
+                )
             element = value.hit.element
             if element is not None and element != "physical":
                 yield Ref("elements", element, join(field, "hit.element"))
@@ -465,8 +473,9 @@ def reach(catalog: Catalog, scenario: ScenarioDef) -> Reach:
     they resist; the resources that every unit has are used by all. The
     direction, the objectives and the zones on the board name more. Skills,
     passives, statuses and zones name in turn statuses, skills (through `use
-    a skill`, `give a skill` and the filters of triggers), zones, resources
-    and elements. A unit model's own lists are not followed: a unit that
+    a skill` and `give a skill`; a skill that a trigger filters on or that
+    `take a skill` removes is only named, not used), zones, resources and
+    elements. A unit model's own lists are not followed: a unit that
     replaces them does not use the ones of the model.
 
     Args:
@@ -494,7 +503,7 @@ def reach(catalog: Catalog, scenario: ScenarioDef) -> Reach:
 
     def add_refs(node: Node) -> None:
         for ref in node_refs(node):
-            if ref.kind in KINDS:
+            if ref.kind in KINDS and ref.gives:
                 add(ref.kind, ref.id, ref.source)
 
     for resource in catalog.resources.values():

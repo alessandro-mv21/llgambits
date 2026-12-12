@@ -286,7 +286,8 @@ class _Pass:
                     join(field, "skill"), self._no_grid(f'skill "{effect.skill}"')
                 )
         elif isinstance(effect, CreateZoneEffect):
-            if self._has_no_grid():
+            # In a skill the units that have it are checked, not the skill.
+            if ctx.events and self._has_no_grid():
                 self.error(field, self._no_grid("create_zone"))
         elif isinstance(effect, EnterEffect):
             self._enter(field, effect)

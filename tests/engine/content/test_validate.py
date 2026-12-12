@@ -996,3 +996,53 @@ def test_used_content_includes_everything_a_scenario_reaches():
         "units": ["goblin"],
         "scenarios": ["test"],
     }
+
+
+def named_by_a_filter() -> dict:
+    """A gridless scenario whose passive only names `meteor` in a trigger."""
+    meteor = skill("meteor", {"to": "cells", "effect": CREATE_FIRE["effect"]})
+    watcher = {
+        "id": "watcher",
+        "name": "Watcher",
+        "reactions": [
+            reaction({"event": "skill_used", "skill": "meteor"}, to("bearer", HEAL))
+        ],
+    }
+    return {
+        "zones": [{"id": "fire", "name": "Fire"}],
+        "skills": [meteor],
+        "passives": [watcher],
+        "scenario": scenario(unit("a", at=None, passives=["watcher"]), gridless=True),
+    }
+
+
+def test_a_skill_that_is_only_named_is_not_used():
+    catalog = make_catalog(**named_by_a_filter())
+    assert used_content(catalog, "test")["skills"] == []
+
+
+def test_a_skill_named_in_a_filter_or_taken_away_must_still_exist():
+    for trigger, effect in [
+        ({"event": "skill_used", "skill": "nope"}, to("bearer", HEAL)),
+        ({"event": "damage"}, to("bearer", {"type": "take_skill", "skill": "nope"})),
+    ]:
+        direction = [reaction(trigger, effect)]
+        errors = errors_of(scenario=scenario(unit("a"), direction=direction))
+        assert any('unknown skill "nope"' in e for e in errors), errors
+    hit = {"hit": {"skill": "nope"}}
+    errors = errors_of(scenario=scenario(unit("a"), direction=say_when(hit)))
+    assert any('unknown skill "nope"' in e for e in errors), errors
+
+
+def test_a_zone_skill_of_a_unit_without_a_grid_is_reported_once():
+    errors = errors_of(
+        zones=[{"id": "fire", "name": "Fire"}],
+        skills=[skill("meteor", {"to": "cells", "effect": CREATE_FIRE["effect"]})],
+        scenario=scenario(unit("a", at=None, skills=["meteor"]), gridless=True),
+    )
+    assert errors == [
+        (
+            'scenarios/test.json: units[0].skills[0]: skill "meteor" needs a grid, '
+            'and scenario "test" has none'
+        )
+    ]
