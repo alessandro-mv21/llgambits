@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Self
 
 from src.engine.defs.content import (
+    ContentDef,
     ElementDef,
     PassiveDef,
     ResourceDef,
@@ -14,6 +15,18 @@ from src.engine.defs.content import (
     ZoneDef,
 )
 from src.engine.defs.scenario import ScenarioDef
+
+KINDS: dict[str, type[ContentDef]] = {
+    "elements": ElementDef,
+    "resources": ResourceDef,
+    "statuses": StatusDef,
+    "passives": PassiveDef,
+    "skills": SkillDef,
+    "zones": ZoneDef,
+    "units": UnitDef,
+    "scenarios": ScenarioDef,
+}
+"""Kinds of content: the name of the folder, and the model of its files."""
 
 
 @dataclass(frozen=True)

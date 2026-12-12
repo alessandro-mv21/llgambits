@@ -1,4 +1,4 @@
-"""Loading of content files and checks on each file by itself.
+"""Loading of content files and their validation.
 
 Contents live in folders named after their kind, one JSON file each:
 
@@ -6,8 +6,8 @@ Contents live in folders named after their kind, one JSON file each:
     user/scenarios/tower.json
 
 `read_documents` reads the files of some roots, `build_catalog` validates the
-documents and gathers them in a catalog. Neither looks at what a content
-refers to in another file.
+documents, gathers them in a catalog and checks what the contents name in each
+other (`check_catalog`).
 """
 
 import json
@@ -18,9 +18,10 @@ from typing import Any, cast
 
 from pydantic import ValidationError
 
-from src.engine.catalog import Catalog
+from src.engine.catalog import KINDS, Catalog
 from src.engine.constants import FORMAT_VERSION
 from src.engine.content.errors import ContentError, ContentErrors, field_path
+from src.engine.content.validate import check_catalog
 from src.engine.defs.content import (
     ContentDef,
     ElementDef,
@@ -38,18 +39,6 @@ ROOT = Path(__file__).resolve().parents[3]
 
 DEFAULT_ROOTS = (ROOT / "content", ROOT / "user")
 """Where contents are read from: those of the game, then those of the user."""
-
-KINDS: dict[str, type[ContentDef]] = {
-    "elements": ElementDef,
-    "resources": ResourceDef,
-    "statuses": StatusDef,
-    "passives": PassiveDef,
-    "skills": SkillDef,
-    "zones": ZoneDef,
-    "units": UnitDef,
-    "scenarios": ScenarioDef,
-}
-"""Kinds of content: the name of the folder, and the model of its files."""
 
 _VALUE_ERROR = "Value error, "
 
@@ -149,8 +138,11 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
     For each document, in order: it has to be a JSON object; its `format` has
     to be the current one, or the document is skipped; it has to pass the
     validation of its kind; its file name has to be its id; and no document of
-    the same kind before it may have the same id. Every problem of every
-    document is reported, not only the first.
+    the same kind before it may have the same id. The documents that pass are
+    then checked together for the ids they name and where they use them (see
+    `check_catalog`): a document that failed before is not in the catalog, so
+    naming it is naming an unknown id. Every problem of every document is
+    reported, not only the first; those of single documents come first.
 
     Args:
         documents: Documents to load. Contents appear in the catalog in this
@@ -160,7 +152,8 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
         The catalog.
 
     Raises:
-        ContentErrors: If any document has a problem.
+        ContentErrors: If any document has a problem, or any content names
+            something that does not exist or uses it where it cannot be.
     """
     errors: list[ContentError] = []
     loaded: dict[str, dict[str, ContentDef]] = {kind: {} for kind in KINDS}
@@ -192,9 +185,7 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
         else:
             loaded[document.kind][content_id] = content
             paths[(document.kind, content_id)] = document.path
-    if errors:
-        raise ContentErrors(tuple(errors))
-    return Catalog(
+    catalog = Catalog(
         elements=cast(dict[str, ElementDef], loaded["elements"]),
         resources=cast(dict[str, ResourceDef], loaded["resources"]),
         statuses=cast(dict[str, StatusDef], loaded["statuses"]),
@@ -205,6 +196,10 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
         scenarios=cast(dict[str, ScenarioDef], loaded["scenarios"]),
         paths=paths,
     )
+    errors.extend(check_catalog(catalog))
+    if errors:
+        raise ContentErrors(tuple(errors))
+    return catalog
 
 
 def load_catalog(roots: Sequence[Path] = DEFAULT_ROOTS) -> Catalog:

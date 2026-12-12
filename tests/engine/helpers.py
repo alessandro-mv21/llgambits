@@ -100,17 +100,25 @@ def make_catalog(scenario: Data | None = None, **content: list[Data]) -> Catalog
     """Loads contents given as dictionaries, through `build_catalog`.
 
     Args:
-        scenario: The one scenario, if any.
+        scenario: The one scenario, if any; an alternative to
+            `scenarios=[...]`, not to be combined with it.
         **content: Lists of contents by kind (`skills=[...]`, `units=[...]`).
 
     Returns:
         The catalog; each content has the path `<kind>/<id>.json`.
 
     Raises:
+        TypeError: If a keyword is not a kind of content, or `scenario` comes
+            together with `scenarios`.
         ContentErrors: If a content is not valid.
     """
+    unknown = sorted(set(content) - set(KINDS))
+    if unknown:
+        raise TypeError(f"unknown kind of content: {', '.join(unknown)}")
     contents = dict(content)
     if scenario is not None:
+        if "scenarios" in contents:
+            raise TypeError("give either scenario or scenarios, not both")
         contents["scenarios"] = [scenario]
     documents = [
         Document(kind, f"{kind}/{data['id']}.json", {"format": FORMAT_VERSION} | data)

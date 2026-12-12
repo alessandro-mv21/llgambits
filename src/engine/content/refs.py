@@ -1,0 +1,561 @@
+"""What contents refer to, and in which context each piece of them sits.
+
+`walk_content` and `walk_scenario` visit every piece of a definition that can
+name something or depend on who it is about: conditions, quantities, entries of
+effects, triggers, modifiers, costs and the units of a scenario. Each piece
+comes as a `Node` with the path of its field and the `Context` it is in, that
+is who the context lets it name: whether there is a bearer ("I"), a source, an
+event with a cause and a subject. `node_refs` lists the ids a node names. Both
+the validation of references and `used_content` are built on them.
+
+Example: the condition `{"has_status": "mark", "of": "other"}` in the `if` of
+the first effect of a skill is the node `effects[0].if`, in the context of a
+skill, and it names the status `mark` and the unit `other`.
+"""
+
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+
+from src.engine.catalog import KINDS, Catalog
+from src.engine.content.units import merge_unit
+from src.engine.defs.conditions import (
+    AllCond,
+    AnyCond,
+    ChargesQ,
+    ChargingQ,
+    CompareCond,
+    Condition,
+    HasStatusCond,
+    HitCond,
+    HpQ,
+    NotCond,
+    ResourceQ,
+    TurnsQ,
+    UnitStateCond,
+    VariableQ,
+)
+from src.engine.defs.content import (
+    Cost,
+    PassiveDef,
+    SkillDef,
+    StatusDef,
+    UnitDef,
+    ZoneDef,
+)
+from src.engine.defs.effects import (
+    AddVariableEffect,
+    ApplyStatusEffect,
+    CreateZoneEffect,
+    DamageEffect,
+    EnterEffect,
+    GainResourceEffect,
+    GiveSkillEffect,
+    LoseResourceEffect,
+    ReactionEffectEntry,
+    RemoveChargesEffect,
+    RemoveStatusEffect,
+    SetObjectiveEffect,
+    SetResourceEffect,
+    SetVariableEffect,
+    SkillEffectEntry,
+    TakeSkillEffect,
+    UseSkillEffect,
+)
+from src.engine.defs.reactions import ModifierDef, ReactionDef, TriggerDef
+from src.engine.defs.scenario import BoardZone, ScenarioDef, ScenarioUnit
+
+
+@dataclass(frozen=True)
+class Context:
+    """Who a piece of a definition can name, given where it sits.
+
+    Attributes:
+        label: What the piece belongs to, for error messages, such as `the
+            scenario direction`.
+        bearer: Whether there is an "I": the unit that has the passive or the
+            status, that uses the skill, or that created the zone.
+        source: Whether the effects have a source, which `damage` by `power`
+            needs: the unit whose attack the power is a percentage of.
+        other: Whether there is an "other" unit: the recipient of an effect or
+            the other unit of an event or of a hit.
+        events: Whether there is an event, so a cause and a subject.
+        direction: Whether the piece belongs to the direction of the battle,
+            the only place where some effects can be written.
+        event: Name of the event the reaction answers, for the pieces of a
+            reaction; None elsewhere.
+    """
+
+    label: str
+    bearer: bool
+    source: bool
+    other: bool
+    events: bool
+    direction: bool
+    event: str | None = None
+
+
+SKILL = Context("a skill", True, True, True, False, False)
+"""A skill: its user is the bearer and the source, the recipient is the other."""
+
+MODIFIER = Context("a modifier", True, True, True, False, False)
+"""A modifier of a passive or a status: its owner is the bearer."""
+
+REACTION = Context("a reaction", True, True, True, True, False)
+"""A reaction of a passive, a status or a zone created by a unit."""
+
+SOURCELESS_ZONE = Context(
+    "a zone placed without a source", False, False, True, True, False
+)
+"""A zone that the scenario puts on the grid or its direction creates."""
+
+DIRECTION = Context("the scenario direction", False, False, True, True, True)
+"""The reactions of the scenario itself."""
+
+OBJECTIVE = Context("an objective", False, False, False, False, False)
+"""The condition of an objective: nothing is going on."""
+
+FOLLOWED = ("statuses", "passives", "skills", "zones")
+"""Kinds whose contents carry references of their own."""
+
+
+@dataclass(frozen=True)
+class Node:
+    """A piece of a definition that names something or depends on its context.
+
+    Attributes:
+        field: Path of the piece inside the file, written like those of
+            `field_path`; empty for the whole definition.
+        value: The piece: a concrete node of a condition or a quantity, an
+            entry of effects, a trigger, a modifier, a cost, a unit of a
+            scenario, a board zone or a unit model.
+        ctx: Context it sits in.
+    """
+
+    field: str
+    value: object
+    ctx: Context
+
+
+@dataclass(frozen=True)
+class Ref:
+    """An id that a node names.
+
+    Attributes:
+        kind: A kind of content (a key of `KINDS`) or one of `who` (a unit by
+            id or by role, such as `bearer`), `unit` (a unit by id), `variables`
+            and `objectives` (of the scenario).
+        id: The id.
+        field: Path of the field that holds it.
+        source: For a zone, whether it is created with a source.
+    """
+
+    kind: str
+    id: str
+    field: str
+    source: bool = True
+
+
+def join(field: str, name: str) -> str:
+    """Appends a name to the path of a field.
+
+    Args:
+        field: Path so far, possibly empty.
+        name: Name or index to append, such as `of` or `[0]`.
+
+    Returns:
+        The longer path.
+    """
+    if not field:
+        return name
+    return f"{field}{name}" if name.startswith("[") else f"{field}.{name}"
+
+
+def _conditions(field: str, condition: Condition, ctx: Context) -> Iterator[Node]:
+    """Visits a condition and everything it contains.
+
+    Args:
+        field: Path of the condition.
+        condition: The condition.
+        ctx: Context it sits in.
+
+    Yields:
+        The condition, then its parts in the order they are written; a
+        comparison is followed by its quantity.
+    """
+    yield Node(field, condition, ctx)
+    if isinstance(condition, AllCond):
+        for i, part in enumerate(condition.all):
+            yield from _conditions(join(join(field, "all"), f"[{i}]"), part, ctx)
+    elif isinstance(condition, AnyCond):
+        for i, part in enumerate(condition.any):
+            yield from _conditions(join(join(field, "any"), f"[{i}]"), part, ctx)
+    elif isinstance(condition, NotCond):
+        yield from _conditions(join(field, "not"), condition.not_, ctx)
+    elif isinstance(condition, CompareCond):
+        yield Node(join(field, "compare"), condition.compare, ctx)
+
+
+def _entry(
+    field: str, entry: SkillEffectEntry | ReactionEffectEntry, ctx: Context
+) -> Iterator[Node]:
+    """Visits an entry of effects and the condition of its `if`.
+
+    Args:
+        field: Path of the entry.
+        entry: The entry.
+        ctx: Context it sits in.
+
+    Yields:
+        The entry, then the parts of its condition.
+    """
+    yield Node(field, entry, ctx)
+    if entry.if_ is not None:
+        yield from _conditions(join(field, "if"), entry.if_, ctx)
+
+
+def _reactions(
+    field: str, reactions: list[ReactionDef], ctx: Context
+) -> Iterator[Node]:
+    """Visits reactions: triggers, conditions and entries of effects.
+
+    Args:
+        field: Path of the list of reactions.
+        reactions: The reactions.
+        ctx: Context of the owner; each reaction adds its own event.
+
+    Yields:
+        The nodes of each reaction in order: trigger, condition, entries.
+    """
+    for i, reaction in enumerate(reactions):
+        where = join(field, f"[{i}]")
+        inside = replace(ctx, event=reaction.trigger.event)
+        yield Node(join(where, "trigger"), reaction.trigger, inside)
+        if reaction.condition is not None:
+            yield from _conditions(join(where, "condition"), reaction.condition, inside)
+        for j, entry in enumerate(reaction.effects):
+            yield from _entry(join(where, f"effects[{j}]"), entry, inside)
+
+
+def _modifiers(modifiers: list[ModifierDef]) -> Iterator[Node]:
+    """Visits modifiers with their `per` and `if`.
+
+    Args:
+        modifiers: The modifiers of a passive or a status.
+
+    Yields:
+        Each modifier followed by the nodes of its quantity and condition.
+    """
+    for i, modifier in enumerate(modifiers):
+        where = f"modifiers[{i}]"
+        yield Node(where, modifier, MODIFIER)
+        if modifier.per is not None:
+            yield Node(join(where, "per"), modifier.per, MODIFIER)
+        if modifier.if_ is not None:
+            yield from _conditions(join(where, "if"), modifier.if_, MODIFIER)
+
+
+def walk_content(definition: object, *, source: bool = True) -> Iterator[Node]:
+    """Visits the pieces of a skill, a passive, a status, a zone or a unit model.
+
+    Args:
+        definition: The definition. Elements and resources have nothing to
+            visit.
+        source: For a zone, whether it is created by a unit (it has a bearer
+            and a source) or placed by the scenario (it has neither). Ignored
+            for the other kinds.
+
+    Yields:
+        The nodes, in the order of the file.
+    """
+    if isinstance(definition, SkillDef):
+        for i, cost in enumerate(definition.costs):
+            yield Node(f"costs[{i}]", cost, SKILL)
+        for i, entry in enumerate(definition.effects):
+            yield from _entry(f"effects[{i}]", entry, SKILL)
+    elif isinstance(definition, PassiveDef | StatusDef):
+        yield from _modifiers(definition.modifiers)
+        yield from _reactions("reactions", definition.reactions, REACTION)
+    elif isinstance(definition, ZoneDef):
+        ctx = REACTION if source else SOURCELESS_ZONE
+        yield from _reactions("reactions", definition.reactions, ctx)
+    elif isinstance(definition, UnitDef):
+        yield Node("", definition, OBJECTIVE)
+
+
+def walk_scenario(scenario: ScenarioDef) -> Iterator[Node]:
+    """Visits the pieces of a scenario.
+
+    Args:
+        scenario: The scenario.
+
+    Yields:
+        Its units, its reserve, its zones on the board, its objectives and
+        its direction.
+    """
+    for i, unit in enumerate(scenario.units):
+        yield Node(f"units[{i}]", unit, OBJECTIVE)
+    for i, unit in enumerate(scenario.reserve):
+        yield Node(f"reserve[{i}]", unit, OBJECTIVE)
+    if scenario.board is not None:
+        for i, zone in enumerate(scenario.board.zones):
+            yield Node(f"board.zones[{i}]", zone, OBJECTIVE)
+    for i, objective in enumerate(scenario.objectives):
+        yield from _conditions(
+            f"objectives[{i}].condition", objective.condition, OBJECTIVE
+        )
+    yield from _reactions("direction", scenario.direction, DIRECTION)
+
+
+def _unit_refs(field: str, unit: ScenarioUnit | UnitDef) -> Iterator[Ref]:
+    """Lists what a unit of a scenario or a unit model names.
+
+    Args:
+        field: Path of the unit.
+        unit: The unit or the model.
+
+    Yields:
+        The unit model, skills, passives, resources and elements.
+    """
+    if isinstance(unit, ScenarioUnit):
+        if unit.unit is not None:
+            yield Ref("units", unit.unit, join(field, "unit"))
+        resistances = unit.stats.resistances if unit.stats is not None else None
+    else:
+        resistances = unit.stats.resistances
+    for i, skill in enumerate(unit.skills or []):
+        yield Ref("skills", skill, join(field, f"skills[{i}]"))
+    for i, passive in enumerate(unit.passives or []):
+        yield Ref("passives", passive, join(field, f"passives[{i}]"))
+    for resource in unit.resources:
+        yield Ref("resources", resource, join(field, f"resources.{resource}"))
+    for element in resistances or {}:
+        yield Ref("elements", element, join(field, f"stats.resistances.{element}"))
+
+
+def _effect_refs(field: str, effect: object, ctx: Context) -> Iterator[Ref]:
+    """Lists what an effect names.
+
+    Args:
+        field: Path of the effect.
+        effect: The effect.
+        ctx: Context it sits in, which tells whether a zone has a source.
+
+    Yields:
+        The element, status, zone, resource, skill, unit, variable or
+        objective the effect names.
+    """
+    match effect:
+        case DamageEffect(element=element) if element != "physical":
+            yield Ref("elements", element, join(field, "element"))
+        case ApplyStatusEffect() | RemoveStatusEffect() | RemoveChargesEffect():
+            yield Ref("statuses", effect.status, join(field, "status"))
+        case CreateZoneEffect():
+            yield Ref("zones", effect.zone, join(field, "zone"), ctx.source)
+        case GainResourceEffect() | LoseResourceEffect() | SetResourceEffect():
+            yield Ref("resources", effect.resource, join(field, "resource"))
+        case UseSkillEffect() | GiveSkillEffect() | TakeSkillEffect():
+            yield Ref("skills", effect.skill, join(field, "skill"))
+        case EnterEffect():
+            yield Ref("unit", effect.unit, join(field, "unit"))
+        case SetObjectiveEffect():
+            yield Ref("objectives", effect.objective, join(field, "objective"))
+        case SetVariableEffect() | AddVariableEffect():
+            yield Ref("variables", effect.variable, join(field, "variable"))
+
+
+def _trigger_refs(field: str, trigger: TriggerDef) -> Iterator[Ref]:
+    """Lists what a trigger names.
+
+    Args:
+        field: Path of the trigger.
+        trigger: The trigger.
+
+    Yields:
+        The units of its filters and the skill, status and resource it is
+        about.
+    """
+    for role in ("cause", "subject"):
+        actor = getattr(trigger, role)
+        if actor is not None and actor.unit is not None:
+            yield Ref("unit", actor.unit, join(join(field, role), "unit"))
+    if trigger.target is not None:
+        yield Ref("unit", trigger.target, join(field, "target"))
+    if trigger.skill is not None:
+        yield Ref("skills", trigger.skill, join(field, "skill"))
+    if trigger.status is not None:
+        yield Ref("statuses", trigger.status, join(field, "status"))
+    if trigger.resource is not None:
+        yield Ref("resources", trigger.resource, join(field, "resource"))
+
+
+def node_refs(node: Node) -> Iterator[Ref]:
+    """Lists the ids a node names.
+
+    The element `physical` is part of the rules and not a content, so it is
+    never listed.
+
+    Args:
+        node: The node.
+
+    Yields:
+        One reference for each id the node holds, with the path of its field.
+    """
+    value, field = node.value, node.field
+    match value:
+        case HasStatusCond():
+            yield Ref("statuses", value.has_status, join(field, "has_status"))
+            yield Ref("who", value.of, join(field, "of"))
+        case UnitStateCond() | HpQ() | ChargingQ():
+            yield Ref("who", value.of, join(field, "of"))
+        case HitCond():
+            if value.hit.skill is not None:
+                yield Ref("skills", value.hit.skill, join(field, "hit.skill"))
+            element = value.hit.element
+            if element is not None and element != "physical":
+                yield Ref("elements", element, join(field, "hit.element"))
+        case ResourceQ():
+            yield Ref("resources", value.resource, join(field, "resource"))
+            yield Ref("who", value.of, join(field, "of"))
+        case ChargesQ():
+            yield Ref("statuses", value.status, join(field, "status"))
+            yield Ref("who", value.of, join(field, "of"))
+        case VariableQ():
+            yield Ref("variables", value.variable, join(field, "variable"))
+        case TurnsQ() if value.of is not None:
+            yield Ref("who", value.of, join(field, "of"))
+        case Cost():
+            yield Ref("resources", value.resource, join(field, "resource"))
+        case ModifierDef() if value.stat.startswith("resistance."):
+            element = value.stat.removeprefix("resistance.")
+            yield Ref("elements", element, join(field, "stat"))
+        case TriggerDef():
+            yield from _trigger_refs(field, value)
+        case SkillEffectEntry():
+            yield from _effect_refs(join(field, "effect"), value.effect, node.ctx)
+        case ReactionEffectEntry():
+            if value.to is not None:
+                yield Ref("who", value.to, join(field, "to"))
+            yield from _effect_refs(join(field, "effect"), value.effect, node.ctx)
+        case ScenarioUnit() | UnitDef():
+            yield from _unit_refs(field, value)
+        case BoardZone():
+            yield Ref("zones", value.zone, join(field, "zone"), False)
+
+
+@dataclass(frozen=True)
+class Reach:
+    """What a scenario uses, directly and through other contents.
+
+    Attributes:
+        ids: Ids used, by kind.
+        visits: The statuses, passives, skills and zones to look into, each
+            as kind, id and whether it is created with a source, in the order
+            of the catalog. A zone that the scenario both places and has
+            created by units appears twice.
+    """
+
+    ids: dict[str, set[str]]
+    visits: list[tuple[str, str, bool]]
+
+
+def reach(catalog: Catalog, scenario: ScenarioDef) -> Reach:
+    """Finds everything a scenario uses, however indirectly.
+
+    The units give their model, skills, passives, resources and the elements
+    they resist; the resources that every unit has are used by all. The
+    direction, the objectives and the zones on the board name more. Skills,
+    passives, statuses and zones name in turn statuses, skills (through `use
+    a skill`, `give a skill` and the filters of triggers), zones, resources
+    and elements. A unit model's own lists are not followed: a unit that
+    replaces them does not use the ones of the model.
+
+    Args:
+        catalog: Where everything is defined.
+        scenario: The scenario.
+
+    Returns:
+        The ids and the contents to look into. A reference to an id that the
+        catalog does not have is skipped.
+    """
+    ids: dict[str, set[str]] = {kind: set() for kind in KINDS}
+    ids["scenarios"].add(scenario.id)
+    visited: set[tuple[str, str, bool]] = set()
+    pending: list[tuple[str, str, bool]] = []
+
+    def add(kind: str, content_id: str, source: bool = True) -> None:
+        if content_id not in getattr(catalog, kind):
+            return
+        ids[kind].add(content_id)
+        if kind in FOLLOWED:
+            key = (kind, content_id, source if kind == "zones" else True)
+            if key not in visited:
+                visited.add(key)
+                pending.append(key)
+
+    def add_refs(node: Node) -> None:
+        for ref in node_refs(node):
+            if ref.kind in KINDS:
+                add(ref.kind, ref.id, ref.source)
+
+    for resource in catalog.resources.values():
+        if resource.all_units:
+            add("resources", resource.id)
+    for unit in (*scenario.units, *scenario.reserve):
+        resolved, _ = merge_unit(catalog, unit)
+        if unit.unit is not None:
+            add("units", unit.unit)
+        if resolved is None:
+            continue
+        for skill in resolved.skills:
+            add("skills", skill)
+        for passive in resolved.passives:
+            add("passives", passive)
+        for resource in resolved.resources:
+            add("resources", resource)
+        for element in resolved.stats.resistances:
+            add("elements", element)
+    for node in walk_scenario(scenario):
+        if not isinstance(node.value, ScenarioUnit):
+            add_refs(node)
+    while pending:
+        kind, content_id, source = pending.pop()
+        for node in walk_content(getattr(catalog, kind)[content_id], source=source):
+            add_refs(node)
+    visits = [
+        (kind, content_id, source)
+        for kind in FOLLOWED
+        for content_id in getattr(catalog, kind)
+        for source in (True, False)
+        if (kind, content_id, source) in visited
+    ]
+    return Reach(ids, visits)
+
+
+def used_content(catalog: Catalog, scenario_id: str) -> dict[str, list[str]]:
+    """Lists the contents a scenario uses, for each kind.
+
+    A content is used when the scenario names it or when something it uses
+    does: skills given by the units or by the direction, those a reaction makes
+    a unit use, statuses applied or read, zones, resources including those
+    every unit has, elements.
+
+    Args:
+        catalog: Where everything is defined.
+        scenario_id: Id of the scenario.
+
+    Returns:
+        For each kind in `KINDS`, the ids used, in the order of the catalog.
+        The scenario itself is among the scenarios.
+
+    Raises:
+        KeyError: If the catalog has no such scenario.
+    """
+    found = reach(catalog, catalog.scenarios[scenario_id]).ids
+    return {
+        kind: [
+            content_id
+            for content_id in getattr(catalog, kind)
+            if content_id in found[kind]
+        ]
+        for kind in KINDS
+    }
