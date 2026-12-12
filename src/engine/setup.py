@@ -18,6 +18,7 @@ from src.engine.state import (
     UnitState,
     ZoneInstance,
 )
+from src.engine.stats import stat
 
 
 def _initial_facing(
@@ -70,7 +71,7 @@ def _new_unit(
 
     Returns:
         The unit, with the hit points the scenario gives or else its base
-        `max_hp`.
+        `max_hp`, which `new_state` replaces with the effective one.
     """
     resolved = resolve_unit(catalog, entry)
     return UnitState(
@@ -97,7 +98,9 @@ def new_state(catalog: Catalog, scenario_id: str, seed: int) -> BattleState:
     """Creates the state a battle starts from.
 
     The units are those of the scenario in its order, then those of the
-    reserve, which are off the field and not on the timeline. The timeline
+    reserve, which are off the field and not on the timeline. A unit that the
+    scenario gives no hit points starts with its effective `max_hp`, so a
+    passive that raises it counts from the start. The timeline
     holds the readiness the scenario gives to each unit on the field. Zones of
     the board have no source. Objectives are active as the scenario says.
 
@@ -122,9 +125,10 @@ def new_state(catalog: Catalog, scenario_id: str, seed: int) -> BattleState:
         *((entry, UnitStatus.RESERVE) for entry in scenario.reserve),
     ]
     for order, (entry, unit_state) in enumerate(entries):
-        state.units[entry.id] = _new_unit(
-            catalog, scenario, grid, entry, order, unit_state
-        )
+        unit = _new_unit(catalog, scenario, grid, entry, order, unit_state)
+        state.units[entry.id] = unit
+        if entry.hp is None:
+            unit.hp = stat(state, entry.id, "max_hp")
     state.timeline.readiness = {entry.id: entry.readiness for entry in scenario.units}
     if scenario.board is not None:
         for placed in scenario.board.zones:

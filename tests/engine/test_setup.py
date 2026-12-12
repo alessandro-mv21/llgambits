@@ -289,6 +289,31 @@ def test_copies_share_definitions_and_nothing_else():
     ]
 
 
+def test_starting_hp_is_the_effective_maximum_unless_the_scenario_says_otherwise():
+    sturdy = {
+        "id": "sturdy",
+        "name": "Sturdy",
+        "modifiers": [{"stat": "max_hp", "op": "add", "value": 20}],
+    }
+    state = make_state(
+        make_catalog(
+            passives=[sturdy],
+            scenario=scenario(
+                unit("tank", at=(0, 0), passives=["sturdy"]),
+                unit("hurt", at=(1, 0), passives=["sturdy"], hp=50),
+                reserve=[unit("rookie", at=None, passives=["sturdy"])],
+                objectives=[win_when_ko("tank")],
+            ),
+        )
+    )
+    assert [state.units[name].hp for name in ("tank", "hurt", "rookie")] == [
+        120,
+        50,
+        120,
+    ]
+    assert state.log == []
+
+
 def test_a_copy_shares_the_grid_the_scenario_and_the_events_only():
     state = make_state(catalog())
     state.log.append(Event(EventKind.BATTLE_STARTED, data={"x": 1}))
