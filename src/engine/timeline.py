@@ -2,11 +2,11 @@
 
 Every entry of the timeline (the turn of a unit, or a charged action) has a
 readiness that grows with its speed; the first entry to reach the threshold
-acts. This module knows nothing of units, skills or battles: it only decides
-who goes next among a list of `Racer` and how much time passes. Whoever calls
-it advances the entries by `speed * delta`, applies the start of a turn
+acts. The first functions know nothing of units, skills or battles: they only
+decide who goes next among a list of `Racer` and how much time passes. Whoever
+calls them advances the entries by `speed * delta`, applies the start of a turn
 (readiness drops by the threshold) or resolves a charge (the entry leaves the
-timeline).
+timeline). `racers` and `next_entry` read the entries off the state of a battle.
 
 Everything is integer arithmetic: the wait is a ceiling division, readiness
 grows by multiplication, and no real time or tick-by-tick loop is involved.
@@ -16,6 +16,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from src.engine.constants import THRESHOLD
+from src.engine.state import BattleState
+from src.engine.stats import stat
+
+CHARGE_PREFIX = "charge:"
+"""Start of the key of a charge on the timeline, followed by its number; the id
+of a unit never has a colon in it."""
 
 
 @dataclass(frozen=True)
@@ -142,3 +148,51 @@ def forecast(racers: Sequence[Racer], extra: Sequence[str], count: int) -> list[
             )
         result.append(key)
     return result
+
+
+def racers(state: BattleState) -> list[Racer]:
+    """Lists the entries of the timeline of a battle.
+
+    Args:
+        state: The battle.
+
+    Returns:
+        The turn of every unit of the timeline that is on the field with hit
+        points left, with its readiness and its effective speed read now,
+        then every charge, with the speed it was started with. Charges are
+        keyed `charge:<number>` and ordered by their number.
+    """
+    turns = [
+        Racer(
+            unit_id,
+            readiness,
+            stat(state, unit_id, "speed"),
+            False,
+            state.units[unit_id].order,
+        )
+        for unit_id, readiness in state.timeline.readiness.items()
+        if state.units[unit_id].fighting
+    ]
+    charges = [
+        Racer(f"{CHARGE_PREFIX}{c.number}", c.readiness, c.speed, True, c.number)
+        for c in state.timeline.charges
+    ]
+    return turns + charges
+
+
+def next_entry(state: BattleState) -> tuple[int, str] | None:
+    """Finds what comes next on the timeline of a battle, changing nothing.
+
+    Args:
+        state: The battle.
+
+    Returns:
+        `(delta, key)` as `next_racer` gives them, except that the first
+        pending extra turn of a unit that still fights comes before every
+        other entry: it is `(0, unit id)` and time does not pass. `None` if
+        there is no such turn and nobody can act again.
+    """
+    for unit_id in state.timeline.extra:
+        if state.units[unit_id].fighting:
+            return 0, unit_id
+    return next_racer(racers(state))

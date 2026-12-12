@@ -1,4 +1,7 @@
-from src.engine.timeline import Racer, forecast, next_racer, wait
+from src.engine.defs.base import UnitStatus
+from src.engine.state import ChargeEntry, StatusInstance
+from src.engine.timeline import Racer, forecast, next_entry, next_racer, racers, wait
+from tests.engine.helpers import make_catalog, make_state, scenario, unit
 
 
 def turn(key, readiness, speed, order=0):
@@ -158,3 +161,78 @@ def test_forecast_leaves_the_racers_alone():
 def test_forecast_stops_when_nobody_can_act():
     racers = [turn("a", 1000, 0), turn("b", 0, 0, 1)]
     assert forecast(racers, extra=[], count=4) == ["a"]
+
+
+SLOW = {
+    "id": "slow",
+    "name": "Slow",
+    "modifiers": [{"stat": "speed", "op": "mul", "value": 50}],
+}
+
+
+def state_of(*units, **fields):
+    return make_state(
+        make_catalog(statuses=[SLOW], scenario=scenario(*units, **fields))
+    )
+
+
+def test_the_racers_of_a_battle_are_the_fighting_units_and_the_charges():
+    state = state_of(
+        unit("a", stats={"speed": 100}),
+        unit("b", team="opponent", at=(2, 0), stats={"speed": 80}, readiness=300),
+        unit("c", at=(1, 1), stats={"speed": 60}),
+        unit("d", team="opponent", at=(3, 1), stats={"speed": 40}),
+        unit("e", at=(1, 2), stats={"speed": 30}),
+    )
+    state.units["a"].statuses.append(StatusInstance("slow", None, None, None, 1, 0))
+    state.units["c"].unit_state = UnitStatus.KO
+    state.units["d"].unit_state = UnitStatus.EXITED
+    state.units["e"].hp = 0
+    state.timeline.charges += [
+        ChargeEntry(9, "b", "slash", None, "a", 70, 100),
+        ChargeEntry(4, "a", "slash", None, "b", 20, 600),
+    ]
+    assert racers(state) == [
+        Racer("a", 0, 50, False, 0),
+        Racer("b", 300, 80, False, 1),
+        Racer("charge:9", 100, 70, True, 9),
+        Racer("charge:4", 600, 20, True, 4),
+    ]
+
+
+def test_the_next_entry_is_the_next_racer_of_the_battle_and_changes_nothing():
+    state = state_of(
+        unit("a"), unit("b", team="opponent", at=(2, 0), stats={"speed": 80})
+    )
+    state.timeline.readiness["b"] = 800
+    assert next_entry(state) == (3, "b")
+    assert state.timeline.readiness == {"a": 0, "b": 800}
+
+
+def test_ready_units_go_in_the_order_of_the_scenario_whatever_the_order_of_the_timeline():
+    state = state_of(
+        unit("a"), unit("b", team="opponent", at=(2, 0)), unit("c", at=(1, 1))
+    )
+    state.timeline.readiness = {"c": 1000, "b": 1000, "a": 1000}
+    assert next_entry(state) == (0, "a")
+
+
+def test_the_next_entry_starts_with_the_first_extra_turn_of_a_unit_that_fights():
+    state = state_of(
+        unit("a"), unit("b", team="opponent", at=(2, 0)), unit("c", at=(1, 1))
+    )
+    state.units["b"].unit_state = UnitStatus.KO
+    state.timeline.extra = ["b", "c", "a"]
+    state.timeline.readiness["a"] = 1000
+    assert next_entry(state) == (0, "c")
+    assert state.timeline.extra == ["b", "c", "a"]
+    state.timeline.extra = ["b"]
+    assert next_entry(state) == (0, "a")
+
+
+def test_nothing_comes_next_when_nobody_can_act():
+    state = state_of(
+        unit("a", stats={"speed": 0}), unit("b", team="opponent", at=(2, 0))
+    )
+    state.units["b"].hp = 0
+    assert next_entry(state) is None

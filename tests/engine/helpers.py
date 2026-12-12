@@ -14,7 +14,8 @@ from src.engine.catalog import Catalog
 from src.engine.constants import FORMAT_VERSION
 from src.engine.content.loading import KINDS, Document, build_catalog
 from src.engine.effects.base import Applied, Effect
-from src.engine.events import Event
+from src.engine.effects.life import KnockOut
+from src.engine.events import LOG_ONLY, Event
 from src.engine.setup import new_state
 from src.engine.state import BattleState
 
@@ -140,6 +141,24 @@ def make_state(catalog: Catalog, seed: int = 1) -> BattleState:
 def make_battle(catalog: Catalog, seed: int = 1) -> Battle:
     """A battle on the scenario `test` of `catalog`, not started."""
     return Battle.create(catalog, "test", seed)
+
+
+def seen(fight: Battle, start: int = 0) -> list[tuple[str, str | None]]:
+    """Kind and subject of the events of the log from index `start`, leaving
+    out those that are only for the log."""
+    return [
+        (e.kind.value, e.subject)
+        for e in fight.state.log[start:]
+        if e.kind not in LOG_ONLY
+    ]
+
+
+def knock_out(fight: Battle, *units: str) -> None:
+    """Takes the units to 0 hit points, knocks them out and lets the battle go on."""
+    for unit_id in units:
+        fight.state.units[unit_id].hp = 0
+    fight.drain([KnockOut(unit_id, None) for unit_id in units])
+    fight.consequences()
 
 
 class Emit:

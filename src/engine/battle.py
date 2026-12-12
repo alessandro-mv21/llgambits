@@ -7,7 +7,9 @@ from src.engine.catalog import Catalog
 from src.engine.constants import EFFECT_CAP
 from src.engine.defs.base import Result
 from src.engine.effects.base import Effect
+from src.engine.effects.turn import CloseTurn, EndBattle, NextEntry, StartBattle
 from src.engine.events import Event, EventKind
+from src.engine.outcome import check_outcome
 from src.engine.reactions import (
     Listener,
     listeners,
@@ -17,6 +19,7 @@ from src.engine.reactions import (
 )
 from src.engine.setup import new_state
 from src.engine.state import BattleState, Outcome
+from src.engine.timeline import CHARGE_PREFIX, next_entry
 
 Origin = tuple[str, ...]
 """Keys of the reaction instances an effect descends from, the first one first."""
@@ -59,6 +62,74 @@ class Battle:
         this first, so that the cap of `EFFECT_CAP` effects counts per chain.
         """
         self._chain = 0
+
+    def start(self) -> None:
+        """Starts the battle and goes on until the first command is due.
+
+        A chain of its own: the battle is announced, then `consequences`
+        starts the first turn, and whatever turns pass by themselves.
+        """
+        self.begin_chain()
+        self.drain([StartBattle()])
+        self.consequences()
+
+    def consequences(self) -> None:
+        """Moves the battle on after the effects of a command have settled.
+
+        This goes on in the chain of the command that caused it: it does not
+        begin a new one, so the effects of the turns that follow count toward
+        the cap. Repeating until it stops, it looks at each of these in turn:
+
+        1. If the battle has an outcome, it does nothing more.
+        2. If the objectives give one (`check_outcome`), the outcome is set and
+           announced.
+        3. If a turn is being played, and its unit fights and the turn is not
+           skipped, it waits for the next command.
+        4. If a turn is being played otherwise, the turn is closed.
+        5. Else the next entry of the timeline is taken: with none the battle
+           ends in a draw (reason `no_one_can_act`), and so it does for a turn
+           that would start after the turn limit of the scenario (reason
+           `turn_limit`).
+        """
+        state = self.state
+        while state.outcome is None:
+            outcome = check_outcome(state)
+            turn = state.turn
+            if outcome is not None:
+                self._end(outcome)
+            elif turn is None:
+                self._take_next_entry()
+            elif state.units[turn.unit].fighting and not turn.skipped:
+                return
+            else:
+                self.drain([CloseTurn()])
+
+    def _take_next_entry(self) -> None:
+        """Gives the turn to the next entry of the timeline, or ends the battle.
+
+        Nobody to give it to is a draw, and so is a turn that would start
+        after the turn limit of the scenario.
+        """
+        state = self.state
+        entry = next_entry(state)
+        if entry is None:
+            self._end(Outcome(Result.DRAW, "no_one_can_act", state.battle_turns))
+            return
+        is_turn = not entry[1].startswith(CHARGE_PREFIX)
+        if is_turn and state.battle_turns >= state.scenario.turn_limit:
+            self._end(Outcome(Result.DRAW, "turn_limit", state.battle_turns))
+        else:
+            self.drain([NextEntry()])
+
+    def _end(self, outcome: Outcome) -> None:
+        """Sets the outcome and announces it, with reactions answering it.
+
+        The announcement is a chain of its own, so that the cap of effects
+        cannot swallow it.
+        """
+        self.state.outcome = outcome
+        self.begin_chain()
+        self.drain([EndBattle()])
 
     def drain(self, effects: Sequence[Effect]) -> None:
         """Applies effects and everything they cause, until nothing is left.
