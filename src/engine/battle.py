@@ -67,9 +67,11 @@ class Battle:
         instances it descends from. Taking the first one:
 
         1. Its effect is applied, which changes the state.
-        2. Its events go in the log, in order. For each one, the reactions that
-           answer it are found (`listeners`, `triggered`): all of them on the
-           state the effect left, so none sees the effects of another.
+        2. Its events are handled one at a time, in order: an event goes in
+           the log and is immediately followed there by the reports
+           (`reaction_fired`, `reaction_blocked`) of the reactions that answer
+           it (`listeners`, `triggered`), all of them on the state the effect
+           left, so none sees the effects of another. Then the next event.
         3. A reaction whose key is already in the origin does not fire: a
            `reaction_blocked` event says so. Any other one spends its limit,
            logs `reaction_fired` and queues its effects, with its key added to

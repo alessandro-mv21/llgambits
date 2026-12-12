@@ -529,6 +529,73 @@ def test_hits_dealt_and_taken_are_damage_with_a_hit_where_the_bearer_is_the_caus
     assert spoken(fight) == ["any damage"]
 
 
+def test_the_reports_of_reactions_follow_the_event_they_answer_in_the_log():
+    fight = battle(
+        direction=[
+            reaction("turn_ended", to(None, say("ended"))),
+            reaction("damage", to(None, say("damage"))),
+        ]
+    )
+    fight.drain([Emit([ENDED, DAMAGE])])
+    # Each event is followed at once by the reports of its reactions, not all
+    # the events first; the effects of the reactions come after both.
+    assert [e.kind.value for e in fight.state.log] == [
+        "turn_ended",
+        "reaction_fired",
+        "damage",
+        "reaction_fired",
+        "dialogue",
+        "dialogue",
+    ]
+
+
+def test_the_role_of_a_status_is_that_of_the_unit_that_carries_it_not_of_who_applied_it():
+    taken = {"event": "damage", "role": "subject"}
+    mark = {
+        "id": "mark",
+        "name": "Mark",
+        "reactions": [
+            reaction(taken, to(None, say("role"))),
+            reaction("hit_taken", to(None, say("hit"))),
+        ],
+    }
+    fight = battle(content={"statuses": [mark]})
+    # c applied the mark that b carries.
+    fight.state.units["b"].statuses.append(
+        StatusInstance("mark", "c", None, None, 3, 0)
+    )
+    hit_on_c = replace(HIT, target="c")
+    on_c = Event(
+        EventKind.DAMAGE, cause="a", subject="c", hit=hit_on_c, data=DAMAGE.data
+    )
+    fight.drain([Emit([on_c])])
+    assert spoken(fight) == []
+    fight.drain([Emit([HIT_DAMAGE])])
+    assert spoken(fight) == ["role", "hit"]
+
+
+def test_a_zone_hears_hits_dealt_and_taken_by_the_cells_of_the_units():
+    def zone(event):
+        return talker(f"zone_{event}", event, event)
+
+    fight = battle(content={"zones": [zone("hit_dealt"), zone("hit_taken")]})
+    # a stands on (1, 0) and b on (2, 0).
+    fight.state.zones[(1, 0)] = ZoneInstance("zone_hit_dealt", (1, 0), None, None, 1, 0)
+    fight.state.zones[(2, 0)] = ZoneInstance("zone_hit_taken", (2, 0), None, None, 2, 0)
+    fight.drain([Emit([HIT_DAMAGE])])
+    assert spoken(fight) == ["hit_dealt", "hit_taken"]
+    back = Event(
+        EventKind.DAMAGE,
+        cause="b",
+        subject="a",
+        hit=replace(HIT, source="b", target="a"),
+        data=DAMAGE.data,
+    )
+    fight.state.log.clear()
+    fight.drain([Emit([back])])
+    assert spoken(fight) == []
+
+
 # Trigger: the filters.
 
 
