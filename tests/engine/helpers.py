@@ -66,11 +66,8 @@ def to(who: str | None, effect: Data, **fields: Any) -> Data:
 
 
 def say(text: str) -> Data:
-    """An effect entry of a reaction where the narrator says `text`."""
-    return to(
-        None,
-        {"type": "dialogue", "lines": [{"speaker": "Narrator", "text": text}]},
-    )
+    """A dialogue effect where the narrator says `text`."""
+    return {"type": "dialogue", "lines": [{"speaker": "Narrator", "text": text}]}
 
 
 def reaction(trigger: str | Data, *entries: Data, **fields: Any) -> Data:

@@ -38,7 +38,7 @@ def given(**content: list[dict] | dict) -> dict:
 
 
 def say_when(condition: dict) -> list[dict]:
-    return [reaction("battle_started", say("x"), condition=condition)]
+    return [reaction("battle_started", to(None, say("x")), condition=condition)]
 
 
 CASES = [
@@ -204,7 +204,9 @@ CASES = [
         given(
             scenario=scenario(
                 unit("a"),
-                direction=[reaction({"event": "damage", "role": "subject"}, say("x"))],
+                direction=[
+                    reaction({"event": "damage", "role": "subject"}, to(None, say("x")))
+                ],
             )
         ),
         S,
@@ -218,7 +220,7 @@ CASES = [
                 direction=[
                     reaction(
                         {"event": "damage", "subject": {"relation": ["enemy"]}},
-                        say("x"),
+                        to(None, say("x")),
                     )
                 ],
             )
@@ -509,7 +511,9 @@ MORE_CASES = [
     ),
     (
         given(
-            scenario=scenario(unit("a"), direction=[reaction("hit_dealt", say("x"))])
+            scenario=scenario(
+                unit("a"), direction=[reaction("hit_dealt", to(None, say("x")))]
+            )
         ),
         S,
         "direction[0].trigger.event",
@@ -643,7 +647,7 @@ MORE_CASES = [
                             "target": "zz",
                             "cause": {"unit": "yy"},
                         },
-                        say("x"),
+                        to(None, say("x")),
                     )
                 ],
             )
