@@ -9,13 +9,17 @@ from collections import deque
 from collections.abc import Sequence
 from typing import Any
 
+from pydantic import TypeAdapter
+
 from src.engine.battle import Battle
 from src.engine.catalog import Catalog
 from src.engine.constants import FORMAT_VERSION
 from src.engine.content.loading import KINDS, Document, build_catalog
-from src.engine.effects.base import Applied, Effect
+from src.engine.defs.effects import EffectDef
+from src.engine.effects.base import Applied, Call, Effect
+from src.engine.effects.do import Do
 from src.engine.effects.life import KnockOut
-from src.engine.events import LOG_ONLY, Event
+from src.engine.events import LOG_ONLY, Event, EventKind
 from src.engine.setup import new_state
 from src.engine.state import BattleState
 
@@ -159,6 +163,23 @@ def knock_out(fight: Battle, *units: str) -> None:
         fight.state.units[unit_id].hp = 0
     fight.drain([KnockOut(unit_id, None) for unit_id in units])
     fight.consequences()
+
+
+_EFFECT = TypeAdapter(EffectDef)
+
+
+def do(
+    fight: Battle, data: Data, recipient: str = "b", source: str | None = "a"
+) -> None:
+    """Applies the effect written as `data` to `recipient`, for `source`, and
+    lets its consequences settle. The effect is "I" for unit a."""
+    call = Call(me="a", source=source, recipient=recipient)
+    fight.drain([Do(_EFFECT.validate_python(data), call)])
+
+
+def events_of(fight: Battle, kind: EventKind) -> list[Event]:
+    """The events of the log of one kind, in order."""
+    return [event for event in fight.state.log if event.kind == kind]
 
 
 class Emit:

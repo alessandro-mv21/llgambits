@@ -5,9 +5,25 @@ from dataclasses import dataclass
 from src.engine.conditions import Context, holds
 from src.engine.defs.conditions import Condition
 from src.engine.defs.effects import NO_RECIPIENT, EffectDef
-from src.engine.effects.base import HANDLERS, Applied, Call
-from src.engine.events import Event, EventKind
+from src.engine.effects.base import HANDLERS, Applied, Call, recipient_unit, skipped
 from src.engine.state import BattleState
+
+NEEDS_FIGHTING_RECIPIENT = frozenset(
+    {
+        "lose_hp",
+        "heal",
+        "apply_status",
+        "remove_status",
+        "remove_charges",
+        "gain_resource",
+        "lose_resource",
+        "set_resource",
+    }
+)
+"""Types of the effects that do nothing to a unit that does not fight.
+
+`damage` is not among them: in a skill it opens a hit, which decides by itself
+what a target that does not fight means."""
 
 
 @dataclass(frozen=True)
@@ -35,7 +51,9 @@ class Do:
         never changes the rolls that follow. The effect acts only if the roll
         is below the chance. The reasons for not acting are
         given in this order: the condition, then the chance, then a missing
-        recipient. Not acting emits an `effect_skipped` event.
+        recipient, then a recipient that does not fight (for the types in
+        `NEEDS_FIGHTING_RECIPIENT`). Not acting emits an `effect_skipped`
+        event.
 
         The condition is asked with this call as "I", the recipient as "the
         other" (if it is a unit), and the event and hit of the call.
@@ -52,24 +70,14 @@ class Do:
         other = call.recipient if isinstance(call.recipient, str) else None
         context = Context(call.me, other, call.event, call.hit)
         if self.condition is not None and not holds(state, self.condition, context):
-            return self._skipped("condition")
+            return skipped(self.effect, call, "condition")
         if missed:
-            return self._skipped("chance")
+            return skipped(self.effect, call, "chance")
         if call.recipient is None and self.effect.type not in NO_RECIPIENT:
-            return self._skipped("no_recipient")
+            return skipped(self.effect, call, "no_recipient")
+        if (
+            self.effect.type in NEEDS_FIGHTING_RECIPIENT
+            and not recipient_unit(state, call).fighting
+        ):
+            return skipped(self.effect, call, "not_fighting")
         return HANDLERS[self.effect.type](state, self.effect, call)
-
-    def _skipped(self, why: str) -> Applied:
-        """Gives the event that says the effect did nothing, and why."""
-        return Applied(
-            events=(
-                Event(
-                    EventKind.EFFECT_SKIPPED,
-                    data={
-                        "effect": self.effect.type,
-                        "recipient": self.call.recipient,
-                        "why": why,
-                    },
-                ),
-            )
-        )

@@ -16,8 +16,8 @@ from typing import Protocol, cast
 
 from src.engine.defs.base import Cell
 from src.engine.defs.effects import EffectDef
-from src.engine.events import Event, HitSnapshot
-from src.engine.state import BattleState
+from src.engine.events import Event, EventKind, HitSnapshot
+from src.engine.state import BattleState, UnitState
 
 
 @dataclass(frozen=True)
@@ -102,3 +102,33 @@ def handles[F: Callable[..., Applied]](*types: str) -> Callable[[F], F]:
         return handler
 
     return register
+
+
+def recipient_unit(state: BattleState, call: Call) -> UnitState:
+    """Gives the unit an effect acts on.
+
+    Args:
+        state: The battle.
+        call: The call of an effect whose recipient is a unit.
+
+    Returns:
+        The unit.
+    """
+    assert isinstance(call.recipient, str), "the effect acts on a unit"
+    return state.units[call.recipient]
+
+
+def skipped(effect: EffectDef, call: Call, why: str) -> Applied:
+    """Builds the result of an effect that did nothing, and says why.
+
+    Args:
+        effect: The effect.
+        call: Who it acted for and on.
+        why: The reason: `condition`, `chance`, `no_recipient`, `out_of_reach`,
+            `not_fighting` or `occupied`.
+
+    Returns:
+        An `Applied` with the `effect_skipped` event, which only the log keeps.
+    """
+    data = {"effect": effect.type, "recipient": call.recipient, "why": why}
+    return Applied(events=(Event(EventKind.EFFECT_SKIPPED, data=data),))

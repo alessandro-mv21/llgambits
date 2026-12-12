@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from src.engine.constants import THRESHOLD
 from src.engine.defs.base import Facing
 from src.engine.effects.base import Applied
+from src.engine.effects.resources import set_resource_value
+from src.engine.effects.statuses import cap_hp, drop_status
 from src.engine.events import Event, EventKind
-from src.engine.state import BattleState, StatusInstance, Turn, UnitState
+from src.engine.state import BattleState, Turn
 from src.engine.timeline import CHARGE_PREFIX, next_racer, racers
 
 
@@ -100,7 +102,7 @@ def _count_zones(state: BattleState) -> list[Event]:
     return events
 
 
-def _recover_resources(unit: UnitState) -> list[Event]:
+def _recover_resources(state: BattleState, unit_id: str) -> list[Event]:
     """Gives a unit what its resources recover each turn, up to their maximum.
 
     Returns:
@@ -108,22 +110,11 @@ def _recover_resources(unit: UnitState) -> list[Event]:
         value changes, in the order of the resources of the unit.
     """
     events = []
-    for resource_id, resource in unit.resources.items():
-        before = resource.value
-        resource.value = min(before + resource.per_turn, resource.max)
-        if resource.value != before:
-            events.append(
-                Event(
-                    EventKind.RESOURCE_CHANGED,
-                    subject=unit.id,
-                    data={
-                        "resource": resource_id,
-                        "before": before,
-                        "after": resource.value,
-                        "reason": "recovery",
-                    },
-                )
-            )
+    for resource_id, resource in state.units[unit_id].resources.items():
+        value = resource.value + resource.per_turn
+        events += set_resource_value(
+            state, unit_id, resource_id, value, "recovery", None
+        )
     return events
 
 
@@ -167,7 +158,7 @@ class StartTurn:
         state.battle_turns += 1
         unit.turns += 1
         state.fired_this_turn.clear()
-        events = _count_zones(state) + _recover_resources(unit)
+        events = _count_zones(state) + _recover_resources(state, self.unit)
         state.turn = Turn(state.battle_turns, self.unit, self.extra)
         events.append(
             Event(
@@ -249,28 +240,19 @@ class TickStatuses:
 
         Returns:
             A `status_removed` event (reason `expired`) for each status that
-            ran out, in the order they were applied.
+            ran out, in the order they were applied, then `hp_capped` if the
+            maximum hit points fell below the hit points.
         """
         unit = state.units[self.unit]
         if not unit.fighting:
             return Applied()
-        kept: list[StatusInstance] = []
         events = []
-        for status in unit.statuses:
+        for status in list(unit.statuses):
             if status.turns is not None:
                 status.turns -= 1
             if status.turns == 0:
-                events.append(
-                    Event(
-                        EventKind.STATUS_REMOVED,
-                        subject=self.unit,
-                        data={"status": status.status, "reason": "expired"},
-                    )
-                )
-            else:
-                kept.append(status)
-        unit.statuses = kept
-        return Applied(events=tuple(events))
+                events += drop_status(state, self.unit, status, "expired")
+        return Applied(events=tuple(events + cap_hp(state, self.unit)))
 
 
 @dataclass(frozen=True)

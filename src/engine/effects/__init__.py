@@ -4,6 +4,6 @@ Importing this package registers the handlers of every type of effect, which
 `Do` finds in `base.HANDLERS`.
 """
 
-from src.engine.effects import direction
+from src.engine.effects import direction, life, resources, statuses
 
-__all__ = ["direction"]
+__all__ = ["direction", "life", "resources", "statuses"]
