@@ -1,0 +1,149 @@
+from src.engine.timeline import Racer, forecast, next_racer, wait
+
+
+def turn(key, readiness, speed, order=0):
+    return Racer(key, readiness, speed, False, order)
+
+
+def charge(number, readiness, speed):
+    return Racer(f"charge:{number}", readiness, speed, True, number)
+
+
+def test_waits():
+    assert (wait(0, 80), wait(300, 60), wait(-500, 100)) == (13, 12, 15)
+    assert (wait(1000, 0), wait(1200, 50), wait(999, 0)) == (0, 0, None)
+
+
+def test_wait_rounds_up_only_when_not_exact():
+    assert (wait(0, 100), wait(1, 100), wait(0, 1000), wait(0, 1)) == (10, 10, 1, 1000)
+
+
+def test_example_1_delay_and_slow():
+    assert next_racer([turn("ali", 0, 100), turn("boss", 0, 80, 1)]) == (10, "ali")
+    assert next_racer([turn("ali", 0, 100), turn("boss", 300, 60, 1)]) == (10, "ali")
+    assert next_racer([turn("ali", 0, 100), turn("boss", 900, 60, 1)]) == (2, "boss")
+
+
+def test_example_2_a_charge():
+    racers = [
+        turn("ali", 0, 100),
+        turn("boss", 500, 100, 1),
+        Racer("charge:1", 0, 50, True, 1),
+    ]
+    assert forecast(racers, extra=[], count=5) == [
+        "boss",
+        "ali",
+        "boss",
+        "charge:1",
+        "ali",
+    ]
+    assert forecast(racers, extra=["ali"], count=3) == ["ali", "boss", "ali"]
+
+
+def test_ties():
+    assert next_racer([turn("a", 1000, 100), Racer("c", 1000, 50, True, 3)]) == (0, "c")
+    assert next_racer([turn("a", 1000, 100), turn("b", 1050, 100, 1)]) == (0, "b")
+    assert next_racer([turn("a", 900, 100), turn("b", 950, 50, 1)]) == (1, "a")
+    assert next_racer([turn("a", 1000, 100, 1), turn("b", 1000, 100, 0)]) == (0, "b")
+    assert next_racer(
+        [Racer("charge:5", 1000, 50, True, 5), Racer("charge:2", 1000, 50, True, 2)]
+    ) == (0, "charge:2")
+
+
+def test_speed_zero():
+    assert next_racer([turn("a", 1000, 0)]) == (0, "a")
+    assert next_racer([turn("a", 0, 0)]) is None
+    assert forecast([turn("a", 0, 0)], extra=[], count=3) == []
+
+
+def test_no_racers():
+    assert next_racer([]) is None
+    assert forecast([], extra=[], count=3) == []
+
+
+def test_charge_goes_before_turns_even_when_slower_and_less_ready():
+    assert next_racer([turn("a", 1200, 100), charge(1, 1000, 10)]) == (0, "charge:1")
+
+
+def test_an_unready_charge_does_not_go_before_a_ready_turn():
+    assert next_racer([turn("a", 1000, 100), charge(1, 0, 50)]) == (0, "a")
+    assert next_racer([charge(1, 0, 50), turn("a", 1000, 100)]) == (0, "a")
+
+
+def test_readiness_decides_before_speed_and_order():
+    assert next_racer([turn("a", 1000, 100, 0), turn("b", 1100, 10, 1)]) == (0, "b")
+
+
+def test_speed_decides_before_order():
+    assert next_racer([turn("a", 950, 50, 0), turn("b", 900, 100, 1)]) == (1, "b")
+
+
+def test_order_ignores_the_position_in_the_list():
+    racers = [
+        turn("late", 1000, 100, 2),
+        turn("early", 1000, 100, 0),
+        turn("mid", 1000, 100, 1),
+    ]
+    assert next_racer(racers) == (0, "early")
+
+
+def test_ties_are_compared_after_advancing():
+    # Before advancing, b has the higher readiness; after 1 unit both are at 1000.
+    assert next_racer([turn("a", 900, 100, 1), turn("b", 950, 50, 0)]) == (1, "a")
+    # Before advancing a is ahead; after 1 unit a has 1000 and b has 1100.
+    assert next_racer([turn("a", 950, 50, 0), turn("b", 900, 200, 1)]) == (1, "b")
+
+
+def test_delta_is_the_smallest_finite_wait():
+    assert next_racer([turn("a", 0, 0), turn("b", 0, 100, 1)]) == (10, "b")
+    assert next_racer(
+        [turn("a", 0, 100), turn("b", 0, 0, 1), turn("c", 500, 100, 2)]
+    ) == (5, "c")
+
+
+def test_a_ready_unit_with_speed_zero_stays_ready():
+    assert next_racer([turn("a", 1000, 0), turn("b", 0, 100, 1)]) == (0, "a")
+    assert next_racer([turn("b", 0, 100, 1), turn("a", 1500, 0)]) == (0, "a")
+
+
+def test_negative_readiness_needs_more_time():
+    assert next_racer([turn("a", -500, 100), turn("b", 0, 80, 1)]) == (13, "b")
+    assert next_racer([turn("a", -500, 100), turn("b", 0, 200, 1)]) == (5, "b")
+
+
+def test_forecast_keeps_the_excess_readiness_of_a_turn():
+    racers = [turn("a", 1500, 100), turn("b", 300, 100, 1)]
+    assert forecast(racers, extra=[], count=3) == ["a", "a", "b"]
+
+
+def test_forecast_removes_a_resolved_charge():
+    racers = [turn("a", 0, 100), charge(1, 1000, 50)]
+    assert forecast(racers, extra=[], count=3) == ["charge:1", "a", "a"]
+
+
+def test_forecast_puts_extra_turns_first_in_order():
+    racers = [turn("ali", 1000, 100), turn("boss", 0, 100, 1)]
+    assert forecast(racers, extra=["boss", "ali"], count=4) == [
+        "boss",
+        "ali",
+        "ali",
+        "ali",
+    ]
+    assert forecast(racers, extra=["boss", "ali"], count=1) == ["boss"]
+    assert forecast(racers, extra=["boss", "ali"], count=0) == []
+
+
+def test_extra_turns_do_not_change_readiness():
+    racers = [turn("ali", 0, 100), turn("boss", 500, 100, 1)]
+    assert forecast(racers, extra=["boss"], count=3) == ["boss", "boss", "ali"]
+
+
+def test_forecast_leaves_the_racers_alone():
+    racers = [turn("a", 0, 100), charge(1, 0, 50)]
+    forecast(racers, extra=[], count=6)
+    assert racers == [turn("a", 0, 100), charge(1, 0, 50)]
+
+
+def test_forecast_stops_when_nobody_can_act():
+    racers = [turn("a", 1000, 0), turn("b", 0, 0, 1)]
+    assert forecast(racers, extra=[], count=4) == ["a"]
