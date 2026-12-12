@@ -38,19 +38,16 @@ def test_the_archer_tower():
 
 
 def test_ties_follow_the_fixed_order():
-    grid = Grid(4, 3, frozenset(), ((0,) * 4,) * 3)
+    # Start (1, 1), obstacle on its right, occupied cell below it: both are next to the start.
+    # Cost 1 cells are discovered up, left; (0, 0) is first reached through (1, 0) at cost 2
+    # and the later path through (0, 1) has the same cost, so it does not replace it.
+    grid = Grid(3, 3, frozenset({(2, 1)}), ((0,) * 3,) * 3)
     routes = cheapest_paths(
-        grid, (0, 1), max_cost=2, jump=2, blocked={(3, 1)}, cost=one
+        grid, (1, 1), max_cost=2, jump=2, blocked={(1, 2)}, cost=one
     )
-    assert sorted(routes, key=lambda c: (routes[c].cost, c[1], c[0])) == [
-        (0, 0),
-        (1, 1),
-        (0, 2),
-        (1, 0),
-        (2, 1),
-        (1, 2),
-    ]
-    assert routes[(2, 1)].path == ((1, 1), (2, 1))
+    assert list(routes) == [(1, 0), (0, 1), (0, 0), (2, 0), (0, 2)]
+    assert routes[(0, 0)] == Route(2, ((1, 0), (0, 0)))
+    assert not {(2, 1), (1, 2), (2, 2)} & routes.keys()
 
 
 @pytest.mark.parametrize(
