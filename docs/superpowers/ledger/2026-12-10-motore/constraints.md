@@ -79,3 +79,11 @@ Un `Event` è immutabile per contratto e si condivide tra le copie dello stato (
 ## Language of working notes (12 Dec)
 
 New ledger entries (`progress.md`), rulings and notes are written in English from here on. Existing Italian lines are left as they are. The plan text (the source of the task briefs) stays in Italian and is not translated during execution: briefs are generated from it, and its code identifiers and test values must not change.
+
+## Memory safety when running mutants and tests (12 Dec, the machine ran out of memory)
+
+A mutant that removes a loop guard or the effect cap can loop forever while the log or the queue grows without bound, and the kernel then kills the whole session. Always:
+- run mutants one at a time (never in parallel), each in its own subprocess, under `ulimit -v 2000000` (2 GB) and `timeout 60`;
+- treat a timeout or a memory error as "killed" (record it as such);
+- run a single pytest process (no `-n`/xdist) and never leave background pytest, mutation or watch processes running when you report;
+- never print or read the full output of a runaway run: pipe it to `tail -n 30`.
