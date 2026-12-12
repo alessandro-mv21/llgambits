@@ -12,7 +12,8 @@ Copied verbatim from the plan (docs/superpowers/plans/2026-12-10-motore.md), sec
   `uv run ruff format src tests/engine`, `uvx pyright src`, `uv run pytest`.
 - Docstring Google style, descrittive ed esaustive; mai il diario delle
   decisioni. Testi visibili di CLI ed errori in inglese; documentazione in
-  italiano.
+  inglese (dal 12 dic; i documenti già scritti restano in italiano e si
+  traducono in seguito: si scrive in inglese solo ciò che si crea o si riscrive).
 - Tutto è intero: nessun `float` nel motore. Le divisioni sono `//` di
   Python, che arrotonda per difetto anche con i negativi (−3750 // 100 = −38).
 - Ogni ordine è definito: unità nell'ordine dello scenario, poi la riserva;
