@@ -169,11 +169,15 @@ _EFFECT = TypeAdapter(EffectDef)
 
 
 def do(
-    fight: Battle, data: Data, recipient: str = "b", source: str | None = "a"
+    fight: Battle,
+    data: Data,
+    recipient: str = "b",
+    source: str | None = "a",
+    me: str = "a",
 ) -> None:
     """Applies the effect written as `data` to `recipient`, for `source`, and
-    lets its consequences settle. The effect is "I" for unit a."""
-    call = Call(me="a", source=source, recipient=recipient)
+    lets its consequences settle. The effect is "I" for unit `me`."""
+    call = Call(me=me, source=source, recipient=recipient)
     fight.drain([Do(_EFFECT.validate_python(data), call)])
 
 

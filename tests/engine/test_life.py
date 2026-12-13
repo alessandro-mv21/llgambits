@@ -1,12 +1,18 @@
 """Hit points: indirect damage, healing, losing hit points and the KO that follows."""
 
 import pytest
+from pydantic import TypeAdapter
 
 from src.engine.damage import DamageResult
 from src.engine.defs.base import Direction, UnitStatus
+from src.engine.defs.conditions import Condition
+from src.engine.defs.effects import HealEffect
+from src.engine.effects.base import Call
+from src.engine.effects.do import Do
 from src.engine.effects.life import deal_damage
 from src.engine.events import EventKind, HitSnapshot
 from tests.engine.helpers import (
+    ScriptedDice,
     do,
     events_of,
     make_battle,
@@ -232,6 +238,14 @@ def test_the_damage_event_tells_who_what_and_how_much_is_left():
     assert battle.state.units["b"].hp == 20
 
 
+def test_damage_by_power_reads_the_attack_of_the_source_not_of_who_acts():
+    """a (attack 20) is the source; b (attack 10) is "I" of the effect, as the
+    bearer of a status that a applied: 50% of 20 is 10, of 10 would be 5."""
+    battle = fight()
+    do(battle, {"type": "damage", "power": 50}, source="a", me="b")
+    assert events_of(battle, EventKind.DAMAGE)[0].data["amount"] == 10
+
+
 def test_damage_without_a_source_has_no_cause():
     battle = fight()
     do(battle, {"type": "damage", "max_hp_percent": 10}, source=None)
@@ -445,3 +459,43 @@ def test_a_unit_that_fights_is_not_skipped(data):
     battle = fight()
     do(battle, data)
     assert not events_of(battle, EventKind.EFFECT_SKIPPED)
+
+
+# The order of the reasons not to act: condition, chance, then a recipient that
+# does not fight; the roll of the chance is drawn whatever happens.
+
+HEAL = HealEffect(type="heal", amount=1)
+HAS_SHIELD = TypeAdapter(Condition).validate_python(
+    {"has_status": "shield", "of": "other"}
+)
+
+
+def knocked_out_target(percents):
+    battle = fight()
+    battle.state.units["b"].unit_state = UnitStatus.KO
+    battle.state.units["b"].hp = 0
+    battle.state.dice = ScriptedDice(percents)
+    return battle
+
+
+def apply_do(battle, **fields):
+    call = Call(me="a", source="a", recipient="b")
+    battle.drain([Do(HEAL, call, **fields)])
+    return [e.data["why"] for e in events_of(battle, EventKind.EFFECT_SKIPPED)]
+
+
+def test_a_target_that_does_not_fight_still_uses_the_roll_of_the_chance():
+    battle = knocked_out_target([10])
+    assert apply_do(battle, chance=50) == ["not_fighting"]
+    assert battle.state.dice.left() == (0, 0)
+
+
+def test_a_failed_chance_is_reported_before_a_target_that_does_not_fight():
+    battle = knocked_out_target([90])
+    assert apply_do(battle, chance=50) == ["chance"]
+    assert battle.state.dice.left() == (0, 0)
+
+
+def test_a_failed_condition_is_reported_before_a_target_that_does_not_fight():
+    battle = knocked_out_target([])
+    assert apply_do(battle, condition=HAS_SHIELD) == ["condition"]
