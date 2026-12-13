@@ -15,6 +15,7 @@ from src.engine.effects.base import Applied
 from src.engine.effects.resources import set_resource_value
 from src.engine.effects.skills import ResolveCharge
 from src.engine.effects.statuses import cap_hp, drop_status
+from src.engine.effects.zones import drop_zone
 from src.engine.events import Event, EventKind
 from src.engine.state import BattleState, Turn
 from src.engine.timeline import CHARGE_PREFIX, next_racer, racers
@@ -95,13 +96,7 @@ def _count_zones(state: BattleState) -> list[Event]:
             continue
         zone.turns -= 1
         if zone.turns == 0:
-            del state.zones[cell]
-            events.append(
-                Event(
-                    EventKind.ZONE_REMOVED,
-                    data={"zone": zone.zone, "cell": cell, "reason": "expired"},
-                )
-            )
+            events += drop_zone(state, cell, "expired")
     return events
 
 
