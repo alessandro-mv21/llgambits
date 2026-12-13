@@ -1068,3 +1068,125 @@ def test_damage_inside_a_reaction_stays_indirect_and_the_hit_comes_from_the_sour
     fight.drain([Do(SLASH_EFFECT, call)])
     hit = last(fight, EventKind.HIT_INCOMING).hit
     assert (hit.source, hit.target) == ("boss", "ultima")
+
+
+# --- Fix round 1: the source falling, indirect damage in reactions, immunity and the full snapshot. ---
+
+
+def test_a_source_that_falls_before_its_hit_still_hits():
+    sacrifice = skill(
+        "sacrifice",
+        {"to": "user", "effect": {"type": "lose_hp", "max_hp_percent": 100}},
+        enemies(SLASH),
+    )
+    fight = duel(skills=[sacrifice], boss={"skills": ["sacrifice"]})
+    fight.state.dice = ScriptedDice([57, 83], [100])
+    fight.drain([UseSkill("boss", "sacrifice", "ultima", command=False)])
+    assert fight.state.units["boss"].unit_state is UnitStatus.KO
+    assert kinds(fight) == [
+        "skill_used", "hp_lost", "knocked_out", "hit_incoming", "damage", "hit_concluded",
+    ]  # fmt: skip
+    assert outcomes(fight) == ["landed"] and fight.state.units["ultima"].hp == 75
+    assert fight.state.dice.left() == (0, 0)
+
+
+def test_a_source_that_falls_during_the_announcement_still_hits():
+    fall = reaction(
+        "hit_incoming", to("cause", {"type": "lose_hp", "max_hp_percent": 100})
+    )
+    fight = duel(scene={"direction": [fall]})
+    strike(fight, dodge=57)
+    assert fight.state.units["boss"].unit_state is UnitStatus.KO
+    assert kinds(fight) == [
+        "skill_used", "hit_incoming", "hp_lost", "knocked_out", "damage", "hit_concluded",
+    ]  # fmt: skip
+    assert outcomes(fight) == ["landed"] and fight.state.units["ultima"].hp == 75
+
+
+def test_damage_in_a_reaction_to_a_hit_is_indirect_and_triggers_no_reaction_to_hits():
+    thorns = {
+        "id": "thorns",
+        "name": "Thorns",
+        "reactions": [
+            reaction("hit_taken", to("cause", {"type": "damage", "power": 10}))
+        ],
+    }
+    sore = {
+        "id": "sore",
+        "name": "Sore",
+        "reactions": [
+            reaction("hit_taken", to("bearer", {"type": "lose_hp", "amount": 7}))
+        ],
+    }
+    spiteful = {
+        "id": "spiteful",
+        "name": "Spiteful",
+        "reactions": [
+            reaction("hit_dealt", to("bearer", {"type": "lose_hp", "amount": 3}))
+        ],
+    }
+    fight = duel(
+        passives=[thorns, sore, spiteful],
+        boss={"passives": ["sore"]},
+        ultima={"passives": ["thorns", "spiteful"]},
+    )
+    strike(fight, dodge=57)
+    damages = [e for e in fight.state.log if e.kind == EventKind.DAMAGE]
+    assert [(e.subject, e.data["amount"], e.hit is None) for e in damages] == [
+        ("ultima", 25, False),
+        ("boss", 1, True),
+    ]
+    assert not [e for e in fight.state.log if e.kind == EventKind.HP_LOST]
+    assert (fight.state.units["boss"].hp, fight.state.units["ultima"].hp) == (99, 75)
+
+
+@pytest.mark.parametrize(
+    ("effect", "boss", "ultima"),
+    [
+        (SLASH, {}, {"incoming_damage": 0}),
+        (SLASH, {"outgoing_damage": 0}, {}),
+        (FIRE, {}, {"resistances": {"fire": 100}}),
+    ],
+    ids=["incoming_damage", "outgoing_damage", "resistance"],
+)
+def test_an_immune_target_stays_immune_when_the_hit_is_also_reduced(
+    effect, boss, ultima
+):
+    fight = duel(
+        effect,
+        boss={"stats": boss},
+        ultima={"stats": ultima},
+        scene={"direction": reducing(30)},
+    )
+    strike(fight, dodge=57)
+    damage = last(fight, EventKind.DAMAGE)
+    assert steps(fight)[-1] == ("reduction", 0)
+    assert (damage.data["amount"], damage.data["immune"]) == (0, True)
+    assert fight.state.units["ultima"].hp == 100
+
+
+@pytest.mark.parametrize(("crit", "multiplier"), [(5, 12), (83, 25)])
+def test_the_damage_statistics_are_read_knowing_whether_the_hit_is_critical(
+    crit, multiplier
+):
+    guard = modifier("guard", "incoming_damage", "mul", 50, {"hit": {"critical": True}})
+    fight = duel(passives=[guard], ultima={"passives": ["guard"]})
+    strike(fight, dodge=57, crit=crit)
+    assert steps(fight)[3] == ("multiplier", multiplier)
+
+
+@pytest.mark.parametrize(
+    ("boss_at", "base"),
+    [((2, 1), 40), ((2, 3), 30), ((3, 2), 30)],
+    ids=["back", "front", "side"],
+)
+def test_the_damage_statistics_are_read_knowing_where_the_hit_comes_from(boss_at, base):
+    stab = modifier("stab", "attack", "add", 10, {"hit": {"from": ["back"]}})
+    fight = duel(
+        passives=[stab],
+        boss={"passives": ["stab"], "at": boss_at},
+        ultima={"at": (2, 2), "facing": "down"},
+        scene={"gridless": False},
+    )
+    strike(fight, dodge=57)
+    assert steps(fight)[0] == ("base", base)
