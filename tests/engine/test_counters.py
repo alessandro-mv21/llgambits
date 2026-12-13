@@ -186,7 +186,13 @@ MEND = skill(
 )
 NOVA = skill("nova", enemies(HIT), max_distance=0, area={"shape": "all"})
 SNIPE = skill("snipe", enemies(HIT), max_distance=4)
-GUARD_SKILLS = [LUNGE, HOOK, MEND, NOVA, SNIPE]
+BLAST = skill(
+    "blast", enemies(HIT), max_distance=2, area={"shape": "ball", "radius": 1}
+)
+LANCE = skill(
+    "lance", enemies(HIT), max_distance=2, area={"shape": "cross", "radius": 1}
+)
+GUARD_SKILLS = [LUNGE, HOOK, MEND, NOVA, SNIPE, BLAST, LANCE]
 PROTECT = {"event": "hit_concluded", "subject": {"relation": ["ally"]}}
 
 
@@ -411,6 +417,26 @@ def test_the_unit_that_uses_the_skill_is_me_not_the_source():
     # The mage is 3 steps from the foe, the guard (the source) 2: the reach is the user's.
     far = invoke(fight, "lunge", "foe", me="mage", source="guard")
     assert skipped_for(far)["why"] == "out_of_reach"
+
+
+@pytest.mark.parametrize("skill_id", ["blast", "lance"])
+@pytest.mark.parametrize(
+    ("foe_at", "reaches"),
+    [
+        ((4, 2), True),  # two steps: the limit; the area is centered on the foe
+        ((5, 2), False),  # three steps
+    ],
+)
+def test_a_ball_or_a_cross_is_aimed_at_the_recipient_within_the_reach(
+    skill_id, foe_at, reaches
+):
+    fight = bodyguard(skill_id, board=grid(6, 5))
+    fight.state.units["foe"].position = foe_at
+    applied = invoke(fight, skill_id, "foe")
+    if reaches:
+        assert applied.children == (UseSkill("guard", skill_id, foe_at, False, True),)
+    else:
+        assert skipped_for(applied)["why"] == "out_of_reach"
 
 
 def test_a_skill_with_the_all_area_is_aimed_at_the_cell_of_its_user():
