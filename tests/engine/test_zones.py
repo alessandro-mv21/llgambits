@@ -10,7 +10,7 @@ from src.engine.effects.do import Do
 from src.engine.effects.movement import move_cost
 from src.engine.effects.skills import UseSkill
 from src.engine.events import EventKind
-from src.engine.state import Outcome
+from src.engine.state import ChargeEntry, Outcome
 from tests.engine.helpers import (
     do,
     events_of,
@@ -384,13 +384,28 @@ def test_replacing_a_zone_does_not_carry_its_turns_over():
     assert fight.state.zones[(3, 1)].turns is None
     assert fight.state.zones[(0, 2)].turns == 1
     next_turn(fight)
-    removed = events_of(fight, EventKind.ZONE_REMOVED)
-    assert [(e.data["zone"], e.data["reason"]) for e in removed] == [
-        ("fire", "replaced"),
-        ("p", "replaced"),
-        ("r", "expired"),
-    ]
     assert fight.state.zones.keys() == {(3, 1)}
+
+
+def test_a_zone_is_removed_with_no_cause_whoever_laid_it():
+    fight = yard(
+        [
+            {"zone": "fire", "cell": [3, 1], "turns": 5},
+            {"zone": "p", "cell": [0, 2], "turns": None},
+        ]
+    )
+    lay(fight, "q", None, (3, 1))
+    lay(fight, "r", 1, (0, 2))
+    lay(fight, "s", None, (3, 1), source="rafa")
+    next_turn(fight)
+    removed = events_of(fight, EventKind.ZONE_REMOVED)
+    assert [(e.cause, e.subject, dict(e.data)) for e in removed] == [
+        (None, None, {"zone": "fire", "cell": (3, 1), "reason": "replaced"}),
+        (None, None, {"zone": "p", "cell": (0, 2), "reason": "replaced"}),
+        (None, None, {"zone": "q", "cell": (3, 1), "reason": "replaced"}),
+        (None, None, {"zone": "r", "cell": (0, 2), "reason": "expired"}),
+    ]
+    assert fight.state.zones[(3, 1)].source == "rafa"
 
 
 @pytest.mark.parametrize("turns", [1, 2, 3, None])
@@ -694,6 +709,10 @@ def test_a_zone_made_by_a_zone_has_the_creator_of_the_first_as_its_source():
     assert fight.state.zones[(1, 1)].zone == "p"
     assert fight.state.zones[(1, 1)].source == "ramza"
     assert fight.state.zones[(4, 4)].source == "rafa"
+    removed = events_of(fight, EventKind.ZONE_REMOVED)
+    assert [(e.cause, e.subject, dict(e.data)) for e in removed] == [
+        (None, None, {"zone": "sower", "cell": (1, 1), "reason": "replaced"})
+    ]
 
 
 def test_the_zone_a_status_makes_comes_from_whoever_applied_the_status():
@@ -734,3 +753,54 @@ def test_a_reaction_cannot_create_a_zone_in_a_battle_without_a_grid():
                 gridless=True,
             ),
         )
+
+
+# --- Zones count the starts of turns, not the charges ---------------------------------------
+
+CHARGED_SKILLS = [
+    skill(
+        "meteor",
+        {"to": "units", "sides": ["enemy"], "effect": {"type": "damage", "power": 100}},
+        max_distance=5,
+        charge_speed=50,
+    )
+]
+
+
+@pytest.mark.parametrize("aim", [(3, 0), (4, 3)])
+@pytest.mark.parametrize("turns", [1, 2])
+def test_a_charge_that_resolves_does_not_count_a_turn_on_the_zones(turns, aim):
+    fight = make_battle(
+        make_catalog(
+            zones=YARD_ZONES,
+            skills=CHARGED_SKILLS,
+            scenario=scenario(
+                unit("ramza", at=(1, 1), stats={"speed": 30}),
+                unit("rafa", at=(0, 4), stats={"speed": 10}),
+                unit("goblin", team="opponent", at=(4, 3), stats={"speed": 40}),
+            ),
+        )
+    )
+    fight.start()
+    state = fight.state
+    state.timeline.readiness = dict.fromkeys(state.timeline.readiness, 0)
+    state.timeline.charges.append(
+        ChargeEntry(state.new_number(), "ramza", "meteor", aim, None, 50, 0)
+    )
+    lay(fight, "p", turns, (3, 1))
+    start = len(state.log)
+    next_turn(fight)
+    names = kinds(fight, start)
+    used = [e for e in state.log[start:] if e.kind is EventKind.SKILL_USED]
+    assert [e.data["from_charge"] for e in used] == [True]
+    assert used[0].data["recipients"] == (["goblin"] if aim == (4, 3) else [])
+    assert state.turn.unit == "goblin"
+    assert names.index("skill_used") < names.index("turn_started")
+    assert names.count("turn_started") == 1
+    if turns == 1:
+        assert names.index("skill_used") < names.index("zone_removed")
+        assert names.index("zone_removed") < names.index("turn_started")
+        assert (3, 1) not in state.zones
+    else:
+        assert "zone_removed" not in names
+        assert state.zones[(3, 1)].turns == 1
