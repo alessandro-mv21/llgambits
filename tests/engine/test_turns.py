@@ -1,5 +1,3 @@
-import pytest
-
 from src.engine.constants import EFFECT_CAP
 from src.engine.defs.base import Result
 from src.engine.effects.life import KnockOut
@@ -8,6 +6,7 @@ from src.engine.events import EventKind
 from src.engine.state import ChargeEntry, Outcome, StatusInstance, Turn
 from tests.engine.helpers import (
     Emit,
+    enemies,
     knock_out,
     make_battle,
     make_catalog,
@@ -15,6 +14,7 @@ from tests.engine.helpers import (
     say,
     scenario,
     seen,
+    skill,
     to,
     unit,
 )
@@ -44,6 +44,7 @@ def duel(*more, a_speed=100, b_speed=80, **fields):
     return make_battle(
         make_catalog(
             resources=[AP],
+            skills=[skill("slash", enemies({"type": "damage", "power": 10}))],
             statuses=[STUN, STOP],
             scenario=scenario(
                 unit("a", stats={"speed": a_speed}),
@@ -204,14 +205,31 @@ def test_the_turn_limit_also_stops_the_extra_turns():
     assert fight.state.timeline.extra == ["b"]
 
 
-def test_the_turn_limit_does_not_stop_a_charge_that_is_ready():
+def test_a_charge_that_is_ready_resolves_even_at_the_turn_limit():
     fight = started_at_the_limit()
     fight.state.timeline.charges.append(
-        ChargeEntry(1, "b", "slash", None, "a", 100, 1000)
+        ChargeEntry(1, "b", "slash", (0, 0), None, 100, 1000)
     )
-    with pytest.raises(NotImplementedError):
-        close(fight)
-    assert fight.state.outcome is None
+    close(fight)
+    [used] = [e for e in fight.state.log if e.kind == EventKind.SKILL_USED]
+    assert (used.cause, used.data["recipients"], used.data["from_charge"]) == (
+        "b",
+        ["a"],
+        True,
+    )
+    assert fight.state.timeline.charges == []
+    assert fight.state.outcome == Outcome(Result.DRAW, "turn_limit", turns=1)
+
+
+def test_a_charge_that_comes_after_the_turn_that_ends_the_battle_does_not_resolve():
+    fight = started_at_the_limit()
+    fight.state.timeline.charges.append(
+        ChargeEntry(1, "b", "slash", (0, 0), None, 1, 0)
+    )
+    close(fight)
+    assert not [e for e in fight.state.log if e.kind == EventKind.SKILL_USED]
+    assert [c.number for c in fight.state.timeline.charges] == [1]
+    assert fight.state.outcome == Outcome(Result.DRAW, "turn_limit", turns=1)
 
 
 def test_extra_turns_come_first_in_order_and_one_that_no_longer_fights_is_lost():

@@ -7,6 +7,7 @@ from src.engine.defs.base import UnitStatus
 from src.engine.defs.effects import HealEffect, LoseHpEffect
 from src.engine.effects.base import Applied, Call, handles, recipient_unit
 from src.engine.effects.statuses import drop_status
+from src.engine.effects.time import cancel_charges
 from src.engine.events import Event, EventKind, HitSnapshot
 from src.engine.state import BattleState
 from src.engine.stats import stat
@@ -53,17 +54,7 @@ class KnockOut:
         events = [Event(EventKind.KNOCKED_OUT, self.source, self.unit)]
         for status in list(unit.statuses):
             events += drop_status(state, self.unit, status, "ko")
-        charges = state.timeline.charges
-        events += [
-            Event(
-                EventKind.CHARGE_CANCELED,
-                cause=self.unit,
-                data={"charge": charge.number, "skill": charge.skill, "reason": "ko"},
-            )
-            for charge in charges
-            if charge.unit == self.unit
-        ]
-        state.timeline.charges = [c for c in charges if c.unit != self.unit]
+        events += cancel_charges(state, self.unit, "ko")
         return Applied(events=tuple(events))
 
 

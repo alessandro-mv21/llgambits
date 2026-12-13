@@ -13,6 +13,7 @@ from src.engine.constants import THRESHOLD
 from src.engine.defs.base import Facing
 from src.engine.effects.base import Applied
 from src.engine.effects.resources import set_resource_value
+from src.engine.effects.skills import ResolveCharge
 from src.engine.effects.statuses import cap_hp, drop_status
 from src.engine.events import Event, EventKind
 from src.engine.state import BattleState, Turn
@@ -47,17 +48,15 @@ class NextEntry:
         none left, the entry is chosen as `next_racer` does among the turns of
         the units on the field with hit points left and the charges, at their
         effective speeds, and time passes: every entry gains its speed times
-        the wait. The turn of the unit is then started.
+        the wait. If the entry is a turn, it is started. If it is a charge, it
+        leaves the timeline and is resolved.
 
         Args:
             state: The battle, whose timeline has an entry that can act.
 
         Returns:
-            No events; as its child, the start of the turn.
-
-        Raises:
-            NotImplementedError: If the next entry is a charge, whose
-                resolution does not exist yet.
+            No events; as its child, the start of the turn or the resolution of
+            the charge.
         """
         timeline = state.timeline
         while timeline.extra:
@@ -68,13 +67,17 @@ class NextEntry:
         found = next_racer(entries)
         assert found is not None, "NextEntry needs an entry that can act"
         delta, key = found
-        if key.startswith(CHARGE_PREFIX):
-            raise NotImplementedError("a charge cannot be resolved yet")
         for entry in entries:
             if not entry.is_charge:
                 timeline.readiness[entry.key] += entry.speed * delta
         for charge in timeline.charges:
             charge.readiness += charge.speed * delta
+        resolving = next(
+            (c for c in timeline.charges if key == f"{CHARGE_PREFIX}{c.number}"), None
+        )
+        if resolving is not None:
+            timeline.charges.remove(resolving)
+            return Applied(children=(ResolveCharge(resolving),))
         return Applied(children=(StartTurn(key, False),))
 
 

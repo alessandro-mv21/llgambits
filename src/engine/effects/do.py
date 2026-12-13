@@ -18,6 +18,10 @@ NEEDS_FIGHTING_RECIPIENT = frozenset(
         "gain_resource",
         "lose_resource",
         "set_resource",
+        "delay_turn",
+        "advance_turn",
+        "extra_turn",
+        "cancel_charging",
     }
 )
 """Types of the effects that do nothing to a unit that does not fight.

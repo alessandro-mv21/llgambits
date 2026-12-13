@@ -48,6 +48,24 @@ that costs 1 MP) knocked out the same way leaves `acted` as it was. Knocked
 out by a reaction to `skill_used` instead, Ramza has already announced: the
 effects still happen, on the recipients fixed in the announcement.
 
+A skill with a `charge_speed` is charged: steps 1 and 2 happen at once, but
+instead of announcing, `StartCharge` puts a charge on the timeline (readiness 0,
+the speed of the skill, whatever the speed of its user) and logs
+`charge_started`, with the cell or unit aimed at and `wait`, the time it needs
+to be ready (`ceil(1000 / charge_speed)`: 20 for a speed of 50). When the charge
+is ready the timeline takes it out and `ResolveCharge` goes to steps 3 and 4:
+the user does not turn again and pays nothing, the recipients are worked out
+then on the aimed cell, the reach is not checked again, and `skill_used` has
+`from_charge` true. Whoever stood on the cell when the charge began and has
+moved away is not hit; a unit that has come is.
+
+Example: Ali (on (0, 0)) charges *Meteor* (speed 50, 100 power) at (3, 0) where
+the Boss stands. The log has `charge_started` (wait 20) and no `skill_used`. The
+Boss steps to (3, 1) before the charge is ready. When it is, `skill_used` has
+`recipients` empty, `from_charge` true and no `damage` follows. If Ali had gone
+KO meanwhile the charge would have been canceled at once (`charge_canceled`,
+reason `ko`), and with it everything above.
+
 A reaction starts such a use with the effect `use_skill` (`use_skill` below):
 the unit that is "I" for the reaction uses the skill, aimed at the recipient of
 the effect, and the validation of step 1 is only that the unit fights and the
@@ -63,6 +81,10 @@ fires: the log goes on with Wiegraf's `skill_used` (aim (2, 1), `from_reaction`
 true) and his hit on Ramza. Ramza's counter, a reaction to that hit, fires in
 turn and hits Wiegraf, and Wiegraf's counter would be the next: it descends
 from itself, so `reaction_blocked` reports it and the chain ends there.
+
+A charged skill that a reaction uses starts a charge in the same way, and keeps
+being a reaction's when it resolves: its `skill_used` has `from_reaction` true
+and its hits carry the tag `reaction`.
 """
 
 from dataclasses import dataclass
@@ -75,8 +97,9 @@ from src.engine.effects.do import Do
 from src.engine.effects.resources import set_resource_value
 from src.engine.events import Event, EventKind
 from src.engine.space import facing_toward
-from src.engine.state import BattleState
+from src.engine.state import BattleState, ChargeEntry
 from src.engine.targeting import Aim, in_reach, recipients_of, skill_targets
+from src.engine.timeline import wait
 
 
 def _pay(state: BattleState, unit_id: str, costs: list[Cost]) -> list[Event]:
@@ -101,7 +124,7 @@ def _pay(state: BattleState, unit_id: str, costs: list[Cost]) -> list[Event]:
 
 @dataclass(frozen=True)
 class UseSkill:
-    """A unit uses a skill: it turns toward the aim, pays, and announces.
+    """A unit uses a skill: it turns toward the aim, pays, and announces or charges.
 
     Attributes:
         unit: Id of the unit that uses the skill.
@@ -134,7 +157,8 @@ class UseSkill:
             The `unit_turned` event (reason `skill`) if the aim is a cell and
             the facing changes, and one `resource_changed` event (reason
             `cost`) for each cost that changes a value, for a command. The
-            child is the announcement of the skill.
+            child is the announcement of the skill, or the start of a charge
+            if the skill has a `charge_speed`.
         """
         unit = state.units[self.unit]
         definition = state.catalog.skills[self.skill]
@@ -151,10 +175,108 @@ class UseSkill:
             if not definition.free:
                 assert state.turn is not None, "a command is given during a turn"
                 state.turn.acted = True
-        child = AnnounceSkill(
-            self.unit, self.skill, self.aim, self.from_reaction, False
-        )
+        child: StartCharge | AnnounceSkill
+        if definition.charge_speed is None:
+            child = AnnounceSkill(
+                self.unit, self.skill, self.aim, self.from_reaction, False
+            )
+        else:
+            child = StartCharge(self.unit, self.skill, self.aim, self.from_reaction)
         return Applied(events=tuple(events), children=(child,))
+
+
+@dataclass(frozen=True)
+class StartCharge:
+    """A unit begins to charge a skill: its entry joins the timeline.
+
+    Attributes:
+        unit: Id of the unit that charges the skill.
+        skill: Id of the skill, which has a `charge_speed`.
+        aim: What it is aimed at.
+        from_reaction: Whether a reaction asked for the use.
+    """
+
+    unit: str
+    skill: str
+    aim: Aim
+    from_reaction: bool = False
+
+    def apply(self, state: BattleState) -> Applied:
+        """Adds the charge to the timeline, with readiness 0.
+
+        Nothing happens if the user no longer fights (the reactions to the
+        events of `UseSkill` run before this effect and may have knocked it
+        out or taken it off the field, and its charges were canceled then).
+
+        Args:
+            state: The battle.
+
+        Returns:
+            Nothing if the user does not fight. Else the `charge_started`
+            event (cause the unit; `charge` is the number of the entry, `aim`
+            the cell or null, `target` the unit or null, `wait` the time the
+            charge needs to be ready, `ceil(1000 / charge_speed)`).
+        """
+        if not state.units[self.unit].fighting:
+            return Applied()
+        speed = state.catalog.skills[self.skill].charge_speed
+        assert speed is not None, "only a skill with a charge speed is charged"
+        waiting = wait(0, speed)
+        cell = self.aim if isinstance(self.aim, tuple) else None
+        target = self.aim if isinstance(self.aim, str) else None
+        number = state.new_number()
+        state.timeline.charges.append(
+            ChargeEntry(
+                number,
+                self.unit,
+                self.skill,
+                cell,
+                target,
+                speed,
+                0,
+                self.from_reaction,
+            )
+        )
+        data = {
+            "charge": number,
+            "skill": self.skill,
+            "aim": cell,
+            "target": target,
+            "wait": waiting,
+        }
+        return Applied(events=(Event(EventKind.CHARGE_STARTED, self.unit, data=data),))
+
+
+@dataclass(frozen=True)
+class ResolveCharge:
+    """A charge that is ready, already out of the timeline, is announced.
+
+    Attributes:
+        entry: The charge.
+    """
+
+    entry: ChargeEntry
+
+    def apply(self, state: BattleState) -> Applied:
+        """Announces the charged skill, with the recipients as they are now.
+
+        The user does not turn and pays nothing again, and the reach is not
+        checked: the skill is announced on the cell (or unit) chosen when the
+        charge began, even if the user stands elsewhere now.
+
+        Args:
+            state: The battle.
+
+        Returns:
+            No events; as its child, the announcement of the skill, from a
+            charge (and from a reaction if one started it).
+        """
+        entry = self.entry
+        aim = entry.aim if entry.aim is not None else entry.target
+        announce = AnnounceSkill(
+            entry.unit, entry.skill, aim, entry.from_reaction, True
+        )
+        return Applied(children=(announce,))
 
 
 @dataclass(frozen=True)

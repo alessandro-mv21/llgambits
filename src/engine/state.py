@@ -150,6 +150,8 @@ class ChargeEntry:
         target: Id of the unit it is aimed at, in a battle without a grid.
         speed: Speed the charge advances at, fixed when it starts.
         readiness: Readiness of the entry.
+        from_reaction: Whether a reaction started the charge, so that the
+            skill is still a reaction's when it resolves.
     """
 
     number: int
@@ -159,6 +161,7 @@ class ChargeEntry:
     target: str | None
     speed: int
     readiness: int
+    from_reaction: bool = False
 
 
 @dataclass

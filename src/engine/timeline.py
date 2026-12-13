@@ -6,7 +6,8 @@ acts. The first functions know nothing of units, skills or battles: they only
 decide who goes next among a list of `Racer` and how much time passes. Whoever
 calls them advances the entries by `speed * delta`, applies the start of a turn
 (readiness drops by the threshold) or resolves a charge (the entry leaves the
-timeline). `racers` and `next_entry` read the entries off the state of a battle.
+timeline). `racers`, `next_entry` and `turn_order` (the preview of the turn bar)
+read the entries off the state of a battle.
 
 Everything is integer arithmetic: the wait is a ceiling division, readiness
 grows by multiplication, and no real time or tick-by-tick loop is involved.
@@ -196,3 +197,22 @@ def next_entry(state: BattleState) -> tuple[int, str] | None:
         if state.units[unit_id].fighting:
             return 0, unit_id
     return next_racer(racers(state))
+
+
+def turn_order(state: BattleState, count: int) -> list[str]:
+    """Previews the next entries of the timeline of a battle: the turn bar.
+
+    This is `forecast` over the entries of `racers`, with the pending extra
+    turns of the units that still fight first, as `next_entry` plays them. The
+    battle is not changed, and the dice are not used.
+
+    Args:
+        state: The battle.
+        count: Maximum number of keys to return.
+
+    Returns:
+        At most `count` keys, each the id of a unit (its turn, extra or not)
+        or `charge:<number>`; fewer if nobody can act any more.
+    """
+    extra = [unit for unit in state.timeline.extra if state.units[unit].fighting]
+    return forecast(racers(state), extra, count)
