@@ -3,17 +3,24 @@
 Damage is worked out in steps, each one working on the result of the one
 before. A step is a name and the value the damage has after it; the list of
 steps goes into the `damage` event, so that anybody can see how a number came
-to be.
+to be. There are two computations: `hit_damage` for the damage of a hit and
+`indirect_damage` for damage that is not a hit (a status ticking, a zone, a
+reaction), which has no defence, roll or critical.
 
-Every division in this module is by 100 and has operands that are 0 or more
-(see `_scaled`), so rounding down, as Python's `//` does, and truncating toward
-zero, as GDScript and C# do, give the same result.
+Every division in this module has operands that are 0 or more, so rounding
+down, as Python's `//` does, and truncating toward zero, as GDScript and C#
+do, give the same result. The divisors are 100, 10000 and `100 ** n`, all
+positive; the dividends are products of values that cannot be negative (the
+defence step is floored at 0 before anything is multiplied, and a resistance
+of at most 100 leaves 100 minus it at 0 or more).
 """
 
 from dataclasses import dataclass
 
+from src.engine.constants import CRIT_MULTIPLIER
 from src.engine.defs.effects import DamageEffect
-from src.engine.state import BattleState
+from src.engine.events import HitSnapshot
+from src.engine.state import BattleState, Hit
 from src.engine.stats import stat
 
 PHYSICAL = "physical"
@@ -32,12 +39,14 @@ class DamageResult:
 
     Attributes:
         amount: The damage, which can be more than the hit points left.
-        steps: Name and value after each step, in order. The names are `base`,
-            `element` (only for an element other than physical), `multiplier`
-            and `minimum` (only when it raised the damage).
+        steps: Name and value after each step, in order. The names are `base`;
+            `defence` (a hit with the physical element) or `element` (any
+            other); `roll` (a hit); `multiplier`; `crit` (a critical hit);
+            `reduction` (a hit that reactions reduced); and `minimum` (only
+            when it raised the damage).
         immune: Whether the target is immune: a factor of the computation was
-            zero by the rules (resistance 100, `incoming_damage` 0), so the
-            damage stays 0.
+            zero by the rules (resistance 100, `incoming_damage` or
+            `outgoing_damage` 0, a reduction of 100%), so the damage stays 0.
         element: Element of the damage.
     """
 
@@ -65,6 +74,62 @@ def _scaled(value: int, percent: int) -> int:
     """
     product = value * percent
     return product // _PERCENT
+
+
+def _base_amount(
+    state: BattleState,
+    effect: DamageEffect,
+    target: str,
+    source: str | None,
+    hit: HitSnapshot | None,
+) -> int:
+    """Computes the `base` step: the attack of the source or the maximum of the target.
+
+    Args:
+        state: The battle.
+        effect: The damage; `power` needs a source.
+        target: Id of the unit that takes it.
+        source: Id of the unit it comes from, if any.
+        hit: The hit the damage belongs to, if any, which the attack is read in.
+
+    Returns:
+        The effective attack of the source times the power, or the effective
+        maximum hit points of the target times the percentage, rounded down.
+        The maximum hit points have no condition, so the other unit and the
+        hit never matter for them.
+    """
+    if effect.power is not None:
+        assert source is not None, "damage by power needs a source"
+        attack = stat(state, source, "attack", other=target, hit=hit)
+        return _scaled(attack, effect.power)
+    assert effect.max_hp_percent is not None
+    return _scaled(stat(state, target, "max_hp"), effect.max_hp_percent)
+
+
+def _resisted(
+    state: BattleState,
+    amount: int,
+    element: str,
+    target: str,
+    source: str | None,
+    hit: HitSnapshot | None,
+) -> tuple[int, bool]:
+    """Computes the `element` step: the damage times 100 minus the resistance.
+
+    Args:
+        state: The battle.
+        amount: Damage before the step.
+        element: An element other than physical.
+        target: Id of the unit that takes the damage; its resistance is read.
+        source: Id of the unit it comes from, if any.
+        hit: The hit the damage belongs to, if any.
+
+    Returns:
+        The damage after the step, and whether the target is immune to the
+        element (resistance 100).
+    """
+    resistance = stat(state, target, f"resistance.{element}", other=source, hit=hit)
+    return _scaled(amount, _PERCENT - resistance), resistance == _IMMUNE_RESISTANCE
 
 
 def indirect_damage(
@@ -101,27 +166,103 @@ def indirect_damage(
     Returns:
         The damage and its steps. The hit points of the target are not touched.
     """
-    steps: list[tuple[str, int]] = []
-    if effect.power is not None:
-        assert source is not None, "damage by power needs a source"
-        attack = stat(state, source, "attack", other=target)
-        amount = _scaled(attack, effect.power)
-    else:
-        assert effect.max_hp_percent is not None
-        maximum = stat(state, target, "max_hp")
-        amount = _scaled(maximum, effect.max_hp_percent)
-    steps.append(("base", amount))
+    amount = _base_amount(state, effect, target, source, None)
+    steps = [("base", amount)]
     immune = False
     if effect.element != PHYSICAL:
-        name = f"resistance.{effect.element}"
-        resistance = stat(state, target, name, other=source)
-        amount = _scaled(amount, _PERCENT - resistance)
+        amount, immune = _resisted(state, amount, effect.element, target, source, None)
         steps.append(("element", amount))
-        immune = resistance == _IMMUNE_RESISTANCE
     incoming = stat(state, target, "incoming_damage", other=source)
     amount = _scaled(amount, incoming)
     steps.append(("multiplier", amount))
     immune = immune or incoming == 0
+    if amount == 0 and not immune:
+        amount = _MINIMUM
+        steps.append(("minimum", amount))
+    return DamageResult(amount, tuple(steps), immune, effect.element)
+
+
+def hit_damage(state: BattleState, hit: Hit) -> DamageResult:
+    """Computes the damage of a hit, as the reactions to its announcement left it.
+
+    Each step works on the value of the one before and rounds down. The steps,
+    in order, with a hit of power 100 from a source with 30 attack, on a target
+    with defence 5, that rolled 100 and was reduced by one reaction by 30%:
+
+    1. `base`: the effective attack of the source times the power, or the
+       effective maximum hit points of the target times the percentage:
+       30 x 100% = 30.
+    2. `defence`, for the physical element: minus the effective defence of the
+       target, never below 0: 30 - 5 = 25. A defence of 500 gives 0, not -470.
+       For any other element it is `element` instead: times 100 minus the
+       resistance of the target to it, as in `indirect_damage` (defence does
+       not count then).
+    3. `roll`: times the roll of the hit, a percentage from 95 to 105:
+       25 x 100% = 25.
+    4. `multiplier`: times the `outgoing_damage` of the source and the
+       `incoming_damage` of the target, both percentages, rounded once:
+       25 x 150 x 120 / 10000 = 45 (45.0); 25 x 130 x 100 / 10000 = 32
+       (32.5).
+    5. `crit`, only if the hit is critical: times 250%. 25 gives 62 (62.5).
+    6. `reduction`, only if reactions reduced the hit: times, for each
+       reduction of p percent, 100 - p percent, with one rounding for all of
+       them. 25 reduced by 30% gives 17 (17.5); reduced by 30% and 20% it gives
+       25 x 70 x 80 / 10000 = 14 (not 25 x 70% = 17, then 17 x 80% = 13: the
+       rounding comes last).
+    7. `minimum`: if nothing is left and the target is not immune, 1. The
+       target is immune if one of the factors is zero: its resistance to the
+       element is 100, the `outgoing_damage` of the source or its own
+       `incoming_damage` is 0, or a reduction is 100%. Defence is not a
+       factor: a defence of 500 still leaves the 1.
+
+    Statistics of the source are read with the target as the other unit, and
+    those of the target with the source as the other unit, all in the context
+    of the hit (a modifier can ask where the hit comes from, or whether it is
+    critical).
+
+    Args:
+        state: The battle.
+        hit: The hit in progress, with its rolls, whether it is critical and
+            the reductions so far.
+
+    Returns:
+        The damage and its steps. The hit points of the target are not touched.
+    """
+    snapshot = hit.snapshot()
+    source, target, effect = hit.source, hit.target, hit.effect
+    amount = _base_amount(state, effect, target, source, snapshot)
+    steps = [("base", amount)]
+    immune = False
+    if effect.element == PHYSICAL:
+        defence = stat(state, target, "defence", other=source, hit=snapshot)
+        amount = max(amount - defence, 0)
+        steps.append(("defence", amount))
+    else:
+        amount, immune = _resisted(
+            state, amount, effect.element, target, source, snapshot
+        )
+        steps.append(("element", amount))
+    amount = _scaled(amount, hit.roll)
+    steps.append(("roll", amount))
+    outgoing = stat(state, source, "outgoing_damage", other=target, hit=snapshot)
+    incoming = stat(state, target, "incoming_damage", other=source, hit=snapshot)
+    product = amount * outgoing
+    product = product * incoming
+    amount = product // _PERCENT**2
+    steps.append(("multiplier", amount))
+    immune = immune or outgoing == 0 or incoming == 0
+    if hit.critical:
+        amount = _scaled(amount, CRIT_MULTIPLIER)
+        steps.append(("crit", amount))
+    if hit.reductions:
+        numerator = amount
+        denominator = 1
+        for percent in hit.reductions:
+            numerator = numerator * (_PERCENT - percent)
+            denominator = denominator * _PERCENT
+        amount = numerator // denominator
+        steps.append(("reduction", amount))
+        immune = immune or _PERCENT in hit.reductions
     if amount == 0 and not immune:
         amount = _MINIMUM
         steps.append(("minimum", amount))

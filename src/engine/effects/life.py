@@ -1,11 +1,11 @@
-"""Effects of the life of a unit: damage, healing, losing hit points and going down."""
+"""Life of a unit: dealing damage, healing, losing hit points and going down."""
 
 from dataclasses import dataclass
 
-from src.engine.damage import DamageResult, indirect_damage
+from src.engine.damage import DamageResult
 from src.engine.defs.base import UnitStatus
-from src.engine.defs.effects import DamageEffect, HealEffect, LoseHpEffect
-from src.engine.effects.base import Applied, Call, handles, recipient_unit, skipped
+from src.engine.defs.effects import HealEffect, LoseHpEffect
+from src.engine.effects.base import Applied, Call, handles, recipient_unit
 from src.engine.effects.statuses import drop_status
 from src.engine.events import Event, EventKind, HitSnapshot
 from src.engine.state import BattleState
@@ -100,27 +100,6 @@ def deal_damage(
     event = Event(EventKind.DAMAGE, source, target, data, hit)
     children = (KnockOut(target, source),) if unit.hp == 0 else ()
     return Applied(events=(event,), children=children)
-
-
-@handles("damage")
-def damage(state: BattleState, effect: DamageEffect, call: Call) -> Applied:
-    """Does indirect damage to the recipient: no defence, no roll, no dodge.
-
-    Args:
-        state: The battle.
-        effect: The damage.
-        call: Who it acts for and on; `source` is the unit whose attack a
-            power reads and the cause of the event.
-
-    Returns:
-        The result of `deal_damage`; or, for a recipient that does not fight,
-        the `effect_skipped` event (reason `not_fighting`).
-    """
-    unit = recipient_unit(state, call)
-    if not unit.fighting:
-        return skipped(effect, call, "not_fighting")
-    result = indirect_damage(state, effect, unit.id, call.source)
-    return deal_damage(state, unit.id, call.source, result, None)
 
 
 def _hp_amount(
