@@ -4,13 +4,12 @@ import pytest
 
 from src.engine.commands import (
     IllegalCommand,
-    command_effects,
     legal_commands,
     validate,
 )
 from src.engine.constants import COMMAND_CAP, EFFECT_CAP
 from src.engine.defs.base import Facing, Result, UnitStatus
-from src.engine.defs.commands import COMMAND, EndTurnCommand, MoveCommand, SkillCommand
+from src.engine.defs.commands import COMMAND, EndTurnCommand, MoveCommand
 from src.engine.effects.base import Applied
 from src.engine.effects.life import KnockOut
 from src.engine.effects.movement import Commanded, Move, Step, move_cost, occupied
@@ -576,15 +575,6 @@ def test_ending_the_turn_is_allowed_after_the_move():
     fight = ramza_vs_goblin()
     fight.execute(move((1, 1)))
     assert reason(fight, EndTurnCommand(unit="ramza", facing=Facing.LEFT)) is None
-
-
-def test_a_skill_cannot_be_used_yet():
-    fight = ramza_vs_goblin()
-    command = SkillCommand(unit="ramza", skill="attack", aim=(1, 1))
-    with pytest.raises(NotImplementedError):
-        validate(fight.state, command)
-    with pytest.raises(NotImplementedError):
-        command_effects(fight.state, command)
 
 
 # --- carrying a command out -------------------------------------------------
