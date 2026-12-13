@@ -10,7 +10,7 @@ from src.engine.commands import (
 )
 from src.engine.defs.base import Facing, Result, UnitStatus
 from src.engine.defs.commands import COMMAND, EndTurnCommand, MoveCommand, SkillCommand
-from src.engine.effects.base import Call
+from src.engine.effects.base import Applied, Call
 from src.engine.effects.do import Do
 from src.engine.effects.skills import AnnounceSkill, UseSkill
 from src.engine.events import LOG_ONLY, EventKind
@@ -263,6 +263,12 @@ ARENA_SKILLS = [
     ),
     skill("rage_hit", enemies(GAIN), max_distance=3, costs=[price("rage", 1)]),
     skill("slam", enemies(GAIN), max_distance=3, costs=[price("mp", 9)]),
+    skill(
+        "lance",
+        enemies(GAIN),
+        max_distance=2,
+        area={"shape": "cross", "radius": 1},
+    ),
     skill("roar", enemies(GAIN), area=ALL),
     skill("cheer", {"to": "user", "effect": say("cheer")}, area=ALL),
     skill(
@@ -350,6 +356,8 @@ def resources_of(fight, unit="ramza", **values):
         ({"skill": "bolt", "aim": (5, 2)}, "(5, 2) reaches no one"),
         ({"skill": "bolt", "aim": (5, 3)}, "(5, 3) is out of reach"),
         ({"skill": "bolt", "aim": (6, 2)}, "(6, 2) is out of reach"),
+        ({"skill": "nova", "aim": (6, 2)}, "(6, 2) is out of reach"),
+        ({"skill": "lance", "aim": (6, 2)}, "(6, 2) is out of reach"),
         # height: a difference of 1 is allowed, 2 is not, at a distance of 2
         ({"skill": "arrow", "aim": (4, 2)}, None),
         ({"skill": "arrow", "aim": (2, 0)}, "(2, 0) is out of reach"),
@@ -1119,14 +1127,96 @@ def test_another_unit_that_uses_a_skill_does_not_use_the_action_of_the_unit_in_t
     assert fight.state.units["ramza"].resources["mood"].value == 1
 
 
-def test_a_unit_that_no_longer_fights_uses_nothing():
-    fight = ring()
-    fight.state.units["ramza"].hp = 0
+def knocked_out_by(trigger, **fields):
+    """A direction reaction that takes ramza to 0 HP when `trigger` happens."""
+    return reaction(trigger, to("ramza", {"type": "lose_hp", "amount": 999}), **fields)
+
+
+def turned_ramza():
+    return {"event": "unit_turned", "subject": {"unit": "ramza"}}
+
+
+def paid_by_ramza():
+    return {"event": "resource_changed", "subject": {"unit": "ramza"}, "reason": "cost"}
+
+
+def test_a_user_knocked_out_by_the_reaction_to_its_turn_announces_nothing():
+    fight = ring(direction=[knocked_out_by(turned_ramza())])
     mark = len(fight.state.log)
     fight.drain([UseSkill("ramza", "shot", (2, 0), command=True)])
-    assert fight.state.log[mark:] == []
-    assert fight.state.units["ramza"].resources["ap"].value == 2
+    assert seen(fight, mark) == [
+        ("unit_turned", "ramza"),
+        ("resource_changed", "ramza"),
+        ("hp_lost", "ramza"),
+        ("knocked_out", "ramza"),
+    ]
+    state = fight.state
+    assert state.units["ramza"].unit_state == UnitStatus.KO
+    assert state.units["ramza"].resources["ap"].value == 1
+    assert state.turn.acted is True
+    assert state.units["north"].resources["mood"].value == 0
+
+
+def test_a_user_knocked_out_by_the_reaction_to_its_cost_announces_nothing():
+    fight = ring(direction=[knocked_out_by(paid_by_ramza())])
+    mark = len(fight.state.log)
+    fight.drain([UseSkill("ramza", "heavy", (2, 0), command=True)])
+    assert seen(fight, mark) == [
+        ("unit_turned", "ramza"),
+        ("resource_changed", "ramza"),
+        ("hp_lost", "ramza"),
+        ("knocked_out", "ramza"),
+    ]
+    assert fight.state.units["ramza"].resources["ap"].value == 0
+    assert fight.state.turn.acted is True
+    assert fight.state.units["north"].resources["mood"].value == 0
+
+
+def test_a_free_skill_whose_user_is_knocked_out_leaves_the_action_alone():
+    fight = ring(direction=[knocked_out_by(paid_by_ramza())])
+    mark = len(fight.state.log)
+    fight.drain([UseSkill("ramza", "focus", (2, 2), command=True)])
+    assert seen(fight, mark) == [
+        ("resource_changed", "ramza"),
+        ("hp_lost", "ramza"),
+        ("knocked_out", "ramza"),
+    ]
+    assert fight.state.units["ramza"].resources["mp"].value == 4
     assert fight.state.turn.acted is False
+
+
+def test_a_user_that_is_hurt_but_still_fights_announces_as_usual():
+    hurt = reaction(turned_ramza(), to("ramza", {"type": "lose_hp", "amount": 10}))
+    fight = ring(direction=[hurt])
+    fight.drain([UseSkill("ramza", "shot", (2, 0), command=True)])
+    assert fight.state.units["ramza"].hp == 90
+    (used,) = facts_of(fight, EventKind.SKILL_USED)
+    assert used.data["recipients"] == ["north"]
+    assert fight.state.units["north"].resources["mood"].value == 1
+
+
+def test_a_user_knocked_out_after_the_announcement_still_has_its_effects_happen():
+    knock = knocked_out_by({"event": "skill_used", "skill": "shot"})
+    fight = ring(direction=[knock])
+    fight.drain([UseSkill("ramza", "shot", (2, 0), command=True)])
+    assert fight.state.units["ramza"].unit_state == UnitStatus.KO
+    (used,) = facts_of(fight, EventKind.SKILL_USED)
+    assert used.data["recipients"] == ["north"]
+    assert fight.state.units["north"].resources["mood"].value == 1
+
+
+@pytest.mark.parametrize("change", ["no hit points", "KO", "exited"])
+def test_the_announcement_of_a_user_that_does_not_fight_is_empty(change):
+    fight = ring()
+    ramza = fight.state.units["ramza"]
+    match change:
+        case "no hit points":
+            ramza.hp = 0
+        case "KO":
+            ramza.unit_state = UnitStatus.KO
+        case "exited":
+            ramza.unit_state, ramza.position = UnitStatus.EXITED, None
+    assert announce(fight, "sweep", (4, 2)) == Applied()
 
 
 def test_the_action_is_spent_by_a_skill_that_is_not_free_and_not_by_a_free_one():

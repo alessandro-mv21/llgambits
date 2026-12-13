@@ -17,7 +17,10 @@ for the use (`commands.validate` for a command):
 3. `AnnounceSkill` works out the recipients now and announces the skill
    (`skill_used`). They are fixed here: a recipient that is knocked out before
    its effect is still in the announcement, and each effect decides what to do
-   with it. The reactions to the announcement come before every effect.
+   with it. The reactions to the announcement come before every effect. If the
+   user no longer fights by now (the reactions to its turning or to its costs
+   knocked it out, or made it leave), nothing is announced and no effect
+   happens; the costs stay paid and the action stays spent.
 4. The effects come one entry at a time, in the order of the skill, and each
    entry one recipient at a time, in the order `skill_targets` gives. Each is a
    `Do` whose call has the user as "I" and as the source of the effect.
@@ -37,6 +40,13 @@ The command `skill fire aim (2, 3)` produces, in this order:
 
 Ramza's turn now has `acted` set: he cannot use another skill that is not free
 this turn, but he can still move and use a free one.
+
+Had a reaction to the `unit_turned` of step 1 taken Ramza to 0 HP, the log would
+go on with `hp_lost` and `knocked_out`, with no `skill_used` and no damage to
+the Goblin: his 2 AP stay spent and `acted` stays set. A *free* skill (say one
+that costs 1 MP) knocked out the same way leaves `acted` as it was. Knocked
+out by a reaction to `skill_used` instead, Ramza has already announced: the
+effects still happen, on the recipients fixed in the announcement.
 """
 
 from dataclasses import dataclass
@@ -95,9 +105,8 @@ class UseSkill:
     def apply(self, state: BattleState) -> Applied:
         """Turns the unit, and as a command pays the costs and spends the action.
 
-        The use is already known to be legal. Nothing happens if the unit no
-        longer fights (a reaction could have knocked it out since this use was
-        queued). The events come in this order: the turn, then the payments.
+        The use is already known to be legal, and the unit fights. The events
+        come in this order: the turn, then the payments.
         The reactions to them see the unit turned, the costs paid and the
         action spent.
 
@@ -111,8 +120,6 @@ class UseSkill:
             child is the announcement of the skill.
         """
         unit = state.units[self.unit]
-        if not unit.fighting:
-            return Applied()
         definition = state.catalog.skills[self.skill]
         events = []
         if isinstance(self.aim, tuple):
@@ -154,16 +161,22 @@ class AnnounceSkill:
     def apply(self, state: BattleState) -> Applied:
         """Fixes the recipients as things stand now, announces and queues the effects.
 
+        Nothing happens if the user no longer fights: the reactions to the
+        events of `UseSkill` run before this effect and may have knocked it
+        out or taken it off the field.
+
         Args:
             state: The battle.
 
         Returns:
-            The `skill_used` event (cause the unit; `aim` is the cell or null,
+            Nothing if the user does not fight. Else the `skill_used` event (cause the unit; `aim` is the cell or null,
             `target` the unit or null, `recipients` the units of every effect,
             each once, in the order they first appear); as children, a `Do` for
             every recipient of every effect of the skill, entry after entry,
             whether the recipient is a unit or a cell.
         """
+        if not state.units[self.unit].fighting:
+            return Applied()
         definition = state.catalog.skills[self.skill]
         targets = skill_targets(state, self.unit, self.skill, self.aim)
         data = {
