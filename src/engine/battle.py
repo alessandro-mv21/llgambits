@@ -4,9 +4,12 @@ from collections import deque
 from collections.abc import Sequence
 
 from src.engine.catalog import Catalog
-from src.engine.constants import EFFECT_CAP
+from src.engine.commands import IllegalCommand, command_effects, validate
+from src.engine.constants import COMMAND_CAP, EFFECT_CAP
 from src.engine.defs.base import Result
+from src.engine.defs.commands import Command
 from src.engine.effects.base import Effect
+from src.engine.effects.movement import Commanded
 from src.engine.effects.turn import CloseTurn, EndBattle, NextEntry, StartBattle
 from src.engine.events import Event, EventKind
 from src.engine.outcome import check_outcome
@@ -71,6 +74,39 @@ class Battle:
         """
         self.begin_chain()
         self.drain([StartBattle()])
+        self.consequences()
+
+    def execute(self, command: Command) -> None:
+        """Carries out a command of the unit in turn.
+
+        A command that `validate` refuses raises `IllegalCommand` and changes
+        nothing. A turn that has already had `COMMAND_CAP` commands accepts no
+        more: the battle ends as interrupted (`Outcome(INTERRUPTED,
+        "command_cap", ...)`) and its announcement is drained as a chain of its
+        own, with the reactions that answer it. Otherwise a new chain begins
+        and the effects are `Commanded` (which counts the command in the turn)
+        followed by those of `command_effects`; then `consequences` moves the
+        battle on, in the same chain, until the next command is due or the
+        battle is over.
+
+        Args:
+            command: The command to carry out.
+
+        Raises:
+            IllegalCommand: If the rules do not allow the command: before the
+                battle has started, when it is over, or whatever `validate`
+                says.
+        """
+        state = self.state
+        reason = validate(state, command)
+        if reason is not None:
+            raise IllegalCommand(reason)
+        assert state.turn is not None, "a legal command is given during a turn"
+        if state.turn.commands >= COMMAND_CAP:
+            self._end(Outcome(Result.INTERRUPTED, "command_cap", state.battle_turns))
+            return
+        self.begin_chain()
+        self.drain([Commanded(), *command_effects(state, command)])
         self.consequences()
 
     def consequences(self) -> None:
