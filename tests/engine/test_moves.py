@@ -286,6 +286,86 @@ def test_the_cell_a_unit_stands_on_costs_nothing_to_leave():
     )
 
 
+def hills():
+    """Ramza on (0, 1) with movement 4 and the default jump 2, on a 5 by 3 board.
+
+    The goblin stands on (4, 2). Heights: 2 on (0, 0), 3 on (0, 2), 0 elsewhere.
+    """
+    fight = make_battle(
+        make_catalog(
+            scenario=scenario(
+                unit("ramza", at=(0, 1), stats={"movement_range": 4, "speed": 200}),
+                unit("goblin", team="opponent", at=(4, 2), stats={"speed": 10}),
+                board=grid(
+                    width=5,
+                    height=3,
+                    elevation=[[2, 0, 0, 0, 0], [0] * 5, [3, 0, 0, 0, 0]],
+                ),
+            )
+        )
+    )
+    fight.start()
+    return fight
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ([(0, 0)], None),
+        ([(0, 2)], "step 1: the climb to (0, 2) is 3, jump is 2"),
+        ([(1, 1), (2, 1), (3, 1), (4, 1)], None),
+        (
+            [(1, 1), (2, 1), (3, 1), (4, 1), (4, 0)],
+            "the path costs 5, movement is 4",
+        ),
+    ],
+)
+def test_movement_and_jump_are_two_different_limits(path, expected):
+    """With movement 4 and jump 2: a climb of 2 and a cost of 4 are the limits."""
+    assert reason(hills(), move(*path)) == expected
+
+
+def test_the_legal_moves_stop_at_the_movement_and_at_the_jump_of_the_unit():
+    fight = hills()
+    reached = {
+        c.path[-1] for c in legal_commands(fight.state) if isinstance(c, MoveCommand)
+    }
+    assert reached == {
+        (0, 0), (1, 0), (2, 0), (3, 0),
+        (1, 1), (2, 1), (3, 1), (4, 1),
+        (1, 2), (2, 2), (3, 2),
+    }  # fmt: skip
+
+
+def test_the_legal_moves_are_ordered_by_cost_and_not_by_the_number_of_steps():
+    """Mud on (0, 2): that cell costs 2 with one step, so it comes after the
+    cells reached by two steps of cost 2 that are above it, but before (1, 2)."""
+    fight = make_battle(
+        make_catalog(
+            zones=[MUD],
+            scenario=scenario(
+                unit("ramza", at=(0, 1), stats={"movement_range": 2}),
+                unit("goblin", team="opponent", at=(3, 1), stats={"speed": 50}),
+                board=grid(
+                    width=4,
+                    height=3,
+                    zones=[{"zone": "mud", "cell": (0, 2), "turns": None}],
+                ),
+            ),
+        )
+    )
+    fight.start()
+    walks = [c.path for c in legal_commands(fight.state) if isinstance(c, MoveCommand)]
+    assert walks == [
+        [(0, 0)],
+        [(1, 1)],
+        [(0, 0), (1, 0)],
+        [(1, 1), (2, 1)],
+        [(0, 2)],
+        [(1, 1), (1, 2)],
+    ]
+
+
 def test_the_legal_moves_walk_around_what_blocks_and_climb_what_the_unit_can():
     fight = rough_ground()
     walks = [c.path for c in legal_commands(fight.state) if isinstance(c, MoveCommand)]
@@ -436,6 +516,35 @@ def test_a_command_from_another_unit_is_refused_before_the_move_is_looked_at():
         reason(fight, move((9, 9), unit="goblin"))
         == '"goblin" is not the unit in turn ("ramza")'
     )
+
+
+def test_a_battle_that_ended_between_turns_is_over_and_has_no_turn():
+    fight = make_battle(
+        make_catalog(
+            scenario=scenario(
+                unit("ramza", at=(0, 1)),
+                unit("goblin", team="opponent", at=(3, 1), stats={"speed": 50}),
+                turn_limit=1,
+            )
+        )
+    )
+    fight.start()
+    fight.execute(EndTurnCommand(unit="ramza"))
+    assert fight.state.turn is None
+    assert fight.state.outcome == Outcome(Result.DRAW, "turn_limit", 1)
+    assert reason(fight, EndTurnCommand(unit="ramza")) == "the battle is over"
+    assert legal_commands(fight.state) == []
+    with pytest.raises(IllegalCommand, match="the battle is over"):
+        fight.execute(EndTurnCommand(unit="ramza"))
+
+
+def test_a_unit_that_is_not_in_turn_is_refused_whatever_its_state():
+    fight = rough_ground()
+    knock_out(fight, "tank")
+    expected = '"tank" is not the unit in turn ("ramza")'
+    assert reason(fight, EndTurnCommand(unit="tank")) == expected
+    fight.state.units["tank"].unit_state = UnitStatus.EXITED
+    assert reason(fight, move((0, 0), unit="tank")) == expected
 
 
 def test_the_unit_in_turn_must_be_on_the_field_before_anything_about_its_move():
