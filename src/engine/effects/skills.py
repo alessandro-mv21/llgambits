@@ -47,19 +47,36 @@ the Goblin: his 2 AP stay spent and `acted` stays set. A *free* skill (say one
 that costs 1 MP) knocked out the same way leaves `acted` as it was. Knocked
 out by a reaction to `skill_used` instead, Ramza has already announced: the
 effects still happen, on the recipients fixed in the announcement.
+
+A reaction starts such a use with the effect `use_skill` (`use_skill` below):
+the unit that is "I" for the reaction uses the skill, aimed at the recipient of
+the effect, and the validation of step 1 is only that the unit fights and the
+aim is in reach. It is how a counterattack is written: a reaction to a hit
+concluded on the bearer, with the effect "use *Attack* on the other". The hit
+that comes out carries the tag `reaction`, so that a condition can keep a
+counterattack from provoking another, and rule 3 of the reactions (a reaction
+does not answer what descends from itself) stops the rest.
+
+Example: Ramza and Wiegraf both have that counter, Ramza on (2, 1) and Wiegraf
+on (2, 2), and *Attack* reaches 1 cell. Ramza hits Wiegraf, and Wiegraf's counter
+fires: the log goes on with Wiegraf's `skill_used` (aim (2, 1), `from_reaction`
+true) and his hit on Ramza. Ramza's counter, a reaction to that hit, fires in
+turn and hits Wiegraf, and Wiegraf's counter would be the next: it descends
+from itself, so `reaction_blocked` reports it and the chain ends there.
 """
 
 from dataclasses import dataclass
 
 from src.engine.defs.base import Cell
 from src.engine.defs.content import Cost
-from src.engine.effects.base import Applied, Call
+from src.engine.defs.effects import UseSkillEffect
+from src.engine.effects.base import Applied, Call, handles, recipient_unit, skipped
 from src.engine.effects.do import Do
 from src.engine.effects.resources import set_resource_value
 from src.engine.events import Event, EventKind
 from src.engine.space import facing_toward
 from src.engine.state import BattleState
-from src.engine.targeting import Aim, recipients_of, skill_targets
+from src.engine.targeting import Aim, in_reach, recipients_of, skill_targets
 
 
 def _pay(state: BattleState, unit_id: str, costs: list[Cost]) -> list[Event]:
@@ -201,3 +218,63 @@ class AnnounceSkill:
                 children.append(Do(entry.effect, call, entry.if_, entry.chance))
         event = Event(EventKind.SKILL_USED, cause=self.unit, data=data)
         return Applied(events=(event,), children=tuple(children))
+
+
+@handles("use_skill")
+def use_skill(state: BattleState, effect: UseSkillEffect, call: Call) -> Applied:
+    """Makes "I" of a reaction use a skill, aimed at the recipient.
+
+    This is how a reaction counterattacks or ripostes. The skill need not be
+    one the unit has, and the aim need not reach anyone: the use is announced
+    all the same, with no recipients. It is not a command: it pays no cost and
+    does not spend the action (`UseSkill` with `command` false), and the hits
+    it makes carry the tag `reaction`.
+
+    Where the skill is aimed depends on the skill. With a grid, a skill with
+    the `all` area takes the cell of its user (it is aimed at no one), and any
+    other the cell of the recipient, whether or not it still fights: a unit
+    knocked out keeps its cell. Without a grid, a skill with the `all` area
+    has no aim and any other is aimed at the recipient, who has to fight to be
+    in reach.
+
+    The effect does nothing, and says why, for the first of these reasons that
+    holds: the unit that uses the skill does not fight (`not_fighting`); with a
+    grid, a skill that is aimed at the recipient and a recipient with no cell
+    (`no_recipient`); the aim is not in reach (`out_of_reach`), which is the
+    distance and `vertical_range` of the skill with a grid, and a recipient that
+    does not fight without one.
+
+    Example: Wiegraf (on (2, 2)) has a counter, "use *Attack* (reach 1) on the
+    other". Ramza hits him with *Bow* (reach 3) from (2, 0), and Wiegraf
+    reacts: the aim is Ramza's cell, two steps away, so *Attack* is out of
+    reach and the counter does nothing (`effect_skipped`, `out_of_reach`). From
+    (2, 1) it is one step away, and Wiegraf turns toward Ramza and hits him.
+
+    Args:
+        state: The battle.
+        effect: The effect.
+        call: Who it acts for and on: `me` is who uses the skill, the
+            recipient is who it is aimed at.
+
+    Returns:
+        The `effect_skipped` event if it does nothing; else, as its child, the
+        `UseSkill` of `me` with the aim, not a command and from a reaction.
+    """
+    assert call.me is not None, "a reaction that uses a skill has a bearer"
+    user = state.units[call.me]
+    if not user.fighting:
+        return skipped(effect, call, "not_fighting")
+    aim: Aim
+    if state.catalog.skills[effect.skill].area.shape == "all":
+        aim = user.position
+    else:
+        recipient = recipient_unit(state, call)
+        if state.grid is None:
+            aim = recipient.id
+        elif recipient.position is None:
+            return skipped(effect, call, "no_recipient")
+        else:
+            aim = recipient.position
+    if not in_reach(state, user.id, effect.skill, aim):
+        return skipped(effect, call, "out_of_reach")
+    return Applied(children=(UseSkill(user.id, effect.skill, aim, False, True),))
