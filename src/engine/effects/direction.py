@@ -28,8 +28,8 @@ the reserve. `exit` and `enter` move a unit between them:
   effect, and, as a bearer created by this effect (`born`), it hears none of
   the events this effect emits, only the ones that follow. On a grid it is
   turned (`unit_turned`, reason `entered`): as the reserve wrote it, or else
-  toward the nearest enemy on the field (the first of them in the order of
-  the battle if several are as near), or else down. The event is emitted even
+  toward the nearest fighting enemy, one on the field with hit points left
+  (the first of them in the order of the battle if several are as near), or else down. The event is emitted even
   when the facing does not change, which is the case for a facing the reserve
   wrote.
 
@@ -217,8 +217,8 @@ def _facing_on_entry(state: BattleState, unit: UnitState) -> Facing:
 
     Returns:
         The facing the reserve wrote for the unit; else the one toward the
-        nearest enemy on the field, in the order of the battle for equal
-        distances; else down.
+        nearest fighting enemy (on the field with hit points left), in the
+        order of the battle for equal distances; else down.
     """
     if unit.facing is not None:
         return unit.facing

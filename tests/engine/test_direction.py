@@ -568,6 +568,97 @@ def test_a_unit_that_exits_stops_listening_and_hears_nothing_of_its_own_exit():
     assert spoken(fight) == ["someone left", "tick"]
 
 
+def test_the_zones_a_unit_created_stay_when_it_exits():
+    fight = make_battle(
+        make_catalog(
+            zones=[{"id": "mist", "name": "Mist"}],
+            scenario=scenario(
+                unit("a"),
+                unit("b", team="opponent", at=(2, 1)),
+                unit("c", at=(0, 3)),
+            ),
+        )
+    )
+    run(
+        fight,
+        {"type": "create_zone", "zone": "mist", "turns": 3},
+        recipient="b",
+        source="b",
+        me="b",
+    )
+    run(fight, exit_effect(), recipient="b", source="a", me="a")
+    assert fight.state.units["b"].unit_state == UnitStatus.EXITED
+    zone = fight.state.zones[(2, 1)]
+    assert (zone.zone, zone.source, zone.turns) == ("mist", "b", 3)
+    assert events_of(fight, EventKind.ZONE_REMOVED) == []
+
+
+def action_field(*direction, **a_fields):
+    """A started battle: a (to play first), c and an opponent b next to a on (1, 0)."""
+    hit = skill(
+        "hit",
+        enemies(HIT),
+        costs=[{"resource": "mp", "amount": 3}],
+    )
+    return make_battle(
+        make_catalog(
+            resources=[
+                {"id": "mp", "name": "MP", "max": 10, "start": 10, "per_turn": 0}
+            ],
+            skills=[hit],
+            scenario=scenario(
+                unit("a", skills=["hit"], resources={"mp": {}}, **a_fields),
+                unit("b", team="opponent", at=(1, 0), stats={"speed": 50}),
+                unit("c", at=(0, 4), stats={"speed": 10}),
+                direction=list(direction),
+            ),
+        )
+    )
+
+
+def test_a_unit_that_exits_during_its_own_move_takes_no_more_steps():
+    fight = action_field(
+        reaction(
+            {"event": "step", "subject": {"unit": "a"}},
+            to("a", exit_effect()),
+            limit="once_per_battle",
+        )
+    )
+    fight.state.units["b"].position = (4, 4)
+    fight.start()
+    fight.execute(MoveCommand(unit="a", path=[(1, 0), (2, 0)]))
+    assert [
+        (e.data["from"], e.data["to"]) for e in events_of(fight, EventKind.STEP)
+    ] == [((0, 0), (1, 0))]
+    assert seen(fight, fight.state.log.index(events_of(fight, EventKind.STEP)[0])) == [
+        ("step", "a"),
+        ("unit_exited", "a"),
+        ("turn_ended", "a"),
+        ("turn_started", "b"),
+    ]
+    assert fight.state.units["a"].position is None
+
+
+def test_a_unit_that_exits_before_its_skill_is_announced_uses_nothing_but_has_paid():
+    fight = action_field(
+        reaction(
+            {"event": "unit_turned", "subject": {"unit": "a"}},
+            to("a", exit_effect()),
+        ),
+        facing="up",
+    )
+    fight.start()
+    assert fight.state.units["a"].facing == Facing.UP
+    fight.execute(SkillCommand(unit="a", skill="hit", aim=(1, 0)))
+    assert events_of(fight, EventKind.SKILL_USED) == []
+    assert events_of(fight, EventKind.HIT_INCOMING) == []
+    assert fight.state.units["b"].hp == 100
+    assert fight.state.units["a"].resources["mp"].value == 7
+    assert [e.data["reason"] for e in events_of(fight, EventKind.UNIT_EXITED)] == [
+        "fled"
+    ]
+
+
 def test_the_exit_of_the_last_boss_gives_the_default_victory():
     fight = make_battle(
         make_catalog(
@@ -813,6 +904,19 @@ def test_a_reinforcement_looks_only_at_enemies_that_are_on_the_field():
     fight.state.units["near_ko"].hp = 0
     fight.drain([KnockOut("near_ko", None)])
     run(fight, exit_effect(), recipient="near_gone")
+    run(fight, enter_effect("r1", (1, 3)))
+    assert fight.state.units["r1"].facing == Facing.RIGHT
+
+
+def test_a_reinforcement_looks_only_at_enemies_with_hit_points_left():
+    fight = reinforced(
+        unit("near", at=(1, 2)),
+        unit("far", at=(4, 3)),
+        unit("goblin", team="opponent", at=(0, 0)),
+    )
+    near = fight.state.units["near"]
+    near.hp = 0
+    assert near.unit_state == UnitStatus.ON_FIELD
     run(fight, enter_effect("r1", (1, 3)))
     assert fight.state.units["r1"].facing == Facing.RIGHT
 
