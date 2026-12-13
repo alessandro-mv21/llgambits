@@ -462,7 +462,7 @@ def play_until_used(fight, uses=1, turns=12):
 
 
 def test_a_charged_skill_turns_and_pays_now_and_starts_a_charge_instead_of_announcing():
-    fight = ali_vs_boss(boss_speed=100, ali_ready=1000, boss_ready=500)
+    fight = ali_vs_boss(boss_speed=100, ali_ready=1200, boss_ready=500)
     fight.state.units["ali"].facing = Facing.UP
     mark = len(fight.state.log)
     fight.execute(SkillCommand(unit="ali", skill="bolt", aim=(3, 0)))
@@ -480,6 +480,7 @@ def test_a_charged_skill_turns_and_pays_now_and_starts_a_charge_instead_of_annou
         "target": None,
         "wait": 34,
     }
+    assert fight.state.timeline.readiness["ali"] == 200
     assert fight.state.timeline.charges == [
         ChargeEntry(started.data["charge"], "ali", "bolt", (3, 0), None, 30, 0)
     ]
@@ -737,6 +738,8 @@ def test_a_charged_skill_used_by_a_reaction_charges_for_free_and_stays_a_reactio
     )
     [entry] = fight.state.timeline.charges
     assert (entry.unit, entry.from_reaction) == ("boss", True)
+    assert fight.state.timeline.readiness["boss"] == 500
+    assert (entry.readiness, started.data["wait"]) == (0, 34)
     assert fight.state.units["boss"].resources["ap"].value == 3
     assert [e for e in of_kind(fight, EventKind.SKILL_USED) if e.cause == "boss"] == []
     damage = len(of_kind(fight, EventKind.DAMAGE))
