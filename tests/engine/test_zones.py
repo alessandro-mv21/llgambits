@@ -675,8 +675,7 @@ def test_a_reaction_creates_a_zone_under_another_unit_even_one_knocked_out():
 
 def test_a_reaction_to_a_unit_with_no_cell_creates_nothing():
     fight = yard(passives=["mark"])
-    rafa = fight.state.units["rafa"]
-    rafa.unit_state, rafa.position = UnitStatus.EXITED, None
+    do(fight, {"type": "exit", "reason": "fled"}, recipient="rafa", source=None)
     second_turn_of_ramza(fight)
     skipped = events_of(fight, EventKind.EFFECT_SKIPPED)
     assert [
