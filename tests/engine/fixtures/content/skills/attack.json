@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "attack",
+  "name": "Attack",
+  "max_distance": 1,
+  "effects": [
+    {"sides": ["enemy"], "effect": {"type": "damage", "power": 100}}
+  ]
+}

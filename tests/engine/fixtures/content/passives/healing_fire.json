@@ -1,0 +1,16 @@
+{
+  "format": 2,
+  "id": "healing_fire",
+  "name": "Healing Fire",
+  "description": "A hit on a burning target heals 25% of the bearer's maximum HP, once per turn.",
+  "reactions": [
+    {
+      "trigger": {"event": "hit_dealt"},
+      "condition": {"has_status": "burn", "of": "other"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "heal", "max_hp_percent": 25}}
+      ],
+      "limit": "once_per_turn"
+    }
+  ]
+}

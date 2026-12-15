@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "id": "heavy_blow",
+  "name": "Heavy Blow",
+  "description": "A hit that also fills the break gauge of its target by 3.",
+  "costs": [{"resource": "ap", "amount": 2}],
+  "max_distance": 1,
+  "effects": [
+    {"sides": ["enemy"], "effect": {"type": "damage", "power": 100}},
+    {"sides": ["enemy"], "effect": {"type": "gain_resource", "resource": "break", "amount": 3}}
+  ]
+}

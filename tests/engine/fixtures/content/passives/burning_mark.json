@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "burning_mark",
+  "name": "Burning Mark",
+  "description": "A hit on a marked target burns it for 3 turns.",
+  "reactions": [
+    {
+      "trigger": {"event": "hit_dealt"},
+      "condition": {"has_status": "mark", "of": "other"},
+      "effects": [
+        {
+          "to": "other",
+          "effect": {"type": "apply_status", "status": "burn", "turns": 3}
+        }
+      ]
+    }
+  ]
+}

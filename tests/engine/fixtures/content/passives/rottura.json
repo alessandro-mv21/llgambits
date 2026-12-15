@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "rottura",
+  "name": "Rottura",
+  "description": "When the break gauge of the bearer is full, it is stunned for 1 turn and the gauge empties.",
+  "reactions": [
+    {
+      "trigger": {"event": "resource_changed", "role": "subject", "resource": "break"},
+      "condition": {
+        "compare": {"quantity": "resource", "resource": "break", "of": "bearer", "percent": true},
+        "op": ">=",
+        "value": 100
+      },
+      "effects": [
+        {
+          "to": "bearer",
+          "effect": {"type": "apply_status", "status": "stunned", "turns": 1}
+        },
+        {
+          "to": "bearer",
+          "effect": {"type": "set_resource", "resource": "break", "value": 0}
+        }
+      ]
+    }
+  ]
+}

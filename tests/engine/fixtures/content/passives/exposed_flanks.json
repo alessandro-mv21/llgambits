@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "exposed_flanks",
+  "name": "Exposed Flanks",
+  "description": "Dodge chance is halved against hits from the side and zero against hits from behind.",
+  "modifiers": [
+    {
+      "stat": "dodge_chance",
+      "op": "mul",
+      "value": 50,
+      "if": {"hit": {"from": ["side"]}}
+    },
+    {
+      "stat": "dodge_chance",
+      "op": "mul",
+      "value": 0,
+      "if": {"hit": {"from": ["back"]}}
+    }
+  ]
+}

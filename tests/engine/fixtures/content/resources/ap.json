@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "ap",
+  "name": "AP",
+  "description": "Action points: skills spend them, every unit gets 1 back each turn.",
+  "max": 10,
+  "start": 3,
+  "per_turn": 1,
+  "all_units": true
+}
