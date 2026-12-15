@@ -1,0 +1,251 @@
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from src.engine.catalog import KINDS
+from src.engine.commands import IllegalCommand
+from src.engine.controller import choose, play_out
+from src.engine.defs.commands import EndTurnCommand, SkillCommand
+from src.engine.events import fingerprint
+from src.engine.replay import (
+    Divergence,
+    Recorder,
+    ReplayOutcome,
+    check_replay,
+    load_replay,
+    save_replay,
+)
+from tests.engine.helpers import enemies, make_catalog, scenario, skill, unit
+
+
+def recorded():
+    catalog = make_catalog(
+        skills=[
+            skill("attack", enemies({"type": "damage", "power": 100})),
+            skill("unused", enemies({"type": "heal", "amount": 1})),
+        ],
+        scenario=scenario(
+            unit("frisk", at=None, skills=["attack"]),
+            unit("froggit", team="opponent", at=None, skills=["attack"]),
+            gridless=True,
+        ),
+    )
+    recorder = Recorder(catalog, "test", seed=5)
+    play_out(recorder)
+    return recorder.replay()
+
+
+def duel(seed=5):
+    """A recorder on a duel where frisk is faster and the two use different skills.
+
+    Frisk hits with `attack` (power 100), Froggit with `strike` (power 130), so
+    changing `strike` first matters at the third command: frisk's attack and
+    the end of his turn come before.
+    """
+    catalog = make_catalog(
+        skills=[
+            skill("attack", enemies({"type": "damage", "power": 100})),
+            skill("strike", enemies({"type": "damage", "power": 130})),
+        ],
+        scenario=scenario(
+            unit("frisk", at=None, skills=["attack"], stats={"speed": 120}),
+            unit("froggit", team="opponent", at=None, skills=["strike"]),
+            gridless=True,
+        ),
+    )
+    return Recorder(catalog, "test", seed=seed)
+
+
+def test_a_replay_round_trips_and_plays_back(tmp_path):
+    replay = recorded()
+    save_replay(replay, tmp_path / "replay.json")
+    loaded = load_replay(tmp_path / "replay.json")
+    assert loaded == replay and check_replay(loaded) is None
+    assert replay.content["scenario"]["id"] == "test"
+    assert [s["id"] for s in replay.content["skills"]] == ["attack"]
+    assert replay.outcome is not None and replay.outcome.reason == "objective"
+
+
+def test_a_changed_rule_names_the_first_diverging_command():
+    replay = recorded()
+    replay.content["skills"][0]["effects"][0]["effect"]["power"] = 150
+    divergence = check_replay(replay)
+    assert isinstance(divergence, Divergence) and divergence.index == 0
+    assert divergence.expected == replay.commands[0].fingerprint != divergence.actual
+
+
+def test_a_rule_that_matters_later_is_found_at_its_command():
+    recorder = duel()
+    play_out(recorder)
+    replay = recorder.replay()
+    assert check_replay(replay) is None
+    assert [c.command.type for c in replay.commands[:3]] == [
+        "skill",
+        "end_turn",
+        "skill",
+    ]
+    strike = next(s for s in replay.content["skills"] if s["id"] == "strike")
+    strike["effects"][0]["effect"]["power"] = 300
+    divergence = check_replay(replay)
+    assert divergence is not None and divergence.index == 2
+    assert divergence.expected == replay.commands[2].fingerprint != divergence.actual
+
+
+def test_a_change_at_the_start_has_no_command_index():
+    recorder = duel()
+    play_out(recorder)
+    replay = recorder.replay()
+    froggit = next(
+        u for u in replay.content["scenario"]["units"] if u["id"] == "froggit"
+    )
+    froggit["stats"]["speed"] = 300
+    divergence = check_replay(replay)
+    assert divergence is not None and divergence.index is None
+    assert divergence.expected == replay.start_fingerprint != divergence.actual
+
+
+def test_a_command_the_changed_rules_refuse_diverges_at_its_index():
+    recorder = duel()
+    play_out(recorder)
+    replay = recorder.replay()
+    froggit = next(
+        u for u in replay.content["scenario"]["units"] if u["id"] == "froggit"
+    )
+    froggit["skills"] = []
+    divergence = check_replay(replay)
+    assert divergence is not None and divergence.index == 2
+    assert divergence.expected == replay.commands[2].fingerprint
+    assert divergence.actual.startswith("illegal")
+
+
+def test_the_seed_is_kept_and_decides_the_dice():
+    first, second = duel(seed=5), duel(seed=6)
+    play_out(first)
+    play_out(second)
+    replay, other = first.replay(), second.replay()
+    assert (replay.seed, other.seed) == (5, 6)
+    assert replay.start_fingerprint == other.start_fingerprint
+    assert [c.fingerprint for c in replay.commands] != [
+        c.fingerprint for c in other.commands
+    ]
+    replay.seed = 6
+    divergence = check_replay(replay)
+    assert divergence is not None and divergence.index is not None
+
+
+def test_the_content_has_every_kind_and_only_what_is_used():
+    replay = recorded()
+    assert set(replay.content) == {"scenario"} | (set(KINDS) - {"scenarios"})
+    assert replay.content["skills"] != [] and len(replay.content["skills"]) == 1
+    for kind in set(KINDS) - {"scenarios", "skills"}:
+        assert replay.content[kind] == []
+    assert replay.content["scenario"]["format"] == 2
+
+
+def test_the_content_is_dumped_as_a_file_is_written():
+    catalog = make_catalog(
+        skills=[
+            skill(
+                "attack",
+                enemies(
+                    {"type": "damage", "power": 100},
+                    **{"if": {"not": {"unit_state": "ko", "of": "other"}}},
+                ),
+            )
+        ],
+        scenario=scenario(
+            unit("frisk", at=None, skills=["attack"]),
+            unit("froggit", team="opponent", at=None),
+            gridless=True,
+        ),
+    )
+    replay = Recorder(catalog, "test", seed=1).replay()
+    entry = replay.content["skills"][0]["effects"][0]
+    assert entry["if"] == {"not": {"unit_state": "ko", "of": "other"}}
+    assert "if_" not in entry
+    assert "turn_limit" not in replay.content["scenario"]
+    assert "jump" not in replay.content["scenario"]["units"][0]["stats"]
+
+
+def test_a_command_keeps_its_defaulted_fields_in_the_file(tmp_path):
+    recorder = duel()
+    recorder.execute(SkillCommand(unit="frisk", skill="attack", target="froggit"))
+    recorder.execute(EndTurnCommand(unit="frisk"))
+    replay = recorder.replay()
+    assert replay.commands[1].command == EndTurnCommand(unit="frisk", facing=None)
+    save_replay(replay, tmp_path / "replay.json")
+    saved = json.loads((tmp_path / "replay.json").read_text(encoding="utf-8"))
+    assert saved["commands"][0]["command"] == {
+        "type": "skill",
+        "unit": "frisk",
+        "skill": "attack",
+        "aim": None,
+        "target": "froggit",
+    }
+    assert saved["commands"][1]["command"] == {
+        "type": "end_turn",
+        "unit": "frisk",
+        "facing": None,
+    }
+    assert load_replay(tmp_path / "replay.json") == replay
+
+
+def test_an_unfinished_recording_has_no_outcome_and_plays_back():
+    recorder = duel()
+    assert recorder.replay().commands == []
+    recorder.execute(choose(recorder.state))
+    replay = recorder.replay()
+    assert replay.outcome is None and len(replay.commands) == 1
+    assert check_replay(replay) is None
+
+
+def test_the_outcome_is_the_one_of_the_battle():
+    recorder = duel()
+    outcome = play_out(recorder)
+    assert recorder.replay().outcome == ReplayOutcome(
+        result=outcome.result,
+        reason=outcome.reason,
+        turns=outcome.turns,
+        objectives=list(outcome.objectives),
+    )
+    assert outcome.turns > 1
+
+
+def test_the_fingerprints_are_those_of_the_events_each_command_produced():
+    recorder = duel()
+    assert recorder.replay().start_fingerprint == fingerprint(recorder.state.log)
+    known = len(recorder.state.log)
+    recorder.execute(choose(recorder.state))
+    replay = recorder.replay()
+    assert replay.commands[0].fingerprint == fingerprint(recorder.state.log[known:])
+    assert replay.commands[0].fingerprint != replay.start_fingerprint
+
+
+def test_a_refused_command_raises_and_is_not_recorded():
+    recorder = duel()
+    recorder.execute(choose(recorder.state))
+    before = recorder.replay()
+    events = len(recorder.state.log)
+    with pytest.raises(IllegalCommand):
+        recorder.execute(SkillCommand(unit="froggit", skill="strike", target="frisk"))
+    assert recorder.replay() == before
+    assert len(recorder.state.log) == events
+
+
+def test_a_replay_already_taken_does_not_follow_the_recording():
+    recorder = duel()
+    recorder.execute(choose(recorder.state))
+    taken = recorder.replay()
+    recorder.execute(choose(recorder.state))
+    assert len(taken.commands) == 1 and len(recorder.replay().commands) == 2
+
+
+def test_a_replay_of_another_format_is_not_loaded(tmp_path):
+    path = tmp_path / "replay.json"
+    save_replay(recorded(), path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["format"] = 1
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_replay(path)

@@ -1,0 +1,309 @@
+"""Replays: a battle recorded so that it can be saved, played again and checked.
+
+A battle is determined by its contents, its seed and its commands, so a replay
+holds exactly these, plus fingerprints to tell whether the engine still plays
+the battle the way it was recorded:
+
+- `content`: a copy of the scenario and of every definition it uses, laid out
+  as the files are (aliases such as `if` and `not`, defaults left out). A
+  replay stays valid when the files change afterwards. The key `scenario` holds
+  the scenario; every other kind of `KINDS` has a key with the list of the
+  documents used, empty if none.
+- `seed`: the seed of the dice.
+- `start_fingerprint`: the fingerprint of the events of the log once the
+  battle has started (battle begun, first turn).
+- `commands`: the commands the battle accepted, in order, whoever gave them,
+  each with the fingerprint of the events it produced. A refused command
+  changes nothing and is not recorded. Commands are saved in full, defaulted
+  fields included.
+- `outcome`: how the battle ended; None for a battle still going on.
+
+`check_replay` plays a replay again on a fresh battle and says where it first
+differs from the recording.
+
+Example of the start of a saved replay:
+
+    {"format": 2, "seed": 5, "content": {"scenario": {...}, "skills": [...]},
+     "start_fingerprint": "9c1d0a4b7e2f",
+     "commands": [{"command": {"type": "end_turn", "unit": "ramza",
+                               "facing": null}, "fingerprint": "5d41402abc4b"}],
+     "outcome": null}
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from src.engine.battle import Battle
+from src.engine.catalog import KINDS, Catalog
+from src.engine.commands import IllegalCommand
+from src.engine.constants import FORMAT_VERSION
+from src.engine.content.loading import Document, build_catalog
+from src.engine.content.refs import used_content
+from src.engine.defs.base import Result
+from src.engine.defs.commands import Command
+from src.engine.events import fingerprint
+from src.engine.state import BattleState
+
+SCENARIO = "scenario"
+"""Key of the scenario in the content of a replay."""
+
+
+class ReplayCommand(BaseModel):
+    """A command the battle accepted, and what it caused.
+
+    Attributes:
+        command: The command.
+        fingerprint: Fingerprint of the events the command added to the log.
+    """
+
+    command: Command
+    fingerprint: str
+
+
+class ReplayOutcome(BaseModel):
+    """How the recorded battle ended; the fields of `Outcome`.
+
+    Attributes:
+        result: Result, from the point of view of the player.
+        reason: Why the battle ended.
+        turns: Turns started in the battle.
+        objectives: Ids of the objectives that held.
+    """
+
+    result: Result
+    reason: str
+    turns: int
+    objectives: list[str]
+
+
+class Replay(BaseModel):
+    """A recorded battle. Not frozen: whoever holds it may change it.
+
+    Attributes:
+        format: Version of the file format.
+        seed: Seed of the dice of the battle.
+        content: The scenario under `scenario`, and under every other kind of
+            `KINDS` the list of the documents of that kind the scenario uses.
+        start_fingerprint: Fingerprint of the events of the log once the
+            battle has started.
+        commands: The commands accepted, in order.
+        outcome: How the battle ended, None if it had not ended.
+    """
+
+    format: Literal[2]
+    seed: int
+    content: dict[str, Any]
+    start_fingerprint: str
+    commands: list[ReplayCommand]
+    outcome: ReplayOutcome | None
+
+
+@dataclass(frozen=True)
+class Divergence:
+    """The first point where playing a replay again differs from the recording.
+
+    Attributes:
+        index: Position among the commands of the first one that differs, or
+            None if the start of the battle differs.
+        expected: The recorded fingerprint.
+        actual: The fingerprint of the new play; for a command that the rules
+            now refuse, `illegal: ` followed by the reason.
+    """
+
+    index: int | None
+    expected: str
+    actual: str
+
+
+def _dump(content: object) -> Any:
+    """Writes a definition the way a file holds it.
+
+    Args:
+        content: A definition.
+
+    Returns:
+        Its JSON data, with the aliases of the files and without the fields
+        left at their defaults.
+    """
+    assert isinstance(content, BaseModel)
+    return content.model_dump(mode="json", by_alias=True, exclude_defaults=True)
+
+
+def _content_of(catalog: Catalog, scenario_id: str) -> dict[str, Any]:
+    """Copies the contents a scenario uses, as a replay holds them.
+
+    Args:
+        catalog: Where the contents are defined.
+        scenario_id: Id of the scenario.
+
+    Returns:
+        The scenario under `scenario` and the used documents of every other
+        kind, in the order of the catalog.
+    """
+    used = used_content(catalog, scenario_id)
+    content: dict[str, Any] = {SCENARIO: _dump(catalog.scenarios[scenario_id])}
+    for kind in KINDS:
+        if kind != "scenarios":
+            definitions = getattr(catalog, kind)
+            content[kind] = [_dump(definitions[i]) for i in used[kind]]
+    return content
+
+
+def _catalog_of(content: dict[str, Any]) -> Catalog:
+    """Loads the contents of a replay into a catalog.
+
+    Args:
+        content: The `content` of a replay.
+
+    Returns:
+        The catalog.
+
+    Raises:
+        ContentErrors: If the contents are not valid.
+    """
+    documents = [
+        Document(kind, f"{kind}/{data['id']}.json", data)
+        for kind in KINDS
+        for data in ([content[SCENARIO]] if kind == "scenarios" else content[kind])
+    ]
+    return build_catalog(documents)
+
+
+class Recorder:
+    """A battle that writes down the commands it accepts.
+
+    It carries out commands as a `Battle` does, so it can be played by anything
+    that plays a battle (`play_out`).
+
+    Attributes:
+        state: Everything that changes in the battle.
+    """
+
+    def __init__(self, catalog: Catalog, scenario_id: str, seed: int) -> None:
+        """Creates the battle and starts it.
+
+        Args:
+            catalog: Definitions the battle uses.
+            scenario_id: Id of the scenario in the catalog.
+            seed: Seed of the dice.
+        """
+        self._catalog = catalog
+        self._scenario_id = scenario_id
+        self._seed = seed
+        self._battle = Battle.create(catalog, scenario_id, seed)
+        self._battle.start()
+        self._start = fingerprint(self._battle.state.log)
+        self._commands: list[ReplayCommand] = []
+
+    @property
+    def state(self) -> BattleState:
+        """The state of the battle."""
+        return self._battle.state
+
+    def execute(self, command: Command) -> None:
+        """Carries out a command and records it.
+
+        Args:
+            command: The command of the unit in turn.
+
+        Raises:
+            IllegalCommand: If the rules refuse it; nothing is recorded.
+        """
+        known = len(self.state.log)
+        self._battle.execute(command)
+        self._commands.append(
+            ReplayCommand(
+                command=command, fingerprint=fingerprint(self.state.log[known:])
+            )
+        )
+
+    def replay(self) -> Replay:
+        """Takes the replay of the battle so far.
+
+        Returns:
+            A replay that is a snapshot: commands executed afterwards are not
+            in it.
+        """
+        outcome = self.state.outcome
+        return Replay(
+            format=FORMAT_VERSION,
+            seed=self._seed,
+            content=_content_of(self._catalog, self._scenario_id),
+            start_fingerprint=self._start,
+            commands=list(self._commands),
+            outcome=None
+            if outcome is None
+            else ReplayOutcome(
+                result=outcome.result,
+                reason=outcome.reason,
+                turns=outcome.turns,
+                objectives=list(outcome.objectives),
+            ),
+        )
+
+
+def check_replay(replay: Replay) -> Divergence | None:
+    """Plays a replay again and compares it with the recording.
+
+    The battle is built from the contents of the replay, started with its seed,
+    and the commands are carried out in order, each followed by the comparison
+    of the fingerprint of the events it produced.
+
+    Args:
+        replay: The replay to play again.
+
+    Returns:
+        The first difference, or None if the battle goes as recorded. A command
+        that the rules now refuse is a difference at its index.
+
+    Raises:
+        ContentErrors: If the contents of the replay are not valid.
+    """
+    battle = Battle.create(
+        _catalog_of(replay.content), replay.content[SCENARIO]["id"], replay.seed
+    )
+    battle.start()
+    actual = fingerprint(battle.state.log)
+    if actual != replay.start_fingerprint:
+        return Divergence(None, replay.start_fingerprint, actual)
+    for index, recorded in enumerate(replay.commands):
+        known = len(battle.state.log)
+        try:
+            battle.execute(recorded.command)
+        except IllegalCommand as refused:
+            return Divergence(index, recorded.fingerprint, f"illegal: {refused}")
+        actual = fingerprint(battle.state.log[known:])
+        if actual != recorded.fingerprint:
+            return Divergence(index, recorded.fingerprint, actual)
+    return None
+
+
+def save_replay(replay: Replay, path: Path) -> None:
+    """Writes a replay as a JSON file.
+
+    Commands are written with every field, those left at their defaults too.
+
+    Args:
+        replay: The replay.
+        path: The file to write.
+    """
+    text = replay.model_dump_json(indent=2)
+    path.write_text(text + "\n", encoding="utf-8")
+
+
+def load_replay(path: Path) -> Replay:
+    """Reads a replay from a JSON file.
+
+    Args:
+        path: The file to read.
+
+    Returns:
+        The replay.
+
+    Raises:
+        ValidationError: If the file is not a replay of the current format.
+    """
+    return Replay.model_validate_json(path.read_text(encoding="utf-8"))
