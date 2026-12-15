@@ -1,0 +1,701 @@
+"""Previews of commands on a copy of the battle, and the flags of 64-bit overflows."""
+
+from copy import deepcopy
+from dataclasses import FrozenInstanceError, fields
+
+import pytest
+from pydantic import TypeAdapter
+
+from src.engine.commands import IllegalCommand
+from src.engine.damage import hit_damage, indirect_damage
+from src.engine.defs.base import Direction, Result
+from src.engine.defs.commands import SkillCommand
+from src.engine.defs.effects import DamageEffect, EffectDef
+from src.engine.dice import BattleDice, NeutralDice
+from src.engine.effects.base import Call
+from src.engine.effects.do import Do
+from src.engine.events import LOG_ONLY, EventKind
+from src.engine.numbers import I64_MAX
+from src.engine.state import Hit
+from src.engine.stats import stat
+from tests.engine.helpers import (
+    do,
+    enemies,
+    events_of,
+    make_battle,
+    make_catalog,
+    make_state,
+    reaction,
+    say,
+    scenario,
+    skill,
+    to,
+    unit,
+)
+
+EFFECT = TypeAdapter(EffectDef)
+MARKS = [{"id": "maybe", "name": "Maybe"}, {"id": "surely", "name": "Surely"}]
+STRIKE = skill(
+    "strike",
+    enemies({"type": "damage", "power": 100}),
+    enemies({"type": "apply_status", "status": "maybe", "turns": 1}, chance=99),
+    enemies({"type": "apply_status", "status": "surely", "turns": 1}, chance=100),
+)
+COMMAND = SkillCommand(unit="a", skill="strike", aim=(1, 0))
+
+
+def duel(seed=7):
+    fight = make_battle(
+        make_catalog(
+            statuses=MARKS,
+            skills=[STRIKE],
+            scenario=scenario(
+                unit("a", skills=["strike"], stats={"crit_chance": 100}),
+                unit("b", team="opponent", at=(1, 0), stats={"dodge_chance": 50}),
+            ),
+        ),
+        seed=seed,
+    )
+    fight.start()
+    return fight
+
+
+def test_simulating_never_touches_the_battle():
+    """Review Focus 3: a hundred previews leave the battle and its dice as they were."""
+    fight, twin = duel(), duel()
+    for _ in range(100):
+        fight.simulate(COMMAND)
+    assert fight.state.log == twin.state.log and fight.state.units == twin.state.units
+    assert [fight.state.dice.percent() for _ in range(5)] == [
+        twin.state.dice.percent() for _ in range(5)
+    ]
+
+
+def test_previews_use_neutral_dice():
+    preview = duel().simulate(COMMAND)
+    [damage] = [e for e in preview.events if e.kind == EventKind.DAMAGE]
+    assert damage.hit.critical and ["roll", 10] in [
+        list(s) for s in damage.data["steps"]
+    ]
+    assert [
+        e.data["status"] for e in preview.events if e.kind == EventKind.STATUS_APPLIED
+    ] == ["surely"]
+
+
+def test_calculations_beyond_64_bits_are_flagged():
+    stacked = {
+        "id": "stacked",
+        "name": "Stacked",
+        "modifiers": [{"stat": "attack", "op": "mul", "value": 150}] * 8,
+    }
+    fight = make_battle(
+        make_catalog(
+            passives=[stacked],
+            scenario=scenario(
+                unit("a", passives=["stacked"], stats={"attack": 1000}),
+                unit("b", team="opponent", at=(1, 0)),
+            ),
+        )
+    )
+    hit = TypeAdapter(EffectDef).validate_python({"type": "damage", "power": 100})
+    fight.drain([Do(hit, Call(me="a", source="a", recipient="b"))])
+    assert [
+        e.data for e in fight.state.log if e.kind == EventKind.NUMERIC_OVERFLOW
+    ] == [{"where": "attack of a"}]
+    assert [
+        e.data["amount"] for e in fight.state.log if e.kind == EventKind.DAMAGE
+    ] == [25628]
+
+
+# The calculations that can go beyond 64 bits. `edge(p)` is the largest value
+# whose product with `p` still fits: one more and the product overflows.
+
+
+def edge(percent):
+    return I64_MAX // percent
+
+
+FIRE = [{"id": "fire", "name": "Fire"}]
+
+
+def passive(*modifiers):
+    return {"id": "mods", "name": "Mods", "modifiers": list(modifiers)}
+
+
+def mul(name, value):
+    return {"stat": name, "op": "mul", "value": value}
+
+
+def add(name, value, **fields):
+    return {"stat": name, "op": "add", "value": value} | fields
+
+
+def world(a=None, b=None, mods=(), on="a"):
+    """Units a and b with the statistics `a` and `b` change; `mods` are the
+    modifiers of a passive worn by the unit `on`."""
+    wearer = {"passives": ["mods"]}
+    return make_state(
+        make_catalog(
+            elements=FIRE,
+            passives=[passive(*mods)] if mods else [],
+            scenario=scenario(
+                unit("a", stats=a or {}, **(wearer if on == "a" and mods else {})),
+                unit(
+                    "b",
+                    team="opponent",
+                    at=(1, 0),
+                    stats=b or {},
+                    **(wearer if on == "b" and mods else {}),
+                ),
+            ),
+        )
+    )
+
+
+def test_a_value_is_beyond_64_bits_from_one_more_than_the_largest_one():
+    state = world(a={"attack": I64_MAX})
+    assert stat(state, "a", "attack") == I64_MAX and state.overflows == []
+    state = world(a={"attack": I64_MAX + 1})
+    assert stat(state, "a", "attack") == I64_MAX + 1
+    assert state.overflows == ["attack of a"]
+
+
+@pytest.mark.parametrize(
+    ("base", "percent", "beyond"),
+    [
+        (edge(127), 127, False),
+        (edge(127) + 1, 127, True),
+        (2**56 - 1, 128, False),
+        (2**56, 128, True),
+    ],
+)
+def test_the_product_of_the_stat_is_checked_and_the_value_stays_exact(
+    base, percent, beyond
+):
+    state = world(a={"attack": base}, mods=[mul("attack", percent)])
+    assert stat(state, "a", "attack") == base * percent // 100
+    assert state.overflows == (["attack of a"] if beyond else [])
+
+
+@pytest.mark.parametrize(
+    ("lost", "beyond"), [(edge(127), False), (edge(127) + 1, True)]
+)
+def test_a_negative_product_beyond_64_bits_is_noted_too(lost, beyond):
+    state = world(a={"attack": 0}, mods=[add("attack", -lost), mul("attack", 127)])
+    assert stat(state, "a", "attack") == 0
+    assert state.overflows == (["attack of a"] if beyond else [])
+
+
+@pytest.mark.parametrize(("modifiers", "beyond"), [(9, False), (10, True)])
+def test_the_divisor_of_the_percentages_is_checked_on_its_own(modifiers, beyond):
+    state = world(a={"attack": 0}, mods=[mul("attack", 100)] * modifiers)
+    assert stat(state, "a", "attack") == 0
+    assert state.overflows == (["attack of a"] if beyond else [])
+
+
+def test_what_a_modifier_adds_per_quantity_is_checked_even_if_the_sum_comes_back():
+    for value, expected in ((edge(127), []), (edge(127) + 1, ["attack of a"] * 2)):
+        per = {"quantity": "hp", "of": "bearer"}
+        state = world(
+            a={"attack": 0, "max_hp": 127},
+            mods=[add("attack", value, per=per), add("attack", -value, per=per)],
+        )
+        assert stat(state, "a", "attack") == 0
+        assert state.overflows == expected
+
+
+@pytest.mark.parametrize(
+    ("unit_id", "name", "mods", "where"),
+    [
+        ("a", "attack", [add("attack", 2**63)], "attack of a"),
+        ("b", "defence", [add("defence", 2**63)], "defence of b"),
+        ("b", "speed", [add("speed", 2**63)], "speed of b"),
+        (
+            "b",
+            "resistance.fire",
+            [add("resistance.fire", 2**63)],
+            "resistance.fire of b",
+        ),
+    ],
+)
+def test_the_calculation_is_named_after_the_stat_and_the_unit(
+    unit_id, name, mods, where
+):
+    state = world(mods=mods, on=unit_id)
+    stat(state, unit_id, name)
+    assert state.overflows == [where]
+
+
+def damage_flags(state, **effect):
+    """What `indirect_damage` noted for a damage of a on b."""
+    state.overflows.clear()
+    indirect_damage(state, DamageEffect(type="damage", **effect), "b", "a")
+    return state.overflows
+
+
+def hit_flags(state, effect=None, **fields):
+    """What `hit_damage` noted for a hit of a on b: `fields` are those of `Hit`."""
+    state.overflows.clear()
+    effect = DamageEffect(type="damage", **(effect or {"power": 100}))
+    hit = Hit(
+        number=1,
+        source="a",
+        target="b",
+        skill="strike",
+        effect=effect,
+        tags=(),
+        direction=Direction.FRONT,
+        dodge=99,
+        roll=100,
+        crit=0,
+        critical=False,
+        reductions=[],
+    )
+    for name, value in fields.items():
+        setattr(hit, name, value)
+    hit_damage(state, hit)
+    return state.overflows
+
+
+SAME = ["damage to b"]
+NOTHING = {"incoming_damage": 0}
+"""A target that takes nothing, so that the steps after a product see 0."""
+
+
+@pytest.mark.parametrize(("attack", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_base_of_a_damage_is_the_attack_times_the_power(attack, flags):
+    state = world(a={"attack": attack}, b=NOTHING)
+    assert damage_flags(state, power=127) == flags
+
+
+@pytest.mark.parametrize(("hp", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_base_of_a_damage_can_be_a_percentage_of_the_maximum_hit_points(hp, flags):
+    state = world(b={"max_hp": hp} | NOTHING)
+    assert damage_flags(state, max_hp_percent=127) == flags
+
+
+@pytest.mark.parametrize(("attack", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_element_step_of_a_damage_is_checked(attack, flags):
+    state = world(a={"attack": attack}, b=NOTHING | {"resistances": {"fire": -27}})
+    assert damage_flags(state, power=100, element="fire") == flags
+
+
+@pytest.mark.parametrize(("attack", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_incoming_damage_step_of_a_damage_is_checked(attack, flags):
+    state = world(a={"attack": attack}, b={"incoming_damage": 127})
+    assert damage_flags(state, power=100) == flags
+
+
+def test_a_damage_is_named_after_its_target():
+    state = world(a=NOTHING, b={"attack": edge(100) + 1})
+    indirect_damage(state, DamageEffect(type="damage", power=100), "a", "b")
+    assert state.overflows == ["damage to a"]
+
+
+@pytest.mark.parametrize(("attack", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_base_of_a_hit_is_checked(attack, flags):
+    state = world(a={"attack": attack}, b={"defence": 2**62})
+    assert hit_flags(state, {"power": 127}) == flags
+
+
+@pytest.mark.parametrize(("hp", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_base_of_a_hit_can_be_a_percentage_of_the_maximum_hit_points(hp, flags):
+    state = world(b={"max_hp": hp, "defence": 2**62})
+    assert hit_flags(state, {"max_hp_percent": 127}) == flags
+
+
+@pytest.mark.parametrize(("attack", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_element_step_of_a_hit_is_checked(attack, flags):
+    state = world(a={"attack": attack}, b=NOTHING | {"resistances": {"fire": -27}})
+    assert hit_flags(state, {"power": 100, "element": "fire"}, roll=95) == flags
+
+
+@pytest.mark.parametrize(("attack", "flags"), [(edge(105), []), (edge(105) + 1, SAME)])
+def test_the_roll_step_is_checked(attack, flags):
+    state = world(a={"attack": attack, "outgoing_damage": 0})
+    assert hit_flags(state, roll=105) == flags
+
+
+@pytest.mark.parametrize(("attack", "flags"), [(edge(127), []), (edge(127) + 1, SAME)])
+def test_the_first_product_of_the_multiplier_is_checked(attack, flags):
+    state = world(a={"attack": attack, "outgoing_damage": 127}, b=NOTHING)
+    assert hit_flags(state) == flags
+
+
+@pytest.mark.parametrize(
+    ("attack", "flags"), [(edge(10000), []), (edge(10000) + 1, SAME)]
+)
+def test_the_second_product_of_the_multiplier_is_checked(attack, flags):
+    state = world(a={"attack": attack})
+    assert hit_flags(state) == flags
+
+
+@pytest.mark.parametrize(
+    ("attack", "critical", "flags"),
+    [
+        (edge(250), True, SAME),
+        (edge(250) + 1, False, SAME),
+        (edge(250) + 1, True, SAME * 2),
+    ],
+)
+def test_the_critical_step_is_checked_after_the_multiplier_that_always_comes_first(
+    attack, critical, flags
+):
+    state = world(a={"attack": attack})
+    assert hit_flags(state, critical=critical) == flags
+
+
+@pytest.mark.parametrize(
+    ("attack", "reductions", "flags"),
+    [
+        (edge(125000), [50, 50, 50], []),
+        (edge(125000) + 1, [50, 50, 50], SAME),
+        (edge(10000), [1] * 5, SAME * 3),
+        (edge(10000), [100] * 5, []),
+    ],
+)
+def test_the_numerator_of_the_reductions_is_checked_at_every_step(
+    attack, reductions, flags
+):
+    state = world(a={"attack": attack})
+    assert hit_flags(state, reductions=reductions) == flags
+
+
+@pytest.mark.parametrize(
+    ("reductions", "flags"), [(9, []), (10, SAME), (11, SAME * 2), (12, SAME * 3)]
+)
+def test_the_denominator_of_the_reductions_is_checked_at_every_step(reductions, flags):
+    state = world(a={"attack": 0})
+    assert hit_flags(state, reductions=[50] * reductions) == flags
+
+
+def arena(a=None, b=None, mods=(), **fields):
+    """Battle between a and b where a stands next to b, not yet started."""
+    return make_battle(
+        make_catalog(
+            elements=FIRE,
+            passives=[passive(*mods)] if mods else [],
+            scenario=scenario(
+                unit("a", stats=a or {}, skills=["strike"]),
+                unit("b", team="opponent", at=(1, 0), stats=b or {}, **fields),
+            ),
+            skills=[STRIKE],
+            statuses=MARKS,
+        )
+    )
+
+
+def overflows_of(fight):
+    return [e.data["where"] for e in events_of(fight, EventKind.NUMERIC_OVERFLOW)]
+
+
+@pytest.mark.parametrize("kind", ["heal", "lose_hp"])
+@pytest.mark.parametrize(
+    ("max_hp", "flags"), [(edge(127), []), (edge(127) + 1, ["hit points of b"])]
+)
+def test_a_percentage_of_the_maximum_hit_points_is_checked(kind, max_hp, flags):
+    fight = arena(b={"max_hp": max_hp})
+    fight.state.units["b"].hp = 1
+    do(fight, {"type": kind, "max_hp_percent": 127})
+    assert overflows_of(fight) == flags
+
+
+def test_an_effect_that_changes_nothing_still_reports_the_calculation_that_went_beyond():
+    """Healing a unit that is at its maximum gives no event, but the percentage
+    of the maximum was computed."""
+    fight = arena(b={"max_hp": edge(127) + 1})
+    do(fight, {"type": "heal", "max_hp_percent": 127})
+    assert kinds(fight) == ["numeric_overflow"]
+    assert overflows_of(fight) == ["hit points of b"]
+
+
+def kinds(fight, start=0):
+    return [e.kind.value for e in fight.state.log[start:]]
+
+
+def watcher(trigger, **fields):
+    """A passive that says something after `trigger`, where it holds the `if`."""
+    return {
+        "id": "watcher",
+        "name": "Watcher",
+        "reactions": [reaction(trigger, to(None, say("hm")), **fields)],
+    }
+
+
+BELOW_10 = {
+    "compare": {"quantity": "hp", "of": "bearer", "percent": True},
+    "op": "<",
+    "value": 10,
+}
+
+
+def test_an_overflow_is_reported_after_the_events_of_its_effect_and_the_reactions_to_them():
+    """The condition of a reaction reads the maximum hit points, which go beyond
+    64 bits: the effect itself, losing one hit point, reads nothing."""
+    fight = make_battle(
+        make_catalog(
+            passives=[watcher("hp_lost", condition=BELOW_10)],
+            scenario=scenario(
+                unit("a"),
+                unit(
+                    "b",
+                    team="opponent",
+                    at=(1, 0),
+                    passives=["watcher"],
+                    stats={"max_hp": 2**63},
+                ),
+            ),
+        )
+    )
+    fight.state.units["b"].hp = 5
+    do(fight, {"type": "lose_hp", "amount": 1})
+    assert kinds(fight) == ["hp_lost", "reaction_fired", "numeric_overflow", "dialogue"]
+    overflow = fight.state.log[2]
+    assert (overflow.subject, overflow.cause, dict(overflow.data)) == (
+        None,
+        None,
+        {"where": "max_hp of b"},
+    )
+    assert EventKind.NUMERIC_OVERFLOW in LOG_ONLY
+
+
+def test_an_overflow_is_reported_once_per_calculation_in_the_order_they_first_appeared():
+    """The damage notes `max_hp of b`, then `damage to b` at the base and again
+    at the multiplier; the names sorted would put `damage to b` first."""
+    asked = {"max_hp": 2**63}
+    assert damage_flags(world(b=asked), max_hp_percent=100) == [
+        "max_hp of b",
+        "damage to b",
+        "damage to b",
+    ]
+    fight = arena(b=asked)
+    do(fight, {"type": "damage", "max_hp_percent": 100})
+    assert overflows_of(fight) == ["max_hp of b", "damage to b"]
+
+
+def test_an_effect_reports_only_its_own_overflows():
+    """The heal goes beyond 64 bits; the effects before and after it do not."""
+    fight = arena(b={"max_hp": edge(127) + 1})
+    fight.state.units["b"].hp = 5
+    call = Call(me="a", source="a", recipient="b")
+    lose = Do(EFFECT.validate_python({"type": "lose_hp", "amount": 1}), call)
+    heal = Do(EFFECT.validate_python({"type": "heal", "max_hp_percent": 127}), call)
+    fight.drain([lose, heal, lose])
+    assert kinds(fight) == ["hp_lost", "heal", "numeric_overflow", "hp_lost"]
+    assert overflows_of(fight) == ["hit points of b"]
+
+
+def test_a_calculation_made_between_effects_is_not_reported_by_the_next_one():
+    fight = arena(a={"attack": 2**63})
+    stat(fight.state, "a", "attack")
+    assert fight.state.overflows == ["attack of a"]
+    do(fight, {"type": "lose_hp", "amount": 1})
+    assert overflows_of(fight) == []
+
+
+# Simulating.
+
+RETORT = {
+    "id": "retort",
+    "name": "Retort",
+    "reactions": [
+        reaction(
+            {"event": "damage", "role": "subject"},
+            to("cause", {"type": "lose_hp", "amount": 3}),
+        )
+    ],
+}
+SKILLS = [
+    STRIKE,
+    skill("bolt", enemies({"type": "damage", "power": 100}), charge_speed=50),
+    skill(
+        "again", {"to": "user", "effect": {"type": "extra_turn"}}, area={"shape": "all"}
+    ),
+]
+BOLT = SkillCommand(unit="a", skill="bolt", aim=(1, 0))
+AGAIN = SkillCommand(unit="a", skill="again", aim=(0, 0))
+
+
+def lab(a=None, b=None, seed=7):
+    """A started duel: a strikes, charges a bolt or takes an extra turn; b
+    answers damage by hurting whoever dealt it."""
+    fight = make_battle(
+        make_catalog(
+            statuses=MARKS,
+            passives=[RETORT],
+            skills=SKILLS,
+            scenario=scenario(
+                unit(
+                    "a",
+                    skills=["strike", "bolt", "again"],
+                    stats={"crit_chance": 0} | (a or {}),
+                ),
+                unit(
+                    "b",
+                    team="opponent",
+                    at=(1, 0),
+                    passives=["retort"],
+                    stats=b or {},
+                ),
+            ),
+        ),
+        seed=seed,
+    )
+    fight.start()
+    return fight
+
+
+def untouched(fight):
+    """Everything about a battle that a preview must leave as it was.
+
+    The definitions are left out: nothing can change them and a copy of them
+    is not the point. The dice are compared by what they draw next, after.
+    """
+    state = fight.state
+    shared = {"catalog", "scenario", "grid", "dice"}
+    return deepcopy(
+        {f.name: getattr(state, f.name) for f in fields(state) if f.name not in shared}
+        | {"effects of the chain": fight._chain}
+    )
+
+
+def test_previews_leave_everything_as_it_was_and_the_battle_goes_on_as_if_unseen():
+    fight, twin = lab(), lab()
+    before = untouched(fight)
+    for command in (COMMAND, BOLT, AGAIN) * 10:
+        fight.simulate(command)
+    assert untouched(fight) == before == untouched(twin)
+    fight.execute(COMMAND)
+    twin.execute(COMMAND)
+    assert fight.state.log == twin.state.log
+    assert untouched(fight) == untouched(twin)
+    assert [fight.state.dice.percent() for _ in range(5)] == [
+        twin.state.dice.percent() for _ in range(5)
+    ]
+
+
+def test_the_simulation_is_a_copy_of_its_own_that_shares_only_what_never_changes():
+    fight = lab()
+    preview = fight.simulate(COMMAND)
+    state = preview.state
+    assert isinstance(state.dice, NeutralDice) and isinstance(
+        fight.state.dice, BattleDice
+    )
+    assert state is not fight.state and state.units is not fight.state.units
+    assert state.units["b"] is not fight.state.units["b"]
+    assert state.units["b"].hp < fight.state.units["b"].hp
+    assert (state.catalog, state.scenario, state.grid) == (
+        fight.state.catalog,
+        fight.state.scenario,
+        fight.state.grid,
+    )
+    assert state.catalog is fight.state.catalog and state.grid is fight.state.grid
+    assert all(a is b for a, b in zip(state.log, fight.state.log, strict=False))
+    state.units["b"].hp = 1
+    assert fight.state.units["b"].hp > 1
+    with pytest.raises(FrozenInstanceError):
+        preview.state = fight.state  # type: ignore[misc]
+
+
+def test_the_events_of_a_simulation_are_the_new_ones_of_the_copy_with_those_for_the_log_only():
+    fight = lab()
+    known = len(fight.state.log)
+    preview = fight.simulate(COMMAND)
+    assert preview.state.log[:known] == fight.state.log
+    assert preview.events == preview.state.log[known:] != []
+    assert preview.events[0].kind == EventKind.SKILL_USED
+    assert EventKind.REACTION_FIRED in {e.kind for e in preview.events}
+    assert fight.simulate(COMMAND).events == preview.events
+
+
+def test_a_simulation_reports_the_overflows_of_the_command():
+    fight = lab(a={"attack": edge(100) + 1}, b={"incoming_damage": 0})
+    preview = fight.simulate(COMMAND)
+    assert [
+        e.data["where"] for e in preview.events if e.kind == EventKind.NUMERIC_OVERFLOW
+    ] == ["damage to b"]
+    assert events_of(fight, EventKind.NUMERIC_OVERFLOW) == []
+
+
+def test_a_simulation_shows_the_reactions_the_charges_and_the_extra_turns_of_a_command():
+    fight = lab()
+    hurt = fight.simulate(COMMAND).state
+    assert hurt.units["a"].hp == 97 and fight.state.units["a"].hp == 100
+    charging = fight.simulate(BOLT)
+    assert [c.skill for c in charging.state.timeline.charges] == ["bolt"]
+    assert EventKind.CHARGE_STARTED in {e.kind for e in charging.events}
+    assert fight.state.timeline.charges == []
+    extra = fight.simulate(AGAIN)
+    assert extra.state.timeline.extra == ["a"] and fight.state.timeline.extra == []
+
+
+def test_a_simulation_can_end_the_battle_that_goes_on_in_reality():
+    fight = lab(b={"max_hp": 1})
+    preview = fight.simulate(COMMAND)
+    assert preview.state.outcome is not None
+    assert preview.state.outcome.result == Result.VICTORY
+    assert preview.events[-1].kind == EventKind.BATTLE_ENDED
+    assert fight.state.outcome is None and fight.state.units["b"].hp == 1
+
+
+@pytest.mark.parametrize(
+    ("command", "message"),
+    [
+        (
+            SkillCommand(unit="b", skill="strike", aim=(0, 0)),
+            r'is not the unit in turn \("a"\)',
+        ),
+        (SkillCommand(unit="a", skill="strike", aim=(4, 4)), "out of reach"),
+    ],
+)
+def test_a_simulated_command_that_is_illegal_raises_and_changes_nothing(
+    command, message
+):
+    fight = lab()
+    before = untouched(fight)
+    with pytest.raises(IllegalCommand, match=message) as simulated:
+        fight.simulate(command)
+    with pytest.raises(IllegalCommand) as executed:
+        fight.execute(command)
+    assert str(simulated.value) == str(executed.value)
+    assert untouched(fight) == before
+
+
+def test_nothing_can_be_simulated_before_the_battle_starts_or_after_it_is_over():
+    fight = lab(b={"max_hp": 1})
+    fresh = make_battle(fight.state.catalog)
+    with pytest.raises(IllegalCommand, match="has not started"):
+        fresh.simulate(COMMAND)
+    fight.execute(COMMAND)
+    assert fight.state.outcome is not None
+    before = untouched(fight)
+    with pytest.raises(IllegalCommand, match="the battle is over"):
+        fight.simulate(COMMAND)
+    assert untouched(fight) == before
+
+
+@pytest.mark.parametrize(("dodge", "evaded"), [(99, False), (100, True)])
+def test_neutral_dice_dodge_only_with_a_chance_of_100(dodge, evaded):
+    preview = lab(b={"dodge_chance": dodge}).simulate(COMMAND)
+    kinds_seen = {e.kind for e in preview.events}
+    assert (EventKind.HIT_EVADED in kinds_seen) is evaded
+    assert (EventKind.DAMAGE in kinds_seen) is not evaded
+
+
+@pytest.mark.parametrize(("crit", "critical"), [(99, False), (100, True)])
+def test_neutral_dice_strike_a_critical_only_with_a_chance_of_100(crit, critical):
+    preview = lab(a={"crit_chance": crit}).simulate(COMMAND)
+    [damage] = [e for e in preview.events if e.kind == EventKind.DAMAGE]
+    assert damage.hit.critical is critical
+    names = [name for name, _ in damage.data["steps"]]
+    assert ("crit" in names) is critical
+
+
+def test_neutral_dice_roll_the_damage_at_100_percent():
+    fight = lab(a={"attack": 150})
+    [damage] = [e for e in fight.simulate(COMMAND).events if e.kind == EventKind.DAMAGE]
+    assert [list(s) for s in damage.data["steps"]][:3] == [
+        ["base", 150],
+        ["defence", 150],
+        ["roll", 150],
+    ]

@@ -318,6 +318,10 @@ class BattleState:
             does not hear the events of the effect applying now.
         outcome: How the battle ended, once it has.
         log: Events in the order they happened.
+        overflows: Names of the calculations that went beyond 64 bits since the
+            effect being applied began, one for each time `note_overflow`
+            noted one (so a name can repeat). The battle empties it before
+            each effect and turns it into `numeric_overflow` events after.
     """
 
     catalog: Catalog
@@ -338,6 +342,7 @@ class BattleState:
     applied: int = 0
     outcome: Outcome | None = None
     log: list[Event] = field(default_factory=list)
+    overflows: list[str] = field(default_factory=list)
 
     def unit(self, unit_id: str) -> UnitState:
         """Finds a unit.

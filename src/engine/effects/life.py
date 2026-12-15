@@ -9,10 +9,9 @@ from src.engine.effects.base import Applied, Call, handles, recipient_unit
 from src.engine.effects.statuses import drop_status
 from src.engine.effects.time import cancel_charges
 from src.engine.events import Event, EventKind, HitSnapshot
+from src.engine.numbers import percent_of
 from src.engine.state import BattleState
 from src.engine.stats import stat
-
-_PERCENT = 100
 
 
 @dataclass(frozen=True)
@@ -99,12 +98,14 @@ def _hp_amount(
     """Gives the hit points an effect of healing or loss is about.
 
     A percentage is of the effective maximum hit points, rounded down:
-    25% of 50 is 12. Both operands are positive.
+    25% of 50 is 12. Both operands are positive. A product beyond 64 bits is
+    noted for the calculation `"hit points of <unit_id>"`.
     """
     if effect.amount is not None:
         return effect.amount
     assert effect.max_hp_percent is not None
-    return stat(state, unit_id, "max_hp") * effect.max_hp_percent // _PERCENT
+    max_hp = stat(state, unit_id, "max_hp")
+    return percent_of(state, f"hit points of {unit_id}", max_hp, effect.max_hp_percent)
 
 
 @handles("heal")

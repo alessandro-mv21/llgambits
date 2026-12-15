@@ -13,6 +13,14 @@ do, give the same result. The divisors are 100, 10000 and `100 ** n`, all
 positive; the dividends are products of values that cannot be negative (the
 defence step is floored at 0 before anything is multiplied, and a resistance
 of at most 100 leaves 100 minus it at 0 or more).
+
+Every multiplication is checked against 64 bits (`note_overflow`), and one that
+goes beyond is noted for the calculation `"damage to <target>"`, whichever the
+step: an attack of 8e16 at power 150 gives a product of 1.2e19, beyond 9.2e18,
+and the damage is the exact one all the same. A reduction of p percent
+multiplies the numerator by 100 - p and the denominator by 100, and both are
+checked after each reduction: the denominator passes 9.2e18 with ten reductions
+(100^10), the numerator earlier with a large amount.
 """
 
 from dataclasses import dataclass
@@ -20,6 +28,7 @@ from dataclasses import dataclass
 from src.engine.constants import CRIT_MULTIPLIER
 from src.engine.defs.effects import DamageEffect
 from src.engine.events import HitSnapshot
+from src.engine.numbers import note_overflow, percent_of
 from src.engine.state import BattleState, Hit
 from src.engine.stats import stat
 
@@ -56,24 +65,9 @@ class DamageResult:
     element: str
 
 
-def _scaled(value: int, percent: int) -> int:
-    """Takes a percentage of a value, rounding down.
-
-    `value` is 0 or more, as the attack, the maximum hit points and the
-    results of the steps are, and `percent` too: a power, a percentage of
-    maximum hit points, 100 minus a resistance (0 to 200) or an
-    `incoming_damage`. Rounding down is then the same as truncating:
-    7 x 150 / 100 is 10 (10.5).
-
-    Args:
-        value: Value to scale, 0 or more.
-        percent: Percentage, 0 or more.
-
-    Returns:
-        `value` times `percent` divided by 100, rounded down.
-    """
-    product = value * percent
-    return product // _PERCENT
+def _where(target: str) -> str:
+    """Names the damage calculation of a unit, for `note_overflow`."""
+    return f"damage to {target}"
 
 
 def _base_amount(
@@ -101,9 +95,10 @@ def _base_amount(
     if effect.power is not None:
         assert source is not None, "damage by power needs a source"
         attack = stat(state, source, "attack", other=target, hit=hit)
-        return _scaled(attack, effect.power)
+        return percent_of(state, _where(target), attack, effect.power)
     assert effect.max_hp_percent is not None
-    return _scaled(stat(state, target, "max_hp"), effect.max_hp_percent)
+    max_hp = stat(state, target, "max_hp")
+    return percent_of(state, _where(target), max_hp, effect.max_hp_percent)
 
 
 def _resisted(
@@ -129,7 +124,8 @@ def _resisted(
         element (resistance 100).
     """
     resistance = stat(state, target, f"resistance.{element}", other=source, hit=hit)
-    return _scaled(amount, _PERCENT - resistance), resistance == _IMMUNE_RESISTANCE
+    scaled = percent_of(state, _where(target), amount, _PERCENT - resistance)
+    return scaled, resistance == _IMMUNE_RESISTANCE
 
 
 def indirect_damage(
@@ -173,7 +169,7 @@ def indirect_damage(
         amount, immune = _resisted(state, amount, effect.element, target, source, None)
         steps.append(("element", amount))
     incoming = stat(state, target, "incoming_damage", other=source)
-    amount = _scaled(amount, incoming)
+    amount = percent_of(state, _where(target), amount, incoming)
     steps.append(("multiplier", amount))
     immune = immune or incoming == 0
     if amount == 0 and not immune:
@@ -230,6 +226,7 @@ def hit_damage(state: BattleState, hit: Hit) -> DamageResult:
     """
     snapshot = hit.snapshot()
     source, target, effect = hit.source, hit.target, hit.effect
+    where = _where(target)
     amount = _base_amount(state, effect, target, source, snapshot)
     steps = [("base", amount)]
     immune = False
@@ -242,17 +239,19 @@ def hit_damage(state: BattleState, hit: Hit) -> DamageResult:
             state, amount, effect.element, target, source, snapshot
         )
         steps.append(("element", amount))
-    amount = _scaled(amount, hit.roll)
+    amount = percent_of(state, where, amount, hit.roll)
     steps.append(("roll", amount))
     outgoing = stat(state, source, "outgoing_damage", other=target, hit=snapshot)
     incoming = stat(state, target, "incoming_damage", other=source, hit=snapshot)
     product = amount * outgoing
+    note_overflow(state, where, product)
     product = product * incoming
+    note_overflow(state, where, product)
     amount = product // _PERCENT**2
     steps.append(("multiplier", amount))
     immune = immune or outgoing == 0 or incoming == 0
     if hit.critical:
-        amount = _scaled(amount, CRIT_MULTIPLIER)
+        amount = percent_of(state, where, amount, CRIT_MULTIPLIER)
         steps.append(("crit", amount))
     if hit.reductions:
         numerator = amount
@@ -260,6 +259,7 @@ def hit_damage(state: BattleState, hit: Hit) -> DamageResult:
         for percent in hit.reductions:
             numerator = numerator * (_PERCENT - percent)
             denominator = denominator * _PERCENT
+            note_overflow(state, where, numerator, denominator)
         amount = numerator // denominator
         steps.append(("reduction", amount))
         immune = immune or _PERCENT in hit.reductions

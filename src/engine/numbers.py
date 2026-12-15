@@ -3,14 +3,30 @@
 The engine computes with Python integers, which have no upper bound. A game
 engine working with signed 64-bit integers wraps around silently instead, so
 any value beyond that range marks a computation where the two would disagree.
+The engine never changes a result because of it: it reports the computation
+and goes on with the exact value.
+
+A computation reports itself with `note_overflow`, naming itself in `where`
+(`"attack of a"`, `"damage to b"`). The battle collects the names while an
+effect is applied, and writes one `numeric_overflow` event for each different
+name when the effect is done, so a name stands for a calculation of one unit,
+not for one multiplication of it: the same name noted twice is reported once.
 """
+
+from src.engine.state import BattleState
 
 I64_MAX = 2**63 - 1
 """Largest value of a signed 64-bit integer."""
 
+_PERCENT = 100
+
 
 def exceeds_i64(*values: int) -> bool:
     """Tells whether any value is too large for a signed 64-bit integer.
+
+    The test is on the absolute value, so the smallest 64-bit integer, -2**63,
+    counts as too large too: a computation that reaches it is already as far
+    from the range as one that reaches 2**63.
 
     Args:
         *values: Integers to check, typically the intermediate results of one
@@ -21,3 +37,41 @@ def exceeds_i64(*values: int) -> bool:
         `I64_MAX`. False otherwise, including when no value is given.
     """
     return any(abs(value) > I64_MAX for value in values)
+
+
+def note_overflow(state: BattleState, where: str, *values: int) -> None:
+    """Notes that a calculation went beyond 64 bits, if one of its values did.
+
+    Args:
+        state: The battle; the name goes at the end of `state.overflows`.
+        where: Name of the calculation. It is written as it is in the
+            `numeric_overflow` event, so it says what was being computed and
+            for whom.
+        *values: The results of the multiplications and the divisor of the
+            calculation, one for each step that could grow beyond the range.
+    """
+    if exceeds_i64(*values):
+        state.overflows.append(where)
+
+
+def percent_of(state: BattleState, where: str, value: int, percent: int) -> int:
+    """Takes a percentage of a value, rounding down.
+
+    `value` and `percent` are both 0 or more (an attack, a maximum of hit
+    points, the result of a step; a power, a percentage of the maximum, 100
+    minus a resistance of 0 to 200), so rounding down and truncating toward
+    zero, as GDScript and C# do, give the same result: 7 x 150 / 100 is 10
+    (10.5). The product is checked with `note_overflow`.
+
+    Args:
+        state: The battle.
+        where: Name of the calculation, for `note_overflow`.
+        value: Value to scale, 0 or more.
+        percent: Percentage, 0 or more.
+
+    Returns:
+        `value` times `percent` divided by 100, rounded down.
+    """
+    product = value * percent
+    note_overflow(state, where, product)
+    return product // _PERCENT

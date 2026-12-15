@@ -13,6 +13,7 @@ from src.engine.conditions import Context, amount, holds
 from src.engine.defs.reactions import ModifierDef
 from src.engine.defs.stats import BASE_STATS, stat_limits
 from src.engine.events import HitSnapshot
+from src.engine.numbers import note_overflow
 from src.engine.state import BattleState, UnitState
 
 _PERCENT = 100
@@ -70,6 +71,15 @@ def stat(
     the modifiers: base 20, `add` 5, `mul` 150 and `mul` 80 give
     25 * 150 * 80 / 100^2 = 30, where rounding after each step would give 29.
 
+    Three kinds of number are checked against 64 bits and, if one goes beyond,
+    noted for the calculation `"<name> of <unit_id>"` (`"attack of a"`): each `add`
+    value times its `per` quantity, the product of step 2 (the sum of step 1
+    times the percentages) and its divisor (100 to the power of the number of
+    `mul` modifiers). Nine `mul` modifiers give a divisor of 100^9, which
+    fits; ten give 100^10, which does not. A base of 1000 with eight `mul` of
+    150 gives a product of 1000 * 150^8, about 2.6e20, beyond 9.2e18. The
+    value is the exact integer either way.
+
     A percentage of hit points in a condition reads the effective `max_hp`.
     Its modifiers have neither condition nor `per`, so computing it never
     evaluates a condition and a statistic never depends on itself.
@@ -91,6 +101,7 @@ def stat(
     unit = state.units[unit_id]
     context = Context(me=unit_id, other=other, hit=hit)
     total = _base(unit, name)
+    where = f"{name} of {unit_id}"
     percentages: list[int] = []
     for modifier in _modifiers(state, unit):
         if modifier.stat != name:
@@ -103,7 +114,12 @@ def stat(
             total += modifier.value
         else:
             read = amount(state, modifier.per, context)
-            total += modifier.value * (read.value if read is not None else 0)
-    value = total * prod(percentages) // _PERCENT ** len(percentages)
+            term = modifier.value * (read.value if read is not None else 0)
+            note_overflow(state, where, term)
+            total += term
+    product = total * prod(percentages)
+    divisor = _PERCENT ** len(percentages)
+    note_overflow(state, where, product, divisor)
+    value = product // divisor
     value = max(value, low)
     return value if high is None else min(value, high)

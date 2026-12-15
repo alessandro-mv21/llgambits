@@ -2,12 +2,15 @@
 
 from collections import deque
 from collections.abc import Sequence
+from copy import deepcopy
+from dataclasses import dataclass
 
 from src.engine.catalog import Catalog
 from src.engine.commands import IllegalCommand, command_effects, validate
 from src.engine.constants import COMMAND_CAP, EFFECT_CAP
 from src.engine.defs.base import Result
 from src.engine.defs.commands import Command
+from src.engine.dice import NeutralDice
 from src.engine.effects.base import Effect
 from src.engine.effects.movement import Commanded
 from src.engine.effects.turn import CloseTurn, EndBattle, NextEntry, StartBattle
@@ -26,6 +29,23 @@ from src.engine.timeline import CHARGE_PREFIX, next_entry
 
 Origin = tuple[str, ...]
 """Keys of the reaction instances an effect descends from, the first one first."""
+
+
+@dataclass(frozen=True)
+class Simulation:
+    """What a command would do, played on a copy of the battle.
+
+    Attributes:
+        state: The copy, after the command and everything it causes. It is a
+            scratch state owned by whoever asked for the simulation, who can
+            read it or change it without affecting the battle; it has neutral
+            dice.
+        events: The events the command added to the log of the copy, in
+            order, those that are only for the log included.
+    """
+
+    state: BattleState
+    events: list[Event]
 
 
 class Battle:
@@ -109,6 +129,33 @@ class Battle:
         self.drain([Commanded(), *command_effects(state, command)])
         self.consequences()
 
+    def simulate(self, command: Command) -> Simulation:
+        """Plays a command on a copy of the battle, to see what it would do.
+
+        The copy has `NeutralDice`: every chance below 100 percent fails, one
+        of 100 succeeds, a critical hit needs a critical chance of 100 and the
+        roll of the damage is 100. The battle itself is left as it was: its
+        state, dice and effect count are not touched, so previews can be asked
+        for as many times as wanted and never change what follows. The copy
+        shares what never changes (definitions, the grid, the events already
+        in the log) and copies the rest.
+
+        Args:
+            command: The command to simulate.
+
+        Returns:
+            The copy after the command and the events it added to the log.
+
+        Raises:
+            IllegalCommand: If `execute` would refuse the command, for the
+                same reasons.
+        """
+        scratch = Battle(deepcopy(self.state))
+        scratch.state.dice = NeutralDice()
+        known = len(scratch.state.log)
+        scratch.execute(command)
+        return Simulation(scratch.state, scratch.state.log[known:])
+
     def consequences(self) -> None:
         """Moves the battle on after the effects of a command have settled.
 
@@ -173,7 +220,8 @@ class Battle:
         Effects wait in a queue, each with its origin: the keys of the reaction
         instances it descends from. Taking the first one:
 
-        1. Its effect is applied, which changes the state.
+        1. `state.overflows` is emptied and the effect is applied, which
+           changes the state.
         2. Its events are handled one at a time, in order: an event goes in
            the log and is immediately followed there by the reports
            (`reaction_fired`, `reaction_blocked`) of the reactions that answer
@@ -183,7 +231,12 @@ class Battle:
            `reaction_blocked` event says so. Any other one spends its limit,
            logs `reaction_fired` and queues its effects, with its key added to
            the origin.
-        4. The queue becomes: the effects of the reactions, then the children
+        4. The calculations that went beyond 64 bits meanwhile, while the
+           effect was applied and its events answered, are reported after
+           all of that: a `numeric_overflow` event for each different name in
+           `state.overflows`, in the order each first appeared. Nothing
+           answers them.
+        5. The queue becomes: the effects of the reactions, then the children
            of the effect (with its origin), then what was already waiting.
 
         The effect that would be the `EFFECT_CAP` + 1 of the chain is not
@@ -203,10 +256,15 @@ class Battle:
                 return
             self._chain += 1
             state.applied += 1
+            state.overflows.clear()
             applied = effect.apply(state)
             first: list[tuple[Effect, Origin]] = []
             for event in applied.events:
                 first += self._answer(event, origin)
+            for where in dict.fromkeys(state.overflows):
+                state.log.append(
+                    Event(EventKind.NUMERIC_OVERFLOW, data={"where": where})
+                )
             first += [(child, origin) for child in applied.children]
             queue.extendleft(reversed(first))
 
