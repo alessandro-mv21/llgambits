@@ -189,17 +189,18 @@ def test_rule_1_serves_the_opponents_as_well():
 
 
 def test_rule_2_goes_to_the_cell_nearest_to_the_first_of_the_nearest_enemies():
-    # yan (0, 4) and abe (4, 0) are both 4 away from (4, 4); cat, first in the
+    # yan (6, 6) and abe (2, 2) are both 4 away from (4, 4); cat, first in the
     # scenario, is 8 away. Yan comes before abe in the scenario, abe before yan
-    # in the alphabet and in the order of the cells (y first). Within 2 steps of
-    # mia the cell nearest to yan is (2, 4), at 2 from it.
+    # in the alphabet and in either order of the cells. Within 2 steps of mia
+    # the cells nearest to yan are (6, 4), (5, 5) and (4, 6), at 2 from it:
+    # (6, 4) is the first in the list (by y).
     fight = arena(
         unit("mia", at=(4, 4), stats={"movement_range": 2}),
         unit("cat", team="opponent", at=(8, 8)),
-        unit("yan", team="opponent", at=(0, 4)),
-        unit("abe", team="opponent", at=(4, 0)),
+        unit("yan", team="opponent", at=(6, 6)),
+        unit("abe", team="opponent", at=(2, 2)),
     )
-    assert choose(fight.state) == MoveCommand(unit="mia", path=[(3, 4), (2, 4)])
+    assert choose(fight.state) == MoveCommand(unit="mia", path=[(5, 4), (6, 4)])
 
 
 def test_rule_2_picks_the_enemy_from_where_the_unit_stands_not_from_its_cells():
