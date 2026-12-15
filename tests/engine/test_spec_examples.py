@@ -167,6 +167,19 @@ def test_the_break_bar():
         ("boss", "break", 8, 10, "gain"),
         ("boss", "break", 10, 0, "set"),
     ]
+    # Cost first, then the hit, then the gain; Rottura stuns before it empties.
+    assert [
+        (e.kind.value, e.data.get("status") or e.data.get("resource")) for e in events
+    ] == [
+        ("resource_changed", "ap"),
+        ("skill_used", None),
+        ("hit_incoming", None),
+        ("damage", None),
+        ("hit_concluded", None),
+        ("resource_changed", "break"),
+        ("status_applied", "stunned"),
+        ("resource_changed", "break"),
+    ]
     events = run(fight, EndTurnCommand(unit="hero"))
     assert [
         (e.kind.value, e.data.get("status")) for e in events if e.subject == "boss"
