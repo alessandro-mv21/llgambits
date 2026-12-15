@@ -6,7 +6,8 @@ from pydantic import ValidationError
 from src.engine.catalog import KINDS
 from src.engine.commands import IllegalCommand
 from src.engine.controller import choose, play_out
-from src.engine.defs.commands import EndTurnCommand, SkillCommand
+from src.engine.defs.base import Facing
+from src.engine.defs.commands import EndTurnCommand, MoveCommand, SkillCommand
 from src.engine.events import fingerprint
 from src.engine.replay import (
     Divergence,
@@ -16,7 +17,7 @@ from src.engine.replay import (
     load_replay,
     save_replay,
 )
-from tests.engine.helpers import enemies, make_catalog, scenario, skill, unit
+from tests.engine.helpers import enemies, make_catalog, scenario, skill, stats, unit
 
 
 def recorded():
@@ -198,6 +199,11 @@ def test_an_unfinished_recording_has_no_outcome_and_plays_back():
     replay = recorder.replay()
     assert replay.outcome is None and len(replay.commands) == 1
     assert check_replay(replay) is None
+    attack = next(s for s in replay.content["skills"] if s["id"] == "attack")
+    attack["effects"][0]["effect"]["power"] = 300
+    divergence = check_replay(replay)
+    assert divergence is not None and divergence.index == 0
+    assert divergence.expected == replay.commands[0].fingerprint != divergence.actual
 
 
 def test_the_outcome_is_the_one_of_the_battle():
@@ -249,3 +255,117 @@ def test_a_replay_of_another_format_is_not_loaded(tmp_path):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_replay(path)
+
+
+def test_every_kind_of_content_is_copied_in_catalog_order_and_plays_back(tmp_path):
+    """Contents are declared out of alphabetical order, with unused ones among
+    them, so that neither sorting nor reversing nor copying everything passes."""
+    catalog = make_catalog(
+        elements=[
+            {"id": "ice", "name": "Ice"},
+            {"id": "fire", "name": "Fire"},
+        ],
+        resources=[
+            {"id": "gold", "name": "Gold", "max": 9, "start": 1, "per_turn": 0},
+            {
+                "id": "mp",
+                "name": "MP",
+                "max": 5,
+                "start": 5,
+                "per_turn": 1,
+                "all_units": True,
+            },
+            {
+                "id": "ap",
+                "name": "AP",
+                "max": 4,
+                "start": 2,
+                "per_turn": 2,
+                "all_units": True,
+            },
+        ],
+        statuses=[
+            {"id": "frozen", "name": "Frozen"},
+            {
+                "id": "burning",
+                "name": "Burning",
+                "modifiers": [{"stat": "attack", "op": "add", "value": -1}],
+            },
+        ],
+        passives=[
+            {"id": "frail", "name": "Frail"},
+            {
+                "id": "sturdy",
+                "name": "Sturdy",
+                "modifiers": [{"stat": "defence", "op": "add", "value": 2}],
+            },
+        ],
+        zones=[
+            {"id": "mud", "name": "Mud"},
+            {"id": "ember", "name": "Ember"},
+        ],
+        units=[
+            {"id": "orc", "name": "Orc", "stats": stats()},
+            {"id": "goblin", "name": "Goblin", "stats": stats(), "skills": ["slash"]},
+            {"id": "archer", "name": "Archer", "stats": stats()},
+        ],
+        skills=[
+            skill("slash", enemies({"type": "damage", "power": 100})),
+            skill("rest", enemies({"type": "heal", "amount": 1})),
+            skill(
+                "fireball",
+                enemies({"type": "damage", "power": 120, "element": "fire"}),
+                enemies({"type": "apply_status", "status": "burning", "turns": 2}),
+                {
+                    "to": "cells",
+                    "effect": {"type": "create_zone", "zone": "ember", "turns": 2},
+                },
+                max_distance=4,
+            ),
+        ],
+        scenario=scenario(
+            unit(
+                "hero",
+                at=(0, 0),
+                skills=["slash", "fireball"],
+                passives=["sturdy"],
+                stats={"speed": 200},
+            ),
+            {"id": "gob", "unit": "goblin", "team": "opponent", "position": [3, 0]},
+            {"id": "arc", "unit": "archer", "team": "opponent", "position": [5, 0]},
+            board={"width": 6, "height": 1},
+        ),
+    )
+    recorder = Recorder(catalog, "test", seed=11)
+    move = MoveCommand(unit="hero", path=[(1, 0), (2, 0)])
+    fireball = SkillCommand(unit="hero", skill="fireball", aim=(4, 0))
+    recorder.execute(move)
+    recorder.execute(fireball)
+    recorder.execute(EndTurnCommand(unit="hero", facing=Facing.RIGHT))
+    play_out(recorder)
+    replay = recorder.replay()
+    ids = {
+        kind: [d["id"] for d in documents]
+        for kind, documents in replay.content.items()
+        if kind != "scenario"
+    }
+    assert ids == {
+        "elements": ["fire"],
+        "resources": ["mp", "ap"],
+        "statuses": ["burning"],
+        "passives": ["sturdy"],
+        "skills": ["slash", "fireball"],
+        "zones": ["ember"],
+        "units": ["goblin", "archer"],
+    }
+    assert replay.commands[0].command == move
+    assert replay.commands[1].command == fireball
+    assert check_replay(replay) is None
+    save_replay(replay, tmp_path / "replay.json")
+    saved = json.loads((tmp_path / "replay.json").read_text(encoding="utf-8"))
+    assert saved["commands"][0]["command"]["path"] == [[1, 0], [2, 0]]
+    assert saved["commands"][1]["command"]["aim"] == [4, 0]
+    loaded = load_replay(tmp_path / "replay.json")
+    assert loaded == replay
+    assert loaded.commands[0].command == move and loaded.commands[1].command == fireball
+    assert check_replay(loaded) is None
