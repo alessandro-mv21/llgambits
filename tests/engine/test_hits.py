@@ -1049,6 +1049,7 @@ def test_a_hit_cut_by_the_effect_cap_stays_in_progress_in_a_battle_that_is_over(
         and fight.state.outcome.result is Result.INTERRUPTED
     )
     assert list(fight.state.hits) == [1] and "damage" not in kinds(fight)
+    assert fight.state.log[-1].kind is EventKind.BATTLE_ENDED
 
 
 def test_damage_inside_a_reaction_stays_indirect_and_the_hit_comes_from_the_source_of_the_call():

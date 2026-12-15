@@ -489,6 +489,7 @@ def frogs(**fields):
         ({"skill": "ping"}, None),
         ({"skill": "ping", "target": "froggit"}, "this skill aims at its user"),
         ({"skill": "ping", "target": "nobody"}, "this skill aims at its user"),
+        ({"skill": "ping", "target": "frisk"}, "this skill aims at its user"),
         ({"skill": "ping", "aim": (0, 0)}, "aim at a unit, not a cell"),
         ({"skill": "scream"}, None),
     ],

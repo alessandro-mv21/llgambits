@@ -40,7 +40,6 @@ from tests.engine.helpers import (
     make_battle,
     make_catalog,
     reaction,
-    say,
     scenario,
     seen,
     skill,
@@ -275,6 +274,8 @@ def test_a_battle_where_nobody_has_speed_is_a_draw_before_the_first_turn():
 # --- Skills aimed at units, and the areas. ---
 
 HEAL = {"type": "heal", "amount": 30}
+LOSE_5 = {"type": "lose_hp", "amount": 5}
+LOSE_3 = {"type": "lose_hp", "amount": 3}
 STRIKE = skill(
     "strike",
     enemies(HIT),
@@ -365,6 +366,32 @@ def test_an_all_skill_on_allies_keeps_the_order_of_the_scenario_with_the_user_in
     assert hp(fight) == {"ivy": 60, "mira": 100, "zed": 90, "abe": 80}
 
 
+def test_an_all_skill_reaches_the_units_in_the_order_of_the_scenario_whatever_their_teams():
+    quake = skill(
+        "quake",
+        {"to": "units", "sides": ["enemy", "ally", "self"], "effect": LOSE_5},
+        {"to": "units", "sides": ["enemy", "ally", "self"], "effect": LOSE_3},
+        area={"shape": "all"},
+    )
+    fight = started(
+        gl("zed", "opponent"),
+        gl("mira", stats={"speed": 120}, skills=["quake"]),
+        gl("abe", "opponent"),
+        gl("ivy"),
+        skills=[quake],
+    )
+    order = ["zed", "mira", "abe", "ivy"]
+    assert recipients_for(fight.state, "mira", "quake", None) == order
+    fight.execute(SkillCommand(unit="mira", skill="quake"))
+    [used] = events_of(fight, EventKind.SKILL_USED)
+    assert used.data["recipients"] == order
+    assert [e.subject for e in events_of(fight, EventKind.HP_LOST)] == order * 2
+    assert [e.data["amount"] for e in events_of(fight, EventKind.HP_LOST)] == [
+        5
+    ] * 4 + [3] * 4
+    assert hp(fight) == dict.fromkeys(order, 92)
+
+
 def test_a_skill_is_not_limited_by_distance_or_height_without_a_grid():
     close = skill("close", enemies(HIT), max_distance=0, vertical_range=0)
     fight = started(
@@ -379,47 +406,10 @@ def test_a_skill_is_not_limited_by_distance_or_height_without_a_grid():
     assert skill_problem(fight.state, "mira", "close") is None
 
 
-@pytest.mark.parametrize(
-    ("command", "reason"),
-    [
-        (SkillCommand(unit="mira", skill="strike"), "this skill needs an aim"),
-        (
-            SkillCommand(unit="mira", skill="strike", aim=(1, 1)),
-            "aim at a unit, not a cell",
-        ),
-        (
-            SkillCommand(unit="mira", skill="strike", target="ghost"),
-            '"ghost" cannot be targeted',
-        ),
-        (
-            SkillCommand(unit="mira", skill="strike", target="ivy"),
-            '"ivy" reaches no one',
-        ),
-        (
-            SkillCommand(unit="mira", skill="sweep", target="zed"),
-            "this skill aims at its user",
-        ),
-        (
-            SkillCommand(unit="mira", skill="sweep", aim=(0, 0)),
-            "aim at a unit, not a cell",
-        ),
-    ],
-)
-def test_illegal_aims_say_why_and_change_nothing(command, reason):
-    fight = arena()
-    before = (len(fight.state.log), hp(fight), fight.state.turn)
-    with pytest.raises(IllegalCommand) as error:
-        fight.execute(command)
-    assert error.value.reason == reason
-    assert (len(fight.state.log), hp(fight), fight.state.turn) == before
-
-
 def test_a_unit_that_is_knocked_out_or_has_left_cannot_be_aimed_at():
     fight = arena()
     knock_out(fight, "zed")
     assert aims_for(fight.state, "mira", "strike") == ["abe"]
-    with pytest.raises(IllegalCommand, match='"zed" cannot be targeted'):
-        fight.execute(SkillCommand(unit="mira", skill="strike", target="zed"))
     do(fight, {"type": "exit", "reason": "fled"}, recipient="abe", me="mira")
     assert aims_for(fight.state, "mira", "strike") == []
     assert skill_problem(fight.state, "mira", "strike") == "no valid aim"
@@ -456,87 +446,6 @@ def test_the_questions_about_aims_and_recipients_answer_with_units():
     assert recipients_for(state, "mira", "strike", (1, 1)) == []
     assert skill_problem(state, "mira", "strike") is None
     assert skill_problem(state, "mira", "sweep") is None
-
-
-# --- Hits. ---
-
-
-def bonus(id, direction, value):
-    """A passive that adds `value` to the attack of hits that come from `direction`."""
-    return {
-        "id": id,
-        "name": id,
-        "modifiers": [
-            {
-                "stat": "attack",
-                "op": "add",
-                "value": value,
-                "if": {"hit": {"from": [direction]}},
-            }
-        ],
-    }
-
-
-def test_every_hit_comes_from_the_front_so_only_the_front_modifier_counts():
-    fight = started(
-        gl(
-            "mira",
-            stats={"attack": 40},
-            skills=["blow"],
-            passives=["head_on", "flank", "backstab"],
-        ),
-        gl("zed", "opponent"),
-        skills=[BLOW],
-        passives=[
-            bonus("head_on", "front", 5),
-            bonus("flank", "side", 20),
-            bonus("backstab", "back", 10),
-        ],
-    )
-    steady(fight)
-    fight.execute(SkillCommand(unit="mira", skill="blow", target="zed"))
-    [damage] = events_of(fight, EventKind.DAMAGE)
-    assert damage.data["amount"] == 45
-    hits = [e.hit for e in fight.state.log if e.hit is not None]
-    assert len(hits) == 3  # incoming, damage, concluded
-    assert {h.direction for h in hits} == {Direction.FRONT}
-
-
-def elevation(id, op, value):
-    """A passive that adds `value` to the attack if my cell is `op` than the other's."""
-    return {
-        "id": id,
-        "name": id,
-        "modifiers": [
-            {
-                "stat": "attack",
-                "op": "add",
-                "value": value,
-                "if": {"compare": {"quantity": "elevation_diff"}, "op": op, "value": 0},
-            }
-        ],
-    }
-
-
-def test_without_a_grid_nobody_is_higher_than_anybody():
-    fight = started(
-        gl(
-            "mira",
-            stats={"attack": 40},
-            skills=["blow"],
-            passives=["level", "above", "below"],
-        ),
-        gl("zed", "opponent"),
-        skills=[BLOW],
-        passives=[
-            elevation("level", "=", 8),
-            elevation("above", ">", 100),
-            elevation("below", "<", 200),
-        ],
-    )
-    steady(fight)
-    fight.execute(SkillCommand(unit="mira", skill="blow", target="zed"))
-    assert events_of(fight, EventKind.DAMAGE)[0].data["amount"] == 48
 
 
 # --- Statuses, resources and time. ---
@@ -746,16 +655,6 @@ def test_a_charge_remembers_the_unit_it_is_aimed_at_and_hits_it_when_it_resolves
     assert not fight.state.timeline.charges
 
 
-def test_a_charge_aimed_at_a_unit_that_left_has_no_recipient():
-    fight = caster()
-    fight.execute(SkillCommand(unit="mira", skill="bolt", target="abe"))
-    do(fight, {"type": "exit", "reason": "fled"}, recipient="abe", me="mira")
-    turns_until_used(fight)
-    [used] = events_of(fight, EventKind.SKILL_USED)
-    assert used.data["target"] == "abe" and used.data["recipients"] == []
-    assert not events_of(fight, EventKind.DAMAGE)
-
-
 def test_a_charged_all_skill_is_aimed_at_no_one_and_reaches_whoever_is_there_later():
     fight = caster()
     fight.execute(SkillCommand(unit="mira", skill="quake"))
@@ -936,48 +835,6 @@ def test_the_direction_turns_an_objective_on_and_the_battle_ends_with_it():
     assert not events_of(fight, EventKind.TURN_CLOSING)[1:]
 
 
-def test_a_reinforcement_enters_without_a_cell_and_comes_last_in_the_order_of_the_scenario():
-    fight = started(
-        gl("zed", "opponent", stats={"speed": 90}),
-        gl("mira", stats={"speed": 120}, skills=["blow"]),
-        gl("abe", "opponent", stats={"speed": 80}),
-        reserve=[gl("cal", "opponent", facing="left", stats={"speed": 200})],
-        skills=[BLOW],
-        scene={
-            "objectives": [
-                {
-                    "id": "win",
-                    "result": "victory",
-                    "text": "Win",
-                    "condition": {
-                        "compare": {"quantity": "count", "team": "opponent"},
-                        "op": "=",
-                        "value": 0,
-                    },
-                }
-            ],
-            "direction": [
-                when_turn_starts(
-                    "zed",
-                    to(None, {"type": "enter", "unit": "cal", "readiness": 600}),
-                    limit="once_per_battle",
-                )
-            ],
-        },
-    )
-    assert aims_for(fight.state, "mira", "blow") == ["zed", "abe"]
-    assert "cal" not in fight.state.timeline.readiness
-    end(fight)
-    assert fight.state.turn.unit == "zed"
-    cal = fight.state.units["cal"]
-    assert (cal.position, cal.facing) == (None, None) and cal.on_field
-    assert fight.state.timeline.readiness["cal"] == 600
-    assert not events_of(fight, EventKind.UNIT_TURNED)
-    assert not events_of(fight, EventKind.ENTRY_FAILED)
-    assert aims_for(fight.state, "mira", "blow") == ["zed", "abe", "cal"]
-    assert turn_order(fight.state, 3) == ["abe", "cal", "mira"]
-
-
 FLEE = skill(
     "flee",
     {"to": "user", "effect": {"type": "exit", "reason": "fled"}},
@@ -1035,65 +892,6 @@ def test_a_unit_knocked_out_by_a_counter_in_its_own_turn_ends_it_without_closing
 
 
 # --- The caps. ---
-
-REFUND = {
-    "id": "refund",
-    "name": "Refund",
-    "reactions": [
-        reaction(
-            {"event": "skill_used", "role": "cause", "skill": "focus"},
-            to("bearer", {"type": "gain_resource", "resource": "ap", "amount": 1}),
-        )
-    ],
-}
-FOCUS = skill(
-    "focus",
-    {"to": "user", "effect": say("focus")},
-    area={"shape": "all"},
-    free=True,
-    costs=[{"resource": "ap", "amount": 1}],
-)
-
-
-def test_a_free_skill_that_pays_for_itself_is_cut_by_the_command_cap():
-    fight = started(
-        gl(
-            "mira",
-            skills=["focus"],
-            passives=["refund"],
-            resources={"ap": {"start": 1}},
-        ),
-        gl("zed", "opponent"),
-        skills=[FOCUS],
-        resources=[AP],
-        passives=[REFUND],
-        scene={"direction": [reaction("battle_ended", to(None, say("enough")))]},
-    )
-    focus = SkillCommand(unit="mira", skill="focus")
-    for _ in range(100):
-        fight.execute(focus)
-    assert fight.state.outcome is None and fight.state.turn.commands == 100
-    fight.execute(focus)
-    assert fight.state.outcome == Outcome(Result.INTERRUPTED, "command_cap", 1)
-    assert len(events_of(fight, EventKind.SKILL_USED)) == 100
-    assert fight.state.log[-1].data["lines"][0]["text"] == "enough"
-    assert legal_commands(fight.state) == []
-
-
-def test_the_effect_cap_cuts_a_hit_in_the_middle_without_a_grid(monkeypatch):
-    monkeypatch.setattr("src.engine.battle.EFFECT_CAP", 5)
-    fight = started(
-        gl("mira", stats={"speed": 120}, skills=["blow"]),
-        gl("zed", "opponent"),
-        skills=[BLOW],
-    )
-    steady(fight)
-    fight.execute(SkillCommand(unit="mira", skill="blow", target="zed"))
-    assert fight.state.outcome == Outcome(Result.INTERRUPTED, "effect_cap", 1)
-    assert fight.state.log[-1].kind is EventKind.BATTLE_ENDED
-    assert not events_of(fight, EventKind.DAMAGE)
-    assert fight.state.units["zed"].hp == 100
-
 
 # --- The whole engine without a grid, replayed. ---
 
@@ -1226,6 +1024,12 @@ def test_nothing_of_space_appears_in_a_whole_battle_without_a_grid():
 
 ZONE = [{"id": "fire", "name": "Fire"}]
 CREATE_FIRE = {"type": "create_zone", "zone": "fire", "turns": 2}
+MIRA_FALLS = {
+    "id": "win",
+    "result": "victory",
+    "text": "Win",
+    "condition": {"unit_state": "ko", "of": "mira"},
+}
 
 
 def refused(**content):
@@ -1240,32 +1044,30 @@ def refused(**content):
 )
 def test_a_skill_with_a_ball_or_a_cross_cannot_be_used_without_a_grid(area):
     burst = skill("burst", enemies(HIT), area=area)
+    reason = 'skill "burst" needs a grid, and scenario "test" has none'
     assert refused(
         skills=[burst], scenario=scenario(gl("mira", skills=["burst"]), gridless=True)
-    ) == [
-        'scenarios/test.json: units[0].skills[0]: skill "burst" needs a grid, and scenario "test" has none'
-    ]
+    ) == [f"scenarios/test.json: units[0].skills[0]: {reason}"]
+    assert refused(
+        skills=[burst],
+        scenario=scenario(
+            gl("mira"),
+            reserve=[gl("cal", "opponent", skills=["burst"])],
+            objectives=[MIRA_FALLS],
+            gridless=True,
+        ),
+    ) == [f"scenarios/test.json: reserve[0].skills[0]: {reason}"]
     make_catalog(skills=[burst], scenario=scenario(gl("mira"), gridless=True))
     make_catalog(skills=[burst], scenario=scenario(unit("mira", skills=["burst"])))
 
 
 def test_zones_cannot_be_created_without_a_grid_from_any_reaction():
-    passive = {
-        "id": "scorch",
-        "name": "Scorch",
-        "reactions": [reaction("battle_started", to("bearer", CREATE_FIRE))],
-    }
     status = {
         "id": "burning",
         "name": "Burning",
         "reactions": [reaction("battle_started", to("bearer", CREATE_FIRE))],
     }
     where = 'create_zone needs a grid, and scenario "test" has none'
-    assert refused(
-        zones=ZONE,
-        passives=[passive],
-        scenario=scenario(gl("mira", passives=["scorch"]), gridless=True),
-    ) == [f"passives/scorch.json: reactions[0].effects[0].effect: {where}"]
     assert refused(
         zones=ZONE,
         statuses=[status],
@@ -1292,14 +1094,7 @@ def test_a_unit_of_a_scenario_without_a_grid_cannot_stand_anywhere():
         scenario=scenario(
             gl("mira"),
             reserve=[unit("cal", team="opponent", at=(1, 1))],
-            objectives=[
-                {
-                    "id": "win",
-                    "result": "victory",
-                    "text": "Win",
-                    "condition": {"unit_state": "ko", "of": "mira"},
-                }
-            ],
+            objectives=[MIRA_FALLS],
             gridless=True,
         )
     ) == [
