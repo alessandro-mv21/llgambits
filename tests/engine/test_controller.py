@@ -1,7 +1,7 @@
 import pytest
 
 from src.engine.battle import Battle
-from src.engine.commands import IllegalCommand
+from src.engine.commands import IllegalCommand, legal_commands
 from src.engine.constants import COMMAND_CAP
 from src.engine.controller import choose, play_out
 from src.engine.defs.base import Facing, Result, UnitStatus
@@ -127,7 +127,11 @@ def test_rule_1_uses_the_first_skill_that_is_not_free_and_reaches_an_enemy():
                 },
             ),
             skill("aura", {"to": "user", "effect": {"type": "damage", "power": 10}}),
-            skill("strike", enemies({"type": "damage", "power": 20})),
+            skill(
+                "strike",
+                enemies({"type": "damage", "power": 20}),
+                costs=[{"resource": "ap", "amount": 1}],
+            ),
             skill("bash", enemies({"type": "damage", "power": 30})),
         ],
         resources=[AP],
@@ -185,17 +189,30 @@ def test_rule_1_serves_the_opponents_as_well():
 
 
 def test_rule_2_goes_to_the_cell_nearest_to_the_first_of_the_nearest_enemies():
-    # yan (4, 0) and abe (0, 4) are both 4 away from (4, 4); cat, first in the
+    # yan (0, 4) and abe (4, 0) are both 4 away from (4, 4); cat, first in the
     # scenario, is 8 away. Yan comes before abe in the scenario, abe before yan
-    # in the alphabet. Within 2 steps of mia the cell nearest to yan is (4, 2),
-    # at 2 from it.
+    # in the alphabet and in the order of the cells (y first). Within 2 steps of
+    # mia the cell nearest to yan is (2, 4), at 2 from it.
     fight = arena(
         unit("mia", at=(4, 4), stats={"movement_range": 2}),
         unit("cat", team="opponent", at=(8, 8)),
-        unit("yan", team="opponent", at=(4, 0)),
-        unit("abe", team="opponent", at=(0, 4)),
+        unit("yan", team="opponent", at=(0, 4)),
+        unit("abe", team="opponent", at=(4, 0)),
     )
-    assert choose(fight.state) == MoveCommand(unit="mia", path=[(4, 3), (4, 2)])
+    assert choose(fight.state) == MoveCommand(unit="mia", path=[(3, 4), (2, 4)])
+
+
+def test_rule_2_picks_the_enemy_from_where_the_unit_stands_not_from_its_cells():
+    # yan (4, 1) is 3 from mia, abe (0, 4) is 4. A wall keeps mia, who moves 3,
+    # from getting nearer than 2 to yan, while (1, 4) is 1 from abe: she goes
+    # toward yan, to (4, 3) (cost 1; (3, 2) and (5, 2) cost 3 and are as near).
+    fight = arena(
+        unit("mia", at=(4, 4), stats={"movement_range": 3}),
+        unit("yan", team="opponent", at=(4, 1)),
+        unit("abe", team="opponent", at=(0, 4)),
+        obstacles=[(4, 2), (3, 1), (5, 1), (4, 0)],
+    )
+    assert choose(fight.state) == MoveCommand(unit="mia", path=[(4, 3)])
 
 
 def test_rule_2_takes_the_first_of_the_cells_equally_near_in_the_list():
@@ -270,6 +287,41 @@ def test_the_enemies_that_cannot_fight_are_not_the_nearest():
     assert choose(battle(0).state) == EndTurnCommand(unit="mia", facing=Facing.RIGHT)
 
 
+def test_rule_2_follows_a_rule_1_that_found_only_skills_for_allies():
+    fight = arena(
+        unit("mia", at=(2, 2), skills=["mend"], stats={"movement_range": 2}),
+        unit("bob", at=(1, 2)),
+        unit("zed", team="opponent", at=(2, 6)),
+        skills=[
+            skill(
+                "mend",
+                {
+                    "to": "units",
+                    "sides": ["ally"],
+                    "effect": {"type": "heal", "amount": 10},
+                },
+            )
+        ],
+    )
+    assert choose(fight.state) == MoveCommand(unit="mia", path=[(2, 3), (2, 4)])
+
+
+def test_a_skill_that_reaches_only_a_fallen_enemy_is_not_a_skill_on_an_enemy():
+    # `loot` works on KO enemies (`alive: false`) and comes first; kay is KO
+    # next to mia, so `loot` is in the list, aimed at her; zed is alive 4 away.
+    fight = arena(
+        unit("mia", at=(2, 2), skills=["loot"], stats={"movement_range": 2}),
+        unit("kay", team="opponent", at=(2, 1)),
+        unit("zed", team="opponent", at=(2, 6)),
+        skills=[skill("loot", enemies({"type": "damage", "power": 1}, alive=False))],
+    )
+    fight.state.units["kay"].unit_state = UnitStatus.KO
+    assert SkillCommand(unit="mia", skill="loot", aim=(2, 1)) in legal_commands(
+        fight.state
+    )
+    assert choose(fight.state) == MoveCommand(unit="mia", path=[(2, 3), (2, 4)])
+
+
 def test_allies_are_not_enemies_to_approach():
     fight = arena(
         unit("mia", at=(2, 2), stats={"movement_range": 2}),
@@ -308,10 +360,10 @@ def test_rule_3_looks_at_the_nearest_enemy():
 
 
 def test_rule_3_looks_at_the_first_of_equally_near_enemies_in_scenario_order():
-    # yan (3, 0) and abe (6, 3) are both 3 away: yan, up, comes first in the
-    # scenario, abe, right, in the alphabet.
-    fight = facing_case((3, 0), (6, 3))
-    assert choose(fight.state) == EndTurnCommand(unit="mia", facing=Facing.UP)
+    # yan (6, 3) and abe (3, 0) are both 3 away: yan, right, comes first in the
+    # scenario; abe, up, in the alphabet and in the order of the cells.
+    fight = facing_case((6, 3), (3, 0))
+    assert choose(fight.state) == EndTurnCommand(unit="mia", facing=Facing.RIGHT)
 
 
 def test_rule_3_looks_down_when_there_is_no_enemy_left():

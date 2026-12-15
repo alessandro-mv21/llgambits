@@ -6,6 +6,10 @@ so it can never ask for something the rules refuse. It reads the state and
 nothing else: it rolls no dice, keeps nothing between calls and iterates over
 nothing but lists, so the same state always gives the same command.
 
+An **enemy** is a unit of the other team that is on the field with hit points
+left; a KO unit, one that has exited and one still in the reserve are not
+enemies, in any of the three rules.
+
 The three rules, tried in this order for the unit in turn:
 
 1. **Act.** The first command of the list that uses a skill reaching at least
@@ -13,9 +17,9 @@ The three rules, tried in this order for the unit in turn:
    and aim by aim inside a skill, so a designer steers the controller with the
    order of the skills: the first one is the favourite. Free skills are never
    used (people use them, and later the gambits). A skill reaches an enemy if
-   one of its recipients (`recipients_for`) belongs to the other team: a skill
-   that reaches only allies, or only its user, is passed over, and an aim that
-   covers an ally and an enemy together counts.
+   one of its recipients (`recipients_for`) is an enemy: a skill that reaches
+   only allies, only its user or only fallen units is passed over, and an aim
+   that covers an ally and an enemy together counts.
 2. **Approach.** If the unit has not acted, goes to the cell that is nearest
    to the nearest enemy, but only if that cell is strictly nearer to it than
    the unit is now. The nearest enemy is the one nearest to where the unit
@@ -28,9 +32,8 @@ The three rules, tried in this order for the unit in turn:
 3. **Finish.** Ends the turn: on a grid facing the nearest enemy
    (`facing_toward_nearest`, down if none is left), without one with no facing.
 
-An enemy is a unit of the other team that is on the field with hit points
-left. After a move the controller is asked again, so rule 1 is tried again from
-the new cell.
+After a move the controller is asked again, so rule 1 is tried again from the
+new cell.
 
 Example, on the 4 x 3 grid of the rules of commands. Ramza stands on (0, 1)
 with `movement_range` 2 and the skill Attack (reach 1); a Goblin stands on
@@ -104,7 +107,10 @@ def _skill_reaching_an_enemy(
         recipients = recipients_for(
             state, unit.id, command.skill, command_aim(state, command)
         )
-        if any(relation(state, unit.id, r) is Relation.ENEMY for r in recipients):
+        if any(
+            relation(state, unit.id, r) is Relation.ENEMY and state.units[r].fighting
+            for r in recipients
+        ):
             return command
     return None
 
