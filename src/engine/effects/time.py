@@ -33,20 +33,36 @@ from src.engine.defs.effects import (
 )
 from src.engine.effects.base import Applied, Call, handles, recipient_unit
 from src.engine.events import Event, EventKind
+from src.engine.numbers import note_overflow
 from src.engine.state import BattleState
 
 _PERCENT = 100
 
 
-def _shift_readiness(state: BattleState, call: Call, change: int) -> Applied:
-    """Adds `change` to the readiness of the recipient's turn.
+def _shift_readiness(
+    state: BattleState, call: Call, percent: int, sign: int
+) -> Applied:
+    """Moves the readiness of the recipient's turn by a percentage of the threshold.
+
+    The shift is `percent * THRESHOLD // 100`, rounded down (it is never
+    negative here), with the sign of `sign`: 50% of 1000 is 500. The product
+    is checked against 64 bits and noted for the calculation
+    `"turn of <recipient>"`.
+
+    Args:
+        state: The battle.
+        call: Who it acts for and on.
+        percent: Percentage of the threshold, 1 or more.
+        sign: 1 to raise the readiness, -1 to lower it.
 
     Returns:
         The `readiness_changed` event, with the readiness before and after.
     """
     unit = recipient_unit(state, call)
+    product = percent * THRESHOLD
+    note_overflow(state, f"turn of {unit.id}", product)
     before = state.timeline.readiness[unit.id]
-    after = before + change
+    after = before + sign * (product // _PERCENT)
     state.timeline.readiness[unit.id] = after
     data = {"before": before, "after": after}
     event = Event(EventKind.READINESS_CHANGED, call.source, unit.id, data)
@@ -67,7 +83,7 @@ def delay_turn(state: BattleState, effect: DelayTurnEffect, call: Call) -> Appli
         The `readiness_changed` event (readiness before and after), which may
         go below 0.
     """
-    return _shift_readiness(state, call, -(effect.percent * THRESHOLD // _PERCENT))
+    return _shift_readiness(state, call, effect.percent, -1)
 
 
 @handles("advance_turn")
@@ -84,7 +100,7 @@ def advance_turn(state: BattleState, effect: AdvanceTurnEffect, call: Call) -> A
         The `readiness_changed` event (readiness before and after), which may
         go above the threshold.
     """
-    return _shift_readiness(state, call, effect.percent * THRESHOLD // _PERCENT)
+    return _shift_readiness(state, call, effect.percent, 1)
 
 
 @handles("extra_turn")

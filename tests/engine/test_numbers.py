@@ -24,6 +24,12 @@ def test_values_beyond_64_bits_are_spotted_by_their_size_not_their_sign(value, b
     assert exceeds_i64(value) is beyond
 
 
+def test_the_largest_64_bit_integer_is_written_out():
+    assert I64_MAX == 9223372036854775807
+    assert not exceeds_i64(9223372036854775807)
+    assert exceeds_i64(9223372036854775808)
+
+
 def test_one_value_beyond_64_bits_among_others_is_enough_and_none_is_not_beyond():
     assert exceeds_i64(1, 2, 3, I64_MAX + 1, 5)
     assert not exceeds_i64(1, 2, I64_MAX)

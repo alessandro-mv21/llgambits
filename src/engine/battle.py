@@ -89,10 +89,13 @@ class Battle:
     def start(self) -> None:
         """Starts the battle and goes on until the first command is due.
 
-        A chain of its own: the battle is announced, then `consequences`
-        starts the first turn, and whatever turns pass by themselves.
+        A chain of its own. First come the `numeric_overflow` events of the
+        calculations made when the battle was set up (the starting hit points
+        of a unit), then the battle is announced, then `consequences` starts
+        the first turn, and whatever turns pass by themselves.
         """
         self.begin_chain()
+        self._report_overflows()
         self.drain([StartBattle()])
         self.consequences()
 
@@ -109,6 +112,11 @@ class Battle:
         battle on, in the same chain, until the next command is due or the
         battle is over.
 
+        What `validate` calculates for a legal command is part of the battle:
+        if a calculation went beyond 64 bits, its `numeric_overflow` events
+        are the first of the command, before the effects. An illegal command
+        changes nothing, `state.overflows` included.
+
         Args:
             command: The command to carry out.
 
@@ -118,10 +126,13 @@ class Battle:
                 says.
         """
         state = self.state
+        asked, state.overflows = state.overflows, []
         reason = validate(state, command)
         if reason is not None:
+            state.overflows = asked
             raise IllegalCommand(reason)
         assert state.turn is not None, "a legal command is given during a turn"
+        self._report_overflows()
         if state.turn.commands >= COMMAND_CAP:
             self._end(Outcome(Result.INTERRUPTED, "command_cap", state.battle_turns))
             return
@@ -165,7 +176,8 @@ class Battle:
 
         1. If the battle has an outcome, it does nothing more.
         2. If the objectives give one (`check_outcome`), the outcome is set and
-           announced.
+           announced. Each time they are checked, the calculations that went
+           beyond 64 bits are reported first, as `numeric_overflow` events.
         3. If a turn is being played, and its unit fights and the turn is not
            skipped, it waits for the next command.
         4. If a turn is being played otherwise, the turn is closed.
@@ -176,7 +188,9 @@ class Battle:
         """
         state = self.state
         while state.outcome is None:
+            state.overflows.clear()
             outcome = check_outcome(state)
+            self._report_overflows()
             turn = state.turn
             if outcome is not None:
                 self._end(outcome)
@@ -203,6 +217,17 @@ class Battle:
             self._end(Outcome(Result.DRAW, "turn_limit", state.battle_turns))
         else:
             self.drain([NextEntry()])
+
+    def _report_overflows(self) -> None:
+        """Writes a `numeric_overflow` event for each name in `state.overflows`.
+
+        A name that was noted several times is written once, and the names
+        keep the order in which they were first noted. No reaction answers the
+        events: they are only for the log.
+        """
+        state = self.state
+        for where in dict.fromkeys(state.overflows):
+            state.log.append(Event(EventKind.NUMERIC_OVERFLOW, data={"where": where}))
 
     def _end(self, outcome: Outcome) -> None:
         """Sets the outcome and announces it, with reactions answering it.
@@ -261,10 +286,7 @@ class Battle:
             first: list[tuple[Effect, Origin]] = []
             for event in applied.events:
                 first += self._answer(event, origin)
-            for where in dict.fromkeys(state.overflows):
-                state.log.append(
-                    Event(EventKind.NUMERIC_OVERFLOW, data={"where": where})
-                )
+            self._report_overflows()
             first += [(child, origin) for child in applied.children]
             queue.extendleft(reversed(first))
 

@@ -6,11 +6,51 @@ any value beyond that range marks a computation where the two would disagree.
 The engine never changes a result because of it: it reports the computation
 and goes on with the exact value.
 
-A computation reports itself with `note_overflow`, naming itself in `where`
-(`"attack of a"`, `"damage to b"`). The battle collects the names while an
-effect is applied, and writes one `numeric_overflow` event for each different
-name when the effect is done, so a name stands for a calculation of one unit,
-not for one multiplication of it: the same name noted twice is reported once.
+What is checked: every product and every divisor (a power of 100) that can
+take a value of the content beyond the range, and nothing else. Sums and
+differences are never checked, because a wrapping sum gives the same number
+modulo 2^64 as the exact one, so the result only differs once a product or a
+division has read it, and that is checked. The checked calculations, with the
+name each one is noted under:
+
+- `"<stat> of <unit>"`: in `stat`, the value of an `add` modifier times its
+  `per` quantity, the sum times the percentages of the `mul` modifiers, and
+  the divisor 100^n of those percentages (`"attack of a"`).
+- `"damage to <unit>"`: every product of a damage (`hit_damage` and
+  `indirect_damage`), including the numerator and the denominator after each
+  reduction.
+- `"hit points of <unit>"`: a percentage of the maximum hit points in a heal
+  or a loss of hit points.
+- `"turn of <unit>"`: the percentage of the threshold in `delay_turn` and
+  `advance_turn`, for the unit whose readiness it changes.
+- `"condition of <unit>"`: the hit points or resource of a unit times 100 and
+  the threshold times the maximum, when a condition compares a percentage;
+  the unit is the one the quantity is read from.
+
+Deliberately not checked:
+
+- sums, for the reason above: a resource gain (`resources.py`), `add_variable` (`direction.py`), the
+  per-turn recovery of resources (`turn.py`) and a plain `add` modifier in
+  `stat`;
+- the timeline: `speed * delta` in `timeline.py` and `turn.py` advances the
+  readiness by a number of time units that is the least to bring one entry to
+  the threshold, so each product is less than the missing readiness plus the
+  speed of that entry (a sum), and `wait` only adds and divides;
+- the grid (`space.py`): coordinates and steps of a board that is a few cells
+  wide.
+
+A calculation is reported when it is made inside the battle: while an effect
+is applied and its events answered, when a command is validated by `execute`,
+when `consequences` checks the objectives, and at the setup of the battle.
+Questions a caller asks on its own (`legal_commands`, `aims_for`,
+`recipients_for`, `skill_problem`, `turn_order`, `validate`) are never
+reported.
+
+A computation reports itself with `note_overflow`, naming itself in `where`.
+The battle collects the names and writes one `numeric_overflow` event for each
+different name at the places above, so a name stands for a calculation of one
+unit, not for one multiplication of it: the same name noted twice is reported
+once.
 """
 
 from src.engine.state import BattleState

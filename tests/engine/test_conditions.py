@@ -315,13 +315,13 @@ def test_percentages_are_exact(state):
     state.units["verso"].hp = 7
     assert read(
         state, {"quantity": "hp", "of": "verso", "percent": True}, Context()
-    ) == Amount(700, 80)
+    ) == Amount(700, 80, "verso")
     assert read(state, {"quantity": "hp", "of": "verso"}, Context()) == Amount(7, 1)
     assert read(
         state,
         {"quantity": "resource", "resource": "grade", "of": "verso", "percent": True},
         Context(),
-    ) == Amount(300, 4)
+    ) == Amount(300, 4, "verso")
     assert read(
         state, {"quantity": "resource", "resource": "grade", "of": "verso"}, Context()
     ) == Amount(3, 1)
@@ -337,7 +337,7 @@ def test_a_percentage_of_hp_is_of_the_unit_it_names_not_the_bearer(state):
     assert not check(
         state, below_10, context
     )  # 900 < 800; with Tank's maximum, 900 < 1200
-    assert read(state, below_10["compare"], context) == Amount(900, 80)
+    assert read(state, below_10["compare"], context) == Amount(900, 80, "verso")
 
 
 def test_a_percentage_of_hp_is_of_the_effective_maximum(state):

@@ -43,7 +43,17 @@ from src.engine.defs.conditions import (
     VariableQ,
 )
 from src.engine.events import Event, HitSnapshot
+from src.engine.numbers import note_overflow
 from src.engine.state import BattleState, UnitState
+
+_PERCENT = 100
+"""A percentage of a quantity is read as the quantity times 100 over the maximum."""
+
+
+def _where(unit_id: str) -> str:
+    """Names the calculations of a condition on a unit, for `note_overflow`."""
+    return f"condition of {unit_id}"
+
 
 _COMPARISONS: dict[Op, Callable[[int, int], bool]] = {
     Op.LT: operator.lt,
@@ -84,10 +94,24 @@ class Amount:
         scale: Denominator, at least 1: 1 for a plain quantity, the maximum
             for a percentage. A resource with a maximum of 0 is always at
             100%, so it is `Amount(100, 1)`.
+        unit: Id of the unit a percentage was read from; None for a plain
+            quantity. It names the calculation in an overflow note.
     """
 
     value: int
     scale: int = 1
+    unit: str | None = None
+
+    def limit(self, threshold: int) -> int:
+        """Gives the number the quantity is compared with.
+
+        Args:
+            threshold: Number on the right; for a percentage, the percentage.
+
+        Returns:
+            `threshold * scale`: 800 for 10% of 80.
+        """
+        return threshold * self.scale
 
     def compare(self, op: Op, threshold: int) -> bool:
         """Compares the quantity with a number.
@@ -101,7 +125,7 @@ class Amount:
             percentage (`Amount(700, 80)`), `<` 10 holds (700 < 800) and `<` 9
             holds too (700 < 720), but `<` 8 does not (700 < 640 is false).
         """
-        return _COMPARISONS[op](self.value, threshold * self.scale)
+        return _COMPARISONS[op](self.value, self.limit(threshold))
 
 
 def other_of(me: str | None, event: Event) -> str | None:
@@ -258,7 +282,9 @@ def amount(state: BattleState, quantity: Quantity, context: Context) -> Amount |
                 return None
             if not quantity.percent:
                 return Amount(unit.hp)
-            return Amount(unit.hp * 100, _effective_max_hp(state, unit))
+            product = unit.hp * _PERCENT
+            note_overflow(state, _where(unit.id), product)
+            return Amount(product, _effective_max_hp(state, unit), unit.id)
         case ResourceQ():
             unit = _unit(state, context, quantity.of)
             if unit is None:
@@ -270,7 +296,9 @@ def amount(state: BattleState, quantity: Quantity, context: Context) -> Amount |
                 return Amount(held.value)
             if held.max == 0:
                 return Amount(100)
-            return Amount(held.value * 100, held.max)
+            product = held.value * _PERCENT
+            note_overflow(state, _where(unit.id), product)
+            return Amount(product, held.max, unit.id)
         case ChargesQ():
             unit = _unit(state, context, quantity.of)
             if unit is None:
@@ -343,7 +371,12 @@ def holds(state: BattleState, condition: Condition, context: Context) -> bool:
             return not holds(state, condition.not_, context)
         case CompareCond():
             read = amount(state, condition.compare, context)
-            return read is not None and read.compare(condition.op, condition.value)
+            if read is None:
+                return False
+            if read.unit is not None:
+                where = _where(read.unit)
+                note_overflow(state, where, read.limit(condition.value))
+            return read.compare(condition.op, condition.value)
         case HasStatusCond():
             unit = _unit(state, context, condition.of)
             return unit is not None and any(
