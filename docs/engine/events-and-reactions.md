@@ -47,6 +47,7 @@ coda subito dopo la causa.
 ```text
 execute(command):
     validate the command                      # changes nothing
+    log <- numeric_overflow, one for each calculation of the validation that overflowed
     if the turn already had 100 commands: end as command_cap, stop
     start a new chain                         # effect count = 0
     drain(effects of the command)
@@ -448,9 +449,13 @@ reaction's effects emit (and the unit that hits, for a hit):
 | Bearer | "I" | Source of its effects |
 |---|---|---|
 | passive | the unit that has it | the same unit |
-| status | the unit that has it | whoever applied the status last (none if the direction or a board zone did) |
+| status | the unit that has it | whoever applied the status last (none if the direction did, or a zone or a status without a source) |
 | zone | the creator | the creator (none for a zone of the board) |
 | direction | nobody | nobody |
+
+A zone made by the direction, or by a zone or a status without a source, has no
+creator, like a zone of the board. Contents that would need a source where there
+is none do not load ([content, validation](content.md#validazione)).
 
 So the damage of a poison is *caused by the unit that poisoned*, and a passive
 that reacts to "damage I caused" also reacts to its own poison. The damage a

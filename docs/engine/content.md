@@ -74,6 +74,20 @@ Tre livelli, tutti al caricamento, con **tutti** gli errori insieme:
    scenario o nella riserva; uno scenario con una riserva ha obiettivi
    scritti.
 
+**Sources.** A status or a zone has a source when a unit gives or creates it.
+It has none when it comes from the direction, from a zone of the board, or from
+a status or a zone that itself has none. What such a status or zone does is
+checked accordingly: `damage` by `power` is a load error, since it needs the
+attack of a source. A zone without a source has no "I" either, so `use_skill`,
+`hit_dealt`, `hit_taken`, sides and relations are refused in it too; a status
+keeps its bearer and may use them. A status or a zone that a scenario applies
+or creates both ways is checked both ways; only naming it (`has_status`,
+`remove_status`) is neither. For example, a
+poison whose reaction deals damage by `power` loads if only skills apply it, and
+is refused as soon as the direction applies it too:
+`statuses/poison.json: reactions[0].effects[0].effect.power: power needs a
+source, and a status applied without a source has none`.
+
 Ogni errore ha file, percorso del campo e motivo, così il laboratorio lo
 mostra sul campo giusto:
 
@@ -146,6 +160,14 @@ stops at the first difference and says where: at the start (no command index), a
 a command whose events differ, or at a command that the rules now refuse
 (`illegal: ` and the reason). Only the fingerprints are compared; the recorded
 outcome is not checked on its own.
+
+The copy of the contents holds every definition that the scenario refers to,
+directly or through another one, also those that the battle can never use: a
+skill that is only named (by the filter of a trigger, by the condition about a
+hit, or by `take_skill`) with all that it names, and the lists of a unit model
+that the scenario replaces. Loading a replay checks them as it checks files. A
+replay edited by hand whose content has lost its shape (a kind missing, a value
+that is not a list, a document without an `id`) is refused with content errors.
 
 ## Fine della battaglia
 
@@ -319,7 +341,9 @@ content that avoids such stacks; the flag says when content gets there.
 effect and answering its events, the validation done by `execute`, the check of
 the objectives, the setup and start of the battle. Questions that change nothing
 (legal commands, aims, recipients, the preview of the turn order, `validate`) do
-not report. Each name is written once per place, in the order of first
+not report once the battle has started; those asked between the creation of the
+battle and its start are reported by the start, with those of the setup. Each
+name is written once per place, in the order of first
 appearance. `numeric_overflow` is a log-only event and is part of the
 fingerprint.
 

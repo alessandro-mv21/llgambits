@@ -35,8 +35,10 @@ uv run python -m src.engine.cli schema [KIND] [--out DIR]
   seed is 1. `--record FILE` saves the battle as a replay.
 - **`replay`** plays a recorded battle again and prints
   `Replay OK: <n> commands`, or
-  `Diverges at command <i>: expected <fingerprint>, got <fingerprint>`
-  (`at start` when the first turn already differs).
+  `Diverges at command <i>: expected <fingerprint>, got <fingerprint>`.
+  `at start` in place of `command <i>` means that the events of the start
+  differ; a command that the rules now refuse prints `got illegal: <reason>`
+  in place of a fingerprint.
 - **`schema`** prints the JSON Schema of one kind of file (`elements`,
   `resources`, `statuses`, `passives`, `skills`, `zones`, `units`,
   `scenarios`, `commands`, `replays`), or all of them in one object. With
@@ -46,11 +48,7 @@ uv run python -m src.engine.cli schema [KIND] [--out DIR]
 |---|---|
 | 0 | all went well |
 | 1 | a replay diverges |
-| 2 | invalid input: content that does not load (one error per line on stderr), unknown scenario, a replay that cannot be read or is not one, a record file that cannot be written, wrong arguments |
-
-Two cases do not follow the table yet and end with a traceback and exit code 1,
-the same as a divergence: a replay whose `content` misses a key (hand edited),
-and `schema --out` on a directory that cannot be written.
+| 2 | invalid input: a `--content` directory that does not exist, content that does not load (one error per line on stderr), unknown scenario, a replay that cannot be read or is not one, a record file or a schema directory that cannot be written, wrong arguments |
 
 **Which content.** Without `--content`, `play` reads `content/` and `user/`.
 Those files are still in the format of the old engine, so today the command
@@ -93,7 +91,7 @@ them with scripted dice and asserts the numbers of the documents;
 
 | Scenario | Example it replays | Files it uses |
 |---|---|---|
-| `incendiario` | [events and reactions, numeric example](events-and-reactions.md#esempio-numerico) | passives `burning_mark`, `healing_fire`; statuses `mark`, `burn`, `fury`; skill `attack` |
+| `incendiario` | [events and reactions, numeric example](events-and-reactions.md#esempio-numerico) | passives `burning_mark`, `healing_fire`; statuses `mark`, `burn`, `fury`; skill `attack`; resource `ap` |
 | `break_bar` | [resources and statuses, the break bar](resources-and-statuses.md#esempio-la-barra-di-break) | passive `rottura`; status `stunned`; resources `ap`, `break`; skill `heavy_blow` |
 | `wiegraf` | [space, behind Wiegraf](space.md#esempio-alle-spalle-di-wiegraf) | passive `exposed_flanks`; skill `attack`; resource `ap` |
 
@@ -116,8 +114,8 @@ rewrite the engine in. Paths are under `src/engine/`.
 | 9 | `conditions.py`, `effects/movement.py`, `effects/resources.py`, `effects/time.py`, `effects/zones.py`, `content/validate.py` | conditions and quantities; first effect families; cross-file validation |
 | 10 | `stats.py`, `targeting.py`, `outcome.py`, `effects/do.py`, `content/loading.py` | effective statistics; aims and recipients; objectives; `Do`; loading |
 | 11 | `damage.py`, `effects/statuses.py`, `timeline.py`, `reactions.py`, `setup.py` | damage formulas; statuses; the timeline; listeners; the initial state |
-| 12 | `effects/direction.py`, `effects/life.py`, `effects/skills.py` | direction effects; KO, heal; skill use and charges |
-| 13 | `effects/hits.py`, `effects/turn.py` | the phases of a hit; start, turns, end |
+| 12 | `effects/life.py`, `effects/skills.py` | KO, leaving the field, heal; skill use and charges |
+| 13 | `effects/direction.py`, `effects/hits.py`, `effects/turn.py` | direction effects; the phases of a hit; start, turns, end |
 | 14 | `commands.py` | legality, legal commands, command to effects |
 | 15 | `battle.py`, `controller.py` | the loop; the minimal controller |
 | 16 | `replay.py` | recording and checking |
@@ -154,7 +152,7 @@ Tests are under `tests/engine/`.
 |---|---|---|
 | The four phases, reduce and cancel | `effects/hits.py`: `StartHit`, `AnnounceHit`, `HitDamage`, `ConcludeHit`, `reduce_hit`, `cancel_hit` | `test_hits.py` |
 | Damage formulas, immunity, minimum | `damage.py`: `hit_damage`, `indirect_damage` | `test_hits.py`, `test_damage.py` |
-| Damage applied, KO | `effects/life.py`: `deal_damage`, `KnockOut` | `test_life.py`, `test_knock_out.py` |
+| Damage applied, KO, leaving the field | `effects/life.py`: `deal_damage`, `KnockOut`, `withdraw` | `test_life.py`, `test_knock_out.py` |
 | Counterattacks | `effects/skills.py`: `use_skill` | `test_counters.py` |
 | Preview | `battle.py`: `Battle.simulate`, `Simulation`; `dice.py`: `NeutralDice` | `test_simulate.py` |
 
@@ -230,8 +228,8 @@ Tests are under `tests/engine/`.
 | Part | Modules and main functions | Tests |
 |---|---|---|
 | Formats as models | `defs/` | `defs/` |
-| Loading, unit models, the three levels of validation | `content/loading.py`: `read_documents`, `build_catalog`, `load_catalog`; `content/units.py`: `resolve_unit`; `content/validate.py`: `check_catalog`; `content/refs.py`: `used_content` | `content/test_loading.py`, `content/test_validate.py` |
-| Error paths | `content/errors.py`: `ContentError`, `field_path` | `content/test_loading.py`, `content/test_validate.py` |
+| Loading, unit models, the three levels of validation | `content/loading.py`: `read_documents`, `build_catalog`, `load_catalog`; `content/units.py`: `resolve_unit`; `content/validate.py`: `check_catalog`; `content/refs.py`: `used_in`, `referenced_content` | `content/test_loading.py`, `content/test_validate.py` |
+| Error paths | `content/errors.py`: `ContentError`, `field_path`, `validation_problems` | `content/test_loading.py`, `content/test_validate.py` |
 | Dice | `dice.py`: `Pcg32`, `BattleDice` | `test_dice.py` |
 | Replay | `replay.py`: `Recorder`, `check_replay`, `save_replay`, `load_replay` | `test_replay.py` |
 | Outcome, turn limit, effect and command caps | `battle.py`: `Battle.consequences`, `Battle.execute`, `Battle.drain` | `test_turns.py`, `test_cycle.py`, `test_moves.py`, `test_skill_use.py` |
@@ -365,8 +363,9 @@ bounded at load and the names of the checked calculations are not frozen.
     Now: the minimum applies unless a factor of the immunity list is zero, so
     a "touch" skill with power 0 deals 1 damage.
     Alternative: no minimum when the base is 0.
-    Pinned: the minimum rule in `test_damage.py`; the power 0 case is not
-    pinned.
+    Pinned: the minimum rule in `test_damage.py`; the attack 0 case by
+    `test_hits.py::test_defence_never_goes_below_zero_and_the_minimum_is_one`;
+    the power 0 case is not pinned.
 
 ### Using skills and commands
 
@@ -393,7 +392,7 @@ bounded at load and the names of the checked calculations are not frozen.
     grid and `out_of_reach` without.
     Alternative: the same behaviour in both.
     Pinned: `test_counters.py::test_a_knocked_out_recipient_still_has_a_cell_and_the_skill_reaches_no_one`,
-    `test_without_a_grid_the_aim_is_the_recipient_or_nothing_for_the_all_area`.
+    `test_without_a_grid_a_recipient_that_does_not_fight_is_out_of_reach`.
 15. **KO units cannot be aimed without a grid.**
     Now: a unit aim must be on the field with hit points left, so a skill
     with `alive: false` and a single-unit target is unusable without a grid.
