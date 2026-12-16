@@ -1,0 +1,190 @@
+"""Tests of the project routes: list, create, copy the example, open, recent."""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.studio.config import Settings
+
+
+def _make_project(folder: Path, name: str = "Existing") -> Path:
+    folder.mkdir(parents=True)
+    (folder / "project.json").write_text(json.dumps({"format": 1, "name": name}))
+    return folder
+
+
+def test_creating_a_project_makes_its_folder_and_opens_it(
+    client: TestClient, settings: Settings
+) -> None:
+    response = client.post("/api/projects", json={"name": "My Game"})
+    assert response.status_code == 200
+    folder = settings.projects_dir / "my-game"
+    assert response.json() == {"name": "My Game", "path": str(folder)}
+    assert json.loads((folder / "project.json").read_text()) == {
+        "format": 1,
+        "name": "My Game",
+        "seed": 1,
+    }
+    assert (folder / "project.json").read_text().endswith("\n")
+    assert (folder / "content").is_dir()
+    assert list((folder / "content").iterdir()) == []
+    assert client.app.state.workspace.path == folder  # type: ignore[attr-defined]
+
+
+def test_two_projects_with_the_same_name_get_different_folders(
+    client: TestClient, settings: Settings
+) -> None:
+    first = client.post("/api/projects", json={"name": "My Game"}).json()
+    second = client.post("/api/projects", json={"name": "My Game"}).json()
+    third = client.post("/api/projects", json={"name": "my game!"}).json()
+    assert first["path"] == str(settings.projects_dir / "my-game")
+    assert second["path"] == str(settings.projects_dir / "my-game-2")
+    assert third["path"] == str(settings.projects_dir / "my-game-3")
+
+
+def test_a_name_without_letters_or_digits_is_refused(client: TestClient) -> None:
+    response = client.post("/api/projects", json={"name": "!!!"})
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["message"] == "The name needs at least one letter or digit"
+    assert error["field"] == "name"
+
+
+def test_a_name_of_the_wrong_length_is_an_invalid_request(client: TestClient) -> None:
+    for name in ("", "x" * 81):
+        response = client.post("/api/projects", json={"name": name})
+        assert response.status_code == 422
+        assert response.json()["error"]["field"] == "body.name"
+
+
+def test_copying_the_example_keeps_its_content_and_takes_the_new_name(
+    client: TestClient, settings: Settings
+) -> None:
+    response = client.post("/api/projects/example", json={"name": "Playground"})
+    assert response.status_code == 200
+    folder = settings.projects_dir / "playground"
+    assert response.json() == {"name": "Playground", "path": str(folder)}
+    project_file = json.loads((folder / "project.json").read_text())
+    assert project_file["name"] == "Playground"
+    assert project_file["format"] == 1
+    example = settings.example_dir
+
+    def files(root: Path) -> set[Path]:
+        return {p.relative_to(root) for p in (root / "content").rglob("*")}
+
+    assert files(example)
+    assert files(folder) == files(example)
+    assert json.loads((example / "project.json").read_text())["name"] == "Sampler"
+
+
+def test_opening_a_missing_folder_says_so(client: TestClient, tmp_path: Path) -> None:
+    missing = tmp_path / "nowhere"
+    response = client.post("/api/project/open", json={"path": str(missing)})
+    assert response.status_code == 404
+    error = response.json()["error"]
+    assert error["message"] == f"No folder at {missing}"
+    assert error["path"] == str(missing)
+
+
+def test_opening_a_folder_without_project_json_says_so(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = tmp_path / "empty"
+    folder.mkdir()
+    response = client.post("/api/project/open", json={"path": str(folder)})
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["message"] == f"{folder} is not a project: it has no project.json"
+    assert error["path"] == str(folder)
+
+
+def test_an_invalid_project_json_names_the_field(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = tmp_path / "broken"
+    folder.mkdir()
+    (folder / "project.json").write_text(json.dumps({"format": 1, "name": ""}))
+    response = client.post("/api/project/open", json={"path": str(folder)})
+    assert response.status_code == 400
+    message = response.json()["error"]["message"]
+    assert message.startswith("project.json is not valid: name: ")
+
+    (folder / "project.json").write_text("{not json")
+    response = client.post("/api/project/open", json={"path": str(folder)})
+    assert response.status_code == 400
+    assert response.json()["error"]["message"].startswith("project.json is not valid: ")
+
+
+def test_opening_expands_the_home_and_resolves_the_path(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    folder = _make_project(tmp_path / "home-project", "Home")
+    response = client.post(
+        "/api/project/open", json={"path": "~/home-project/../home-project"}
+    )
+    assert response.status_code == 200
+    assert response.json() == {"name": "Home", "path": str(folder)}
+
+
+def test_recent_projects_are_most_recent_first_and_forget_missing_folders(
+    client: TestClient, tmp_path: Path
+) -> None:
+    one = _make_project(tmp_path / "one", "One")
+    two = _make_project(tmp_path / "two", "Two")
+    three = _make_project(tmp_path / "three", "Three")
+    for folder in (one, two, three, one):
+        client.post("/api/project/open", json={"path": str(folder)})
+    recent = client.get("/api/projects").json()["recent"]
+    assert recent == [
+        {"name": "One", "path": str(one)},
+        {"name": "Three", "path": str(three)},
+        {"name": "Two", "path": str(two)},
+    ]
+    (two / "project.json").unlink()
+    two.rmdir()
+    recent = client.get("/api/projects").json()["recent"]
+    assert [item["path"] for item in recent] == [str(one), str(three)]
+
+
+def test_recent_keeps_at_most_ten_projects(client: TestClient, tmp_path: Path) -> None:
+    folders = [_make_project(tmp_path / f"p{i}", f"P{i}") for i in range(12)]
+    for folder in folders:
+        client.post("/api/project/open", json={"path": str(folder)})
+    recent = client.get("/api/projects").json()["recent"]
+    assert [item["path"] for item in recent] == [str(f) for f in reversed(folders[2:])]
+
+
+def test_an_unreadable_recent_file_counts_as_empty(
+    client: TestClient, settings: Settings, tmp_path: Path
+) -> None:
+    settings.projects_dir.mkdir(parents=True)
+    record = settings.projects_dir / ".studio.json"
+    record.write_text("{not json")
+    assert client.get("/api/projects").json()["recent"] == []
+    folder = _make_project(tmp_path / "fresh", "Fresh")
+    client.post("/api/project/open", json={"path": str(folder)})
+    assert json.loads(record.read_text()) == {"recent": [str(folder)]}
+
+
+def test_the_list_shows_the_projects_of_the_projects_directory(
+    client: TestClient, settings: Settings
+) -> None:
+    assert client.get("/api/projects").json() == {
+        "projects_dir": str(settings.projects_dir),
+        "projects": [],
+        "recent": [],
+    }
+    _make_project(settings.projects_dir / "b", "Bravo")
+    _make_project(settings.projects_dir / "a", "alpha")
+    (settings.projects_dir / "not-a-project").mkdir()
+    broken = settings.projects_dir / "broken"
+    broken.mkdir()
+    (broken / "project.json").write_text("{}")
+    listing = client.get("/api/projects").json()
+    assert listing["projects"] == [
+        {"name": "alpha", "path": str(settings.projects_dir / "a")},
+        {"name": "Bravo", "path": str(settings.projects_dir / "b")},
+    ]

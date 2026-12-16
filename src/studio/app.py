@@ -6,6 +6,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.studio.config import Settings
 from src.studio.errors import error_response, register_error_handlers
+from src.studio.projects import Workspace
+from src.studio.routes import projects
 
 API_PREFIX = "/api"
 
@@ -43,7 +45,10 @@ def create_app(settings: Settings) -> FastAPI:
         openapi_url=f"{API_PREFIX}/openapi.json",
     )
     app.state.settings = settings
+    app.state.workspace = Workspace(settings)
     register_error_handlers(app)
+
+    app.include_router(projects.router, prefix=API_PREFIX)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

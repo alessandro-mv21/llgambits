@@ -24,6 +24,8 @@ class Settings:
             page explains how to build the interface.
         open_browser: Whether the command line opens the browser once the
             server is up.
+        example_dir: Folder of the example project that "copy the example"
+            duplicates into the projects directory.
     """
 
     host: str = "127.0.0.1"
@@ -31,3 +33,4 @@ class Settings:
     projects_dir: Path = field(default_factory=_default_projects_dir)
     frontend_dir: Path = REPO_ROOT / "studio" / "dist"
     open_browser: bool = True
+    example_dir: Path = REPO_ROOT / "examples" / "sampler"
