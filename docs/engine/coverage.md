@@ -6,6 +6,13 @@ entra **aggiungendo**, **generalizzando** qualcosa che esiste o
 **riprogettando** una struttura. Iniziata il 9 dicembre 2026, chiusa il 10,
 con il modello dei dati confermato.
 
+**Status, 16 December 2026.** The specification is implemented in
+`src/engine/`. The [code map](code-map.md) says where each rule lives, in which
+order to rewrite the modules, and collects the
+[design points still open](code-map.md#open-design-points). What the documents
+say about the laboratory (interface, editors) belongs to the second plan; the
+four reference battles to the third.
+
 Le revisioni critiche delle dieci aree sono in [review/](review/). La
 [revisione completa](review/2026-12-10-revisione-completa.md), definitiva,
 valuta anche le altre due e raccoglie le correzioni e le decisioni del 10

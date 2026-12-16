@@ -1,7 +1,9 @@
 # Modificatori e condizioni
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026**; non ancora implementata.
+**Decisa il 10 dicembre 2026**.
+
+Implemented in `src/engine/`: see the [code map](code-map.md#modifiers-and-conditions).
 
 ## In una frase
 
@@ -143,6 +145,9 @@ con un numero: `<`, `<=`, `=`, `>=`, `>`.
 | Turni iniziati | la battaglia o un'unità | contano anche turni extra e saltati |
 | Conteggio | un gruppo | quante unità ci sono |
 | Dislivello | io rispetto all'altro | [Lo spazio](space.md) |
+
+Without a grid `elevation_diff` reads 0. It still needs both units, “I” and “the
+other”: with one of them missing the comparison is false, as on a grid.
 
 **Percentuali esatte.** "HP sotto il 10%" vuol dire HP × 100 < 10 × HP
 massimi: nessuna divisione, nessun arrotondamento. Con 80 HP massimi, 7 HP

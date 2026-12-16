@@ -3,7 +3,7 @@
 Parte della specifica del motore ([indice della revisione](coverage.md)).
 **Decisa il 10 dicembre 2026**.
 
-Implemented in `src/engine/`: see the [code map](code-map.md#content-and-errors).
+Implemented in `src/engine/`: see the [code map](code-map.md#content-replay-and-end-of-the-battle).
 
 ## In una frase
 
@@ -307,6 +307,11 @@ the range. Each has a name, used as `where` in the `numeric_overflow` event:
 
 So a sum that goes beyond the range and is then only compared, clamped or divided
 by the wait is not reported.
+
+The first limit a game with 64-bit integers would meet is the divisor: with ten
+`mul` modifiers on a statistic, or ten reductions on one hit, 100¹⁰ is already
+beyond 2⁶³ − 1. It then needs wider integers for those two products, or has to
+accept that content avoids such stacks; the flag says when content gets there.
 
 **When it is reported.** For calculations made inside the battle: applying an
 effect and answering its events, the validation done by `execute`, the check of

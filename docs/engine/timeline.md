@@ -3,7 +3,7 @@
 Parte della specifica del motore ([indice della revisione](coverage.md)).
 **Decisa il 10 dicembre 2026** (modello a prontezza).
 
-Implemented in `src/engine/`: see the [code map](code-map.md#timeline-and-turns).
+Implemented in `src/engine/`: see the [code map](code-map.md#the-timeline).
 
 ## In una frase
 

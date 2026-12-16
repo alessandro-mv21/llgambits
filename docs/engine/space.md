@@ -3,7 +3,7 @@
 Parte della specifica del motore ([indice della revisione](coverage.md)).
 **Decisa il 10 dicembre 2026**.
 
-Implemented in `src/engine/`: see the [code map](code-map.md#space-commands-and-the-controller).
+Implemented in `src/engine/`: see the [code map](code-map.md#space).
 
 ## In una frase
 

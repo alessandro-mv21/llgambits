@@ -1,9 +1,11 @@
 # Documentazione
 
-Aggiornata il 10 dicembre 2026. Il simulatore è uno strumento di game design:
-scopo e fasi nella [roadmap](roadmap.md). **Fase 1 in corso:** la revisione
-del motore è chiusa il 10 dicembre; segue l'implementazione, secondo il
-[piano del motore](superpowers/plans/2026-12-10-motore.md), poi la nuova UI.
+Updated on 16 December 2026. The simulator is a game design tool: purpose and
+phases are in the [roadmap](roadmap.md). **Phase 1 is in progress:** the engine
+of the [first plan](superpowers/plans/2026-12-10-motore.md) is written; next
+comes the laboratory interface on top of it. To understand or rewrite the
+engine, start from the [code map](engine/code-map.md) and the documents under
+`engine/`.
 
 ## Percorso di lettura
 
@@ -13,17 +15,18 @@ del motore è chiusa il 10 dicembre; segue l'implementazione, secondo il
 | [Note e decisioni](scratchpad/Note.md) | Decisioni da mantenere | Decisioni |
 | [Copertura del banco di prova](engine/coverage.md) | Perimetro dei combattimenti di riferimento, fuori perimetro, cosa il motore deve cambiare | Revisione chiusa il 10 dicembre |
 | [Revisione completa](engine/review/2026-12-10-revisione-completa.md) | Analisi della specifica con verifiche online; correzioni, scelte tecniche, decisioni del 10 dicembre | Definitiva |
-| [Piano del motore](superpowers/plans/2026-12-10-motore.md) | Implementazione del motore nuovo, compito per compito, con i test | Da rivedere |
-| [Eventi e reazioni](engine/events-and-reactions.md) | Come gli eventi fanno scattare le reazioni: ciclo, ordine, arresto | Deciso, da implementare |
-| [Il colpo](engine/hits.md) | Fasi del colpo, schivata, scudi, contrattacchi | Deciso, da implementare |
-| [La timeline](engine/timeline.md) | Prontezza, ritardi, turni extra e saltati, cariche | Deciso, da implementare |
-| [La regia](engine/direction.md) | Variabili, obiettivi, dialoghi, rinforzi, uscite dalla battaglia | Deciso, da implementare |
-| [Risorse e stati](engine/resources-and-statuses.md) | Risorse con nome (AP compresi), cariche, gruppi, turno saltato | Deciso, da implementare |
-| [Lo spazio](engine/space.md) | Altezza delle celle, orientamento, direzione del colpo; scenari senza griglia | Deciso, da implementare |
-| [Modificatori e condizioni](engine/conditions.md) | Calcolo delle statistiche, elementi, condizioni con e/o/non, quantità, condizioni sugli effetti | Deciso, da implementare |
-| [Comandi e legalità](engine/commands.md) | Struttura del turno, comandi, mosse legali, simulazione, controller automatico minimo | Deciso, da implementare |
-| [Contenuti, replay e fine della battaglia](engine/content.md) | Tipi di contenuto, modelli di unità, validazione, determinismo, replay, esiti e limiti | Deciso, da implementare |
-| [Il modello dei dati](engine/data-model.md) | Sintesi: vocabolari, definizioni, stato della battaglia, cosa è dato e cosa è codice | Deciso, da implementare |
+| [Piano del motore](superpowers/plans/2026-12-10-motore.md) | Implementazione del motore nuovo, compito per compito, con i test | Carried out; to be reviewed |
+| [Code map](engine/code-map.md) | Where each rule of the specification lives in `src/engine/`, how to run it, what depends on Python, open design points | Current |
+| [Eventi e reazioni](engine/events-and-reactions.md) | Come gli eventi fanno scattare le reazioni: ciclo, ordine, arresto | Implemented |
+| [Il colpo](engine/hits.md) | Fasi del colpo, schivata, scudi, contrattacchi | Implemented |
+| [La timeline](engine/timeline.md) | Prontezza, ritardi, turni extra e saltati, cariche | Implemented |
+| [La regia](engine/direction.md) | Variabili, obiettivi, dialoghi, rinforzi, uscite dalla battaglia | Implemented |
+| [Risorse e stati](engine/resources-and-statuses.md) | Risorse con nome (AP compresi), cariche, gruppi, turno saltato | Implemented |
+| [Lo spazio](engine/space.md) | Altezza delle celle, orientamento, direzione del colpo; scenari senza griglia | Implemented |
+| [Modificatori e condizioni](engine/conditions.md) | Calcolo delle statistiche, elementi, condizioni con e/o/non, quantità, condizioni sugli effetti | Implemented |
+| [Comandi e legalità](engine/commands.md) | Struttura del turno, comandi, mosse legali, simulazione, controller automatico minimo | Implemented |
+| [Contenuti, replay e fine della battaglia](engine/content.md) | Tipi di contenuto, modelli di unità, validazione, determinismo, replay, esiti e limiti | Implemented |
+| [Il modello dei dati](engine/data-model.md) | Sintesi: vocabolari, definizioni, stato della battaglia, cosa è dato e cosa è codice | Implemented |
 | [Combattimento manuale](manual-combat.md) | Cosa permette il motore | Da riassorbire nella specifica |
 | [Architettura](architecture.md) | Responsabilità dei moduli e confini | Ferma al 25 settembre; sarà sostituita dalla specifica |
 | [Meccaniche](mechanics-roadmap.md) | Vocabolario di azioni, effetti, eventi | Proposta superata; da riassorbire nella specifica |
@@ -35,6 +38,10 @@ del motore è chiusa il 10 dicembre; segue l'implementazione, secondo il
 | [Laboratorio ed editor](combat-lab.md) | Idee per il laboratorio | Proposta superata dalla nuova UI |
 | [Arena e officina](arena.md) | Webapp attuale | Implementato; il frontend sarà rifatto |
 | [Riferimenti](references.md) | Giochi e idee utili, con fonti | Ispirazioni |
+
+The rows marked “Implementato” describe the **old** engine (`src/sim`, format 1),
+which stays with the old interface until the second plan replaces it. For the
+new engine use the documents under `engine/`.
 
 Il codice descrive il comportamento effettivo. Nessun documento è un vincolo
 di retrocompatibilità: regole e formati cambiano quando serve.

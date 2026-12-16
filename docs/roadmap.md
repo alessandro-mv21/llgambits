@@ -47,6 +47,13 @@ strumento di game design molto valido.
 
 ### Fase 1 — Motore e simulatore completi *(in corso)*
 
+**Status, 16 December 2026.** The engine part of step 2 is done: the
+specification, direction and dialogue included, is implemented in `src/engine/`
+and documented in the [code map](engine/code-map.md). Next is the **second
+plan**, the laboratory on the new engine (play, inspect and change a battle;
+convert `content/` to format 2; remove the old code), then the **third**, the
+four reference battles as scenarios with recorded replays.
+
 1. **Revisione del motore, insieme** *(chiusa il 10 dicembre: la
    [specifica](engine/coverage.md) e la
    [revisione completa](engine/review/2026-12-10-revisione-completa.md))*.

@@ -3,7 +3,7 @@
 Parte della specifica del motore ([indice della revisione](coverage.md)).
 **Decisa il 10 dicembre 2026**.
 
-Implemented in `src/engine/`: see the [code map](code-map.md#direction).
+Implemented in `src/engine/`: see the [code map](code-map.md#the-direction-of-the-battle).
 Si appoggia su [Eventi e reazioni](events-and-reactions.md).
 
 ## In una frase

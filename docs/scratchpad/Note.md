@@ -1,6 +1,6 @@
 # Note e decisioni correnti
 
-Aggiornate il 10 dicembre 2026. Il piano a fasi è nella
+Aggiornate il 16 dicembre 2026. Il piano a fasi è nella
 [roadmap](../roadmap.md); [indice delle guide](../README.md).
 
 ## Decisioni da mantenere
@@ -28,8 +28,15 @@ Aggiornate il 10 dicembre 2026. Il piano a fasi è nella
   colpo concluso, diagonali, immunità, dialogo come effetto, pareggio, fuori
   perimetro) sono nella
   [revisione completa](../engine/review/2026-12-10-revisione-completa.md#6-decisioni-accettate-il-10-dicembre).
-- Il motore nuovo si scrive in `src/engine/`, accanto al vecchio, secondo il
-  [piano del motore](../superpowers/plans/2026-12-10-motore.md); il vecchio
-  codice si butta quando la nuova UI lo sostituisce.
+- The new engine is in `src/engine/` (see the [code map](../engine/code-map.md)),
+  written following the
+  [engine plan](../superpowers/plans/2026-12-10-motore.md). The old engine
+  (`src/sim`) stays, with the old interface and `content/` in format 1, until the
+  second plan replaces it.
+- (15 December) The engine will not be ported to Godot bit for bit: adapting it
+  later is not a problem, and fidelity of a port alone is no reason to add
+  machinery or tests.
+- The design points the engine left open are in the
+  [code map](../engine/code-map.md#open-design-points), waiting for a decision.
 
 Le vecchie note dettagliate sono [conservate qui](../archive/Note.md).
