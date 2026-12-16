@@ -1,0 +1,136 @@
+<h2>Come è organizzata l'app?</h2>
+<p class="subtitle">Tre modi di disporre le schermate. Sono solo strutture (wireframe), non l'aspetto finale. I testi dell'interfaccia sono in inglese, come deciso.</p>
+
+<style>
+  .wf { font: 11px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--text-primary); }
+  .wf .bar { display:flex; gap:10px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--border); background:var(--bg-tertiary); }
+  .wf .bar b { margin-right:8px; }
+  .wf .tab { padding:2px 8px; border-radius:4px; color:var(--text-secondary); }
+  .wf .tab.on { background:var(--bg-secondary); color:var(--text-primary); font-weight:600; }
+  .wf .row { display:flex; height:250px; }
+  .wf .col { border-right:1px solid var(--border); padding:6px; overflow:hidden; }
+  .wf .col:last-child { border-right:none; }
+  .wf .h { font-size:9px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-secondary); margin:2px 0 4px; }
+  .wf .it { padding:2px 4px; border-radius:3px; }
+  .wf .it.sel { background:var(--selected-bg); }
+  .wf .grid { display:grid; grid-template-columns:repeat(8,1fr); gap:2px; margin:6px auto; width:160px; }
+  .wf .grid i { aspect-ratio:1; background:var(--bg-tertiary); border-radius:2px; display:block; }
+  .wf .grid i.o { background:var(--text-tertiary); }
+  .wf .grid i.p { background:#3b82f6; border-radius:50%; }
+  .wf .grid i.e { background:#ef4444; border-radius:50%; }
+  .wf .grid i.z { background:rgba(234,88,12,.35); }
+  .wf .bottom { border-top:1px solid var(--border); padding:4px 8px; height:46px; overflow:hidden; color:var(--text-secondary); }
+  .wf .field { display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding:2px 0; }
+  .wf .btn { display:inline-block; padding:2px 8px; border:1px solid var(--border); border-radius:4px; background:var(--bg-secondary); }
+  .wf .btn.pri { background:var(--accent); color:#fff; border-color:var(--accent); }
+</style>
+
+<div class="options">
+
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Workspace unico, come un IDE o Figma</h3>
+      <p>Libreria a sinistra, editor o mappa al centro (a schede), proprietà a destra, registro e problemi in basso. "Design" e "Play" cambiano i pannelli ma non la schermata. Tutto è a un clic: dal registro di una battaglia apri subito la skill che l'ha causato.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0">
+        <div class="bar"><b>llgambits</b><span class="tab on">Design</span><span class="tab">Play</span><span style="flex:1"></span><span class="btn pri">▶ Play scenario</span></div>
+        <div class="row">
+          <div class="col" style="width:22%">
+            <div class="h">Library</div>
+            <div class="it">▾ Scenarios</div><div class="it sel">&nbsp;&nbsp;lampmaster</div><div class="it">&nbsp;&nbsp;wiegraf</div>
+            <div class="it">▸ Units (6)</div><div class="it">▸ Skills (14)</div><div class="it">▸ Statuses (9)</div><div class="it">▸ Passives (8)</div><div class="it">▸ Zones (3)</div><div class="it">▸ Resources · Elements</div>
+          </div>
+          <div class="col" style="flex:1">
+            <div class="h">lampmaster.scenario &nbsp;|&nbsp; fireball.skill</div>
+            <div class="grid">
+              <i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="e"></i><i></i>
+              <i></i><i class="p"></i><i></i><i></i><i class="z"></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i class="z"></i><i class="z"></i><i></i><i class="e"></i><i></i>
+              <i class="p"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i>
+              <i></i><i></i><i class="p"></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="col" style="width:26%">
+            <div class="h">Properties · Maelle</div>
+            <div class="field"><span>Model</span><span>duelist</span></div>
+            <div class="field"><span>Team</span><span>player</span></div>
+            <div class="field"><span>Cell</span><span>(1, 1)</span></div>
+            <div class="field"><span>Facing</span><span>right</span></div>
+            <div class="field"><span>HP</span><span>model</span></div>
+            <div class="field"><span>Skills</span><span>+2</span></div>
+          </div>
+        </div>
+        <div class="bottom">Problems (0) &nbsp;·&nbsp; Log &nbsp;·&nbsp; Replays</div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Sezioni separate con schede in alto</h3>
+      <p>Library, Scenarios, Battle, Replays, Batch: ogni sezione è una pagina a tutto schermo con la sua disposizione. Modello mentale semplice, ma passare da una battaglia all'editor della skill vuol dire cambiare pagina.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0">
+        <div class="bar"><b>llgambits</b><span class="tab">Library</span><span class="tab">Scenarios</span><span class="tab on">Battle</span><span class="tab">Replays</span><span class="tab">Batch</span></div>
+        <div class="row">
+          <div class="col" style="flex:1">
+            <div class="h">lampmaster · turn 4 · Maelle</div>
+            <div class="grid">
+              <i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="e"></i><i></i>
+              <i></i><i class="p"></i><i></i><i></i><i class="z"></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i class="z"></i><i class="z"></i><i></i><i class="e"></i><i></i>
+              <i class="p"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i>
+              <i></i><i></i><i class="p"></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <span class="btn">Move</span> <span class="btn">Fireball</span> <span class="btn">Guard</span> <span class="btn">End turn</span>
+          </div>
+          <div class="col" style="width:32%">
+            <div class="h">Turn order</div><div class="it sel">Maelle</div><div class="it">Lampmaster</div><div class="it">Lune</div>
+            <div class="h" style="margin-top:8px">Log</div><div class="it">Maelle steps to (2, 1)</div><div class="it">Lampmaster takes 24 fire…</div>
+          </div>
+        </div>
+        <div class="bottom">—</div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Centrato sullo scenario</h3>
+      <p>Apri uno scenario e lavori dentro di lui: a sinistra le sue unità e i contenuti che usa, al centro la mappa, a destra l'editor di ciò che selezioni. "Play" trasforma la stessa schermata in battaglia (la mappa resta, i pannelli diventano turni, comandi, registro). La libreria completa è un cassetto che si apre.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0">
+        <div class="bar"><b>lampmaster</b><span class="tab on">Edit</span><span class="tab">Play</span><span style="flex:1"></span><span class="btn">☰ Library</span></div>
+        <div class="row">
+          <div class="col" style="width:22%">
+            <div class="h">In this scenario</div>
+            <div class="it sel">● Maelle</div><div class="it">● Lune</div><div class="it">● Sciel</div><div class="it">● Lampmaster (boss)</div>
+            <div class="h" style="margin-top:6px">Uses</div><div class="it">fireball · mark · burn</div><div class="it">AP · break</div>
+            <div class="h" style="margin-top:6px">Direction</div><div class="it">3 rules · 2 objectives</div>
+          </div>
+          <div class="col" style="flex:1">
+            <div class="grid">
+              <i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="e"></i><i></i>
+              <i></i><i class="p"></i><i></i><i></i><i class="z"></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i class="z"></i><i class="z"></i><i></i><i class="e"></i><i></i>
+              <i class="p"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i>
+              <i></i><i></i><i class="p"></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="col" style="width:28%">
+            <div class="h">fireball (skill)</div>
+            <div class="field"><span>Cost</span><span>2 AP</span></div>
+            <div class="field"><span>Reach</span><span>4</span></div>
+            <div class="field"><span>Area</span><span>ball 1</span></div>
+            <div class="field"><span>Effects</span><span>2</span></div>
+            <div style="margin-top:6px;color:var(--text-secondary)">"Deals 100 fire damage to enemies in a radius of 1 within 4 cells. Costs 2 AP."</div>
+          </div>
+        </div>
+        <div class="bottom">Problems (0)</div>
+      </div></div>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="margin-top:16px">Io sceglierei <b>A con il flusso di C</b>: un workspace unico (libreria sempre visibile, proprietà a destra, registro in basso), dove aprire uno scenario mostra anche "cosa usa", e Play tiene la stessa mappa cambiando solo i pannelli.</p>

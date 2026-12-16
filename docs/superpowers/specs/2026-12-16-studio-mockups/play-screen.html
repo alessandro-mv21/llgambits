@@ -1,0 +1,110 @@
+<h2>La schermata di gioco (modalità Play)</h2>
+<p class="subtitle">Stesso workspace dell'opzione scelta: in Play la libreria si chiude e i pannelli diventano quelli della battaglia. Due modi di disporli.</p>
+
+<style>
+  .wf { font: 11px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--text-primary); }
+  .wf .bar { display:flex; gap:8px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--border); background:var(--bg-tertiary); }
+  .wf .tab { padding:2px 8px; border-radius:4px; color:var(--text-secondary); }
+  .wf .tab.on { background:var(--bg-secondary); color:var(--text-primary); font-weight:600; }
+  .wf .row { display:flex; }
+  .wf .col { border-right:1px solid var(--border); padding:6px; overflow:hidden; }
+  .wf .col:last-child { border-right:none; }
+  .wf .h { font-size:9px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-secondary); margin:4px 0; }
+  .wf .it { padding:2px 4px; border-radius:3px; display:flex; justify-content:space-between; }
+  .wf .it.sel { background:var(--selected-bg); }
+  .wf .dim { color:var(--text-tertiary); }
+  .wf .grid { display:grid; grid-template-columns:repeat(9,1fr); gap:2px; margin:6px auto; width:200px; }
+  .wf .grid i { aspect-ratio:1; background:var(--bg-tertiary); border-radius:2px; display:block; position:relative; }
+  .wf .grid i.o { background:var(--text-tertiary); }
+  .wf .grid i.r { background:rgba(59,130,246,.18); }
+  .wf .grid i.a { background:rgba(234,88,12,.40); }
+  .wf .grid i.p::after, .wf .grid i.e::after { content:''; position:absolute; inset:2px; border-radius:50%; }
+  .wf .grid i.p::after { background:#64748b; box-shadow:0 0 0 2px #3b82f6; }
+  .wf .grid i.e::after { background:#64748b; box-shadow:0 0 0 2px #ef4444; outline:1px dashed #ef4444; outline-offset:2px; }
+  .wf .grid i.act::after { box-shadow:0 0 0 2px #3b82f6, 0 0 0 4px #facc15; }
+  .wf .btn { display:inline-block; padding:2px 7px; border:1px solid var(--border); border-radius:4px; background:var(--bg-secondary); margin:1px; }
+  .wf .btn.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .wf .btn.off { color:var(--text-tertiary); }
+  .wf .strip { display:flex; gap:4px; padding:5px 8px; border-bottom:1px solid var(--border); align-items:center; }
+  .wf .chip { padding:2px 6px; border-radius:10px; border:1px solid var(--border); }
+  .wf .chip.p { border-color:#3b82f6; } .wf .chip.e { border-color:#ef4444; border-style:dashed; }
+  .wf .chip.now { background:var(--selected-bg); font-weight:600; }
+  .wf .bottom { border-top:1px solid var(--border); padding:5px 8px; color:var(--text-secondary); }
+  .wf .log div { padding:1px 0; } .wf .log .in { padding-left:14px; color:var(--text-secondary); }
+  .wf .prev { border:1px solid var(--border); border-radius:4px; padding:4px; margin-top:4px; background:var(--bg-secondary); }
+</style>
+
+<div class="options">
+
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Pannelli laterali (stile strumento)</h3>
+      <p>A sinistra ordine dei turni e unità; al centro la mappa; a destra la scheda dell'unità attiva con comandi e anteprima; in basso registro e controlli. Tutto in colonne, molto denso.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0">
+        <div class="bar"><span class="tab">Design</span><span class="tab on">Play</span><span style="flex:1"></span><span>Seed 7</span><span class="btn">Player: Manual ▾</span><span class="btn">Opponent: Auto ▾</span></div>
+        <div class="row" style="height:240px">
+          <div class="col" style="width:22%">
+            <div class="h">Turn order</div>
+            <div class="it sel"><span>● Maelle</span><span>now</span></div><div class="it"><span>○ Lampmaster</span><span>+3</span></div><div class="it"><span>● Lune</span><span>+5</span></div><div class="it"><span>◌ Fireball (charge)</span><span>+6</span></div><div class="it"><span>● Sciel</span><span>+8</span></div>
+            <div class="h">Units</div><div class="it"><span>Maelle</span><span>72/90</span></div><div class="it"><span>Lampmaster</span><span>410/600</span></div>
+          </div>
+          <div class="col" style="flex:1">
+            <div class="grid">
+              <i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i class="r"></i><i class="r"></i><i class="r"></i><i></i><i></i><i class="e"></i><i></i><i></i>
+              <i class="r"></i><i class="r"></i><i class="p act"></i><i class="r"></i><i class="r"></i><i class="a"></i><i class="a"></i><i class="a"></i><i></i>
+              <i></i><i class="r"></i><i class="r"></i><i class="r"></i><i></i><i class="a"></i><i class="e"></i><i class="a"></i><i></i>
+              <i></i><i class="p"></i><i class="r"></i><i></i><i></i><i class="a"></i><i class="a"></i><i class="a"></i><i></i>
+              <i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="p"></i>
+            </div>
+          </div>
+          <div class="col" style="width:30%">
+            <div class="h">Maelle · AP 3/10 · Action ✓ Move ✓</div>
+            <div class="btn">Move</div><div class="btn on">Fireball 2 AP</div><div class="btn">Guard</div><div class="btn off" title="needs 4 AP">Overload</div><div class="btn">End turn</div>
+            <div class="h">Preview · aim (6, 3)</div>
+            <div class="prev">Lampmaster −48 HP (24% dodge, 10% crit)<br>Lune −31 HP · burn 3 turns<br><span class="dim">neutral dice: no dodge, no crit</span></div>
+          </div>
+        </div>
+        <div class="bottom">⏮ ◀ ▶ ⏭ &nbsp;|&nbsp; Log: <span class="dim">T4 Maelle → Fireball … (12 events)</span></div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Mappa al centro, con turni in alto e comandi in basso (stile gioco tattico)</h3>
+      <p>Una striscia con l'ordine dei turni sopra la mappa e la barra dei comandi sotto, come nei tattici; a destra la scheda di ciò che selezioni (unità, cella, anteprima); in basso il registro con la barra del tempo per tornare a qualsiasi mossa.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0">
+        <div class="bar"><span class="tab">Design</span><span class="tab on">Play</span><span style="flex:1"></span><span>Seed 7</span><span class="btn">Player: Manual ▾</span><span class="btn">Opponent: Auto ▾</span></div>
+        <div class="row" style="height:240px">
+          <div class="col" style="flex:1; padding:0">
+            <div class="strip"><span class="chip p now">Maelle</span><span class="chip e">Lampmaster +3</span><span class="chip p">Lune +5</span><span class="chip">◌ Fireball +6</span><span class="chip p">Sciel +8</span><span class="dim">Turn 4 / 100</span></div>
+            <div class="grid">
+              <i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i class="r"></i><i class="r"></i><i class="r"></i><i></i><i></i><i class="e"></i><i></i><i></i>
+              <i class="r"></i><i class="r"></i><i class="p act"></i><i class="r"></i><i class="r"></i><i class="a"></i><i class="a"></i><i class="a"></i><i></i>
+              <i></i><i class="r"></i><i class="r"></i><i class="r"></i><i></i><i class="a"></i><i class="e"></i><i class="a"></i><i></i>
+              <i></i><i class="p"></i><i class="r"></i><i></i><i></i><i class="a"></i><i class="a"></i><i class="a"></i><i></i>
+            </div>
+            <div style="text-align:center; padding:4px">
+              <span class="btn">M Move</span><span class="btn on">1 Fireball · 2 AP</span><span class="btn">2 Guard</span><span class="btn off">3 Overload</span><span class="btn">E End turn</span>
+              <div class="dim">AP 3/10 · Action ✓ · Move ✓</div>
+            </div>
+          </div>
+          <div class="col" style="width:30%">
+            <div class="h">Preview · Fireball at (6, 3)</div>
+            <div class="prev">Lampmaster −48 HP (24% dodge, 10% crit)<br>Lune −31 HP · burn 3 turns<br><span class="dim">neutral dice: no dodge, no crit</span></div>
+            <div class="h">Lampmaster</div>
+            <div class="it"><span>HP</span><span>410/600</span></div><div class="it"><span>Defence</span><span>30 <span class="dim">(20 +10 guard)</span></span></div><div class="it"><span>Statuses</span><span>mark ×2</span></div>
+          </div>
+        </div>
+        <div class="bottom">⏮ ◀ ▶ ⏭ ×2 &nbsp;|&nbsp; <span style="letter-spacing:-1px">▮▮▮▮▮▮▮▮▮▮▮|</span> T4 &nbsp;|&nbsp; <span class="dim">Log ▴</span></div>
+      </div></div>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="margin-top:16px">Io sceglierei <b>B</b>: chi agisce, cosa può fare e cosa succederà sono tutti attorno alla mappa, dove guardi già; il pannello destro resta per i dettagli. Anelli delle squadre: pieno per la tua, tratteggiato per gli avversari; il bordo giallo è l'unità di turno.</p>

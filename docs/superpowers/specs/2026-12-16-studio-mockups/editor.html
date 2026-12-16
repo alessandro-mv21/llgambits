@@ -1,0 +1,106 @@
+<h2>Come si modifica un contenuto annidato?</h2>
+<p class="subtitle">Esempio: la skill <b>Fireball</b> con due effetti, il secondo con condizione e probabilità. Lo stesso schema vale per reazioni, condizioni, regia e obiettivi.</p>
+
+<style>
+  .wf { font: 11px/1.35 ui-sans-serif, system-ui, sans-serif; color: var(--text-primary); }
+  .wf .row { display:flex; min-height:250px; }
+  .wf .col { border-right:1px solid var(--border); padding:8px; overflow:hidden; }
+  .wf .col:last-child { border-right:none; }
+  .wf .h { font-size:9px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-secondary); margin:6px 0 4px; }
+  .wf .f { display:flex; align-items:center; gap:6px; margin:3px 0; }
+  .wf .f label { width:72px; color:var(--text-secondary); }
+  .wf .in { border:1px solid var(--border); border-radius:4px; padding:1px 6px; background:var(--bg-secondary); min-width:40px; }
+  .wf .card { border:1px solid var(--border); border-radius:6px; padding:6px; margin:5px 0; background:var(--bg-secondary); }
+  .wf .card.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .wf .card .t { font-weight:600; display:flex; justify-content:space-between; }
+  .wf .sub { margin-left:10px; padding-left:8px; border-left:2px solid var(--border); }
+  .wf .tok { display:inline-block; padding:0 5px; border-radius:4px; background:var(--selected-bg); border:1px solid transparent; color:var(--accent); font-weight:600; }
+  .wf .tok:hover { border-color:var(--accent); }
+  .wf .dim { color:var(--text-tertiary); }
+  .wf .add { color:var(--accent); margin-top:4px; }
+  .wf .sum { color:var(--text-secondary); font-style:italic; margin-top:6px; }
+  .wf .grip { color:var(--text-tertiary); margin-right:4px; }
+</style>
+
+<div class="options">
+
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Modulo annidato classico</h3>
+      <p>Ogni effetto è una scheda richiudibile con tutti i suoi campi; le condizioni sono gruppi annidati (tutte / almeno una / non) con righe di confronto. Completo ed esplicito, ma lungo da scorrere e poco leggibile a colpo d'occhio.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0"><div class="row">
+        <div class="col" style="flex:1">
+          <div class="f"><label>Name</label><span class="in">Fireball</span><label>Cost</label><span class="in">2 AP</span></div>
+          <div class="f"><label>Reach</label><span class="in">4</span><label>Area</label><span class="in">ball · 1</span></div>
+          <div class="h">Effects</div>
+          <div class="card"><div class="t"><span>▾ 1 · damage</span><span class="dim">⋮</span></div>
+            <div class="f"><label>To</label><span class="in">units</span><label>Sides</label><span class="in">enemy</span></div>
+            <div class="f"><label>Power</label><span class="in">100</span><label>Element</label><span class="in">fire</span></div>
+          </div>
+          <div class="card"><div class="t"><span>▾ 2 · apply status</span><span class="dim">⋮</span></div>
+            <div class="f"><label>Status</label><span class="in">burn</span><label>Turns</label><span class="in">3</span></div>
+            <div class="f"><label>Chance</label><span class="in">50 %</span></div>
+            <div class="f"><label>If</label><span class="in">all of ▾</span></div>
+            <div class="sub"><div class="f"><span class="in">has status</span><span class="in">mark</span><span class="in">recipient</span></div><div class="add">+ condition</div></div>
+          </div>
+          <div class="add">+ effect</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Frasi con parti modificabili</h3>
+      <p>Ogni effetto si legge come una frase; le parti evidenziate si cliccano e si cambiano (menu, numero, scelta di un contenuto). I campi rari stanno sotto "more". Compatto e leggibile, ma una frase con molte parti diventa affollata.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0"><div class="row">
+        <div class="col" style="flex:1">
+          <div style="font-size:14px; font-weight:600">Fireball</div>
+          <div style="margin:4px 0">Costs <span class="tok">2 AP</span>, reaches <span class="tok">4</span> cells, hits a <span class="tok">ball of radius 1</span>.</div>
+          <div class="h">Effects</div>
+          <div class="card"><span class="grip">⠿</span>Deal <span class="tok">100</span> power <span class="tok">fire</span> damage to <span class="tok">enemies</span> <span class="dim">alive</span>.</div>
+          <div class="card"><span class="grip">⠿</span>Apply <span class="tok">burn</span> for <span class="tok">3 turns</span> to <span class="tok">enemies</span>, with <span class="tok">50 %</span> chance,<br>&nbsp;&nbsp;&nbsp;if <span class="tok">the recipient</span> <span class="tok">has status</span> <span class="tok">mark</span>. <span class="dim">more…</span></div>
+          <div class="add">+ effect</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Frasi al centro, modulo completo a destra</h3>
+      <p>Al centro la skill si legge come una lista di frasi (riordinabili col trascinamento); quella selezionata si modifica nel pannello Proprietà a destra, con tutti i campi, errori accanto ai campi e il JSON a portata di mano. Leggi a colpo d'occhio, modifichi con calma. Coerente con il workspace scelto.</p>
+      <div class="mockup wf"><div class="mockup-body" style="padding:0"><div class="row">
+        <div class="col" style="flex:1">
+          <div style="font-size:14px; font-weight:600">Fireball <span class="dim" style="font-size:10px; font-weight:400">skill · used by Lune, Sciel</span></div>
+          <div class="dim">Costs 2 AP · reach 4 · ball 1</div>
+          <div class="h">Effects</div>
+          <div class="card"><span class="grip">⠿</span>Deal 100 power fire damage to enemies.</div>
+          <div class="card sel"><span class="grip">⠿</span>Apply burn for 3 turns to enemies · 50 % · if the recipient has mark.</div>
+          <div class="add">+ effect</div>
+          <div class="sum">"Deals 100 fire damage to enemies in a radius of 1 within 4 cells; half the time it burns the marked ones for 3 turns. Costs 2 AP."</div>
+        </div>
+        <div class="col" style="width:42%">
+          <div class="h">Effect 2 · apply status <span class="dim">· JSON</span></div>
+          <div class="f"><label>Status</label><span class="in">burn ▾</span></div>
+          <div class="f"><label>Turns</label><span class="in">3</span><span class="dim">empty = permanent</span></div>
+          <div class="f"><label>Charges</label><span class="in dim">—</span></div>
+          <div class="h">Recipients</div>
+          <div class="f"><label>To</label><span class="in">units ▾</span></div>
+          <div class="f"><label>Sides</label><span class="in">enemy ✕</span><span class="add">+</span></div>
+          <div class="f"><label>Alive</label><span class="in">yes ▾</span></div>
+          <div class="h">When</div>
+          <div class="f"><label>Chance</label><span class="in">50 %</span></div>
+          <div class="f"><label>If</label><span class="in">has status · mark · recipient</span></div>
+          <div class="add">+ group (all / any / not)</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="margin-top:16px">Io sceglierei <b>C</b>: la lista di frasi è anche il riassunto che serve a capire una skill senza aprirla, e il modulo completo a destra evita frasi affollate. Le stesse frasi le riuso nel registro e nell'anteprima.</p>

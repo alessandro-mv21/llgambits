@@ -1,0 +1,174 @@
+<h2>Quale direzione di stile?</h2>
+<p class="subtitle">Lo stesso pezzo di schermata di gioco in tre stili. Nessuno usa gradienti, effetto vetro, card arrotondatissime o emoji. Ognuno avrà anche la sua versione chiara o scura.</p>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Source+Sans+3:wght@400;600&family=Source+Code+Pro:wght@500&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@500;700&family=Archivo:wght@400;600;800&display=swap');
+
+  .sty { border-radius:6px; overflow:hidden; font-size:11px; line-height:1.35; }
+  .sty .top { display:flex; align-items:center; gap:6px; padding:7px 10px; }
+  .sty .main { display:flex; }
+  .sty .board { flex:1; padding:10px; }
+  .sty .side { width:36%; padding:10px; }
+  .sty .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; width:190px; margin:6px auto; }
+  .sty .grid i { aspect-ratio:1; display:flex; align-items:center; justify-content:center; position:relative; font-style:normal; }
+  .sty .tok { width:68%; height:68%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:9px; color:#fff; }
+  .sty .round { border-radius:50%; } .sty .sq { border-radius:3px; } .sty .dia { transform:rotate(45deg); border-radius:2px; } .sty .dia span { transform:rotate(-45deg); }
+  .sty .cmds { display:flex; gap:4px; justify-content:center; flex-wrap:wrap; margin-top:6px; }
+  .sty .kv { display:flex; justify-content:space-between; padding:2px 0; }
+  .sty .lab { font-size:9px; text-transform:uppercase; letter-spacing:.08em; margin:8px 0 3px; }
+
+  /* 1 · Notebook */
+  .s1 { background:#f6f2ea; color:#24211d; font-family:'Source Sans 3', system-ui, sans-serif; border:1px solid #ddd5c7; }
+  .s1 .top { border-bottom:1px solid #ddd5c7; font-family:'Source Serif 4', serif; font-size:13px; }
+  .s1 .chip { font-family:'Source Sans 3'; font-size:10px; padding:1px 7px; border:1px solid #cfc5b4; border-radius:10px; }
+  .s1 .chip.now { background:#24211d; color:#f6f2ea; border-color:#24211d; }
+  .s1 .side { border-left:1px solid #ddd5c7; }
+  .s1 .grid i { background:#ece5d8; }
+  .s1 .grid i.ob { background:#b9ad99; }
+  .s1 .grid i.zn { background:repeating-linear-gradient(45deg,#f0c9a8 0 3px,#ece5d8 3px 6px); }
+  .s1 .grid i.rg { background:#dfe6ee; }
+  .s1 .p1 { box-shadow:0 0 0 2px #f6f2ea, 0 0 0 3.5px #2f5d8a; }
+  .s1 .e1 { outline:1.5px dashed #a33a2f; outline-offset:2px; }
+  .s1 .btn { padding:2px 8px; border:1px solid #cfc5b4; border-radius:3px; background:#fbf8f2; }
+  .s1 .btn.on { border-color:#c2410c; color:#c2410c; font-weight:600; }
+  .s1 .num { font-family:'Source Code Pro', monospace; }
+  .s1 .lab { color:#8a7f6e; }
+  .s1 .accent { color:#c2410c; }
+
+  /* 2 · Instrument */
+  .s2 { background:#15171a; color:#d5d9de; font-family:'IBM Plex Sans', system-ui, sans-serif; border:1px solid #2a2e34; }
+  .s2 .top { background:#1c1f23; border-bottom:1px solid #2a2e34; font-weight:600; letter-spacing:.02em; }
+  .s2 .chip { font-family:'JetBrains Mono', monospace; font-size:9.5px; padding:1px 6px; border:1px solid #333840; border-radius:2px; color:#9aa3ad; }
+  .s2 .chip.now { border-color:#f2b53c; color:#f2b53c; }
+  .s2 .side { background:#1a1d21; border-left:1px solid #2a2e34; }
+  .s2 .grid i { background:#20242a; }
+  .s2 .grid i.ob { background:#3a4048; }
+  .s2 .grid i.zn { background:rgba(242,120,60,.28); }
+  .s2 .grid i.rg { background:rgba(110,160,230,.16); }
+  .s2 .p1 { box-shadow:0 0 0 2px #15171a, 0 0 0 3.5px #5b9cf0; }
+  .s2 .e1 { outline:1.5px dashed #f06a5b; outline-offset:2px; }
+  .s2 .btn { padding:2px 7px; border:1px solid #333840; border-radius:2px; font-family:'JetBrains Mono', monospace; font-size:9.5px; color:#b7bec7; }
+  .s2 .btn.on { border-color:#f2b53c; color:#15171a; background:#f2b53c; font-weight:700; }
+  .s2 .num { font-family:'JetBrains Mono', monospace; color:#f2f4f6; }
+  .s2 .lab { color:#6c7580; }
+
+  /* 3 · Swiss */
+  .s3 { background:#ffffff; color:#0d0d0d; font-family:'Archivo', system-ui, sans-serif; border:2px solid #0d0d0d; border-radius:0; }
+  .s3 .top { border-bottom:2px solid #0d0d0d; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+  .s3 .chip { font-size:9.5px; padding:1px 6px; border:1px solid #0d0d0d; font-weight:600; }
+  .s3 .chip.now { background:#1f4fd8; border-color:#1f4fd8; color:#fff; }
+  .s3 .side { border-left:2px solid #0d0d0d; }
+  .s3 .grid { gap:1px; background:#0d0d0d; border:1px solid #0d0d0d; }
+  .s3 .grid i { background:#f3f3f1; }
+  .s3 .grid i.ob { background:#0d0d0d; }
+  .s3 .grid i.zn { background:#ffd5bf; }
+  .s3 .grid i.rg { background:#dbe4fb; }
+  .s3 .p1 { box-shadow:0 0 0 2px #fff, 0 0 0 3.5px #1f4fd8; }
+  .s3 .e1 { outline:1.5px dashed #d7261e; outline-offset:2px; }
+  .s3 .btn { padding:2px 8px; border:1.5px solid #0d0d0d; font-weight:600; }
+  .s3 .btn.on { background:#0d0d0d; color:#fff; }
+  .s3 .num { font-variant-numeric:tabular-nums; font-weight:600; }
+  .s3 .lab { font-weight:800; color:#0d0d0d; }
+</style>
+
+<div class="cards">
+
+  <div class="card" data-choice="notebook" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="sty s1">
+        <div class="top">Lampmaster <span style="flex:1"></span><span class="chip now">Maelle</span><span class="chip">Lampmaster +3</span><span class="chip">Lune +5</span></div>
+        <div class="main">
+          <div class="board">
+            <div class="grid">
+              <i></i><i></i><i class="ob"></i><i></i><i></i><i></i><i></i>
+              <i class="rg"></i><i class="rg"></i><i class="rg"></i><i></i><i></i><i><span class="tok sq e1" style="background:#7b4a8c">LM</span></i><i></i>
+              <i class="rg"></i><i><span class="tok round p1" style="background:#c2410c">M</span></i><i class="rg"></i><i class="rg"></i><i class="zn"></i><i class="zn"></i><i></i>
+              <i class="rg"></i><i class="rg"></i><i class="rg"></i><i></i><i class="zn"></i><i></i><i></i>
+              <i></i><i><span class="tok dia p1" style="background:#3f7d5c"><span>L</span></span></i><i></i><i></i><i></i><i class="ob"></i><i></i>
+            </div>
+            <div class="cmds"><span class="btn">Move</span><span class="btn on">Fireball · 2 AP</span><span class="btn">Guard</span><span class="btn">End turn</span></div>
+          </div>
+          <div class="side">
+            <div class="lab">Preview</div>
+            <div class="kv"><span>Lampmaster</span><span class="num accent">−48</span></div>
+            <div class="kv"><span>Lune</span><span class="num accent">−31</span></div>
+            <div class="lab">Maelle</div>
+            <div class="kv"><span>HP</span><span class="num">72 / 90</span></div>
+            <div class="kv"><span>AP</span><span class="num">3 / 10</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>1 · Taccuino</h3>
+      <p>Carta calda, inchiostro scuro, titoli con grazie, numeri monospaziati, un solo accento vermiglio. Fa pensare a un regolamento da tavolo o al quaderno di un game designer. Riposante per sessioni lunghe.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="instrument" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="sty s2">
+        <div class="top">LAMPMASTER <span style="flex:1"></span><span class="chip now">MAELLE</span><span class="chip">LAMPMASTER +3</span><span class="chip">LUNE +5</span></div>
+        <div class="main">
+          <div class="board">
+            <div class="grid">
+              <i></i><i></i><i class="ob"></i><i></i><i></i><i></i><i></i>
+              <i class="rg"></i><i class="rg"></i><i class="rg"></i><i></i><i></i><i><span class="tok sq e1" style="background:#8a5aa0">LM</span></i><i></i>
+              <i class="rg"></i><i><span class="tok round p1" style="background:#d9663a">M</span></i><i class="rg"></i><i class="rg"></i><i class="zn"></i><i class="zn"></i><i></i>
+              <i class="rg"></i><i class="rg"></i><i class="rg"></i><i></i><i class="zn"></i><i></i><i></i>
+              <i></i><i><span class="tok dia p1" style="background:#4c9a72"><span>L</span></span></i><i></i><i></i><i></i><i class="ob"></i><i></i>
+            </div>
+            <div class="cmds"><span class="btn">M MOVE</span><span class="btn on">1 FIREBALL 2AP</span><span class="btn">2 GUARD</span><span class="btn">E END</span></div>
+          </div>
+          <div class="side">
+            <div class="lab">Preview</div>
+            <div class="kv"><span>Lampmaster</span><span class="num">−48</span></div>
+            <div class="kv"><span>Lune</span><span class="num">−31</span></div>
+            <div class="lab">Maelle</div>
+            <div class="kv"><span>HP</span><span class="num">72/90</span></div>
+            <div class="kv"><span>AP</span><span class="num">3/10</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>2 · Strumento</h3>
+      <p>Grafite scura, numeri monospaziati molto leggibili, un accento ambra solo per ciò che è attivo. Denso e tecnico, come Blender o un sequencer musicale. Nato scuro, con una variante chiara.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="swiss" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="sty s3">
+        <div class="top">Lampmaster <span style="flex:1"></span><span class="chip now">Maelle</span><span class="chip">Lampmaster +3</span><span class="chip">Lune +5</span></div>
+        <div class="main">
+          <div class="board">
+            <div class="grid">
+              <i></i><i></i><i class="ob"></i><i></i><i></i><i></i><i></i>
+              <i class="rg"></i><i class="rg"></i><i class="rg"></i><i></i><i></i><i><span class="tok sq e1" style="background:#6b3f86">LM</span></i><i></i>
+              <i class="rg"></i><i><span class="tok round p1" style="background:#e0471f">M</span></i><i class="rg"></i><i class="rg"></i><i class="zn"></i><i class="zn"></i><i></i>
+              <i class="rg"></i><i class="rg"></i><i class="rg"></i><i></i><i class="zn"></i><i></i><i></i>
+              <i></i><i><span class="tok dia p1" style="background:#2e7d52"><span>L</span></span></i><i></i><i></i><i></i><i class="ob"></i><i></i>
+            </div>
+            <div class="cmds"><span class="btn">Move</span><span class="btn on">Fireball 2 AP</span><span class="btn">Guard</span><span class="btn">End turn</span></div>
+          </div>
+          <div class="side">
+            <div class="lab">PREVIEW</div>
+            <div class="kv"><span>Lampmaster</span><span class="num">−48</span></div>
+            <div class="kv"><span>Lune</span><span class="num">−31</span></div>
+            <div class="lab">MAELLE</div>
+            <div class="kv"><span>HP</span><span class="num">72 / 90</span></div>
+            <div class="kv"><span>AP</span><span class="num">3 / 10</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>3 · Svizzero</h3>
+      <p>Bianco e nero, righe spesse, angoli vivi, gerarchia tutta tipografica, un accento cobalto. Molto chiaro e deciso, con un carattere grafico forte. Il più lontano dal "look da webapp".</p>
+    </div>
+  </div>
+
+</div>
+
+<p class="subtitle" style="margin-top:16px">Gettoni: forma, colore e iniziali/icona personalizzabili; l'anello della squadra è pieno (tua) o tratteggiato (avversari). Io sceglierei <b>1 · Taccuino</b> come stile chiaro, con una variante scura dello stesso carattere: è il più personale e regge bene ore di lavoro su moduli e registri.</p>
