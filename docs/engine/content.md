@@ -308,10 +308,12 @@ the range. Each has a name, used as `where` in the `numeric_overflow` event:
 So a sum that goes beyond the range and is then only compared, clamped or divided
 by the wait is not reported.
 
-The first limit a game with 64-bit integers would meet is the divisor: with ten
-`mul` modifiers on a statistic, or ten reductions on one hit, 100¹⁰ is already
-beyond 2⁶³ − 1. It then needs wider integers for those two products, or has to
-accept that content avoids such stacks; the flag says when content gets there.
+The divisor is the one limit that does not depend on the values: ten `mul`
+modifiers on a statistic, or ten reductions on one hit, make it 100¹⁰, beyond
+2⁶³ − 1. The numerator can get there sooner with large values (a base of 1000
+with eight `mul` 150 gives 2.6e20; 11 damage with nine reductions of 1% gives
+1.0e19). A game with 64-bit integers needs wider integers for these products, or
+content that avoids such stacks; the flag says when content gets there.
 
 **When it is reported.** For calculations made inside the battle: applying an
 effect and answering its events, the validation done by `execute`, the check of
