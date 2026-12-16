@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "guard",
+  "name": "Guard",
+  "max_distance": 0,
+  "effects": [
+    {"sides": ["self"], "effect": {"type": "apply_status", "status": "guard", "turns": 1}}
+  ]
+}

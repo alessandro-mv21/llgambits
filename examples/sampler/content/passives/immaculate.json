@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "immaculate",
+  "name": "Immaculate",
+  "description": "From the start of the battle the bearer deals 30% more damage, until it takes a hit.",
+  "reactions": [
+    {
+      "trigger": {"event": "battle_started"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "apply_status", "status": "immaculate", "turns": null}}
+      ]
+    }
+  ]
+}

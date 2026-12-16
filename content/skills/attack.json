@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "id": "attack",
-  "name": "Attack",
-  "max_distance": 1,
-  "effects": [
-    {"on": {"type": "units", "side": ["enemy"]}, "effect": {"type": "damage", "power": 100}}
-  ]
-}

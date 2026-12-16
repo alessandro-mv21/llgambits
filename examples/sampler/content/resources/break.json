@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "break",
+  "name": "Break",
+  "description": "Break gauge of a boss: full, it stuns the boss.",
+  "max": 10,
+  "start": 0,
+  "per_turn": 0
+}

@@ -156,7 +156,7 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         action="append",
         metavar="DIR",
-        help="folder of contents; repeat it for more (default: content/ and user/)",
+        help="folder of contents; repeat it for more (default: the content of examples/sampler)",
     )
     play.add_argument(
         "--record", type=Path, metavar="FILE", help="save the battle as a replay"

@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "mark",
+  "name": "Mark",
+  "description": "Damage taken is doubled; the first hit taken consumes the mark.",
+  "modifiers": [{"stat": "incoming_damage", "op": "mul", "value": 200}],
+  "reactions": [
+    {
+      "trigger": {"event": "hit_taken"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "remove_status", "status": "mark"}}
+      ]
+    }
+  ]
+}

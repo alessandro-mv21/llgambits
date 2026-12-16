@@ -1,0 +1,11 @@
+{
+  "format": 2,
+  "id": "blast",
+  "name": "Blast",
+  "description": "An explosion that hurts everyone within 1 step of the aimed cell, friends included.",
+  "max_distance": 4,
+  "area": {"shape": "ball", "radius": 1},
+  "effects": [
+    {"sides": ["self", "ally", "enemy"], "effect": {"type": "damage", "power": 150}}
+  ]
+}

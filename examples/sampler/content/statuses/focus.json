@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "focus",
+  "name": "Focus",
+  "description": "Damage dealt is doubled; the first hit made consumes the focus.",
+  "modifiers": [{"stat": "outgoing_damage", "op": "mul", "value": 200}],
+  "reactions": [
+    {
+      "trigger": {"event": "hit_dealt"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "remove_status", "status": "focus"}}
+      ]
+    }
+  ]
+}

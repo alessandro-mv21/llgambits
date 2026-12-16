@@ -18,8 +18,10 @@ Aggiornate il 16 dicembre 2026. Il piano a fasi è nella
   interfacce mostrano dati e raccolgono comandi; i controller scelgono i
   comandi. Gli eventi sono il contratto verso qualsiasi frontend.
 - Stesso seed e stessi comandi danno la stessa battaglia.
-- Frontend servito da Python, senza toolchain Node né build separata. Il
-  frontend attuale si può buttare e rifare.
+- Il motore e la sua CLI si usano con il solo Python. Per **sviluppare** lo
+  studio (il frontend web) serve invece Node: il frontend ha la sua toolchain
+  e la sua build, e il server Python serve la build. Il vecchio frontend, che
+  non la richiedeva, è stato eliminato.
 - L'LLM, quando arriverà, genera dati (la struttura dei gambit) fuori dalla
   battaglia; non decide turno per turno.
 - Le regole del motore sono nella specifica, [docs/engine/](../engine/coverage.md),
@@ -30,9 +32,10 @@ Aggiornate il 16 dicembre 2026. Il piano a fasi è nella
   [revisione completa](../engine/review/2026-12-10-revisione-completa.md#6-decisioni-accettate-il-10-dicembre).
 - The new engine is in `src/engine/` (see the [code map](../engine/code-map.md)),
   written following the
-  [engine plan](../superpowers/plans/2026-12-10-motore.md). The old engine
-  (`src/sim`) stays, with the old interface and `content/` in format 1, until the
-  second plan replaces it.
+  [engine plan](../superpowers/plans/2026-12-10-motore.md). The old engine, its
+  interface and its content in format 1 were removed (16 December); the
+  converted content is the example project `examples/sampler/`, and the old
+  guides are in `docs/archive/`.
 - (15 December) The engine will not be ported to Godot bit for bit: adapting it
   later is not a problem, and fidelity of a port alone is no reason to add
   machinery or tests.

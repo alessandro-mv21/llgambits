@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "poison_dart",
+  "name": "Poison dart",
+  "max_distance": 3,
+  "effects": [
+    {"sides": ["enemy"], "effect": {"type": "damage", "power": 50}},
+    {"sides": ["enemy"], "effect": {"type": "apply_status", "status": "poison", "turns": 3}}
+  ]
+}

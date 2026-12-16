@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "id": "focus",
-  "name": "Focus",
-  "max_distance": 0,
-  "effects": [
-    {"on": {"type": "units", "side": ["self"]}, "effect": {"type": "apply_status", "status_id": "focus", "turns": 2}}
-  ]
-}

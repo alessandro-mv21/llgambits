@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "augmented_attack",
+  "name": "Augmented Attack",
+  "description": "The basic attack deals 50% more damage.",
+  "modifiers": [
+    {
+      "stat": "outgoing_damage",
+      "op": "mul",
+      "value": 150,
+      "if": {"hit": {"skill": "attack"}}
+    }
+  ]
+}

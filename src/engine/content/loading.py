@@ -1,9 +1,10 @@
 """Loading of content files and their validation.
 
-Contents live in folders named after their kind, one JSON file each:
+Contents live in folders named after their kind, one JSON file each, under
+the `content` folder of a project:
 
-    content/skills/fireball.json
-    user/scenarios/tower.json
+    examples/sampler/content/skills/fireball.json
+    examples/sampler/content/scenarios/tower.json
 
 `read_documents` reads the files of some roots, `build_catalog` validates the
 documents, gathers them in a catalog and checks what the contents name in each
@@ -41,8 +42,8 @@ from src.engine.defs.scenario import ScenarioDef
 ROOT = Path(__file__).resolve().parents[3]
 """Folder of the project."""
 
-DEFAULT_ROOTS = (ROOT / "content", ROOT / "user")
-"""Where contents are read from: those of the game, then those of the user."""
+DEFAULT_ROOTS = (ROOT / "examples" / "sampler" / "content",)
+"""Where contents are read from by default: the example project."""
 
 
 @dataclass(frozen=True)

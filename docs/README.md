@@ -2,8 +2,10 @@
 
 Updated on 16 December 2026. The simulator is a game design tool: purpose and
 phases are in the [roadmap](roadmap.md). **Phase 1 is in progress:** the engine
-of the [first plan](superpowers/plans/2026-12-10-motore.md) is written; next
-comes the laboratory interface on top of it. To understand or rewrite the
+of the [first plan](superpowers/plans/2026-12-10-motore.md) is written and the
+old simulator is gone; next comes the studio, a web interface on top of the
+engine. The example project, `examples/sampler/`, holds content in the current
+format. To understand or rewrite the
 engine, start from the [code map](engine/code-map.md) and the documents under
 `engine/`.
 
@@ -27,21 +29,7 @@ engine, start from the [code map](engine/code-map.md) and the documents under
 | [Comandi e legalità](engine/commands.md) | Struttura del turno, comandi, mosse legali, simulazione, controller automatico minimo | Implemented |
 | [Contenuti, replay e fine della battaglia](engine/content.md) | Tipi di contenuto, modelli di unità, validazione, determinismo, replay, esiti e limiti | Implemented |
 | [Il modello dei dati](engine/data-model.md) | Sintesi: vocabolari, definizioni, stato della battaglia, cosa è dato e cosa è codice | Implemented |
-| [Combattimento manuale](manual-combat.md) | Cosa permette il motore | Da riassorbire nella specifica |
-| [Architettura](architecture.md) | Responsabilità dei moduli e confini | Ferma al 25 settembre; sarà sostituita dalla specifica |
-| [Meccaniche](mechanics-roadmap.md) | Vocabolario di azioni, effetti, eventi | Proposta superata; da riassorbire nella specifica |
-| [Abilità](skills.md) | Comporre skill con le primitive del motore; formato dei file | Implementato |
-| [Scenari](scenarios.md) | Formato e regole degli scenari su file, editor | Implementato |
-| [Stati](statuses.md) | Stati sulle unità: regole, formato dei file, editor | Implementato |
-| [Passive](passives.md) | Tratti permanenti delle unità, condizioni, reazioni | Implementato |
-| [Zone](zones.md) | Effetti legati alle celle: regole, formato dei file, editor | Implementato |
-| [Laboratorio ed editor](combat-lab.md) | Idee per il laboratorio | Proposta superata dalla nuova UI |
-| [Arena e officina](arena.md) | Webapp attuale | Implementato; il frontend sarà rifatto |
 | [Riferimenti](references.md) | Giochi e idee utili, con fonti | Ispirazioni |
-
-The rows marked “Implementato” describe the **old** engine (`src/sim`, format 1),
-which stays with the old interface until the second plan replaces it. For the
-new engine use the documents under `engine/`.
 
 Il codice descrive il comportamento effettivo. Nessun documento è un vincolo
 di retrocompatibilità: regole e formati cambiano quando serve.
@@ -50,11 +38,19 @@ di retrocompatibilità: regole e formati cambiano quando serve.
 
 In [archive/](archive/) ci sono:
 
+- le guide del simulatore vecchio, eliminato il 16 dicembre 2026 (formato dei
+  file 1; `src/sim`, interfaccia web): [architettura](archive/architecture.md),
+  [meccaniche](archive/mechanics-roadmap.md), [skill](archive/skills.md),
+  [scenari](archive/scenarios.md), [stati](archive/statuses.md),
+  [passive](archive/passives.md), [zone](archive/zones.md),
+  [combattimento manuale](archive/manual-combat.md),
+  [laboratorio](archive/combat-lab.md), [arena](archive/arena.md): non usarle
+  per dedurre le regole attuali;
 - la [roadmap dei traguardi 1–2](archive/roadmap-traguardo-2.md), con le
   decisioni prese fino al 13 ottobre 2026: quelle marcate ✓ descrivono ancora
   il motore;
-- guide di un prototipo precedente (abilità v2, motore browser duplicato):
-  non usarle per dedurre regole attuali.
+- `Note.md`, appunti di un prototipo precedente (abilità v2, motore browser
+  duplicato).
 
 Gli appunti in `scratchpad/` sono materiale di ricerca;
 `scratchpad/Note.md` raccoglie le decisioni correnti.

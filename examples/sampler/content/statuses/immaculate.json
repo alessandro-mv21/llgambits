@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "immaculate",
+  "name": "Immaculate",
+  "description": "Damage dealt is raised by 30% until a hit is taken. Applied by the Immaculate passive.",
+  "modifiers": [{"stat": "outgoing_damage", "op": "mul", "value": 130}],
+  "reactions": [
+    {
+      "trigger": {"event": "hit_taken"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "remove_status", "status": "immaculate"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "poison",
+  "name": "Poison",
+  "description": "Loses 5% of maximum HP at the start of each of its turns, whatever the defences.",
+  "reactions": [
+    {
+      "trigger": {"event": "turn_started", "role": "subject"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "lose_hp", "max_hp_percent": 5}}
+      ]
+    }
+  ]
+}

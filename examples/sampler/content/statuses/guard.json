@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "id": "guard",
+  "name": "Guard",
+  "description": "Damage taken is halved.",
+  "modifiers": [{"stat": "incoming_damage", "op": "mul", "value": 50}]
+}

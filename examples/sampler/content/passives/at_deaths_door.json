@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "at_deaths_door",
+  "name": "At Death's Door",
+  "description": "Deals 50% more damage while the bearer has less than 10% of its maximum HP.",
+  "modifiers": [
+    {
+      "stat": "outgoing_damage",
+      "op": "mul",
+      "value": 150,
+      "if": {"compare": {"quantity": "hp", "of": "bearer", "percent": true}, "op": "<", "value": 10}
+    }
+  ]
+}

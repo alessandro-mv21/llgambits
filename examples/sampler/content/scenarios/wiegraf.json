@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "wiegraf",
+  "name": "Behind Wiegraf",
+  "board": {"width": 5, "height": 5},
+  "units": [
+    {
+      "id": "ramza",
+      "name": "Ramza",
+      "team": "player",
+      "position": [3, 4],
+      "facing": "up",
+      "stats": {"max_hp": 100, "attack": 10, "defence": 0, "speed": 100, "movement_range": 4},
+      "skills": ["attack"]
+    },
+    {
+      "id": "wiegraf",
+      "name": "Wiegraf",
+      "team": "opponent",
+      "position": [2, 2],
+      "facing": "down",
+      "stats": {"max_hp": 100, "attack": 10, "defence": 0, "speed": 100, "movement_range": 3, "dodge_chance": 20},
+      "skills": ["attack"],
+      "passives": ["exposed_flanks"]
+    }
+  ]
+}

@@ -46,9 +46,9 @@ tutti gli scenari.
 
 - Un file JSON per elemento, con il nome uguale all'id; gli id usano lettere
   minuscole, cifre e `_`.
-- Due cartelle per tipo: `content/` del progetto, sotto git, e `user/`,
-  scritta dagli editor del laboratorio. Il catalogo è l'unione delle due; lo
-  stesso id in entrambe è un errore.
+- Una cartella per tipo, dentro la cartella `content/` di un progetto
+  (l'esempio è `examples/sampler/`). Il catalogo è l'unione delle radici
+  lette; lo stesso id in due radici è un errore.
 - Ogni file dichiara la **versione del formato**, una sola per tutti i tipi.
   Quando il formato cambia, la versione sale e i file vecchi danno un errore
   chiaro ("formato 1, atteso 2"): niente conversioni automatiche, si
@@ -370,7 +370,7 @@ fingerprint.
 
 - **Modello di unità cambiato:** cambia ogni scenario che lo usa, tranne
   dove lo scenario lo sovrascrive. I replay non cambiano: hanno la loro copia.
-- **Stesso id in `content/` e in `user/`:** errore di caricamento, con i due
+- **Stesso id in due radici:** errore di caricamento, con i due
   percorsi.
 - **Riferimento a un contenuto con errori:** lo scenario segnala il proprio
   errore ("unknown skill"), il file della skill il suo.

@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "id": "mark",
-  "name": "Mark",
-  "max_distance": 4,
-  "effects": [
-    {"on": {"type": "units", "side": ["enemy"]}, "effect": {"type": "apply_status", "status_id": "mark", "turns": 2}}
-  ]
-}

@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "energising_pain",
+  "name": "Energising Pain",
+  "description": "Every hit taken gives the bearer 1 AP.",
+  "reactions": [
+    {
+      "trigger": {"event": "hit_taken"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "gain_resource", "resource": "ap", "amount": 1}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "focus",
+  "name": "Focus",
+  "max_distance": 0,
+  "effects": [
+    {"sides": ["self"], "effect": {"type": "apply_status", "status": "focus", "turns": 2}}
+  ]
+}

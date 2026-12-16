@@ -3,4 +3,3 @@ CLAUDE.md
 .venv/
 .ruff_cache/
 __pycache__/
-user/

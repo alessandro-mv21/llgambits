@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "id": "fury",
+  "name": "Fury",
+  "description": "Attack is raised by 30%.",
+  "modifiers": [{"stat": "attack", "op": "mul", "value": 130}]
+}

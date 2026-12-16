@@ -1,0 +1,49 @@
+{
+  "format": 2,
+  "id": "incendiario",
+  "name": "Incendiario and the marked boss",
+  "board": {"width": 2, "height": 1},
+  "units": [
+    {
+      "id": "incendiario",
+      "name": "Incendiario",
+      "team": "player",
+      "position": [0, 0],
+      "hp": 30,
+      "stats": {"max_hp": 60, "attack": 20, "defence": 0, "speed": 100, "movement_range": 3},
+      "skills": ["attack"],
+      "passives": ["burning_mark", "healing_fire"]
+    },
+    {
+      "id": "boss",
+      "name": "Boss",
+      "team": "opponent",
+      "position": [1, 0],
+      "hp": 70,
+      "stats": {"max_hp": 100, "attack": 10, "defence": 0, "speed": 1, "movement_range": 3}
+    }
+  ],
+  "direction": [
+    {
+      "trigger": {"event": "battle_started"},
+      "effects": [
+        {"to": "boss", "effect": {"type": "apply_status", "status": "mark", "turns": null}}
+      ]
+    },
+    {
+      "trigger": {"event": "any"},
+      "condition": {
+        "all": [
+          {"unit_state": "on_field", "of": "boss"},
+          {"compare": {"quantity": "hp", "of": "boss"}, "op": ">", "value": 0},
+          {"compare": {"quantity": "hp", "of": "boss", "percent": true}, "op": "<", "value": 50}
+        ]
+      },
+      "effects": [
+        {"effect": {"type": "dialogue", "id": "boss_half", "lines": [{"speaker": "boss", "text": "You will regret this!"}]}},
+        {"to": "boss", "effect": {"type": "apply_status", "status": "fury", "turns": null}}
+      ],
+      "limit": "once_per_battle"
+    }
+  ]
+}

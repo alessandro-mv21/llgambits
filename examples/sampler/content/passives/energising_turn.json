@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "energising_turn",
+  "name": "Energising Turn",
+  "description": "At the start of each of its turns the bearer gets 1 more AP.",
+  "reactions": [
+    {
+      "trigger": {"event": "turn_started", "role": "subject"},
+      "effects": [
+        {"to": "bearer", "effect": {"type": "gain_resource", "resource": "ap", "amount": 1}}
+      ]
+    }
+  ]
+}

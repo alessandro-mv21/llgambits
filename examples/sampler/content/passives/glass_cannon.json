@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "glass_cannon",
+  "name": "Glass Cannon",
+  "description": "Deals 25% more damage and takes 25% more damage.",
+  "modifiers": [
+    {"stat": "outgoing_damage", "op": "mul", "value": 125},
+    {"stat": "incoming_damage", "op": "mul", "value": 125}
+  ]
+}

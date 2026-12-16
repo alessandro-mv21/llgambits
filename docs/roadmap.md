@@ -62,8 +62,8 @@ four reference battles as scenarios with recorded replays.
    per il gioco vero (a cui verrà tolto quello che non serve). Area per area:
    come funziona, invarianti, cosa manca, cosa cambiare (vedi *Revisione del
    motore*). Output: la **specifica del motore**, che sostituirà
-   [architettura](architecture.md), [meccaniche](mechanics-roadmap.md),
-   [combattimento manuale](manual-combat.md) e le decisioni archiviate.
+   [architettura](archive/architecture.md), [meccaniche](archive/mechanics-roadmap.md),
+   [combattimento manuale](archive/manual-combat.md) e le decisioni archiviate.
 2. **Completamento sul branch** (assistente; il motore segue il
    [piano del motore](superpowers/plans/2026-12-10-motore.md)): le lacune emerse dalla
    revisione; un sistema di **dialoghi e narrativa**, configurabile come il

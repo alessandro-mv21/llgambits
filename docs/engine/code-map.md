@@ -6,16 +6,12 @@ specification left open. The rules themselves are in the area documents (index:
 [coverage](coverage.md)); the docstrings in `src/engine/` hold the details and
 worked examples, one per module.
 
-The old engine (`src/sim` and the rest of `src/`) still exists and does not
-import this one; the second plan removes it.
-
 ## How to run
 
 ```sh
-uv run pytest                        # old and new tests
-uv run pytest tests/engine           # the new engine only
-uv run ruff check src tests/engine
-uv run ruff format src tests/engine
+uv run pytest
+uv run ruff check src tests
+uv run ruff format src tests
 uvx pyright src
 ```
 
@@ -50,14 +46,14 @@ uv run python -m src.engine.cli schema [KIND] [--out DIR]
 | 1 | a replay diverges |
 | 2 | invalid input: a `--content` directory that does not exist, content that does not load (one error per line on stderr), unknown scenario, a replay that cannot be read or is not one, a record file or a schema directory that cannot be written, wrong arguments |
 
-**Which content.** Without `--content`, `play` reads `content/` and `user/`.
-Those files are still in the format of the old engine, so today the command
-stops with `format missing, expected 2` and exit code 2. Until they are
-converted (second plan), point it at the example files:
+**Which content.** Without `--content`, `play` reads the content of the example
+project, `examples/sampler/content`. A project is a folder with a `project.json`
+and a `content/` folder holding one folder per kind of content. Point `--content`
+at any other folder of that shape:
 
 ```sh
 uv run python -m src.engine.cli play wiegraf --seed 1 \
-    --content tests/engine/fixtures/content --record /tmp/wiegraf.json
+    --content examples/sampler/content --record /tmp/wiegraf.json
 uv run python -m src.engine.cli replay /tmp/wiegraf.json
 # Replay OK: 34 commands
 ```

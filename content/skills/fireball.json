@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "id": "fireball",
-  "name": "Fireball",
-  "max_distance": 10,
-  "effects": [
-    {"on": {"type": "units", "side": ["enemy"]}, "effect": {"type": "damage", "power": 250, "element": "fire"}}
-  ]
-}
