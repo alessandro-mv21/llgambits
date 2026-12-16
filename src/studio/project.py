@@ -9,9 +9,9 @@ still loads. It notices changes made to the files on disk (`refresh`) and
 reloads.
 """
 
-import os
 import threading
 from collections import Counter, defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -158,19 +158,34 @@ class Entry:
     unplayable_reason: str | None
 
 
+@dataclass(frozen=True)
+class _Loaded:
+    """Everything a load of the project produced, replaced as a whole.
+
+    Readers take the reference once and see one consistent load, even while
+    another thread refreshes the project.
+    """
+
+    snapshot: _Snapshot
+    revision: int
+    file: ProjectFile
+    problems: list[Problem]
+    entries: list[Entry]
+    by_key: dict[_Key, Entry]
+    uses: dict[_Key, list[_Key]]
+    used_by: dict[_Key, list[_Key]]
+
+
 class Project:
     """The project folder that is open, loaded and kept up to date.
 
+    The loaded state (`file`, `revision`, `problems`, `entries`, the uses) is
+    replaced as one unit by `refresh`, so a request that reads it while another
+    thread refreshes sees either the old state or the new one, never a mix.
+    The lists it returns belong to that state and must not be modified.
+
     Attributes:
         root: Absolute path of the project folder.
-        file: The `project.json` as last read. If it becomes invalid the last
-            valid one is kept and the file is reported as a problem.
-        revision: Starts at 1 and grows by one each time `refresh` finds that
-            the files changed. Clients compare it to know when to reload.
-        problems: Every problem of every file, ordered by path then field; for
-            one field, in the order the engine found them.
-        entries: One entry per content file found under `content/<kind>/`,
-            ordered by kind (the order of `KINDS`) and then id.
     """
 
     def __init__(self, root: Path, file: ProjectFile) -> None:
@@ -181,34 +196,51 @@ class Project:
             file: Its `project.json`, already read.
         """
         self.root = root
-        self.file = file
-        self.revision = 1
-        self.problems: list[Problem] = []
-        self.entries: list[Entry] = []
-        self._by_key: dict[_Key, Entry] = {}
-        self._uses: dict[_Key, list[_Key]] = {}
-        self._used_by: dict[_Key, list[_Key]] = {}
         self._lock = threading.Lock()
-        self._snapshot = self._take_snapshot()
-        self._load()
+        self._loaded = self._load(self._take_snapshot(), 1, file)
+
+    @property
+    def file(self) -> ProjectFile:
+        """The `project.json` as last read; if it becomes invalid, the last
+        valid one is kept and the file is reported as a problem."""
+        return self._loaded.file
+
+    @property
+    def revision(self) -> int:
+        """Starts at 1 and grows by one each time `refresh` finds that the files
+        changed. Clients compare it to know when to reload."""
+        return self._loaded.revision
+
+    @property
+    def problems(self) -> list[Problem]:
+        """Every problem of every file, ordered by path then field; for one
+        field, in the order the engine found them."""
+        return self._loaded.problems
+
+    @property
+    def entries(self) -> list[Entry]:
+        """One entry per content file found under `content/<kind>/`, ordered by
+        kind (the order of `KINDS`) and then id."""
+        return self._loaded.entries
 
     def refresh(self) -> bool:
         """Reloads the project if its files changed since the last load.
 
-        A change is a file of `content/` or `project.json` that was added,
-        deleted or modified (a different modification time or size), and an
-        unchanged project is not read again.
+        A change is `project.json` or a `*.json` file in the folder of a kind
+        under `content/` (the files the loader reads) that was added, deleted
+        or modified (a different modification time or size). Other files do not
+        count, and an unchanged project is not read again. If the load fails,
+        nothing changes and the next call tries again.
 
         Returns:
             Whether the files changed; if so, `revision` grew by one.
         """
         with self._lock:
+            current = self._loaded
             snapshot = self._take_snapshot()
-            if snapshot == self._snapshot:
+            if snapshot == current.snapshot:
                 return False
-            self._snapshot = snapshot
-            self._load()
-            self.revision += 1
+            self._loaded = self._load(snapshot, current.revision + 1, current.file)
             return True
 
     def counts(self) -> dict[str, int]:
@@ -231,7 +263,7 @@ class Project:
         Returns:
             The entry, None if the project has no such file.
         """
-        return self._by_key.get((kind, content_id))
+        return self._loaded.by_key.get((kind, content_id))
 
     def problems_of(self, path: str) -> list[Problem]:
         """Lists the problems of one file.
@@ -261,7 +293,7 @@ class Project:
             empty if the content did not load (its file is a problem and its
             definition is not known).
         """
-        return list(self._uses.get((kind, content_id), []))
+        return list(self._loaded.uses.get((kind, content_id), []))
 
     def used_by(self, kind: str, content_id: str) -> list[_Key]:
         """Lists the contents that name a content.
@@ -275,17 +307,21 @@ class Project:
             did not load, so that the effect of fixing it can be seen. Contents
             that did not load name nothing.
         """
-        return list(self._used_by.get((kind, content_id), []))
+        return list(self._loaded.used_by.get((kind, content_id), []))
 
     def _take_snapshot(self) -> _Snapshot:
-        """Records the files that make up the project and their state.
+        """Records the files the loader reads and their state.
 
-        A file that cannot be examined, because it vanished while the folder
-        was being scanned, is left out: it counts as deleted.
+        These are `project.json` and the `*.json` files of the folder of each
+        kind under `content/`, found as `read_documents` finds them. A file
+        that cannot be examined, because it vanished while the folders were
+        being scanned, is left out: it counts as deleted.
         """
         files = [self.root / PROJECT_FILE]
-        for folder, _, names in os.walk(self.root / CONTENT_DIR):
-            files.extend(Path(folder, name) for name in names)
+        for kind in KINDS:
+            folder = self.root / CONTENT_DIR / kind
+            if folder.is_dir():
+                files.extend(path for path in folder.glob("*.json") if path.is_file())
         snapshot = set()
         for path in files:
             try:
@@ -296,20 +332,38 @@ class Project:
             snapshot.add((relative, info.st_mtime_ns, info.st_size))
         return frozenset(snapshot)
 
-    def _load(self) -> None:
-        """Reads the files again and rebuilds problems, entries and uses."""
+    def _load(
+        self, snapshot: _Snapshot, revision: int, previous: ProjectFile
+    ) -> _Loaded:
+        """Reads the files and builds the state of a load.
+
+        Args:
+            snapshot: The state of the files, taken before reading them.
+            revision: Revision of the new state.
+            previous: The `project.json` kept if the file cannot be read now.
+        """
         found: list[Problem] = []
         try:
-            self.file = ProjectFile.read(self.root)
+            file = ProjectFile.read(self.root)
         except StudioError as error:
+            file = previous
             found.append(Problem(PROJECT_FILE, None, None, "", error.message))
         documents, read_errors = read_documents([self.root / CONTENT_DIR])
         catalog, check_errors = check_documents(documents)
         found.extend(self._problem(e) for e in (*read_errors, *check_errors))
-        self.problems = sorted(found, key=lambda p: (p.path, p.field))
-        self.entries = self._entries(documents, read_errors, catalog, found)
-        self._by_key = {(entry.kind, entry.id): entry for entry in self.entries}
-        self._uses, self._used_by = self._references(catalog)
+        entries = self._entries(documents, read_errors, catalog, found)
+        by_key = {(entry.kind, entry.id): entry for entry in entries}
+        uses, used_by = self._references(catalog, by_key.keys())
+        return _Loaded(
+            snapshot,
+            revision,
+            file,
+            sorted(found, key=lambda p: (p.path, p.field)),
+            entries,
+            by_key,
+            uses,
+            used_by,
+        )
 
     def _relative(self, path: str) -> str:
         """Gives the path of a file of the project relative to its folder."""
@@ -403,12 +457,13 @@ class Project:
         return None
 
     def _references(
-        self, catalog: Catalog
+        self, catalog: Catalog, files: Collection[_Key]
     ) -> tuple[dict[_Key, list[_Key]], dict[_Key, list[_Key]]]:
         """Finds what each loaded content names, and who names each content.
 
         Args:
             catalog: What loads from the project's files.
+            files: The contents that have a file in the project.
 
         Returns:
             What each content names and who names each content, as lists of
@@ -431,7 +486,7 @@ class Project:
                     for node in nodes
                     for ref in node_refs(node)
                     if ref.kind in KINDS
-                } & self._by_key.keys()
+                } & set(files)
                 named.discard(here)
                 uses[here] = named
                 for other in named:

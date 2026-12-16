@@ -2,12 +2,15 @@
 
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from src.studio import project as project_module
 from src.studio.config import Settings
+from src.studio.project import Project, ProjectFile
 
 
 def open_sampler(client: TestClient) -> Path:
@@ -299,3 +302,86 @@ def test_opening_a_project_answers_with_its_summary(
     folder = open_sampler(client)
     response = client.post("/api/project/open", json={"path": str(folder)})
     assert response.json() == client.get("/api/project").json()
+
+
+def test_a_file_nested_too_deeply_is_a_problem_and_the_project_still_opens(
+    client: TestClient,
+) -> None:
+    folder = open_sampler(client)
+    deep = folder / "content" / "skills" / "deep.json"
+    deep.write_text("[" * 100_000)
+    assert client.get("/api/project").json()["revision"] == 2
+    entry = library(client)[("skills", "deep")]
+    assert entry["problems"] == 1 and entry["name"] is None
+    view = client.get("/api/content/skills/deep")
+    assert view.status_code == 200
+    assert view.json()["data"] is None
+    assert view.json()["problems"][0]["message"].startswith("invalid JSON")
+
+    opened = client.post("/api/project/open", json={"path": str(folder)})
+    assert opened.status_code == 200 and opened.json()["problems"] == 1
+
+
+def test_a_failed_load_changes_nothing_and_the_next_refresh_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "project"
+    shutil.copytree(Settings().example_dir, folder)
+    project = Project(folder, ProjectFile.read(folder))
+    edit(folder, "skills", "fireball", name="Big Fireball")
+
+    real: Callable = project_module.read_documents
+
+    def fail(roots: list[Path]) -> object:
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(project_module, "read_documents", fail)
+    with pytest.raises(RuntimeError):
+        project.refresh()
+    assert project.revision == 1
+    assert {e.id: e.name for e in project.entries}["fireball"] == "Fireball"
+
+    monkeypatch.setattr(project_module, "read_documents", real)
+    assert project.refresh() is True
+    assert project.revision == 2
+    assert {e.id: e.name for e in project.entries}["fireball"] == "Big Fireball"
+    assert project.refresh() is False
+
+
+def test_files_the_loader_does_not_read_do_not_bump_the_revision(
+    client: TestClient,
+) -> None:
+    folder = open_sampler(client)
+    skills = folder / "content" / "skills"
+    (skills / ".fireball.json.swp").write_text("swap")
+    (skills / "fireball.json~").write_text("backup")
+    (skills / "notes.txt").write_text("notes")
+    (folder / "content" / "notes").mkdir()
+    (folder / "content" / "notes" / "idea.json").write_text("{}")
+    (folder / "README.md").write_text("hello")
+    assert client.get("/api/project/revision").json()["revision"] == 1
+    assert client.get("/api/problems").json() == []
+
+    (skills / "fireball.json.swp").unlink(missing_ok=True)
+    (skills / "extra.json").write_text("{}")
+    assert client.get("/api/project/revision").json()["revision"] == 2
+
+
+def test_a_symlinked_kind_folder_is_followed_like_the_loader_does(
+    client: TestClient, tmp_path: Path
+) -> None:
+    folder = open_sampler(client)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "ice.json").write_text(
+        json.dumps({"format": 2, "id": "ice", "name": "Ice"})
+    )
+    shutil.rmtree(folder / "content" / "elements")
+    (folder / "content" / "elements").symlink_to(elsewhere)
+    assert ("elements", "ice") in library(client)
+    assert client.get("/api/project/revision").json()["revision"] == 2
+
+    (elsewhere / "ice.json").write_text(
+        json.dumps({"format": 2, "id": "ice", "name": "Frost"})
+    )
+    assert client.get("/api/project/revision").json()["revision"] == 3

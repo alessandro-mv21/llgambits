@@ -9,6 +9,7 @@ from src.engine.content.loading import (
     build_catalog,
     check_documents,
     load_catalog,
+    read_documents,
 )
 from src.engine.defs.base import Team
 from tests.engine.helpers import (
@@ -191,3 +192,14 @@ def test_check_documents_returns_what_loads_and_every_error():
     with pytest.raises(ContentErrors) as raised:
         build_catalog(documents)
     assert raised.value.errors == errors
+
+
+def test_a_file_nested_too_deeply_is_an_invalid_json_error(tmp_path):
+    folder = tmp_path / "skills"
+    folder.mkdir()
+    deep = folder / "deep.json"
+    deep.write_text("[" * 100_000)
+    documents, errors = read_documents([tmp_path])
+    assert documents == []
+    assert [(e.path, e.field) for e in errors] == [(str(deep), "")]
+    assert errors[0].reason.startswith("invalid JSON")

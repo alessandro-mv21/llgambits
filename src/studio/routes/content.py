@@ -95,7 +95,7 @@ def get_content(kind: str, content_id: str, project: CurrentProject) -> ContentV
     else:
         try:
             data = json.loads(text, parse_constant=_reject_constant)
-        except ValueError:
+        except ValueError, RecursionError:
             pass
     return ContentView(
         kind=kind,

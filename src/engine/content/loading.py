@@ -93,7 +93,7 @@ def read_documents(
                     continue
                 try:
                     data = json.loads(path.read_text(encoding="utf-8"))
-                except (OSError, ValueError) as error:
+                except (OSError, ValueError, RecursionError) as error:
                     errors.append(ContentError(str(path), "", f"invalid JSON: {error}"))
                 else:
                     documents.append(Document(kind, str(path), data))
