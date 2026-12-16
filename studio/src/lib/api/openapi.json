@@ -1,0 +1,698 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "llgambits studio",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Projects",
+        "description": "Lists the projects of the projects directory and the recent ones.",
+        "operationId": "list_projects_api_projects_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create Project",
+        "description": "Creates an empty project in the projects directory and opens it.",
+        "operationId": "create_project_api_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/example": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Copy Example",
+        "description": "Copies the example project to a new folder and opens the copy.",
+        "operationId": "copy_example_api_projects_example_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/project/open": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Open Project",
+        "description": "Opens the existing project at the given folder.",
+        "operationId": "open_project_api_project_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/project": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Project",
+        "description": "Summarises the open project.",
+        "operationId": "get_project_api_project_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/project/revision": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Revision",
+        "description": "Gives the revision of the open project, for polling for changes.",
+        "operationId": "get_revision_api_project_revision_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object",
+                  "title": "Response Get Revision Api Project Revision Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Get Library",
+        "description": "Lists every content file of the open project, with its problems.",
+        "operationId": "get_library_api_library_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Entry"
+                  },
+                  "type": "array",
+                  "title": "Response Get Library Api Library Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/problems": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Get Problems",
+        "description": "Lists the problems of every file, ordered by path then field.",
+        "operationId": "get_problems_api_problems_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Problem"
+                  },
+                  "type": "array",
+                  "title": "Response Get Problems Api Problems Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/content/{kind}/{content_id}": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Get Content",
+        "description": "Gives a content file, its problems and its references.",
+        "operationId": "get_content_api_content__kind___content_id__get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Answers while the server is up.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ContentRef": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ContentRef",
+        "description": "A content named by its kind and id."
+      },
+      "ContentView": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "data": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/ContentRef"
+            },
+            "type": "array",
+            "title": "Uses"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/ContentRef"
+            },
+            "type": "array",
+            "title": "Used By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "path",
+          "text",
+          "data",
+          "problems",
+          "uses",
+          "used_by"
+        ],
+        "title": "ContentView",
+        "description": "A content file with what the studio knows about it.\n\nAttributes:\n    kind: Kind of content.\n    id: Id of the content, the name of its file without `.json`.\n    path: The file, relative to the project folder.\n    text: The file as it is, decoded as UTF-8; bytes that are not valid\n        UTF-8 appear as replacement characters.\n    data: The file parsed, None if it is not valid JSON or not valid\n        UTF-8.\n    problems: The problems of the file.\n    uses: The contents it names.\n    used_by: The contents that name it."
+      },
+      "Entry": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "problems": {
+            "type": "integer",
+            "title": "Problems"
+          },
+          "playable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playable"
+          },
+          "unplayable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unplayable Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "path",
+          "name",
+          "problems",
+          "playable",
+          "unplayable_reason"
+        ],
+        "title": "Entry",
+        "description": "A content file of the project, whether or not it loads.\n\nAttributes:\n    kind: Kind of content, from the folder of the file.\n    id: Id of the content, the name of the file without `.json`.\n    path: The file, relative to the project folder with `/` separators.\n    name: The `name` the file gives, None if the file is not valid JSON or\n        has no `name` that is a string.\n    problems: How many problems the file has.\n    playable: For a scenario, whether it can be played: its file loads and\n        so does everything it refers to. None for the other kinds.\n    unplayable_reason: For a scenario that is not playable, the first\n        problem that stops it, as `path: field: message`; else None."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "NewProject": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NewProject",
+        "description": "Body of the routes that create a project.\n\nAttributes:\n    name: Display name, 1 to 80 characters; the folder is its slug."
+      },
+      "OpenProject": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "OpenProject",
+        "description": "Body of the route that opens a project.\n\nAttributes:\n    path: Folder of the project; `~` is expanded."
+      },
+      "Problem": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "kind",
+          "id",
+          "field",
+          "message"
+        ],
+        "title": "Problem",
+        "description": "Something wrong in a file of the project.\n\nAttributes:\n    path: The file, relative to the project folder with `/` separators\n        (`content/skills/fireball.json`).\n    kind: Kind of content the file is for, from its folder; None for\n        `project.json` and files outside the folders of the kinds.\n    id: Id of the content, the name of the file without `.json`; None when\n        `kind` is.\n    field: Path of the field inside the file, such as\n        `effects[0].effect.power`; empty when the problem is about the\n        file as a whole.\n    message: What is wrong, in a sentence."
+      },
+      "ProjectList": {
+        "properties": {
+          "projects_dir": {
+            "type": "string",
+            "title": "Projects Dir"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            },
+            "type": "array",
+            "title": "Projects"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            },
+            "type": "array",
+            "title": "Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "projects_dir",
+          "projects",
+          "recent"
+        ],
+        "title": "ProjectList",
+        "description": "The projects the studio can offer.\n\nAttributes:\n    projects_dir: Absolute path of the projects directory.\n    projects: Valid projects found in it, sorted by name.\n    recent: Recently opened projects, latest first."
+      },
+      "ProjectRef": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "path"
+        ],
+        "title": "ProjectRef",
+        "description": "A project as the lists and the open routes name it.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder."
+      },
+      "ProjectSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "problems": {
+            "type": "integer",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "path",
+          "revision",
+          "counts",
+          "problems"
+        ],
+        "title": "ProjectSummary",
+        "description": "The open project at a glance.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder.\n    revision: Grows by one each time the files on disk change.\n    counts: Number of content files of each kind, every kind present.\n    problems: Number of problems in all the files."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

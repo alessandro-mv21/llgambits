@@ -1,0 +1,68 @@
+/*
+ * Design tokens of the Notebook system. The colour values mirror
+ * `src/lib/palette.ts`, which is tested against this file.
+ */
+
+:root {
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --font-sans: "Source Sans 3 Variable", system-ui, sans-serif;
+  --font-mono: "Source Code Pro Variable", ui-monospace, monospace;
+
+  /* Type scale (rem; 1rem = 16px). */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --leading: 1.45;
+
+  /* Spacing on a 4px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radii: only these two. */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+
+  /* Rules (hairlines). */
+  --rule-width: 1px;
+
+  color-scheme: light;
+}
+
+:root[data-theme="light"] {
+  --paper: #f6f2ea;
+  --surface: #fbf8f2;
+  --sunken: #ece5d8;
+  --ink: #24211d;
+  --ink-muted: #6b6150;
+  --rule: #ddd5c7;
+  --border: #cfc5b4;
+  --accent: #c2410c;
+  --accent-ink: #ffffff;
+  --info: #2f5d8a;
+  --danger: #a33a2f;
+  --positive: #2f6a4a;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #1b1814;
+  --surface: #24201b;
+  --sunken: #14110e;
+  --ink: #ece6da;
+  --ink-muted: #a89f8f;
+  --rule: #343029;
+  --border: #4a4338;
+  --accent: #ec7a45;
+  --accent-ink: #1b1814;
+  --info: #7fa8d6;
+  --danger: #e0877c;
+  --positive: #7fbf9a;
+  color-scheme: dark;
+}
