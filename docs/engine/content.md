@@ -286,8 +286,8 @@ The simulator computes with unbounded integers. It never changes a result
 because of the 64-bit limit: it reports the calculation and goes on with the
 exact value. A game with 64-bit integers would give another number there.
 
-**Checked**: every product and every divisor. Each has a name, used as `where`
-in the `numeric_overflow` event:
+**Checked**: the products and divisors that values of the content can push beyond
+the range. Each has a name, used as `where` in the `numeric_overflow` event:
 
 | `where` | What is multiplied |
 |---|---|

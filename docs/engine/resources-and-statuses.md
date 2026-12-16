@@ -181,7 +181,11 @@ macchina.
 - **Starting hit points.** The `hp` written in the scenario, or else the
   **effective** maximum, so that a passive that raises `max_hp` counts from the
   start. The written `hp` is checked at load against the base `max_hp` only: if
-  a passive lowers the maximum below it, the start emits `hp_capped`.
+  a passive lowers the maximum below it, the unit keeps the higher value until
+  its first turn, where `hp_capped` takes the excess away (when the statuses
+  count the turn, after `turn_started`). Example: `hp` 80 and an effective
+  maximum of 50 give 80 at the start and, on the first turn, `hp_capped` with
+  `amount` 30 and `hp` 50.
 - **Percentages of hit points** (`heal`, `lose_hp`) are of the effective maximum,
   rounded down. A `lose_hp` that comes to 0 does nothing and emits nothing.
 
