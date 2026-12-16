@@ -1,7 +1,9 @@
 # Eventi e reazioni
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026** (scelta B); non ancora implementata.
+**Decisa il 10 dicembre 2026** (scelta B).
+
+Implemented in `src/engine/`: see the [code map](code-map.md#events-and-reactions).
 
 ## In una frase
 
@@ -43,40 +45,66 @@ coda subito dopo la causa.
 ## Il ciclo
 
 ```text
-esegui(comando):
-    valida il comando (lo stato non cambia)
-    svuota(effetti del comando)
-    conseguenze()
+execute(command):
+    validate the command                      # changes nothing
+    if the turn already had 100 commands: end as command_cap, stop
+    start a new chain                         # effect count = 0
+    drain(effects of the command)
+    consequences()
 
-svuota(coda):
-    finché la coda non è vuota:
-        effetto ← primo della coda
-        figli, eventi ← applica(effetto)            # lo stato cambia qui
-        registro ← registro + eventi
-        nuovi ← []
-        per ogni evento, nell'ordine di emissione:
-            per ogni istanza in ascolto, nell'ordine della regola 2:
-                se trigger, condizione e limiti la lasciano scattare
-                   e non è nell'origine dell'effetto (regola 3):
-                    segna il limite
-                    nuovi ← nuovi + i suoi effetti, con origine allungata
-        metti in testa alla coda: nuovi, poi figli    # regola 1
+drain(queue):
+    while the queue is not empty:
+        effect <- first of the queue
+        if the chain has already applied 1000 effects: end as effect_cap, stop
+        children, events <- apply(effect)     # the state changes here
+        fired <- []
+        for each event, in the order of emission:
+            log <- event                      # the event first
+            for each listener, in the order of rule 2:
+                if bearer, trigger, limit and condition let it fire:
+                    if it is in the origin of the effect (rule 3):
+                        log <- reaction_blocked       # right after its event
+                    else:
+                        spend the limit
+                        log <- reaction_fired         # right after its event
+                        fired <- fired + its effects, with a longer origin
+        log <- numeric_overflow, one for each calculation that overflowed
+        put at the head of the queue: fired, then children      # rule 1
 
-conseguenze():
-    ripeti:
-        se c'è un esito: fissalo, svuota([BattagliaFinita]), fine
-        se il turno in corso è aperto:
-            se l'unità di turno è in campo e il turno non è saltato:
-                aspetta il prossimo comando, fine
-            svuota(chiusura del turno)
-        altrimenti:
-            svuota(prossima voce della timeline: una carica, o un turno che inizia)
+consequences():
+    while there is no outcome:
+        if the objectives give one:
+            set it, start a new chain, drain([battle_ended])
+        else if no turn is open:
+            take the next entry of the timeline (a charge, or a turn):
+            none left -> draw (no_one_can_act)
+            a turn past the turn limit -> draw (turn_limit)
+            otherwise drain([next entry])
+        else if the unit in turn fights and the turn is not skipped:
+            wait for the next command, stop
+        else:
+            drain([close the turn])
 ```
 
 L'esito si controlla quindi **ogni volta che la coda si svuota**: dopo il
 comando, dopo ogni carica, dopo l'inizio di un turno. Inizio e chiusura del
 turno, passo per passo, sono nella [timeline](timeline.md#il-turno-passo-per-passo);
 la fine della battaglia nei [contenuti](content.md#fine-della-battaglia).
+
+Three details of the loop matter to whoever rewrites it, because the log (and
+so the fingerprint of a battle) depends on them:
+
+- Each event is logged and immediately followed by the `reaction_fired` and
+  `reaction_blocked` reports of the reactions to it, before the next event of
+  the same effect is logged. `reaction_fired.event` is the index of the
+  answered event in the log.
+- A reaction is reported as blocked only if it would otherwise have fired: a
+  spent limit or a false condition is silent. A blocked reaction spends no
+  limit.
+- The announcement of the end of the battle is a chain of its own, so the cap
+  of effects cannot swallow it and its reactions have a fresh count. A command
+  and everything it causes, the following turns included, is one chain; so is
+  the start of the battle.
 
 ## Le quattro regole
 
@@ -94,6 +122,13 @@ Conseguenza: le reazioni a un danno letale avvengono prima del KO del
 bersaglio. Il bersaglio ha già 0 HP, quindi per le regole è fuori
 combattimento: non reagisce, non riceve stati, non si cura. L'evento KO arriva
 subito dopo, e ha le sue reazioni.
+
+**A bearer does not hear the effect that created it.** A unit that enters the
+battle, a status and a zone listen only to the events of *later* effects: none
+of the events of the effect that created them reaches them, not even the one
+that announces their creation. So a zone laid under a unit does nothing to it
+at that moment; an "on creation" effect belongs in the skill that lays the
+zone. A status applied again keeps its instance, so it does hear that event.
 
 ### 2. Valutazione e ordine
 
@@ -135,6 +170,17 @@ Più istanze diverse possono scattare in fila, e la stessa istanza può scattare
 più volte nella stessa catena per eventi indipendenti: tre colpi di un attacco
 multiplo fanno scattare tre volte "+1 AP quando vengo colpito".
 
+**The two caps end a battle differently.**
+
+- *Effect cap.* The 1001st effect of a chain is not applied. The battle ends as
+  interrupted (`effect_cap`), `battle_ended` goes in the log **with no reaction
+  answering it**, and the queue is dropped: the queue is evidently in a loop,
+  and answering more events could enter it again. If the outcome was already
+  set, it stays and nothing at all is logged.
+- *Command cap.* A turn accepts 100 commands. The next one is not carried out:
+  the battle ends as interrupted (`command_cap`) in the normal way, and the
+  reactions to `battle_ended` do fire.
+
 ### 4. Eventi di annuncio
 
 Alcuni eventi annunciano qualcosa che **sta per** succedere: una skill che sta
@@ -152,9 +198,10 @@ condizione "ho almeno 1 AP"; effetti "spendo 1 AP" e "riduci il colpo del
 Ogni uso di una skill, da un comando, da una reazione o da una carica, segue
 gli stessi passi:
 
-1. **Validazione:** per un comando, la legalità
-   ([Comandi e legalità](commands.md)); per "usa una skill" di una reazione,
-   solo che il portatore sia in campo e la mira nella portata.
+1. **Validation:** for a command, its legality
+   ([commands](commands.md)); for the `use_skill` effect of a reaction, only
+   that the user **fights** (on the field with hit points left) and that the
+   aim is in reach, `vertical_range` included.
 2. **Orientamento:** chi la usa si gira verso la mira
    ([Lo spazio](space.md#quando-cambia)).
 3. **Costi e azione:** per un comando, paga i costi e spende l'azione; una
@@ -173,6 +220,29 @@ decide cosa fare con le unità KO (un colpo, per esempio, non parte).
 **Con carica** ([La timeline](timeline.md#carica)): all'uso avvengono i passi
 1–3 e l'evento *carica iniziata*; alla risoluzione i passi 4 e 5, con i
 destinatari calcolati in quel momento. Chi l'ha lanciata non si gira di nuovo.
+
+**A user that falls before the announcement.** The reactions to its turning or
+to its payments may take the user out (KO or exit). Then nothing is announced
+(or, for a charged skill, no charge starts) and no effect happens; the costs
+stay paid and the action stays spent. After the announcement the effects
+happen even if the user has fallen.
+
+**Uses started by a reaction** (`use_skill`). The bearer of the reaction is the
+user (for a zone, its creator). It pays nothing, spends no action, need not
+have the skill in its list, and may reach nobody: it is announced with no
+recipients. Its hits carry the tag `reaction`, and a charged skill starts a
+charge that keeps the tag when it resolves. The aim depends on the skill:
+
+| Skill | With a grid | Without a grid |
+|---|---|---|
+| area `all` | the user's own cell; the recipient of `use_skill` is not looked at | nothing |
+| any other | the cell of the recipient, also if it is KO (a KO unit keeps its cell) | the recipient, who has to fight |
+
+When it does nothing, the log has `effect_skipped` with the first reason that
+holds: `not_fighting` (the user), `no_recipient` (with a grid, a recipient with
+no cell), `out_of_reach`. So the same situation can read differently in the two
+modes: a KO recipient gives an announcement with no recipients on a grid, and
+`out_of_reach` without one.
 
 ## Esempio numerico
 
@@ -268,44 +338,76 @@ l'unità sulla cella, anche quando è chi ha creato la zona.
 
 ## Il vocabolario degli eventi
 
-Gli eventi sono un contratto, e questa tabella è **normativa**. Ogni evento ha
-una **causa** (chi l'ha provocato; può mancare) e un **soggetto** (a chi
-succede; può mancare), più i dati che trigger e condizioni leggono. Gli
-annunci della regola 4 sono in corsivo.
+The events are a contract, and this table is **normative**. An event has five
+parts: `kind`, `cause` (the unit that provoked it, or none), `subject` (the unit
+it happens to, or none), `data` (the values that triggers and conditions read)
+and, for the events of a hit, `hit`. The values of `kind` and the keys of `data`
+are part of the [fingerprint](content.md#fingerprint-of-the-events), so a port uses
+exactly these names. The second column is the name the other documents use.
+Kinds in *italics* are the announcements of rule 4.
 
-| Evento | Quando | Causa | Soggetto | Dati |
-|---|---|---|---|---|
-| Battaglia iniziata | prima del primo turno | — | — | — |
-| Turno iniziato | inizio del turno, dopo il recupero delle risorse ([passo per passo](timeline.md#il-turno-passo-per-passo)) | — | l'unità di turno | turni iniziati della battaglia e dell'unità; se è extra |
-| Turno saltato | dopo *turno iniziato*, se l'unità ha uno stato che fa saltare il turno | — | l'unità | lo stato |
-| *Turno in chiusura* | fine del turno, se l'unità è in campo | — | l'unità | la cella |
-| Turno finito | ultimo passo di ogni turno | — | l'unità | |
-| *Skill usata* | dopo costi e azione, prima degli effetti; per una carica, alla risoluzione | chi la usa | — | skill, mira, destinatari; se viene da una reazione o da una carica |
-| Carica iniziata / annullata | uso di una skill con carica / KO o uscita di chi lancia, effetto *annulla le azioni in carica* | chi lancia | — | skill, mira, quando è prevista; motivo: KO, uscita, annullata |
-| Unità girata | quando l'orientamento cambia davvero | — | l'unità | prima, dopo, motivo |
-| Passo | ogni passo di un movimento | — | chi si muove | da, a |
-| Colpo evitato | tiro difensivo, se schiva | la fonte | il bersaglio | il colpo |
-| *Colpo in arrivo* | annuncio del colpo | la fonte | il bersaglio | il colpo |
-| Colpo assorbito | fase 3, se il colpo è annullato | la fonte | il bersaglio | il colpo |
-| Colpo concluso | ultimo passo di ogni colpo che ha tirato ([Il colpo](hits.md#le-fasi)) | la fonte | il bersaglio | il colpo; esito: evitato, assorbito, a segno, a vuoto |
-| Danno | ogni danno, di un colpo o indiretto, anche 0 per immunità | la fonte, se c'è | chi lo subisce | quantità, HP rimasti, elemento, passi del calcolo; il colpo, se è un colpo |
-| Cura, HP persi, HP limitati | cura; perdita di HP senza difese; HP massimi scesi sotto gli HP | la fonte, se c'è | chi cambia | quantità, HP rimasti |
-| KO | dopo il danno o la perdita che porta a 0 HP | la fonte di quel danno, se c'è | chi cade | |
-| Stato applicato | anche quando è riapplicato | chi l'applica | chi lo porta | stato, durata, cariche |
-| Stato rimosso | | — | chi lo portava | stato; motivo: scaduto, consumato, sostituito, tolto, cariche finite, KO, uscita |
-| Cariche cambiate | effetto *togli cariche* | — | chi porta lo stato | stato, prima, dopo |
-| Zona creata / rimossa | | chi la crea / — | — | zona, cella, durata; motivo |
-| Risorsa cambiata | solo se il valore cambia | chi l'ha fatta cambiare, se c'è | l'unità | risorsa, prima, dopo; motivo: costo, guadagno, perdita, recupero, impostazione |
-| Prontezza cambiata, turno extra | ritardi, anticipi, turni extra concessi | chi l'ha cambiata | l'unità | prima, dopo |
-| Dialogo | | — | — | righe, `id` |
-| Variabile cambiata | | — | — | variabile, prima, dopo |
-| Unità entrata / uscita | rinforzo / uscita dalla battaglia | — / chi la fa uscire, se c'è | l'unità | cella; motivo |
-| Obiettivo cambiato | | — | — | obiettivo, attivo |
-| Battaglia finita | quando l'esito si fissa | — | — | esito, motivo |
-| Reazione scattata / bloccata | solo per il registro | — | — | istanza, evento; perché è bloccata |
+| `kind` | Italian name | When | Cause | Subject | `data` |
+|---|---|---|---|---|---|
+| `battle_started` | Battaglia iniziata | before the first turn | — | — | — |
+| `turn_started` | Turno iniziato | start of a turn, after the resources recover ([step by step](timeline.md#il-turno-passo-per-passo)) | — | unit in turn | `battle_turns`, `unit_turns`, `extra` |
+| `turn_skipped` | Turno saltato | after `turn_started`, if a status of the unit skips the turn | — | unit | `status` |
+| *`turn_closing`* | Turno in chiusura | end of a turn, if the unit is on the field | — | unit | `cell` (null without a grid) |
+| `turn_ended` | Turno finito | last step of every turn | — | unit | — |
+| `battle_ended` | Battaglia finita | when the outcome is set | — | — | `result`, `reason`, `objectives` |
+| *`skill_used`* | Skill usata | after costs and action, before the effects; for a charge, when it resolves | user | — | `skill`, `aim`, `target`, `recipients`, `from_reaction`, `from_charge` |
+| `charge_started` | Carica iniziata | use of a charged skill | caster | — | `charge`, `skill`, `aim`, `target`, `wait` |
+| `charge_canceled` | Carica annullata | KO or exit of the caster, `cancel_charging` | caster | — | `charge`, `skill`, `reason`: `ko`, `exited`, `canceled` |
+| `unit_turned` | Unità girata | the facing changes (and always on entering) | — | unit | `before` (may be null), `after`, `reason`: `step`, `skill`, `end_turn`, `entered` |
+| `step` | Passo | every step of a movement | — | who moves | `from`, `to` |
+| `hit_evaded` | Colpo evitato | the defensive roll evades | source | target | — |
+| *`hit_incoming`* | Colpo in arrivo | announcement of a hit | source | target | — |
+| `hit_absorbed` | Colpo assorbito | phase 3, the hit was canceled | source | target | — |
+| `hit_concluded` | Colpo concluso | last step of every hit that rolled ([the hit](hits.md#le-fasi)) | source | target | `outcome`: `evaded`, `absorbed`, `landed`, `missed` |
+| `damage` | Danno | all damage, of a hit or indirect, also 0 for immunity | source, if any | who takes it | `amount`, `element`, `hp` (left), `steps` (pairs name and value), `immune` |
+| `heal` | Cura | hit points given back | source, if any | unit | `amount`, `hp` |
+| `hp_lost` | HP persi | loss with no defences | source, if any | unit | `amount`, `hp` |
+| `hp_capped` | HP limitati | the maximum HP fell below the HP | — | unit | `amount`, `hp` |
+| `knocked_out` | KO | after the damage or loss that leaves 0 HP | source of that damage, if any | who falls | — |
+| `status_applied` | Stato applicato | also when applied again | who applies it, if any | bearer | `status`, `turns` (null: permanent), `charges` (null: no charges) |
+| `status_removed` | Stato rimosso | | — | bearer | `status`, `reason`: `expired`, `consumed`, `replaced`, `removed`, `no_charges`, `ko`, `exited` |
+| `charges_changed` | Cariche cambiate | effect `remove_charges` | — | bearer | `status`, `before`, `after` |
+| `zone_created` | Zona creata | | creator, if any | — | `zone`, `cell`, `turns` |
+| `zone_removed` | Zona rimossa | | — | — | `zone`, `cell`, `reason`: `expired`, `replaced` |
+| `resource_changed` | Risorsa cambiata | | who made it change, if any (none for costs and recovery) | unit | `resource`, `before`, `after`, `reason`: `cost`, `gain`, `loss`, `recovery`, `set` |
+| `readiness_changed` | Prontezza cambiata | delay or advance | who changed it, if any | unit | `before`, `after` |
+| `extra_turn` | Turno extra | an extra turn is granted | who grants it, if any | unit | none |
+| `dialogue` | Dialogo | | — | — | `id` (may be null), `lines`: each `speaker`, `unit`, `text` |
+| `variable_changed` | Variabile cambiata | | — | — | `variable`, `before`, `after` |
+| `objective_changed` | Obiettivo cambiato | | — | — | `objective`, `active` |
+| `unit_entered` | Unità entrata | reinforcement | — | unit | `cell` (null without a grid) |
+| `unit_exited` | Unità uscita | the unit leaves the battle | who makes it leave, if any | unit | `reason` |
+| `reaction_fired` | Reazione scattata | log only | — | — | `instance` (listener key), `event` (index in the log) |
+| `reaction_blocked` | Reazione bloccata | log only, rule 3 | — | — | `instance`, `event` |
+| `effect_skipped` | — | log only: an effect did nothing | — | — | `effect`, `recipient`, `why` |
+| `numeric_overflow` | — | log only: a calculation went beyond 64 bits | — | — | `where` |
+| `entry_failed` | — | log only: a reinforcement found no cell | — | — | `unit`, `why` (`no_free_cell`) |
 
-Gli eventi del solo registro (reazione scattata o bloccata) non fanno
-scattare reazioni: raccontano, non succedono.
+**The hit.** The events of a hit, its `damage` included, carry a snapshot in
+`hit`: `id`, `source`, `target`, `skill`, `tags`, `direction`, `critical`,
+`element`.
+
+**Only if something changes.** `resource_changed`, `variable_changed`,
+`objective_changed` and `heal` are emitted only when a value really changes, and
+`hp_lost` only for an amount above 0. A `set_variable` to the current value or a
+heal at full hit points leave no event, so nothing reacts to them.
+
+**Extra turns carry no data.** A turn granted is a place in a queue: there is no
+value before and after to report.
+
+**Log-only events.** `reaction_fired`, `reaction_blocked`, `effect_skipped`,
+`numeric_overflow` and `entry_failed` never trigger reactions, not even a
+trigger on any event: they tell what the engine did. They are part of the log
+and therefore of the fingerprint. `why` of `effect_skipped` is `condition`,
+`chance`, `no_recipient`, `out_of_reach`, `not_fighting` or `occupied`. For an
+effect with a condition or a probability the checks run in the order
+condition, probability, recipient present, recipient fighting, and the
+probability roll is drawn even when the condition is false, so that the
+sequence of the dice does not depend on the state.
 
 ### I trigger
 
@@ -338,6 +440,28 @@ la **causa** e il **soggetto** dell'evento, **l'altro**
 id. Causa e soggetto servono dove "l'altro" non basta: una zona che cura chi
 chiude il turno sulla sua cella cura il soggetto, anche quando è chi l'ha
 creata (per lui, soggetto di un evento senza causa, l'altro è nessuno).
+
+**"I" and the source are two different things.** "I" answers the questions of
+conditions and recipients; the *source* is the cause of the events that the
+reaction's effects emit (and the unit that hits, for a hit):
+
+| Bearer | "I" | Source of its effects |
+|---|---|---|
+| passive | the unit that has it | the same unit |
+| status | the unit that has it | whoever applied the status last (none if the direction or a board zone did) |
+| zone | the creator | the creator (none for a zone of the board) |
+| direction | nobody | nobody |
+
+So the damage of a poison is *caused by the unit that poisoned*, and a passive
+that reacts to "damage I caused" also reacts to its own poison. The damage a
+reaction deals outside a hit is indirect.
+
+**Instances and limits.** A limit (`once_per_turn`, `once_per_battle`) and the
+block of rule 3 belong to the instance of a reaction on its bearer, not to the
+definition: two units with the same passive count separately. The instance keys
+are `<unit>/passive/<passive id>/<i>`, `<unit>/status/<status number>/<i>`,
+`zone/<zone number>/<i>` and `direction/<i>`, where `<i>` is the place of the
+reaction in its definition.
 
 ## Per il porting
 

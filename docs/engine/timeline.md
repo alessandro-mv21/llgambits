@@ -1,7 +1,9 @@
 # La timeline
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026** (modello a prontezza); non ancora implementata.
+**Decisa il 10 dicembre 2026** (modello a prontezza).
+
+Implemented in `src/engine/`: see the [code map](code-map.md#timeline-and-turns).
 
 ## In una frase
 
@@ -220,6 +222,28 @@ Meteora come una voce tra le altre.
 - **Carica su una cella vuota quando si risolve:** non colpisce nessuno, ma
   gli effetti sulle celle (zone) si applicano.
 - **Battaglia finita prima della risoluzione:** la carica non si risolve.
+
+### Exact rules of the operations
+
+- A delay or an advance of X% moves the readiness by `X * 1000 // 100`. There is
+  no clamp: the readiness can go below 0 or above the threshold.
+- Delay, advance, extra turn and *cancel charging* act only on a unit that
+  fights; on any other they do nothing and the log has `effect_skipped`
+  (`not_fighting`).
+- `extra_turn` has no data. The unit joins a queue of extra turns; if it no
+  longer fights when its place comes, the turn is lost.
+- An extra turn counts as a turn started, for the battle and for the unit, and
+  so towards the turn limit. A charge is not a turn: a charge that is ready
+  still resolves after the last turn allowed.
+- A charge is ready after `ceil(1000 / charge_speed)` units of time: the speed
+  of the user does not count. The charge remembers whether a reaction started it
+  (`from_reaction`), so that the hits it makes when it resolves keep the tag.
+- A user that no longer fights when the charge should start (a reaction to its
+  turning or paying took it out) starts no charge.
+- Without a grid, a charge aimed at a unit that has gone KO still names it: an
+  effect with `alive: false` reaches it, an effect on living units does not.
+  Whether this is wanted is an
+  [open design point](code-map.md#open-design-points).
 
 ## Cosa non cambia
 

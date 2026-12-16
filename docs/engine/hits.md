@@ -1,7 +1,9 @@
 # Il colpo
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026**; non ancora implementata.
+**Decisa il 10 dicembre 2026**.
+
+Implemented in `src/engine/`: see the [code map](code-map.md#hits-and-damage).
 Si appoggia su [Eventi e reazioni](events-and-reactions.md).
 
 ## In una frase
@@ -205,6 +207,27 @@ che l'ha provocata (regola 1): per un momento ci sono due colpi in corso.
   lo Scudo").
 - **Schivata 100:** riesce sempre; i tiri si estraggono comunque.
 - **Danno indiretto:** non passa dalle fasi 1 e 2.
+
+### More rules a rewrite has to keep
+
+- **A hit that is over cannot be changed.** *Reduce the hit* and *cancel the
+  hit* act on the hit of the event the reaction answers, while it is still in
+  progress. In a reaction to `hit_concluded`, or to an event that belongs to no
+  hit, they are **silent no-ops**: no error, no event, no `effect_skipped`.
+- **Two cancellations** are one absorption. A canceled hit whose target falls
+  before phase 3 is `missed`, not `absorbed`.
+- **The source may be gone.** A source that falls or exits still lands its hit;
+  a target that exits during the announcement makes it `missed`.
+- **An evaded hit has its critical roll already**: the events of `hit_evaded`
+  carry `critical` as drawn, although nothing is dealt.
+- **Direction without a cell.** If the source has no cell (no grid, or it has
+  left the field) the hit comes from the front.
+- **Inside a reaction** a `damage` effect stays indirect even when the event
+  being answered is a hit; a skill used by a reaction makes real hits.
+- **Rounding.** Every step rounds down, and all the reductions of a hit are
+  applied with a single rounding: 25 reduced by 30% and by 20% is
+  25 × 70 × 80 / 10000 = **14**, not 17 and then 13. A critical hit is ×250%
+  (25 gives 62), and it comes before the reductions.
 
 ## Anteprima nell'interfaccia
 

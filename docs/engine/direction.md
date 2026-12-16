@@ -1,7 +1,9 @@
 # La regia della battaglia
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026**; non ancora implementata.
+**Decisa il 10 dicembre 2026**.
+
+Implemented in `src/engine/`: see the [code map](code-map.md#direction).
 Si appoggia su [Eventi e reazioni](events-and-reactions.md).
 
 ## In una frase
@@ -113,6 +115,42 @@ Un'unità è in uno di quattro stati:
   è in campo;
 - **in riserva:** definita nello scenario, ma non ancora entrata.
 
+### 6. Exact rules of objectives and effects
+
+**Objectives.** Every objective has an `id`, unique in the scenario, so that
+`set_objective` can name it; the list of the ones that hold goes into
+`battle_ended`. A scenario with no objectives has two, with fixed ids:
+`opponents_out` (victory) and `players_out` (defeat). A team is out when it has
+no boss on the field, or, if it has no boss at all, no unit on the field. If the
+objectives that hold have different results, the battle is a draw.
+
+**Dialogue.** In the event each line has `speaker` (the name of the unit, or the
+free text written in the file) and `unit` (the id of the unit, or null), so that
+the interface can tell a character from a narrator. A `speaker` written as
+`bearer`, `other`, `cause`, `subject` or a unit id is resolved from the event the
+reaction answers; a word that stands for nobody stays as written. The `if` of a
+dialogue effect is different: the effect has no recipient, so there `other` is
+nobody.
+
+**Entering.** Only a unit in reserve can enter. It takes the cell asked for or
+the nearest free one (distance, then y, then x); with no free cell it stays in
+reserve and the log says `entry_failed`. It hears none of the events of the
+effect that brought it in. On a grid it is turned as the reserve wrote it, or
+else toward the nearest fighting enemy, or else down, and `unit_turned` (reason
+`entered`) is emitted even if nothing changes. In the order of the units, the
+reserve comes after the units of the scenario, in the order it is listed.
+
+**Exiting.** A unit on the field or KO can exit: it frees its cell, loses its
+statuses (reason `exited`) and its charges; the zones it created stay. If it was
+the unit in turn, the turn ends with no `turn_closing`. A unit with 0 HP that
+exits before its KO is applied is never knocked out.
+
+**Skills and variables.** `give_skill` adds at the end of the list, without
+duplicates; `take_skill` removes; neither emits an event, and only the list of
+available commands changes (a charge already started still resolves).
+`set_variable`, `add_variable` and `set_objective` emit an event only if
+something changes.
+
 ## Eventi nuovi
 
 - **Skill usata** (annuncio): chi, quale skill, quale cella, quali
@@ -188,26 +226,34 @@ narratore): con due Froggit nello stesso scenario, ognuno risponde per sé.
   loro effetti si applicano, ma l'esito non cambia e nessun turno inizia.
 - **Variabile o unità non definite** nello scenario: errore al caricamento.
 
-## Bozza del formato
+## Format
 
-Lo scenario guadagna quattro campi. `result` vale `victory`, `defeat` o
-`draw`. Esempio ridotto per Froggit:
+A scenario has four fields for the direction: `variables`, `reserve`,
+`objectives` and `direction`. An objective has an `id`, a `result` (`victory`,
+`defeat` or `draw`), a `text` for the player, a `condition` and, optionally,
+`active` (default true). A reaction of the direction has a `trigger`, an
+optional `condition` and `limit`, and `effects`; each entry wraps the effect in
+`effect` and names its recipient in `to` (the effects with no recipient, such as
+`dialogue`, `enter` or `set_variable`, have no `to`), with an optional `if` and
+`chance`. These are the fields of the Froggit example:
 
 ```json
 {
   "variables": {},
   "reserve": [],
   "objectives": [
-    {"result": "victory", "text": "Win the encounter",
+    {"id": "no_enemies", "result": "victory", "text": "Win the encounter",
      "condition": {"compare": {"quantity": "count", "team": "opponent", "state": "on_field"}, "op": "=", "value": 0}},
-    {"result": "defeat", "text": "Frisk must not fall",
+    {"id": "frisk_down", "result": "defeat", "text": "Frisk must not fall",
      "condition": {"unit_state": "ko", "of": "frisk"}}
   ],
   "direction": [
     {"trigger": {"event": "skill_used", "skill": "compliment", "target": "froggit"},
-     "effects": [{"type": "dialogue", "id": "froggit_compliment", "lines": [
-       {"speaker": "Narrator",
-        "text": "Froggit didn't understand what you said, but was flattered anyway."}]}]}
+     "effects": [
+       {"effect": {"type": "dialogue", "id": "froggit_compliment", "lines": [
+         {"speaker": "Narrator",
+          "text": "Froggit didn't understand what you said, but was flattered anyway."}]}}
+     ]}
   ]
 }
 ```
