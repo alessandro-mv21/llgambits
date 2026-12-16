@@ -47,6 +47,7 @@ DAMAGE = Event(
         "immune": False,
     },
     hit=HIT,
+    reaction=3,
 )
 
 
@@ -71,12 +72,18 @@ def test_the_log_only_events_are_the_five_of_the_log():
 def test_an_event_has_empty_defaults():
     event = Event(EventKind.BATTLE_STARTED)
 
-    assert (event.cause, event.subject, event.data, event.hit) == (None, None, {}, None)
+    assert (
+        event.cause,
+        event.subject,
+        event.data,
+        event.hit,
+        event.reaction,
+    ) == (None, None, {}, None, None)
 
 
 def test_events_serialize_canonically():
     assert canonical_json(STEP.to_json()) == (
-        '{"cause":null,"data":{"from":[3,4],"to":[3,3]},"hit":null,"kind":"step","subject":"ramza"}'
+        '{"cause":null,"data":{"from":[3,4],"to":[3,3]},"hit":null,"kind":"step","reaction":null,"subject":"ramza"}'
     )
     hit = HitSnapshot(
         3,
@@ -124,6 +131,7 @@ def test_an_event_keeps_each_field_under_its_own_key():
             "immune": False,
         },
         "hit": HIT.to_json(),
+        "reaction": 3,
     }
 
 
@@ -162,9 +170,9 @@ def test_canonical_json_keeps_non_ascii_characters():
 
 
 def test_the_fingerprint_is_portable():
-    assert fingerprint([STEP, SAY]) == "6a4ea9a34528"
+    assert fingerprint([STEP, SAY]) == "0f5ae3a25121"
     assert fingerprint([]) == "4f53cda18c2b"
-    assert fingerprint([DAMAGE]) == "ece65c144ecd"
+    assert fingerprint([DAMAGE]) == "d9be8c157aa7"
 
 
 def test_the_hit_of_an_event_lists_its_chances():
@@ -174,7 +182,7 @@ def test_the_hit_of_an_event_lists_its_chances():
         '"hit":{"crit_chance":100,"critical":true,"direction":"side",'
         '"dodge_chance":15,"element":"fire","id":7,"skill":"slash",'
         '"source":"boss","tags":["reaction"],"target":"ultima"},'
-        '"kind":"damage","subject":"ultima"}]'
+        '"kind":"damage","reaction":3,"subject":"ultima"}]'
     )
 
 
@@ -189,7 +197,7 @@ def test_an_enum_in_the_data_is_fingerprinted_by_its_value():
         data={"before": None, "after": Direction.BACK, "reason": "step"},
     )
 
-    assert fingerprint([turned]) == "c53e8a4dbfd7"
+    assert fingerprint([turned]) == "0c9807e2a1d3"
 
 
 def test_strings_are_escaped_the_way_json_does_and_nothing_more():
@@ -207,9 +215,9 @@ def test_strings_are_escaped_the_way_json_does_and_nothing_more():
         r""""text":"It's \"x\" \\ a/b\n\t\u0001 è <>&+\u000b\u001f"""
         "\x7f\u2028"
         r"""","unit":"ramza"}]},"""
-        r""""hit":null,"kind":"dialogue","subject":null}]"""
+        r""""hit":null,"kind":"dialogue","reaction":null,"subject":null}]"""
     )
-    assert fingerprint([said]) == "153a07763f50"
+    assert fingerprint([said]) == "90a3e7e3c255"
 
 
 def test_an_event_does_not_follow_the_dictionary_it_was_built_from():

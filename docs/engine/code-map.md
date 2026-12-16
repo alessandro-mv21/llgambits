@@ -137,8 +137,8 @@ Tests are under `tests/engine/`.
 
 | Part | Modules and main functions | Tests |
 |---|---|---|
-| Event, fingerprint, canonical JSON | `events.py`: `EventKind`, `LOG_ONLY`, `Event`, `HitSnapshot`, `canonical_json`, `fingerprint` | `test_events.py` |
-| The loop (queue, order of rule 1, arrest, cap, consequences) | `battle.py`: `Battle.drain`, `Battle.consequences`, `Battle.execute` | `test_cycle.py`, `test_turns.py` |
+| Event, fingerprint, canonical JSON | `events.py`: `EventKind`, `LOG_ONLY`, `Event` (with `reaction`, the report of the reaction it comes from), `HitSnapshot`, `canonical_json`, `fingerprint` | `test_events.py` |
+| The loop (queue, order of rule 1, arrest, which reaction an event comes from, cap, consequences) | `battle.py`: `Battle.drain`, `Pending`, `Lineage`, `Battle.consequences`, `Battle.execute` | `test_cycle.py`, `test_turns.py` |
 | Listeners, order of rule 2, triggers, limits | `reactions.py`: `listeners`, `triggered`, `spend_limit`, `reaction_effects`; `defs/reactions.py`: `TriggerDef` | `test_cycle.py` |
 | An effect for one recipient, with `if` and `chance` | `effects/do.py`: `Do`; `effects/base.py`: `Effect`, `Applied`, `Call`, `handles`, `skipped` | `test_life.py`, `test_cycle.py` |
 | Using a skill (steps 1 to 5), from a reaction too | `effects/skills.py`: `UseSkill`, `AnnounceSkill`, `use_skill` | `test_skill_use.py`, `test_counters.py` |
@@ -417,10 +417,10 @@ bounded at load and the names of the checked calculations are not frozen.
     Pinned: `test_moves.py::test_the_commands_of_a_turn_are_counted_and_a_refused_one_is_not`,
     `test_controller.py::test_a_controller_that_sends_an_illegal_command_is_not_covered_up`.
 18. **A charged counterattack can bounce across turns.**
-    Now: the chain of origins does not cross the timeline, so two charged
+    Now: the lineage does not cross the timeline, so two charged
     counters without the tag condition answer each other until the turn
     limit; content must write "the hit is not from a reaction".
-    Alternative: carry the origin in the charge.
+    Alternative: carry the lineage in the charge.
     Not pinned.
 
 ### Turns and outcome

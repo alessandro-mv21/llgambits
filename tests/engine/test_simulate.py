@@ -93,6 +93,31 @@ def test_the_preview_carries_the_chances_of_the_real_hit():
     assert (incoming.hit.crit_chance, incoming.hit.dodge_chance) == (100, 50)
 
 
+def test_the_reactions_of_a_preview_point_into_its_own_log():
+    ouch = {
+        "id": "ouch",
+        "name": "Ouch",
+        "reactions": [reaction("hit_taken", to(None, say("ouch")))],
+    }
+    fight = make_battle(
+        make_catalog(
+            passives=[ouch],
+            statuses=MARKS,
+            skills=[STRIKE],
+            scenario=scenario(
+                unit("a", skills=["strike"]),
+                unit("b", team="opponent", at=(1, 0), passives=["ouch"]),
+            ),
+        )
+    )
+    fight.start()
+    sim = fight.simulate(COMMAND)
+    [spoken] = [e for e in sim.events if e.kind == EventKind.DIALOGUE]
+    assert spoken.reaction is not None
+    assert sim.state.log[spoken.reaction].kind is EventKind.REACTION_FIRED
+    assert spoken.reaction >= len(fight.state.log)
+
+
 def test_calculations_beyond_64_bits_are_flagged():
     stacked = {
         "id": "stacked",

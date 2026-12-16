@@ -258,7 +258,8 @@ one format that has to be reproduced byte for byte.
 
 A fingerprint is the first **12 hexadecimal digits** (lowercase) of the SHA-256
 of the UTF-8 bytes of the **canonical JSON** of a list of events. Each event is
-an object with the five keys `kind`, `cause`, `subject`, `data` and `hit`
+an object with the six keys `kind`, `cause`, `subject`, `data`, `hit` and
+`reaction` (an index in the log, or null)
 ([the vocabulary](events-and-reactions.md#il-vocabolario-degli-eventi)); `hit` is
 null or an object with `id`, `source`, `target`, `skill`, `tags`, `direction`,
 `critical`, `element`, `crit_chance` and `dodge_chance` (the last two are
@@ -285,19 +286,21 @@ Test vectors:
 | Events | Fingerprint |
 |---|---|
 | none: `[]` | `4f53cda18c2b` |
-| a step and a line of dialogue (text A) | `6a4ea9a34528` |
-| the damage of a critical hit (text B) | `ece65c144ecd` |
+| a step and a line of dialogue (text A) | `0f5ae3a25121` |
+| the damage of a critical hit, from the reaction reported at index 3 (text B) | `d9be8c157aa7` |
+| a `unit_turned` of `ramza` with `before` null, `after` `back` and `reason` `step`: the enum is its string | `0c9807e2a1d3` |
+| a dialogue line whose text has `"`, `\`, line feed, tab, U+0001, U+000B and U+001F (escaped) and `'`, `/`, `<>&+`, `è`, DEL and U+2028 (written as they are) | `90a3e7e3c255` |
 
 Text A:
 
 ```text
-[{"cause":null,"data":{"from":[3,4],"to":[3,3]},"hit":null,"kind":"step","subject":"ramza"},{"cause":null,"data":{"id":"intro","lines":[{"speaker":"Narratore","text":"Città","unit":null}]},"hit":null,"kind":"dialogue","subject":null}]
+[{"cause":null,"data":{"from":[3,4],"to":[3,3]},"hit":null,"kind":"step","reaction":null,"subject":"ramza"},{"cause":null,"data":{"id":"intro","lines":[{"speaker":"Narratore","text":"Città","unit":null}]},"hit":null,"kind":"dialogue","reaction":null,"subject":null}]
 ```
 
 Text B:
 
 ```text
-[{"cause":"boss","data":{"amount":12,"element":"fire","hp":30,"immune":false,"steps":[["attack",20],["marked",40]]},"hit":{"crit_chance":100,"critical":true,"direction":"side","dodge_chance":15,"element":"fire","id":7,"skill":"slash","source":"boss","tags":["reaction"],"target":"ultima"},"kind":"damage","subject":"ultima"}]
+[{"cause":"boss","data":{"amount":12,"element":"fire","hp":30,"immune":false,"steps":[["attack",20],["marked",40]]},"hit":{"crit_chance":100,"critical":true,"direction":"side","dodge_chance":15,"element":"fire","id":7,"skill":"slash","source":"boss","tags":["reaction"],"target":"ultima"},"kind":"damage","reaction":3,"subject":"ultima"}]
 ```
 
 The vectors exercise the serialization; their values are not a battle.

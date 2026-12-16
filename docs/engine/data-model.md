@@ -124,8 +124,8 @@ stessa nei comandi, nelle cariche e in "usa una skill"
 | Stato su un'unità | definizione, fonte (l'ultima che l'ha applicato), turni rimasti (o permanente), cariche; l'ordine di applicazione, che una riapplicazione non cambia |
 | Charge (timeline entry) | number (order of creation), caster, skill, aim cell or target unit or neither, fixed speed, readiness, `from_reaction` (a reaction started it, so its hits keep the tag). A turn needs no entry: the readiness is kept by unit id and the speed is read live |
 | Colpo in corso | id, fonte, bersaglio, skill, il danno da fare (potenza o percentuale degli HP massimi, elemento), etichette, direzione, i tre tiri, le probabilità di critico e di schivata lette (vuote finché non lette), riduzioni, annullato |
-| Effetto in coda | tipo, parametri, fonte, **origine** (le istanze di reazione da cui discende) |
-| Event | `kind`, `cause`, `subject`, `data` (keys as in the [vocabulary](events-and-reactions.md#il-vocabolario-degli-eventi)), `hit` (copy of the hit, or none). A single event type serves every kind |
+| Queued effect | type, parameters, source, **lineage** (the reaction instances it descends from: the *origine* of rule 3) and **reaction** (the index in the log of the report of the nearest of them, or none) |
+| Event | `kind`, `cause`, `subject`, `data` (keys as in the [vocabulary](events-and-reactions.md#il-vocabolario-degli-eventi)), `hit` (copy of the hit, or none), `reaction` (index in the log of the `reaction_fired` report of the nearest reaction it descends from, or none; set when the event is logged). A single event type serves every kind |
 
 Units, statuses and zones also remember in which effect they were created, so
 that they do not hear its events. A dialogue line in an event keeps the name of

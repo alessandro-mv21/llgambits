@@ -2,8 +2,8 @@ r"""The events of a battle and their fingerprint.
 
 Effects change the state of a battle and emit events; the interface, the log and
 the reactions read them. Every event has a kind, a cause (who provoked it), a
-subject (who it happens to), the data that triggers and conditions read and, for
-the damage of a hit, a snapshot of the hit.
+subject (who it happens to), the data that triggers and conditions read, the
+reaction it descends from and, for the damage of a hit, a snapshot of the hit.
 
 A list of events has a fingerprint: the first 12 hexadecimal digits of the
 SHA-256 of its canonical JSON. Two engines that follow the same rules produce the
@@ -238,6 +238,10 @@ class Event:
             given, so changing that mapping later does not change the event;
             the values themselves are never modified by the engine.
         hit: The hit, for the events that belong to one.
+        reaction: Index in the log of the `reaction_fired` report of the
+            nearest reaction the event descends from, `None` if it descends
+            from none. Set by the battle when the event is logged; see
+            `Battle.drain`.
 
     Events compare by value but cannot be hashed, because of `data`. They are
     immutable by contract, so a deep copy of the state of a battle shares them
@@ -249,6 +253,7 @@ class Event:
     subject: str | None = None
     data: Mapping[str, object] = field(default_factory=dict)
     hit: HitSnapshot | None = None
+    reaction: int | None = None
 
     def __post_init__(self) -> None:
         """Replaces `data` with a read-only copy of it."""
@@ -270,8 +275,8 @@ class Event:
 
         Returns:
             A dictionary with the keys `kind` (its string value), `cause`,
-            `subject`, `data` and `hit` (the snapshot as `HitSnapshot.to_json`,
-            or `None`). Inside `data` cells and other tuples become lists,
+            `subject`, `data`, `hit` (the snapshot as `HitSnapshot.to_json`,
+            or `None`) and `reaction`. Inside `data` cells and other tuples become lists,
             enums their string value and mappings dictionaries.
         """
         return {
@@ -280,6 +285,7 @@ class Event:
             "subject": self.subject,
             "data": _plain(self.data),
             "hit": None if self.hit is None else self.hit.to_json(),
+            "reaction": self.reaction,
         }
 
 

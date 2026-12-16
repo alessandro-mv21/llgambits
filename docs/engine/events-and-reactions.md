@@ -55,22 +55,24 @@ execute(command):
 
 drain(queue):
     while the queue is not empty:
-        effect <- first of the queue
+        effect, lineage, reaction <- first of the queue
         if the chain has already applied 1000 effects: end as effect_cap, stop
         children, events <- apply(effect)     # the state changes here
         fired <- []
         for each event, in the order of emission:
-            log <- event                      # the event first
+            log <- event, with `reaction`     # the event first
             for each listener, in the order of rule 2:
                 if bearer, trigger, limit and condition let it fire:
-                    if it is in the origin of the effect (rule 3):
+                    if it is in the lineage of the effect (rule 3):
                         log <- reaction_blocked       # right after its event
                     else:
                         spend the limit
                         log <- reaction_fired         # right after its event
-                        fired <- fired + its effects, with a longer origin
+                        fired <- fired + its effects, with a longer lineage
+                                 and `reaction` = index of the report just logged
         log <- numeric_overflow, one for each calculation that overflowed
         put at the head of the queue: fired, then children      # rule 1
+                                      (children keep lineage and reaction)
 
 consequences():
     while there is no outcome:
@@ -106,6 +108,43 @@ so the fingerprint of a battle) depends on them:
   of effects cannot swallow it and its reactions have a fresh count. A command
   and everything it causes, the following turns included, is one chain; so is
   the start of the battle.
+
+### Which reaction an event comes from
+
+Every event in the log has a `reaction` field: the index in the log of the
+`reaction_fired` report of the nearest reaction the event descends from, or
+none if it descends from none. A studio uses it to draw the tree of causes
+without replaying anything.
+
+- The effects a command gives to the loop (and those of the cycle: the start of
+  the battle, the next entry, the closing of the turn, the end of the battle)
+  have none.
+- The effects of a reaction that fires have the index of its `reaction_fired`
+  report. Children keep their parent's.
+- Every event logged while an effect is applied has that effect's value: its
+  own events, the `reaction_fired` and `reaction_blocked` reports of the
+  reactions that answer them, and the `numeric_overflow` reports of the effect.
+- An event logged outside any effect has none: the `numeric_overflow` reports
+  of the validation of a command and of the check of the objectives, and the
+  `battle_ended` of the effect cap.
+
+Example: the direction has R0 (on `battle_started`: set the variable `x` to 1,
+then say "hello") and R1 (on `variable_changed`: say "changed"). The log:
+
+| Index | Event | `reaction` | Why |
+|---|---|---|---|
+| 0 | `battle_started` | none | the effect of the start of the battle has none |
+| 1 | `reaction_fired` R0 | none | reports take the value of the event they answer |
+| 2 | `variable_changed` | 1 | the effect `set_variable` belongs to R0, reported at 1 |
+| 3 | `reaction_fired` R1 | 1 | it answers event 2 |
+| 4 | `dialogue` "changed" | 3 | the effect of R1, reported at 3 |
+| 5 | `dialogue` "hello" | 1 | the second effect of R0 |
+| 6 | `turn_started` | none | the consequences are outside any reaction |
+
+A `reaction_blocked` report has the value of the event it would have answered,
+so it points at the reaction that caused the loop it stops. The indices of a
+preview (`simulate`) are those of the log of its own copy, which starts as a
+copy of the real log: they are at least the length of the real log.
 
 ## Le quattro regole
 
@@ -160,6 +199,10 @@ da se stessa.** Ogni effetto porta con sé la sua *origine*, cioè l'elenco
 delle istanze di reazione da cui discende. Gli effetti di un comando hanno
 origine vuota, i figli ereditano quella del genitore, e gli effetti di una
 reazione la allungano con quell'istanza.
+
+In the code, and in the pseudo-code of the cycle, the *origine* of this rule is
+called *lineage*: the word *origin* is kept for the reaction an event comes from
+([above](#which-reaction-an-event-comes-from)).
 
 Così ogni ciclo infinito è escluso: una catena infinita dovrebbe ripetere
 un'istanza sulla propria origine, perché le istanze sono in numero finito.

@@ -3,7 +3,7 @@
 from collections import deque
 from collections.abc import Sequence
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from src.engine.catalog import Catalog
 from src.engine.commands import IllegalCommand, command_effects, validate
@@ -27,8 +27,26 @@ from src.engine.setup import new_state
 from src.engine.state import BattleState, Outcome
 from src.engine.timeline import CHARGE_PREFIX, next_entry
 
-Origin = tuple[str, ...]
+Lineage = tuple[str, ...]
 """Keys of the reaction instances an effect descends from, the first one first."""
+
+
+@dataclass(frozen=True)
+class Pending:
+    """An effect waiting in the queue of `Battle.drain`.
+
+    Attributes:
+        effect: The effect.
+        lineage: Keys of the reaction instances it descends from.
+        reaction: Index in the log of the `reaction_fired` report of the
+            nearest of them, `None` if it descends from none. Every event
+            logged while the effect is applied has this value in
+            `Event.reaction`.
+    """
+
+    effect: Effect
+    lineage: Lineage
+    reaction: int | None
 
 
 @dataclass(frozen=True)
@@ -219,16 +237,25 @@ class Battle:
         else:
             self.drain([NextEntry()])
 
-    def _report_overflows(self) -> None:
+    def _report_overflows(self, reaction: int | None = None) -> None:
         """Writes a `numeric_overflow` event for each name in `state.overflows`.
 
         A name that was noted several times is written once, and the names
         keep the order in which they were first noted. No reaction answers the
         events: they are only for the log.
+
+        Args:
+            reaction: The `Event.reaction` of the events: that of the effect
+                whose calculations they report, `None` for those made outside
+                any effect.
         """
         state = self.state
         for where in dict.fromkeys(state.overflows):
-            state.log.append(Event(EventKind.NUMERIC_OVERFLOW, data={"where": where}))
+            state.log.append(
+                Event(
+                    EventKind.NUMERIC_OVERFLOW, data={"where": where}, reaction=reaction
+                )
+            )
 
     def _end(self, outcome: Outcome) -> None:
         """Sets the outcome and announces it, with reactions answering it.
@@ -243,8 +270,10 @@ class Battle:
     def drain(self, effects: Sequence[Effect]) -> None:
         """Applies effects and everything they cause, until nothing is left.
 
-        Effects wait in a queue, each with its origin: the keys of the reaction
-        instances it descends from. Taking the first one:
+        Effects wait in a queue, each with its lineage (the keys of the
+        reaction instances it descends from) and its reaction (the index in
+        the log of the `reaction_fired` report of the nearest of them, `None`
+        if there is none). Taking the first one:
 
         1. `state.overflows` is emptied and the effect is applied, which
            changes the state.
@@ -253,17 +282,23 @@ class Battle:
            (`reaction_fired`, `reaction_blocked`) of the reactions that answer
            it (`listeners`, `triggered`), all of them on the state the effect
            left, so none sees the effects of another. Then the next event.
-        3. A reaction whose key is already in the origin does not fire: a
+        3. A reaction whose key is already in the lineage does not fire: a
            `reaction_blocked` event says so. Any other one spends its limit,
            logs `reaction_fired` and queues its effects, with its key added to
-           the origin.
+           the lineage and the index of its report as the reaction.
         4. The calculations that went beyond 64 bits meanwhile, while the
            effect was applied and its events answered, are reported after
            all of that: a `numeric_overflow` event for each different name in
            `state.overflows`, in the order each first appeared. Nothing
            answers them.
         5. The queue becomes: the effects of the reactions, then the children
-           of the effect (with its origin), then what was already waiting.
+           of the effect (with its lineage and reaction), then what was
+           already waiting.
+
+        Every event logged while an effect is applied (its own, the reports of
+        the reactions answering them, its `numeric_overflow` events) has the
+        reaction of that effect in `Event.reaction`. The `battle_ended` of the
+        effect cap is logged outside any effect and has `None`.
 
         The effect that would be the `EFFECT_CAP` + 1 of the chain is not
         applied. If the battle is not over, it ends as interrupted
@@ -271,59 +306,86 @@ class Battle:
         in the log without any reaction answering it; the queue is dropped.
 
         Args:
-            effects: The effects to apply, in order, with an empty origin.
+            effects: The effects to apply, in order, with an empty lineage and
+                no reaction.
         """
         state = self.state
-        queue: deque[tuple[Effect, Origin]] = deque((effect, ()) for effect in effects)
+        queue = deque(Pending(effect, (), None) for effect in effects)
         while queue:
-            effect, origin = queue.popleft()
+            pending = queue.popleft()
             if self._chain == EFFECT_CAP:
                 self._interrupt()
                 return
             self._chain += 1
             state.applied += 1
             state.overflows.clear()
-            applied = effect.apply(state)
-            first: list[tuple[Effect, Origin]] = []
+            applied = pending.effect.apply(state)
+            first: list[Pending] = []
             for event in applied.events:
-                first += self._answer(event, origin)
-            self._report_overflows()
-            first += [(child, origin) for child in applied.children]
+                first += self._answer(event, pending.lineage, pending.reaction)
+            self._report_overflows(pending.reaction)
+            first += [
+                Pending(child, pending.lineage, pending.reaction)
+                for child in applied.children
+            ]
             queue.extendleft(reversed(first))
 
-    def _answer(self, event: Event, origin: Origin) -> list[tuple[Effect, Origin]]:
+    def _answer(
+        self, event: Event, lineage: Lineage, reaction: int | None
+    ) -> list[Pending]:
         """Logs an event and fires the reactions that answer it.
 
         Args:
             event: The event, just emitted.
-            origin: Origin of the effect that emitted it.
+            lineage: Lineage of the effect that emitted it.
+            reaction: Reaction of the effect that emitted it. The event and the
+                reports of the reactions that answer it are logged with it.
 
         Returns:
             The effects of the reactions that fired, in order, each with its
-            origin.
+            lineage and the index of the `reaction_fired` report of its
+            reaction.
         """
         state = self.state
         index = len(state.log)
-        state.log.append(event)
-        queued: list[tuple[Effect, Origin]] = []
+        state.log.append(replace(event, reaction=reaction))
+        queued: list[Pending] = []
         for listener in listeners(state, event):
             if not triggered(state, listener, event):
                 continue
-            if listener.key in origin:
+            if listener.key in lineage:
                 state.log.append(
-                    self._report(EventKind.REACTION_BLOCKED, listener, index)
+                    self._report(EventKind.REACTION_BLOCKED, listener, index, reaction)
                 )
                 continue
             spend_limit(state, listener)
-            state.log.append(self._report(EventKind.REACTION_FIRED, listener, index))
-            longer = (*origin, listener.key)
-            queued += [(effect, longer) for effect in reaction_effects(listener, event)]
+            fired = len(state.log)
+            state.log.append(
+                self._report(EventKind.REACTION_FIRED, listener, index, reaction)
+            )
+            longer = (*lineage, listener.key)
+            queued += [
+                Pending(effect, longer, fired)
+                for effect in reaction_effects(listener, event)
+            ]
         return queued
 
     @staticmethod
-    def _report(kind: EventKind, listener: Listener, index: int) -> Event:
-        """Builds the log-only event about a reaction and the event it answers."""
-        return Event(kind, data={"instance": listener.key, "event": index})
+    def _report(
+        kind: EventKind, listener: Listener, index: int, reaction: int | None
+    ) -> Event:
+        """Builds the log-only event about a reaction and the event it answers.
+
+        Args:
+            kind: `REACTION_FIRED` or `REACTION_BLOCKED`.
+            listener: The reaction.
+            index: Index in the log of the event it answers.
+            reaction: The `Event.reaction` of the report: that of the event it
+                answers.
+        """
+        return Event(
+            kind, data={"instance": listener.key, "event": index}, reaction=reaction
+        )
 
     def _interrupt(self) -> None:
         """Ends the battle at the effect cap, if it is not over already."""

@@ -22,6 +22,7 @@ from tests.engine.helpers import (
     Emit,
     ScriptedDice,
     enemies,
+    events_of,
     make_battle,
     make_catalog,
     reaction,
@@ -899,6 +900,68 @@ def test_a_chain_of_reactions_stops_when_it_comes_back_to_one_of_its_own():
         "direction/2",
         "direction/2",
     ]
+
+
+def test_an_event_points_at_the_report_of_the_nearest_reaction_it_comes_from():
+    fight = battle(
+        direction=[
+            reaction(
+                "battle_started",
+                to(None, {"type": "set_variable", "variable": "x", "value": 1}),
+                to(None, say("hello")),
+            ),
+            reaction("variable_changed", to(None, say("changed"))),
+        ],
+        variables={"x": 0},
+    )
+    fight.start()
+    log = fight.state.log
+    first, second = [i for i, e in enumerate(log) if e.kind is EventKind.REACTION_FIRED]
+    assert log[first].reaction is None
+    assert log[first + 1].kind is EventKind.VARIABLE_CHANGED
+    assert log[first + 1].reaction == first
+    assert log[second].reaction == first
+    assert [
+        (e.data["lines"][0]["text"], e.reaction)
+        for e in events_of(fight, EventKind.DIALOGUE)
+    ] == [("changed", second), ("hello", first)]
+    assert all(e.reaction is None for e in events_of(fight, EventKind.TURN_STARTED))
+
+
+def test_the_children_of_an_effect_keep_its_reaction():
+    fight = battle(
+        direction=[
+            reaction("battle_started", to("b", {"type": "lose_hp", "amount": 100}))
+        ]
+    )
+    fight.start()
+    log = fight.state.log
+    (fired,) = [i for i, e in enumerate(log) if e.kind is EventKind.REACTION_FIRED]
+    (lost,) = events_of(fight, EventKind.HP_LOST)
+    (down,) = events_of(fight, EventKind.KNOCKED_OUT)
+    (ended,) = events_of(fight, EventKind.BATTLE_ENDED)
+    assert (lost.reaction, down.reaction) == (fired, fired)
+    assert ended.reaction is None
+
+
+def test_a_blocked_report_has_the_reaction_of_the_effect_it_answers():
+    def one(amount):
+        return {"type": "add_variable", "variable": "v", "amount": amount}
+
+    fight = battle(
+        variables={"v": 0},
+        direction=[
+            reaction("damage", to(None, one(1))),
+            reaction("variable_changed", to(None, one(10))),
+        ],
+    )
+    fight.drain([Emit([DAMAGE])])
+    log = fight.state.log
+    fired = [i for i, e in enumerate(log) if e.kind is EventKind.REACTION_FIRED]
+    (blocked,) = events_of(fight, EventKind.REACTION_BLOCKED)
+    answered = log[blocked.data["event"]]
+    assert answered.kind is EventKind.VARIABLE_CHANGED and answered.reaction == fired[1]
+    assert blocked.reaction == answered.reaction
 
 
 def test_the_same_reaction_fires_again_for_independent_events_and_commands():
