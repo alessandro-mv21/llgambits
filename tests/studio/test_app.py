@@ -109,6 +109,30 @@ def test_with_a_build_the_root_and_unknown_paths_serve_the_app(
     assert client.get("/api/nothing-here").status_code == 404
 
 
+def test_framework_pages_do_not_shadow_the_app(settings: Settings) -> None:
+    dist = settings.frontend_dir
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<html>the app</html>")
+    client = TestClient(create_app(settings))
+
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).text == "<html>the app</html>"
+    assert client.get("/api/openapi.json").json()["openapi"].startswith("3.")
+    assert client.get("/api/docs").status_code == 200
+
+
+def test_a_null_byte_in_the_path_serves_the_app(settings: Settings) -> None:
+    dist = settings.frontend_dir
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<html>the app</html>")
+    client = TestClient(create_app(settings))
+
+    for path in ("/%00", "/a%00b"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.text == "<html>the app</html>"
+
+
 def test_the_arguments_set_host_port_and_projects_dir(tmp_path: Path) -> None:
     defaults = parse_args([])
     assert defaults == Settings()

@@ -23,7 +23,8 @@ NOT_BUILT_PAGE = """<!doctype html>
 def create_app(settings: Settings) -> FastAPI:
     """Builds the studio application.
 
-    The API lives under `/api`; routers are added here with
+    The API, its interactive documentation (`/api/docs`) and its OpenAPI
+    description (`/api/openapi.json`) live under `/api`; routers are added here with
     `app.include_router`. Any other GET or HEAD path that matches no route is
     answered by the single-page fallback: a file of `settings.frontend_dir`
     when there is one, else its `index.html`, else a page saying that the
@@ -35,7 +36,12 @@ def create_app(settings: Settings) -> FastAPI:
     Returns:
         The application, ready to be served by uvicorn or a test client.
     """
-    app = FastAPI(title="llgambits studio")
+    app = FastAPI(
+        title="llgambits studio",
+        docs_url=f"{API_PREFIX}/docs",
+        redoc_url=None,
+        openapi_url=f"{API_PREFIX}/openapi.json",
+    )
     app.state.settings = settings
     register_error_handlers(app)
 
@@ -61,7 +67,10 @@ def _serve_frontend(settings: Settings, path: str) -> Response:
     index = root / "index.html"
     if not index.is_file():
         return HTMLResponse(NOT_BUILT_PAGE)
-    candidate = (root / path.lstrip("/")).resolve()
+    try:
+        candidate = (root / path.lstrip("/")).resolve()
+    except ValueError:  # e.g. an embedded null character
+        return FileResponse(index)
     if candidate.is_file() and candidate.is_relative_to(root):
         return FileResponse(candidate)
     return FileResponse(index)
