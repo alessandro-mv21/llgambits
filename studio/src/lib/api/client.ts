@@ -85,6 +85,18 @@ export async function unwrap<D>(
   return result.data as D;
 }
 
+/**
+ * The error as an `ApiError`, for code that catches what `unwrap` threw: any
+ * other error, which should not happen, becomes an `ApiError` with status 0.
+ */
+export function asApiError(error: unknown): ApiError {
+  return error instanceof ApiError
+    ? error
+    : new ApiError(0, {
+        message: error instanceof Error ? error.message : String(error),
+      });
+}
+
 export interface ApiOptions {
   baseUrl?: string;
   fetch?: typeof fetch;
