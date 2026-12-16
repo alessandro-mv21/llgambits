@@ -18,6 +18,8 @@ zones and the direction of a battle have them:
      ]}
 """
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -77,6 +79,72 @@ damage of a hit it receives.
 """
 
 _EVENTS_WITH_A_ROLE = frozenset({"hit_dealt", "hit_taken"})
+
+_CAUSED = ("role", "cause")
+_ABOUT_A_UNIT = ("role", "subject")
+_BOTH = ("role", "cause", "subject")
+_ABOUT_A_HIT = (*_BOTH, "skill")
+
+EVENT_FILTERS: Mapping[str, frozenset[str]] = MappingProxyType(
+    {
+        event: frozenset(filters)
+        for event, filters in {
+            "battle_started": (),
+            "turn_started": _ABOUT_A_UNIT,
+            "turn_skipped": (*_ABOUT_A_UNIT, "status"),
+            "turn_closing": _ABOUT_A_UNIT,
+            "turn_ended": _ABOUT_A_UNIT,
+            "skill_used": (*_CAUSED, "skill", "target"),
+            "charge_started": (*_CAUSED, "skill"),
+            "charge_canceled": (*_CAUSED, "skill", "reason"),
+            "unit_turned": (*_ABOUT_A_UNIT, "reason"),
+            "step": _ABOUT_A_UNIT,
+            "hit_evaded": _ABOUT_A_HIT,
+            "hit_incoming": _ABOUT_A_HIT,
+            "hit_absorbed": _ABOUT_A_HIT,
+            "hit_concluded": (*_ABOUT_A_HIT, "outcome"),
+            "damage": _ABOUT_A_HIT,
+            "heal": _BOTH,
+            "hp_lost": _BOTH,
+            "hp_capped": _ABOUT_A_UNIT,
+            "knocked_out": _BOTH,
+            "revived": _BOTH,
+            "status_applied": (*_BOTH, "status"),
+            "status_removed": (*_ABOUT_A_UNIT, "status", "reason"),
+            "charges_changed": (*_ABOUT_A_UNIT, "status"),
+            "zone_created": _CAUSED,
+            "zone_removed": ("reason",),
+            "resource_changed": (*_BOTH, "resource", "reason"),
+            "readiness_changed": _BOTH,
+            "extra_turn": _BOTH,
+            "dialogue": (),
+            "variable_changed": (),
+            "unit_entered": _ABOUT_A_UNIT,
+            "unit_exited": (*_BOTH, "reason"),
+            "objective_changed": (),
+            "battle_ended": ("reason",),
+            "any": (*_BOTH, "skill", "status", "resource", "reason"),
+            "hit_dealt": ("cause", "subject", "skill"),
+            "hit_taken": ("cause", "subject", "skill"),
+        }.items()
+    }
+)
+"""The optional fields of a trigger that can match each event it can listen to.
+
+A field is listed when the event carries what it filters: `role`, `cause` and
+`subject` when the event has a cause or a subject; `skill` for the events of a
+hit (`damage` among them, when it comes from one) and those that name a skill;
+`status`, `resource` and `reason` for the events whose data has them; `target`
+only for `skill_used` and `outcome` only for `hit_concluded`. `hit_dealt` and
+`hit_taken` have no `role`, since the name says it. `any` lists every field that
+some event can match, except `target` and `outcome`, which only their own event
+accepts.
+
+The validators of `TriggerDef` check the rules that are errors (`role` with
+`hit_dealt`, `target` and `outcome` with another event); this table is for
+whoever builds a form, or a port, and does not reject anything: a filter that
+the table does not list for an event never matches it.
+"""
 
 
 class ModifierDef(Def):

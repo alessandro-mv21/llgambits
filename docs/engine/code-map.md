@@ -230,7 +230,7 @@ Tests are under `tests/engine/`.
 | Replay | `replay.py`: `Recorder`, `check_replay`, `save_replay`, `load_replay` | `test_replay.py` |
 | Outcome, turn limit, effect and command caps | `battle.py`: `Battle.consequences`, `Battle.execute`, `Battle.drain` | `test_turns.py`, `test_cycle.py`, `test_moves.py`, `test_skill_use.py` |
 | 64-bit checks | `numbers.py`: `note_overflow`, `percent_of` | `test_numbers.py`, `test_simulate.py` |
-| Schemas and command line | `content/schema.py`: `schema_for`, `all_schemas`; `cli.py`: `main` | `test_cli.py` |
+| Schemas and command line | `content/schema.py`: `schema_for`, `all_schemas`, `REFERS_TO`, `FREE_IDS` (descriptions, `x-refers-to`, `x-unit`); `defs/reactions.py`: `EVENT_FILTERS`; `cli.py`: `main` | `content/test_schema.py`, `test_cli.py` |
 
 ### Data model
 

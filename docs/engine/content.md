@@ -232,6 +232,47 @@ con le condizioni a profondità fissa e solo i campi che servono a quel
 compito; ogni risposta passa comunque dalla validazione del motore, che resta
 il cancello.
 
+### Schemas for tools
+
+`schema_for(kind)` (or `cli schema KIND`) gives more than the types: it carries
+what a form needs to help whoever fills it. All of it comes from the models, so
+it cannot drift from the code.
+
+- **`description`.** An object has the first paragraph of the docstring of its
+  model; a property has its entry in the `Attributes:` section of the model
+  that declares the field, or of a base class (`id` of every content comes from
+  `ContentDef`). The entry of `if_` documents `if`: entries are by Python name.
+- **`x-refers-to`.** On a property that holds an id, a list of ids or a map
+  keyed by ids that name something, it says what. The value is a kind of
+  content (`elements`, `resources`, `statuses`, `passives`, `skills`, `zones`,
+  `units`, `scenarios`), or `who` (a unit by id or by role: `bearer`, `other`,
+  `cause`, `subject`), `unit` (a unit of the scenario by id), `variables` and
+  `objectives` (of the scenario), or `stats` (a statistic name,
+  `resistance.<element id>` included). It agrees with `Ref.kind` of
+  `content/refs.py`, the walk that validation uses, except that the element of a
+  modifier of `resistance.<element id>` is `stats` here, because the property
+  holds the whole name.
+- **Free ids.** The ids that name nothing are not annotated: the `id` of a
+  content, of a unit or an objective of a scenario, the names of the variables,
+  the `group` of a status, the `reason` of an exit and of a trigger, the `id` of
+  a dialogue. `FREE_IDS` in `content/schema.py` lists them, and a test fails for
+  an id property that is neither annotated nor free.
+- **`x-unit`.** On a number (or a list or map of numbers, where it is the unit
+  of the values) with a unit: `percent` (`power`, `chance`, `*_percent`,
+  `*_chance`, `outgoing_damage`, `incoming_damage`, `resistances`), `cells`
+  (`radius`, `max_distance`, `vertical`, `vertical_range`, `movement_range`,
+  `jump`) or `turns` (`turns`, `turn_limit`). A boolean named `percent` has no
+  unit.
+
+A schema still says less than the engine checks: which fields a trigger can
+filter on for an event is not in it. `EVENT_FILTERS` in `defs/reactions.py` is
+that table, for each event a trigger can listen to: `role`, `cause` and
+`subject` where the event has a cause or a subject; `skill`, `status`,
+`resource` and `reason` where its data (or its hit) has them; `target` only for
+`skill_used` and `outcome` only for `hit_concluded`. It is documentation for
+form builders and ports: the validators keep their own checks, and a filter that
+is not listed for an event never matches it.
+
 ## Per il porting
 
 - **Divisione.** Le divisioni intere arrotondano **per difetto**, anche con
