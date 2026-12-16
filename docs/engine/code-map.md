@@ -48,6 +48,10 @@ uv run python -m src.engine.cli schema [KIND] [--out DIR]
 | 1 | a replay diverges |
 | 2 | invalid input: content that does not load (one error per line on stderr), unknown scenario, a replay that cannot be read or is not one, a record file that cannot be written, wrong arguments |
 
+Two cases do not follow the table yet and end with a traceback and exit code 1,
+the same as a divergence: a replay whose `content` misses a key (hand edited),
+and `schema --out` on a directory that cannot be written.
+
 **Which content.** Without `--content`, `play` reads `content/` and `user/`.
 Those files are still in the format of the old engine, so today the command
 stops with `format missing, expected 2` and exit code 2. Until they are
