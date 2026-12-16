@@ -16,9 +16,25 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
+
+
+class ErrorBody(BaseModel):
+    """The `error` object of an error response (see the module docstring)."""
+
+    message: str
+    path: str | None
+    field: str | None
+    details: str | None
+
+
+class ErrorResponse(BaseModel):
+    """The JSON body of every error response; declared in the OpenAPI description."""
+
+    error: ErrorBody
 
 
 class StudioError(Exception):

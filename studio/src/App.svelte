@@ -3,7 +3,12 @@
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
   import { api, unwrap } from "./lib/api/client";
-  import { applyTheme, loadThemeChoice, saveThemeChoice } from "./lib/theme";
+  import {
+    browserStorage,
+    loadThemeChoice,
+    saveThemeChoice,
+    watchTheme,
+  } from "./lib/theme";
   import type { ThemeChoice } from "./lib/theme";
   import Badge from "./lib/ui/Badge.svelte";
   import Button from "./lib/ui/Button.svelte";
@@ -16,10 +21,10 @@
   import Tabs from "./lib/ui/Tabs.svelte";
   import TextField from "./lib/ui/TextField.svelte";
 
-  let choice: ThemeChoice = $state(loadThemeChoice(localStorage));
+  let choice: ThemeChoice = $state(loadThemeChoice(browserStorage()));
   $effect(() => {
-    saveThemeChoice(localStorage, choice);
-    return applyTheme(choice);
+    saveThemeChoice(browserStorage(), choice);
+    return watchTheme(choice);
   });
 
   let name = $state("");
@@ -27,13 +32,8 @@
   let tab = $state("one");
   let dialogOpen = $state(false);
 
-  const health = api
-    .GET("/api/health")
-    .then(unwrap)
-    .then((data) => `Server answered: ${JSON.stringify(data)}`)
-    .catch((error: unknown) =>
-      error instanceof Error ? error.message : "Unknown error.",
-    );
+  // A call that fails rejects with an ApiError; {:catch} below shows it.
+  const health = unwrap(api.GET("/api/health"));
 </script>
 
 <main>
@@ -134,8 +134,12 @@
       <div class="column">
         {#await health}
           <Notice>Asking the server...</Notice>
-        {:then message}
-          <Notice tone="positive">{message}</Notice>
+        {:then data}
+          <Notice tone="positive">
+            Server answered: {JSON.stringify(data)}
+          </Notice>
+        {:catch error}
+          <Notice tone="danger">{error.message}</Notice>
         {/await}
         <Notice>Informational message.</Notice>
         <Notice tone="danger">Something went wrong.</Notice>

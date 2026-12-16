@@ -1,10 +1,15 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
+  import { guardClick } from "./guard";
 
   interface Props extends Omit<HTMLButtonAttributes, "children"> {
     variant?: "primary" | "secondary" | "quiet";
-    /** Why the button is disabled; shown as its tooltip while disabled. */
+    /**
+     * Why the button is disabled. With a reason the button stays focusable
+     * (`aria-disabled`) and the reason is its tooltip and its description;
+     * without one the button is natively disabled.
+     */
     disabledReason?: string;
     children: Snippet;
   }
@@ -15,19 +20,34 @@
     disabledReason,
     type = "button",
     title,
+    onclick,
     children,
     ...rest
   }: Props = $props();
+
+  const uid = $props.id();
+  const explained = $derived(!!disabled && !!disabledReason);
 </script>
 
 <button
   {...rest}
   {type}
-  {disabled}
+  disabled={disabled && !explained}
+  aria-disabled={explained ? "true" : undefined}
+  aria-describedby={explained ? `${uid}-reason` : undefined}
   class="button {variant}"
-  title={disabled ? (disabledReason ?? title) : title}
+  class:is-disabled={disabled}
+  title={explained ? disabledReason : title}
+  onclick={guardClick(explained, onclick)}
 >
   {@render children()}
+  {#if explained}<span
+      id="{uid}-reason"
+      class="visually-hidden"
+      aria-hidden="true"
+    >
+      {disabledReason}
+    </span>{/if}
 </button>
 
 <style>
@@ -45,7 +65,7 @@
     border-radius: var(--radius-md);
     cursor: pointer;
   }
-  .button:hover:not(:disabled) {
+  .button:not(.is-disabled):hover {
     border-color: var(--ink-muted);
   }
   .primary {
@@ -54,18 +74,18 @@
     border-color: var(--accent);
     font-weight: 600;
   }
-  .primary:hover:not(:disabled) {
+  .primary:not(.is-disabled):hover {
     border-color: var(--ink);
   }
   .quiet {
     background: transparent;
     border-color: transparent;
   }
-  .quiet:hover:not(:disabled) {
+  .quiet:not(.is-disabled):hover {
     background: var(--sunken);
     border-color: var(--rule);
   }
-  .button:disabled {
+  .is-disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }

@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.studio.config import Settings
-from src.studio.errors import error_response, register_error_handlers
+from src.studio.errors import ErrorResponse, error_response, register_error_handlers
 from src.studio.projects import Workspace
 from src.studio.routes import content, projects
 
@@ -43,6 +43,9 @@ def create_app(settings: Settings) -> FastAPI:
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,
         openapi_url=f"{API_PREFIX}/openapi.json",
+        # Every error has the error shape, validation errors included; a
+        # "default" response also stops FastAPI adding its own 422 entry.
+        responses={"default": {"model": ErrorResponse}},
     )
     app.state.settings = settings
     app.state.workspace = Workspace(settings)

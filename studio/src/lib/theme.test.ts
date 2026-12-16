@@ -19,6 +19,20 @@ describe("theme", () => {
     saveThemeChoice(fake, "dark");
     expect(loadThemeChoice(fake)).toBe("dark");
   });
+  it("survives storage that throws", () => {
+    const broken = {
+      getItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+      setItem: () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+    } as unknown as Storage;
+    expect(loadThemeChoice(broken)).toBe("system");
+    expect(() => saveThemeChoice(broken, "dark")).not.toThrow();
+    expect(loadThemeChoice(null)).toBe("system");
+    expect(() => saveThemeChoice(null, "dark")).not.toThrow();
+  });
   it("ignores a stored value that is not a theme", () => {
     const fake = { getItem: () => "sepia" } as unknown as Storage;
     expect(loadThemeChoice(fake)).toBe("system");

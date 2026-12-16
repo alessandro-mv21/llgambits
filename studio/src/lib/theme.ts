@@ -15,34 +15,68 @@ export function resolveTheme(
 }
 
 /**
- * The remembered choice; "system" when nothing valid is stored.
+ * The browser's `localStorage`, or null when the browser denies access to it
+ * (touching the property can throw, for instance with cookies blocked).
  */
-export function loadThemeChoice(storage: Storage): ThemeChoice {
-  const stored = storage.getItem(STORAGE_KEY);
-  return stored !== null && CHOICES.includes(stored)
-    ? (stored as ThemeChoice)
-    : "system";
-}
-
-export function saveThemeChoice(storage: Storage, choice: ThemeChoice): void {
-  storage.setItem(STORAGE_KEY, choice);
+export function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Applies the choice to the document: sets `data-theme` on the root element
- * and, when the choice is "system", follows later changes of the system
- * preference. Returns a function that stops following.
+ * The remembered choice; "system" when nothing valid is stored or the storage
+ * is missing or fails.
  */
-export function applyTheme(choice: ThemeChoice): () => void {
-  const query = window.matchMedia("(prefers-color-scheme: dark)");
-  const apply = () => {
-    document.documentElement.dataset.theme = resolveTheme(
-      choice,
-      query.matches,
-    );
-  };
-  apply();
+export function loadThemeChoice(storage: Storage | null): ThemeChoice {
+  try {
+    const stored = storage?.getItem(STORAGE_KEY) ?? null;
+    return stored !== null && CHOICES.includes(stored)
+      ? (stored as ThemeChoice)
+      : "system";
+  } catch {
+    return "system";
+  }
+}
+
+/**
+ * Remembers the choice; does nothing when the storage is missing or fails.
+ */
+export function saveThemeChoice(
+  storage: Storage | null,
+  choice: ThemeChoice,
+): void {
+  try {
+    storage?.setItem(STORAGE_KEY, choice);
+  } catch {
+    // The choice only lasts until the page is closed.
+  }
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/**
+ * Sets `data-theme` on the root element for the choice. `main.ts` calls this
+ * before the app is mounted, so the first paint already has the right colours.
+ */
+export function applyTheme(choice: ThemeChoice): void {
+  document.documentElement.dataset.theme = resolveTheme(
+    choice,
+    window.matchMedia(DARK_QUERY).matches,
+  );
+}
+
+/**
+ * Applies the choice and, when it is "system", follows later changes of the
+ * system preference. Returns a function that stops following.
+ */
+export function watchTheme(choice: ThemeChoice): () => void {
+  applyTheme(choice);
   if (choice !== "system") return () => {};
-  query.addEventListener("change", apply);
-  return () => query.removeEventListener("change", apply);
+  const query = window.matchMedia(DARK_QUERY);
+  const onChange = () => applyTheme(choice);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
