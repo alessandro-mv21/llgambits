@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { openPicker } from "./helpers.js";
 
 test("a new project opens in the workspace, which the palette and the dividers drive", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openPicker(page);
   await expect(page).toHaveTitle("llgambits studio");
   await expect(
     page.getByRole("heading", { level: 1, name: "llgambits studio" }),

@@ -1,0 +1,81 @@
+# Getting started
+
+## Requirements
+
+- **Python 3.14 and [uv](https://docs.astral.sh/uv/)**: they run the server
+  and the engine.
+- **Node 22 or newer**, only to build the interface. Once `studio/dist/`
+  exists, running the studio needs Python alone.
+
+## Build the interface
+
+From the repository root:
+
+```sh
+npm --prefix studio ci
+npm --prefix studio run build
+```
+
+This writes the interface to `studio/dist/`. Repeat the build after the
+interface changes. If you start the server before building, its root page
+tells you to build first.
+
+## Run the studio
+
+```sh
+uv run python -m src.studio
+```
+
+The server listens on <http://127.0.0.1:8765> and opens the browser. Stop it
+with Ctrl+C. Options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--host HOST` | `127.0.0.1` | Address to listen on. The studio has no login: keep it on the local machine |
+| `--port PORT` | `8765` | Port |
+| `--projects-dir DIR` | `~/llgambits-projects` | The folder that holds your projects; created when missing |
+| `--no-browser` | off | Do not open the browser |
+
+The server runs one open project at a time. A second browser tab on the same
+server shows the same project.
+
+## Projects
+
+A project is a folder with a `project.json` file and a `content/` folder
+holding one subfolder per kind of content, each with one `.json` file per
+definition:
+
+```text
+my-project/
+  project.json
+  content/
+    elements/  resources/  statuses/  passives/
+    skills/    zones/      units/     scenarios/
+```
+
+The file name, without `.json`, is the definition's id. The format of the
+files is documented with the engine ([contents](../engine/content.md)).
+
+The first screen, the project picker, offers:
+
+- **Recent projects** and **projects in the projects folder**: Open.
+- **New project**: an empty project in the projects folder. The folder is
+  named after the project (`My project` becomes `my-project`).
+- **Copy the example**: copies `examples/sampler/` into the projects folder
+  under the name you give, and opens the copy. The example is a finished
+  project with an element, resources, statuses, passives, skills and four
+  scenarios; it is the quickest way to look around. Changing the copy never
+  changes the original.
+- **Open a folder**: any folder that is a project, wherever it is.
+
+The projects folder is also where the studio keeps the list of recent
+projects (`.studio.json`).
+
+## Developing the interface
+
+`npm --prefix studio run dev` serves the interface with hot reload on
+another port and forwards `/api` to the server at `http://127.0.0.1:8765`
+(`STUDIO_API` changes that). The checks are
+`npm --prefix studio run check`, `npm --prefix studio test` and
+`npm --prefix studio run e2e` (which builds first and starts its own server
+on a throwaway projects folder).

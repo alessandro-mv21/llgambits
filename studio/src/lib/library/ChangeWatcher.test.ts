@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor } from "@testing-library/svelte";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { project } from "../state/project.svelte";
+import { TabsState } from "../state/tabs.svelte";
+import ChangeWatcher from "./ChangeWatcher.svelte";
+
+const get = vi.hoisted(() => vi.fn());
+vi.mock("../api/client", async (original) => ({
+  ...(await original<typeof import("../api/client")>()),
+  api: { GET: get },
+}));
+
+const summary = (path: string, revision: number) => ({
+  name: "P",
+  path,
+  revision,
+  counts: {},
+  problems: 0,
+});
+const entry = (id: string) => ({
+  kind: "skills",
+  id,
+  path: `content/skills/${id}.json`,
+  name: null,
+  problems: 0,
+  playable: null,
+  unplayable_reason: null,
+});
+const ok = (data: unknown) => ({ data, response: new Response(null) });
+
+/** Answers the routes the watcher uses from a server state. */
+function serve(server: {
+  summary: ReturnType<typeof summary>;
+  library: ReturnType<typeof entry>[];
+}) {
+  get.mockImplementation(async (url: string) => {
+    if (url === "/api/project/revision")
+      return ok({ revision: server.summary.revision });
+    if (url === "/api/project") return ok(server.summary);
+    if (url === "/api/library") return ok(server.library);
+    if (url === "/api/problems") return ok([]);
+    throw new Error(`unexpected ${url}`);
+  });
+}
+
+function openProject(path = "/p", revision = 1) {
+  project.summary = summary(path, revision);
+  project.library = [entry("fireball"), entry("attack")];
+  project.libraryLoaded = true;
+}
+
+function tabsOf(...ids: string[]) {
+  const tabs = new TabsState(null, "/p");
+  for (const id of ids) tabs.open({ kind: "skills", id });
+  return tabs;
+}
+
+beforeEach(() => {
+  get.mockReset();
+  project.close();
+});
+
+describe("ChangeWatcher", () => {
+  it("closes the tabs of files that are not in the library, and says so", async () => {
+    get.mockRejectedValue(new Error("offline"));
+    openProject();
+    const tabs = tabsOf("fireball", "gone");
+    render(ChangeWatcher, { tabs });
+    await waitFor(() =>
+      expect(tabs.list.map((t) => t.id)).toEqual(["fireball"]),
+    );
+    expect(screen.getByRole("status").textContent).toContain("skill gone");
+  });
+
+  it("closes nothing before the library has been loaded", async () => {
+    get.mockRejectedValue(new Error("offline"));
+    openProject();
+    project.libraryLoaded = false;
+    const tabs = tabsOf("gone");
+    render(ChangeWatcher, { tabs });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(tabs.list).toHaveLength(1);
+  });
+
+  it("reloads the library and the problems when the revision changes", async () => {
+    openProject("/p", 1);
+    const server = {
+      summary: summary("/p", 1),
+      library: [entry("fireball"), entry("attack")],
+    };
+    serve(server);
+    const tabs = tabsOf("fireball", "attack");
+    render(ChangeWatcher, { tabs, interval: 10 });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(get).not.toHaveBeenCalledWith("/api/library");
+
+    server.summary = summary("/p", 2);
+    server.library = [entry("fireball")];
+    await waitFor(() => expect(project.summary?.revision).toBe(2));
+    expect(project.library.map((e) => e.id)).toEqual(["fireball"]);
+    expect(tabs.list.map((t) => t.id)).toEqual(["fireball"]);
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain(
+        "Files changed on disk: reloaded.",
+      ),
+    );
+    expect(screen.getByRole("status").textContent).toContain("skill attack");
+  });
+
+  it("starts over when the server has another project open", async () => {
+    openProject("/p", 1);
+    serve({ summary: summary("/other", 5), library: [entry("x")] });
+    render(ChangeWatcher, { tabs: tabsOf("fireball"), interval: 10 });
+    await waitFor(() => expect(project.summary?.path).toBe("/other"));
+    await waitFor(() =>
+      expect(project.library.map((e) => e.id)).toEqual(["x"]),
+    );
+  });
+
+  it("does not reload when the revision is the same", async () => {
+    openProject("/p", 3);
+    serve({ summary: summary("/p", 3), library: [] });
+    render(ChangeWatcher, { tabs: tabsOf(), interval: 10 });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(get).toHaveBeenCalledWith("/api/project/revision");
+    expect(get).not.toHaveBeenCalledWith("/api/library");
+  });
+});

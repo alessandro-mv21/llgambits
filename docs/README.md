@@ -29,6 +29,7 @@ engine, start from the [code map](engine/code-map.md) and the documents under
 | [Comandi e legalità](engine/commands.md) | Struttura del turno, comandi, mosse legali, simulazione, controller automatico minimo | Implemented |
 | [Contenuti, replay e fine della battaglia](engine/content.md) | Tipi di contenuto, modelli di unità, validazione, determinismo, replay, esiti e limiti | Implemented |
 | [Il modello dei dati](engine/data-model.md) | Sintesi: vocabolari, definizioni, stato della battaglia, cosa è dato e cosa è codice | Implemented |
+| [Studio guide](studio/README.md) | The web interface on top of the engine: getting started, the workspace, the library, problems, keyboard shortcuts | Current |
 | [Riferimenti](references.md) | Giochi e idee utili, con fonti | Ispirazioni |
 
 Il codice descrive il comportamento effettivo. Nessun documento è un vincolo

@@ -3,6 +3,7 @@ import type { components } from "../api/schema";
 
 export type ProjectSummary = components["schemas"]["ProjectSummary"];
 export type LibraryEntry = components["schemas"]["Entry"];
+export type Problem = components["schemas"]["Problem"];
 export type ProjectList = components["schemas"]["ProjectList"];
 
 /**
@@ -21,6 +22,12 @@ class ProjectState {
   library: LibraryEntry[] = $state([]);
   /** Why the library could not be loaded; null when it could. */
   libraryError: ApiError | null = $state(null);
+  /** Whether the library has been loaded since the project was entered. */
+  libraryLoaded = $state(false);
+  /** Every problem of every file of the open project. */
+  problems: Problem[] = $state([]);
+  /** Why the problems could not be loaded; null when they could. */
+  problemsError: ApiError | null = $state(null);
   /** Why the start-up check failed; set when `phase` is `failed`. */
   startError: ApiError | null = $state(null);
 
@@ -43,10 +50,10 @@ class ProjectState {
   /** Shows the workspace of a project the server has just opened. */
   enter(summary: ProjectSummary): void {
     this.summary = summary;
-    this.library = [];
-    this.libraryError = null;
+    this.#forget();
     this.phase = "workspace";
     void this.refreshLibrary();
+    void this.refreshProblems();
   }
 
   /** Creates an empty project in the projects folder and opens it. */
@@ -72,32 +79,66 @@ class ProjectState {
    */
   close(): void {
     this.summary = null;
+    this.#forget();
+    this.phase = "picker";
+  }
+
+  #forget(): void {
     this.library = [];
     this.libraryError = null;
-    this.phase = "picker";
+    this.libraryLoaded = false;
+    this.problems = [];
+    this.problemsError = null;
   }
 
   /**
    * Loads the library again. An answer that arrives after another project
    * was opened, or after a later call, is dropped. A failed load keeps the
    * library it had and sets `libraryError`.
+   *
+   * Returns:
+   *   Whether the answer was applied.
    */
-  async refreshLibrary(): Promise<void> {
+  async refreshLibrary(): Promise<boolean> {
     const path = this.summary?.path;
-    if (path === undefined) return;
+    if (path === undefined) return false;
     const call = ++this.#libraryCall;
+    const current = () =>
+      call === this.#libraryCall && this.summary?.path === path;
     try {
       const entries = await unwrap(api.GET("/api/library"));
-      if (call !== this.#libraryCall || this.summary?.path !== path) return;
+      if (!current()) return false;
       this.library = entries;
+      this.libraryLoaded = true;
       this.libraryError = null;
+      return true;
     } catch (error) {
-      if (call !== this.#libraryCall || this.summary?.path !== path) return;
-      this.libraryError = asApiError(error);
+      if (current()) this.libraryError = asApiError(error);
+      return false;
+    }
+  }
+
+  /** Loads the problems again, with the same rules as `refreshLibrary`. */
+  async refreshProblems(): Promise<boolean> {
+    const path = this.summary?.path;
+    if (path === undefined) return false;
+    const call = ++this.#problemsCall;
+    const current = () =>
+      call === this.#problemsCall && this.summary?.path === path;
+    try {
+      const problems = await unwrap(api.GET("/api/problems"));
+      if (!current()) return false;
+      this.problems = problems;
+      this.problemsError = null;
+      return true;
+    } catch (error) {
+      if (current()) this.problemsError = asApiError(error);
+      return false;
     }
   }
 
   #libraryCall = 0;
+  #problemsCall = 0;
 }
 
 export const project = new ProjectState();

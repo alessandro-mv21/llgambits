@@ -88,6 +88,17 @@ describe("closing tabs from the keyboard", () => {
     expect(document.activeElement?.classList.contains("centre")).toBe(true);
   });
 
+  it("Alt+W types in a text field instead of closing a tab", async () => {
+    openWorkspace();
+    const search = screen.getByLabelText("Search");
+    search.focus();
+    await fireEvent.keyDown(search, { code: "KeyW", key: "w", altKey: true });
+    expect(tabNames()).toEqual(["Fireball", "attack"]);
+    // Outside the field it still closes the active tab.
+    await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
+    await waitFor(() => expect(tabNames()).toEqual(["attack"]));
+  });
+
   it("Ctrl+W is left to the browser", async () => {
     openWorkspace();
     await fireEvent.keyDown(document.body, { key: "w", ctrlKey: true });

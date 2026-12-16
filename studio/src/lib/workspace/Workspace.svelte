@@ -1,13 +1,23 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { kindLabel } from "../kinds";
+  import ChangeWatcher from "../library/ChangeWatcher.svelte";
+  import DefinitionView, {
+    type Reveal,
+  } from "../library/DefinitionView.svelte";
+  import LibraryTree from "../library/LibraryTree.svelte";
+  import ProblemsPanel from "../library/ProblemsPanel.svelte";
+  import UsesPanel from "../library/UsesPanel.svelte";
+  import { isMac } from "../platform";
   import { browserSessionStorage } from "../storage";
   import { LayoutState } from "../state/layout.svelte";
   import {
     displayName,
     project,
+    type Problem,
     type ProjectSummary,
   } from "../state/project.svelte";
+  import { selection } from "../state/selection.svelte";
   import {
     TabsState,
     tabDomId,
@@ -15,7 +25,7 @@
     type TabRef,
   } from "../state/tabs.svelte";
   import { theme } from "../state/theme.svelte";
-  import Panel from "../ui/Panel.svelte";
+  import Kbd from "../ui/Kbd.svelte";
   import BottomPanel from "./BottomPanel.svelte";
   import CommandPalette, { type PaletteItem } from "./CommandPalette.svelte";
   import SplitPane from "./SplitPane.svelte";
@@ -41,6 +51,7 @@
   let centreArea: HTMLElement | undefined = $state();
   let paletteOpen = $state(false);
   let bottomTab = $state("problems");
+  let reveal: Reveal | null = $state(null);
 
   const entries = $derived(
     new Map(project.library.map((e) => [tabKey(e), e] as const)),
@@ -69,6 +80,26 @@
     })),
   ]);
 
+  // The Properties panel follows the active tab; picking in the library
+  // selects without opening.
+  const activeKey = $derived(tabs.activeKey);
+  $effect(() => {
+    void activeKey;
+    // Only a change of the active tab counts, not closing another one.
+    untrack(() => selection.set(tabs.active));
+  });
+  onDestroy(() => selection.set(null));
+
+  const open = (ref: { kind: string; id: string }) =>
+    tabs.open({ kind: ref.kind, id: ref.id });
+
+  function openProblem(problem: Problem) {
+    if (problem.kind === null || problem.id === null) return;
+    const ref = { kind: problem.kind, id: problem.id };
+    tabs.open(ref);
+    reveal = { key: tabKey(ref), field: problem.field };
+  }
+
   // Closing a tab destroys the focused button; the focus goes to the tab that
   // becomes active, or to the centre area when none is left.
   async function closeActiveTab() {
@@ -77,11 +108,22 @@
     if (!tabBar?.focusActive()) centreArea?.focus();
   }
 
+  // Fields that take text: Alt+W is not for them.
+  const isEditable = (target: EventTarget | null) =>
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest("input, textarea, select") !== null);
+
   function onkeydown(event: KeyboardEvent) {
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       // `code`, not `key`: Option changes the character on macOS. Ctrl+W is
       // not usable, the browser keeps it.
-      if (event.code === "KeyW" && tabs.active && !dialogIsOpen()) {
+      if (
+        event.code === "KeyW" &&
+        tabs.active &&
+        !dialogIsOpen() &&
+        !isEditable(event.target)
+      ) {
         event.preventDefault();
         void closeActiveTab();
       }
@@ -110,22 +152,16 @@
     onclose={() => project.close()}
   />
 
-  <!--
-    The four slots of the workspace. Replace the placeholder inside a snippet
-    with the real component; `tabs`, `layout` and `project` hold the state.
-  -->
   <SplitPane {layout}>
     {#snippet left()}
-      <div class="pane">
-        <Panel label="Library">
-          <!-- Placeholder: the library tree. -->
-          <ul class="counts">
-            {#each Object.entries(summary.counts) as [kind, count] (kind)}
-              <li>{count} {kind}</li>
-            {/each}
-          </ul>
-        </Panel>
-      </div>
+      <LibraryTree
+        entries={project.library}
+        error={project.libraryError}
+        onretry={() => void project.refreshLibrary()}
+        selected={selection.current}
+        onselect={(ref) => selection.set(ref)}
+        onopen={open}
+      />
     {/snippet}
 
     {#snippet centre()}
@@ -149,45 +185,47 @@
             aria-labelledby={tabDomId(tab)}
             tabindex="0"
           >
-            <!-- Placeholder: the definition view. -->
-            <h2>{tabLabel(tab)}</h2>
-            <p>
-              {kindLabel(tab.kind)} <code>{tab.id}</code>
-              <br />
-              <code>
-                {entries.get(tabKey(tab))?.path ?? "not in the library"}
-              </code>
-            </p>
+            {#key tabKey(tab)}
+              <DefinitionView
+                {tab}
+                entry={entries.get(tabKey(tab))}
+                revision={summary.revision}
+                {reveal}
+                onrevealed={() => (reveal = null)}
+              />
+            {/key}
           </div>
         {:else}
           <p class="empty">
             Nothing is open. Open a definition from the library, or press
-            <kbd>Ctrl+K</kbd> to search.
+            <Kbd>{isMac ? "Cmd+K" : "Ctrl+K"}</Kbd> to search.
           </p>
         {/if}
       </div>
     {/snippet}
 
     {#snippet right()}
-      <div class="pane">
-        <Panel label="Properties">
-          <!-- Placeholder: uses and used by. -->
-          <p class="empty">Open a definition to see what it uses.</p>
-        </Panel>
-      </div>
+      <UsesPanel
+        selected={selection.current}
+        {entries}
+        revision={summary.revision}
+        onopen={open}
+      />
     {/snippet}
 
     {#snippet bottom()}
-      <BottomPanel problems={summary.problems} bind:selected={bottomTab}>
-        <!-- Placeholder: the list of problems. -->
-        <p class="empty">
-          {summary.problems === 0
-            ? "No problems."
-            : `${summary.problems} problems in the project.`}
-        </p>
+      <BottomPanel problems={project.problems.length} bind:selected={bottomTab}>
+        <ProblemsPanel
+          problems={project.problems}
+          error={project.problemsError}
+          onretry={() => void project.refreshProblems()}
+          onopen={openProblem}
+        />
       </BottomPanel>
     {/snippet}
   </SplitPane>
+
+  <ChangeWatcher {tabs} />
 
   <CommandPalette bind:open={paletteOpen} {items} />
 </div>
@@ -197,15 +235,6 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     height: 100vh;
-  }
-  .pane {
-    padding: var(--space-2);
-  }
-  .counts {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--text-sm);
   }
   .centre {
     min-width: 0;

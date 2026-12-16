@@ -1,0 +1,98 @@
+# The workspace
+
+Opening a project shows the workspace. The **top bar** has the project name,
+the Design / Play switch (Play is disabled until a later version), the
+command palette button, the theme (system, light, dark) and Close project,
+which goes back to the picker. The server keeps the project open; closing only
+leaves the page.
+
+Below it, four areas:
+
+- **Library**, on the left: every definition of the project.
+- **Centre**: the open definitions, one tab each.
+- **Properties**, on the right: what the selected definition uses and what
+  uses it.
+- **Problems**, at the bottom.
+
+Drag a divider to resize an area, or use the keys (see below). The sizes are
+remembered per project. So are the open tabs, for as long as the browser tab
+lives (a reload keeps them).
+
+## The library
+
+The library lists the eight kinds of content in the engine's order: Elements,
+Resources, Statuses, Passives, Skills, Zones, Units, Scenarios. Each kind shows
+how many definitions it has. A definition is shown by its `name` and its id in
+monospace (by the id alone when the file has no name), sorted by name.
+
+- A red number marks a file with problems, with how many.
+- A scenario that cannot be played is marked **Unplayable**: its file or
+  something it refers to does not load. The reason is the tooltip.
+- **Search** keeps the definitions whose name or id contains the text, ignoring
+  case. **With problems** keeps only those with problems. The counts then
+  show the matches.
+
+Click a definition to select it (Properties follows). Double click, or press
+Enter, to open it in a tab.
+
+The library is a tree for assistive technology and the keyboard: Up and Down
+move, Home and End go to the first and last, Right opens a kind or moves into
+it, Left closes a kind or goes up to it, Enter opens a definition (or opens and
+closes a kind), Space selects.
+
+## The definition view
+
+A tab shows one definition, read-only for now: its name, kind, id and file,
+the problems of the file, and the file's text with line numbers. A problem has
+a field path such as `effects[0].effect.power`; the studio looks for that key
+in the text and marks its line. This is a best effort: when the key cannot be
+found (or the file is not valid JSON), the problem is listed without a mark.
+"Line N" next to a problem scrolls to its line.
+
+A definition is opened once: opening it again selects its tab.
+
+## Properties
+
+The panel describes the selected definition (the last one you clicked in the
+library, or the active tab): **Uses**, the definitions it names, and **Used
+by**, those that name it. They are links that open the other definition. A
+name the project does not have is shown as "not in the project". "Used by" is
+filled even for a file that does not load, so you can see what a broken file
+affects.
+
+## Problems
+
+The bottom panel lists the problems of the whole project: file, field and
+message, ordered by file then field. The tab shows the count. Click a row (or
+press Enter on its file name) to open that definition and jump to the line of
+the field. Problems in files that are not definitions, such as `project.json`,
+are listed but go nowhere.
+
+## Changes on disk
+
+You can edit the project's files with any other program, and the studio
+follows. While its page is visible it asks the server every 2 seconds whether
+the project changed (`project.json`, or a `.json` file in a kind's folder:
+added, deleted or modified). When it did, the library, the problems and the
+open definitions are loaded again and a quiet note says "Files changed on disk:
+reloaded". Tabs of files that are gone are closed, and the note says which.
+When the page becomes visible again the studio checks at once. If the server
+now has a different project open (another browser tab changed it), the studio
+starts over with that project.
+
+A file that stops being valid does not disappear: it stays in the library with
+its problems, and its text is shown as it is on disk.
+
+## Keyboard
+
+| Keys | Does |
+|---|---|
+| Ctrl+K (Cmd+K on macOS) | Opens and closes the command palette: type to find an action or a definition by name or id, Up and Down to choose, Enter to run, Esc to close |
+| Alt+W (Option+W on macOS) | Closes the active tab. Ignored while you are typing in a field |
+| Delete | On a focused tab, closes it. Focus then moves to the next tab |
+| Left, Right, Home, End | On a focused tab, move between tabs |
+| Middle click | On a tab, closes it |
+| Left, Right, Up, Down | On a focused divider, resize by 16 pixels |
+| Enter, double click | On a divider, collapse or restore the area |
+
+Ctrl+W is not used: the browser keeps it.
