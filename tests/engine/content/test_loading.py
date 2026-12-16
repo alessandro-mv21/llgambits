@@ -127,6 +127,17 @@ def test_a_value_of_the_wrong_type_is_a_load_error(value):
     ]
 
 
+@pytest.mark.parametrize("value", [1, "true"])
+def test_a_boolean_field_takes_only_a_boolean(value):
+    with pytest.raises(ContentErrors) as raised:
+        make_catalog(
+            statuses=[{"id": "stun", "name": "Stun", "skips_turn": value}],
+        )
+    assert [(e.path, e.field) for e in raised.value.errors] == [
+        ("statuses/stun.json", "skips_turn")
+    ]
+
+
 def test_cells_and_enums_load_from_json_values():
     catalog = make_catalog(
         scenario(

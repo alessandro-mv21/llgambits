@@ -126,6 +126,9 @@ class StartHit:
     def apply(self, state: BattleState) -> Applied:
         """Creates the hit, draws its numbers and decides whether it is dodged.
 
+        The two chances are read (critical first, then dodge, which knows
+        whether the hit is critical) and stored on the hit.
+
         Args:
             state: The battle.
 

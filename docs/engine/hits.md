@@ -51,11 +51,11 @@ a un passo si risolvono prima del successivo (regola 1 di
 [Eventi e reazioni](events-and-reactions.md#1-dove-vanno-gli-effetti-di-una-reazione)).
 Il colpo in corso è un oggetto dello stato, con un identificativo: gli eventi
 lo nominano, e le reazioni all'annuncio lo modificano. Esiste dal tiro
-difensivo alla conclusione, poi si toglie. Gli eventi portano una copia
-dei suoi dati (skill, etichette, direzione, critico, elemento, e le due
-probabilità lette, vedi sotto): le reazioni
-che si applicano dopo, anche quelle al KO, leggono quella. Riduzioni e
-annullamento agiscono solo su un colpo ancora in corso.
+difensivo alla conclusione, poi si toglie. Events carry a copy of its
+data (skill, tags, direction, critical, element and the two chances read, see
+below): the reactions that apply later, those to the KO included, read that
+copy. Reductions and
+cancelation act only on a hit still in progress.
 
 ## 1. Tiro difensivo
 
@@ -79,7 +79,7 @@ Every event of the hit (`hit_evaded`, `hit_incoming`, `damage`,
 `hit_concluded`, ...) carries both chances in its snapshot, `crit_chance` of the
 source and `dodge_chance` of the target, as the hit read them when it started:
 the critical chance first, before the hit is known to be critical, then the
-dodge chance, knowing it. While one is being read, the snapshot given to the
+dodge chance, knowing whether the hit is critical. While one is being read, the snapshot given to the
 calculation has it null, so a modifier that depends on the hit never sees a
 chance that is not computed yet. In the numeric example below, the three events
 of case A carry `crit_chance` 10 and `dodge_chance` 20; if a passive of Ultima

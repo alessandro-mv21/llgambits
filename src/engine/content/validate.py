@@ -283,9 +283,11 @@ class _Pass:
                 and status.charges is not None
                 and effect.charges > status.charges
             ):
+                held = status.charges
                 self.error(
                     join(field, "charges"),
-                    f'status "{effect.status}" holds at most {status.charges} charges',
+                    f'status "{effect.status}" holds at most '
+                    f"{held} charge{'' if held == 1 else 's'}",
                 )
         elif isinstance(effect, RemoveChargesEffect):
             status = self.catalog.statuses.get(effect.status)

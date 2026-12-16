@@ -164,7 +164,7 @@ def listeners(state: BattleState, event: Event) -> list[Listener]:
                 for listener in _unit_listeners(
                     state, unit, state.fallen_statuses[unit.id]
                 )
-                if listener.reaction.trigger.event == "knocked_out"
+                if listener.reaction.trigger.event == EventKind.KNOCKED_OUT.value
                 and listener.reaction.trigger.role == "subject"
             ]
         else:

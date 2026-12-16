@@ -9,7 +9,9 @@ from src.engine.defs.commands import EndTurnCommand, SkillCommand
 from src.engine.effects.life import KnockOut
 from src.engine.events import EventKind
 from tests.engine.helpers import (
+    ScriptedDice,
     do,
+    enemies,
     events_of,
     make_battle,
     make_catalog,
@@ -121,11 +123,12 @@ def spoken(fight):
 def test_revive_brings_a_knocked_out_unit_back_on_its_cell():
     fight = arena()
     b = fight.state.units["b"]
-    facing, resources = b.facing, deepcopy(b.resources)
+    facing, resources, born = b.facing, deepcopy(b.resources), b.born
     fallen(fight)
     do(fight, {"type": "revive", "max_hp_percent": 25})
     assert (b.unit_state, b.hp, b.position) == (UnitStatus.ON_FIELD, 15, (1, 0))
     assert (b.facing, b.resources, b.statuses) == (facing, resources, [])
+    assert b.born == born
     assert fight.state.timeline.readiness["b"] == 0
     revived = events_of(fight, EventKind.REVIVED)
     assert [(e.cause, e.subject, dict(e.data)) for e in revived] == [
@@ -309,3 +312,49 @@ def test_a_unit_knocked_out_and_revived_during_its_own_turn_loses_the_rest_of_it
     ended = events_of(fight, EventKind.TURN_ENDED)
     assert [e.subject for e in ended] == ["a"]
     assert fight.state.turn is not None and fight.state.turn.unit != "a"
+
+
+def test_a_unit_revived_by_a_lethal_hit_hears_its_conclusion_and_the_rest_of_the_skill():
+    smash = skill(
+        "smash",
+        enemies({"type": "damage", "power": 100}),
+        enemies({"type": "apply_status", "status": "mark", "turns": None}),
+        max_distance=1,
+    )
+    mark = {"id": "mark", "name": "Mark"}
+    answer = {
+        "id": "answer",
+        "name": "Answer",
+        "reactions": [
+            reaction(
+                {"event": "hit_concluded", "role": "subject"}, to(None, say("hit"))
+            )
+        ],
+    }
+    fight = arena(passives=[answer], statuses=[RERAISE, mark], skills=[smash])
+    fight.start()
+    do(fight, {"type": "apply_status", "status": "reraise", "turns": None})
+    fight.state.units["b"].hp = 5  # the hit of a (10 damage) is lethal
+    fight.state.dice = ScriptedDice([57, 83], [100])
+    start = len(fight.state.log)
+    fight.execute(SkillCommand(unit="a", skill="smash", aim=(1, 0)))
+    order = [
+        (kind, subject)
+        for kind, subject in seen(fight, start)
+        if (kind, subject) != ("reaction_fired", None)
+    ]
+    kinds = [kind for kind, _ in order]
+    first = kinds.index("knocked_out")
+    assert kinds[first : first + 6] == [
+        "knocked_out",
+        "status_removed",
+        "revived",
+        "dialogue",  # b's passive rally: "back"
+        "hit_concluded",
+        "dialogue",  # b's passive answer: "hit"
+    ]
+    assert spoken(fight) == ["back", "hit"]
+    b = fight.state.units["b"]
+    assert (b.unit_state, b.hp) == (UnitStatus.ON_FIELD, 15)
+    # b fights again when the second entry of the skill applies.
+    assert [s.status for s in b.statuses] == ["mark"]

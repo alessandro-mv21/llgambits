@@ -279,8 +279,8 @@ class Event:
         Returns:
             A dictionary with the keys `kind` (its string value), `cause`,
             `subject`, `data`, `hit` (the snapshot as `HitSnapshot.to_json`,
-            or `None`) and `reaction`. Inside `data` cells and other tuples become lists,
-            enums their string value and mappings dictionaries.
+            or `None`) and `reaction`. Inside `data` cells and other tuples
+            become lists, enums their string value and mappings dictionaries.
         """
         return {
             "kind": self.kind.value,

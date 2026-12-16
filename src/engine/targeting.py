@@ -107,8 +107,7 @@ def in_reach(
     lower than the unit's cell. A skill with the `all` area can only be aimed
     at the cell of its user. Without a grid, the aim has to be a unit on the
     field or KO, or `None` for a skill with the `all` area; reach and heights do
-    not count. Who is aimed at has no say in whether the aim reaches anyone:
-    that is `valid_aims`.
+    not count.
 
     Whether the aim covers any recipient is a different question, answered by
     `valid_aims`.

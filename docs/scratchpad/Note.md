@@ -36,7 +36,8 @@ Aggiornate il 16 dicembre 2026. Il piano a fasi è nella
 - (15 December) The engine will not be ported to Godot bit for bit: adapting it
   later is not a problem, and fidelity of a port alone is no reason to add
   machinery or tests.
-- The design points the engine left open are in the
-  [code map](../engine/code-map.md#open-design-points), waiting for a decision.
+- (16 dicembre) I punti di design che il motore lasciava aperti sono stati
+  decisi il 16 dicembre 2026: sono nelle
+  [decisioni di design](../engine/code-map.md#design-decisions) del code map.
 
 Le vecchie note dettagliate sono [conservate qui](../archive/Note.md).

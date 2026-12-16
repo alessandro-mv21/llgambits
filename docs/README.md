@@ -16,7 +16,7 @@ engine, start from the [code map](engine/code-map.md) and the documents under
 | [Copertura del banco di prova](engine/coverage.md) | Perimetro dei combattimenti di riferimento, fuori perimetro, cosa il motore deve cambiare | Revisione chiusa il 10 dicembre |
 | [Revisione completa](engine/review/2026-12-10-revisione-completa.md) | Analisi della specifica con verifiche online; correzioni, scelte tecniche, decisioni del 10 dicembre | Definitiva |
 | [Piano del motore](superpowers/plans/2026-12-10-motore.md) | Implementazione del motore nuovo, compito per compito, con i test | Carried out; to be reviewed |
-| [Code map](engine/code-map.md) | Where each rule of the specification lives in `src/engine/`, how to run it, what depends on Python, open design points | Current |
+| [Code map](engine/code-map.md) | Where each rule of the specification lives in `src/engine/`, how to run it, what depends on Python, design decisions (decided on 16 December 2026) | Current |
 | [Eventi e reazioni](engine/events-and-reactions.md) | Come gli eventi fanno scattare le reazioni: ciclo, ordine, arresto | Implemented |
 | [Il colpo](engine/hits.md) | Fasi del colpo, schivata, scudi, contrattacchi | Implemented |
 | [La timeline](engine/timeline.md) | Prontezza, ritardi, turni extra e saltati, cariche | Implemented |

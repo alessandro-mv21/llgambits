@@ -125,7 +125,9 @@ with `max_hp_percent` 25 gives it 15 HP (25% of 60), readiness 0, and emits
 any). Edge cases:
 
 - Any recipient that is not KO (fighting, exited, in the reserve) is left
-  untouched and the log says `effect_skipped` with `why` `not_ko`.
+  untouched and the log says `effect_skipped` with `why` `not_ko`. A unit at 0
+  HP whose KO is not applied yet is not KO either, so `revive` on it is
+  skipped with `not_ko`; only a reaction to `knocked_out` can save it.
 - The hit points are at least 1 and at most the effective maximum: `amount` 100
   on a unit with 60 gives 60; 1% of 60 rounds down to 0 and gives 1; with a
   passive that takes 20 off the maximum, `amount` 100 gives 40.

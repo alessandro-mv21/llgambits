@@ -223,9 +223,15 @@ def _aim_problem(state: BattleState, command: SkillCommand) -> str | None:
     if not in_reach(state, unit_id, skill_id, aim):
         if all_area:
             return (
-                "this skill aims at its user" if grid else "this skill takes no target"
+                "this skill aims at its user"
+                if grid is not None
+                else "this skill takes no target"
             )
-        return f"{aim} is out of reach" if grid else f'"{aim}" cannot be targeted'
+        return (
+            f"{aim} is out of reach"
+            if grid is not None
+            else f'"{aim}" cannot be targeted'
+        )
     targets = skill_targets(state, unit_id, skill_id, aim)
     if not reaches_something(state.catalog.skills[skill_id], targets):
         if isinstance(aim, tuple):

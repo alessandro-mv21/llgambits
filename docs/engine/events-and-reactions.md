@@ -164,6 +164,9 @@ bersaglio. Il bersaglio ha già 0 HP, quindi per le regole è fuori
 combattimento: non reagisce, non riceve stati, non si cura. L'evento KO arriva
 subito dopo, e ha le sue reazioni.
 
+A unit at 0 HP whose KO is not applied yet is not KO, so `revive` on it is
+skipped with `not_ko`; only a reaction to `knocked_out` can save it.
+
 **A bearer does not hear the effect that created it.** A unit that enters the
 battle, a status and a zone listen only to the events of *later* effects: none
 of the events of the effect that created them reaches them, not even the one
@@ -227,6 +230,14 @@ Edge cases:
   chain of its KO keeps its team in the battle.
 - The damage that takes a unit to 0 is still not heard by the unit (see rule 1):
   between the damage and the KO it is out of the fight.
+- A revive inside the KO chain is queued before the rest of the hit and of the
+  skill (rule 1), so a unit revived by a lethal hit fights again for what
+  follows: (a) it hears the `hit_concluded` of that same hit and can counter
+  it; (b) it receives the later entries of the same skill (an `apply_status`
+  after the damage, a second hit), since it is fighting when they apply. The
+  log, leaving out the reports, is `knocked_out` (b), `status_removed` (b),
+  `revived` (b), the dialogue of b's passive that answers `revived`,
+  `hit_concluded` (b), then the counter that answers it.
 - A unit knocked out during its own turn loses the rest of the turn even if it
   is revived in the same chain (`Turn.knocked_out`): see
   [commands](commands.md#casi-limite).

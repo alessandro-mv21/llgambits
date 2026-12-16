@@ -1245,9 +1245,9 @@ def test_a_zone_skill_of_a_unit_without_a_grid_is_reported_once():
     ]
 
 
-def charges_applied(charges: int) -> dict:
+def charges_applied(charges: int, maximum: int = 3) -> dict:
     return {
-        "statuses": [{"id": "shield", "name": "Shield", "charges": 3}],
+        "statuses": [{"id": "shield", "name": "Shield", "charges": maximum}],
         "skills": [
             skill(
                 "s",
@@ -1275,6 +1275,14 @@ def test_charges_above_the_maximum_of_the_status_are_an_error():
         )
     ]
     assert make_catalog(**charges_applied(3)).skills["s"]
+
+
+def test_the_error_of_charges_above_a_maximum_of_one_is_singular():
+    with pytest.raises(ContentErrors) as raised:
+        make_catalog(**charges_applied(2, maximum=1))
+    assert [e.reason for e in raised.value.errors] == [
+        'status "shield" holds at most 1 charge'
+    ]
 
 
 def entering(who: str) -> dict:
