@@ -186,7 +186,7 @@ Tests are under `tests/engine/`.
 | Resources: change, limits, recovery, costs | `effects/resources.py`: `set_resource_value`, `gain_resource`, `lose_resource`, `set_resource`; `effects/turn.py` (recovery); `effects/skills.py` (costs) | `test_resources.py`, `test_turn_steps.py`, `test_skill_use.py` |
 | Statuses: apply, groups, charges, removal, HP cap | `effects/statuses.py`: `apply_status`, `remove_status`, `remove_charges`, `drop_status`, `cap_hp` | `test_statuses.py` |
 | Skipped turn | `effects/turn.py`: `CheckSkip`, `TickStatuses` | `test_turn_steps.py` |
-| Heal, hit points lost | `effects/life.py`: `heal`, `lose_hp` | `test_life.py` |
+| Heal, hit points lost, revive | `effects/life.py`: `heal`, `lose_hp`, `revive` | `test_life.py`, `test_revive.py` |
 
 ### Space
 

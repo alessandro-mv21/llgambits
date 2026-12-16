@@ -246,6 +246,14 @@ def _knocked_out(event: Event, name: Namer) -> str:
     return f"{name(event.subject)} is knocked out{_from(event, name, 'by')}"
 
 
+@_template(EventKind.REVIVED)
+def _revived(event: Event, name: Namer) -> str:
+    return (
+        f"{name(event.subject)} is revived{_from(event, name, 'by')} "
+        f"({event.data['hp']} HP)"
+    )
+
+
 @_template(EventKind.STATUS_APPLIED)
 def _status_applied(event: Event, name: Namer) -> str:
     data = event.data

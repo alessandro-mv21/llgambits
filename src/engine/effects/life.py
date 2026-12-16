@@ -5,8 +5,8 @@ from dataclasses import dataclass
 
 from src.engine.damage import DamageResult
 from src.engine.defs.base import UnitStatus
-from src.engine.defs.effects import HealEffect, LoseHpEffect
-from src.engine.effects.base import Applied, Call, handles, recipient_unit
+from src.engine.defs.effects import HealEffect, LoseHpEffect, ReviveEffect
+from src.engine.effects.base import Applied, Call, handles, recipient_unit, skipped
 from src.engine.effects.statuses import drop_status
 from src.engine.effects.time import cancel_charges
 from src.engine.events import Event, EventKind, HitSnapshot
@@ -113,9 +113,9 @@ def deal_damage(
 
 
 def _hp_amount(
-    state: BattleState, unit_id: str, effect: HealEffect | LoseHpEffect
+    state: BattleState, unit_id: str, effect: HealEffect | LoseHpEffect | ReviveEffect
 ) -> int:
-    """Gives the hit points an effect of healing or loss is about.
+    """Gives the hit points an effect of healing, loss or reviving is about.
 
     A percentage is of the effective maximum hit points, rounded down:
     25% of 50 is 12. Both operands are positive. A product beyond 64 bits is
@@ -149,6 +149,39 @@ def heal(state: BattleState, effect: HealEffect, call: Call) -> Applied:
     unit.hp += healed
     data = {"amount": healed, "hp": unit.hp}
     return Applied(events=(Event(EventKind.HEAL, call.source, unit.id, data),))
+
+
+@handles("revive")
+def revive(state: BattleState, effect: ReviveEffect, call: Call) -> Applied:
+    """Brings the recipient back on the field, if it is KO.
+
+    The hit points are the amount, or the percentage of the effective maximum,
+    rounded down; at least 1 and at most the effective maximum. The unit stays
+    on its cell with its facing and resources as they were. It has no statuses
+    (a KO unit has none) and joins the timeline with readiness 0, as a
+    reinforcement does. Its passives hear the event, and an extra turn it was
+    waiting for is played when its turn comes.
+
+    Args:
+        state: The battle.
+        effect: The amount, or the percentage of the maximum.
+        call: Who it acts for and on; `source` is the cause of the event.
+
+    Returns:
+        The `revived` event with the hit points given and the hit points now
+        (the same). The `effect_skipped` event (reason `not_ko`) if the unit
+        is not KO: fighting, exited or in the reserve.
+    """
+    unit = recipient_unit(state, call)
+    if unit.unit_state is not UnitStatus.KO:
+        return skipped(effect, call, "not_ko")
+    unit.hp = min(
+        max(_hp_amount(state, unit.id, effect), 1), stat(state, unit.id, "max_hp")
+    )
+    unit.unit_state = UnitStatus.ON_FIELD
+    state.timeline.readiness[unit.id] = 0
+    data = {"amount": unit.hp, "hp": unit.hp}
+    return Applied(events=(Event(EventKind.REVIVED, call.source, unit.id, data),))
 
 
 @handles("lose_hp")

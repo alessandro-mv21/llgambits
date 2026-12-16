@@ -362,6 +362,19 @@ LINES = [
         Event(EventKind.KNOCKED_OUT, cause="boss", subject="ramza"),
         "Ramza is knocked out by Boss",
     ),
+    (
+        Event(
+            EventKind.REVIVED,
+            cause="ramza",
+            subject="ultima",
+            data={"amount": 30, "hp": 30},
+        ),
+        "Ultima is revived by Ramza (30 HP)",
+    ),
+    (
+        Event(EventKind.REVIVED, subject="boss", data={"amount": 30, "hp": 30}),
+        "Boss is revived (30 HP)",
+    ),
     # Statuses.
     (
         Event(

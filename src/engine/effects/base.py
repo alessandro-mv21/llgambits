@@ -125,7 +125,7 @@ def skipped(effect: EffectDef, call: Call, why: str) -> Applied:
         effect: The effect.
         call: Who it acted for and on.
         why: The reason: `condition`, `chance`, `no_recipient`, `out_of_reach`,
-            `not_fighting` or `occupied`.
+            `not_fighting`, `not_ko` or `occupied`.
 
     Returns:
         An `Applied` with the `effect_skipped` event, which only the log keeps.

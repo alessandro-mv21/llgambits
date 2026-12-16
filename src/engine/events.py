@@ -102,6 +102,9 @@ class EventKind(StrEnum):
     HP_CAPPED = "hp_capped"
     # cause: the source of the damage that caused it, if any.
     KNOCKED_OUT = "knocked_out"
+    # cause: the source of the effect, if any. data: amount (the hit points
+    # given), hp (now).
+    REVIVED = "revived"
 
     # Statuses. subject: the bearer.
     # cause: who applies it, if any. data: status, turns (null = permanent),
@@ -148,7 +151,7 @@ class EventKind(StrEnum):
     # data: instance, event.
     REACTION_BLOCKED = "reaction_blocked"
     # data: effect (type), recipient, why (condition, chance, no_recipient,
-    # out_of_reach, not_fighting, occupied).
+    # out_of_reach, not_fighting, not_ko, occupied).
     EFFECT_SKIPPED = "effect_skipped"
     # data: where.
     NUMERIC_OVERFLOW = "numeric_overflow"

@@ -125,6 +125,20 @@ class HealEffect(_HpEffect):
     type: Literal["heal"]
 
 
+class ReviveEffect(_HpEffect):
+    """Brings a knocked out unit back on the field.
+
+    Only a unit that is KO is revived. It comes back on its cell, with no
+    statuses and readiness 0, and with the hit points given, at least 1 and at
+    most its maximum.
+
+    Attributes:
+        type: Always `revive`.
+    """
+
+    type: Literal["revive"]
+
+
 class ApplyStatusEffect(Def):
     """Gives a status to a unit.
 
@@ -449,6 +463,7 @@ _EFFECTS: tuple[tuple[str, type[Def]], ...] = (
     ("damage", DamageEffect),
     ("lose_hp", LoseHpEffect),
     ("heal", HealEffect),
+    ("revive", ReviveEffect),
     ("apply_status", ApplyStatusEffect),
     ("remove_status", RemoveStatusEffect),
     ("remove_charges", RemoveChargesEffect),
@@ -495,6 +510,7 @@ if TYPE_CHECKING:
         DamageEffect
         | LoseHpEffect
         | HealEffect
+        | ReviveEffect
         | ApplyStatusEffect
         | RemoveStatusEffect
         | RemoveChargesEffect
@@ -549,7 +565,8 @@ class SkillEffectEntry(_EffectEntry):
 
     A zone is created on cells, so `create_zone` goes with `to` set to
     `cells` and nothing else does. A dialogue is said once, so it goes with
-    `to` set to `user`. A skill cannot hold the effects in `REACTION_ONLY` or
+    `to` set to `user`. Only a knocked out unit can be revived, so `revive`
+    goes with `to` set to `units` and `alive` false. A skill cannot hold the effects in `REACTION_ONLY` or
     in `DIRECTION_ONLY`.
 
     Attributes:
@@ -578,6 +595,11 @@ class SkillEffectEntry(_EffectEntry):
             raise ValueError(f"to=cells only takes create_zone, not {kind}")
         if kind == "dialogue" and self.to != "user":
             raise ValueError("dialogue needs to=user")
+        if kind == "revive" and (self.to != "units" or self.alive):
+            raise ValueError(
+                "revive needs to=units with alive=false: "
+                "it only acts on knocked out units"
+            )
         if self.to == "units" and not self.sides:
             raise ValueError("to=units needs at least one of sides")
         return self

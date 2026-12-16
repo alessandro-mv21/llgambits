@@ -48,6 +48,7 @@ TRIGGER_EVENTS = frozenset(
         "hp_lost",
         "hp_capped",
         "knocked_out",
+        "revived",
         "status_applied",
         "status_removed",
         "charges_changed",

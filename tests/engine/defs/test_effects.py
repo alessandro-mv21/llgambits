@@ -19,6 +19,8 @@ WITH_RECIPIENT = [
     {"type": "damage", "max_hp_percent": 0},
     {"type": "lose_hp", "amount": 1},
     {"type": "heal", "max_hp_percent": 25},
+    {"type": "revive", "amount": 10},
+    {"type": "revive", "max_hp_percent": 25},
     {"type": "apply_status", "status": "burn", "turns": 3},
     {"type": "apply_status", "status": "shield", "turns": None, "charges": 2},
     {"type": "remove_status", "status": "mark"},
@@ -305,6 +307,8 @@ def test_invalid_definitions_are_rejected(model, data, fragment):
             "exactly one of amount and max_hp_percent",
         ),
         ({"type": "heal", "amount": 0}, "amount"),
+        ({"type": "revive"}, "exactly one of amount and max_hp_percent"),
+        ({"type": "revive", "amount": 0}, "amount"),
         ({"type": "lose_hp", "max_hp_percent": 0}, "max_hp_percent"),
         ({"type": "apply_status", "status": "burn"}, "turns"),
         (
@@ -349,3 +353,29 @@ def test_invalid_modifiers_and_triggers_are_rejected(model, data, fragment):
     with pytest.raises(ValidationError) as error:
         model.model_validate(data)
     assert fragment in str(error.value)
+
+
+REVIVE = {"type": "revive", "max_hp_percent": 50}
+ONLY_KO = "revive needs to=units with alive=false: it only acts on knocked out units"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"sides": ["ally"], "effect": REVIVE},
+        {"sides": ["ally"], "alive": True, "effect": REVIVE},
+        {"to": "user", "alive": False, "effect": REVIVE},
+        {"to": "user", "effect": REVIVE},
+    ],
+)
+def test_revive_in_a_skill_needs_alive_false(data):
+    with pytest.raises(ValidationError) as error:
+        SkillEffectEntry.model_validate(data)
+    assert ONLY_KO in str(error.value)
+
+
+def test_revive_in_a_skill_with_alive_false_loads():
+    entry = SkillEffectEntry.model_validate(
+        {"sides": ["ally"], "alive": False, "effect": REVIVE}
+    )
+    assert entry.effect.type == "revive"

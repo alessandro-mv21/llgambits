@@ -115,6 +115,29 @@ Un'unità è in uno di quattro stati:
   è in campo;
 - **in riserva:** definita nello scenario, ma non ancora entrata.
 
+**Reviving.** The effect `revive` (`amount` or `max_hp_percent`, as for `heal`)
+is the way back from KO: it brings a KO unit back on the field, on its own
+cell, with no statuses (KO took them) and its facing and resources as they
+were. It joins the timeline with readiness 0, as a reinforcement does, so it
+waits for its turn like one. Example: b has 60 maximum HP and falls; `revive`
+with `max_hp_percent` 25 gives it 15 HP (25% of 60), readiness 0, and emits
+`revived` with `amount` 15 and `hp` 15 (cause: the source of the effect, if
+any). Edge cases:
+
+- Any recipient that is not KO (fighting, exited, in the reserve) is left
+  untouched and the log says `effect_skipped` with `why` `not_ko`.
+- The hit points are at least 1 and at most the effective maximum: `amount` 100
+  on a unit with 60 gives 60; 1% of 60 rounds down to 0 and gives 1; with a
+  passive that takes 20 off the maximum, `amount` 100 gives 40.
+- The passives of the unit hear `revived` (they never stopped existing; `born`
+  is not reset). The statuses that came off in the KO do not come back.
+- An extra turn the unit was waiting for stays in the queue and is played when
+  its turn comes, since the unit fights again; one that comes before the
+  revival is lost, as for any unit that does not fight.
+- In a skill, `revive` needs `to` `units` and `alive` false: only a KO unit
+  can be revived, and the load fails with `revive needs to=units with
+  alive=false: it only acts on knocked out units` otherwise.
+
 ### 6. Exact rules of objectives and effects
 
 **Objectives.** Every objective has an `id`, unique in the scenario, so that

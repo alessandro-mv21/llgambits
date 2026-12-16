@@ -186,8 +186,9 @@ macchina.
   count the turn, after `turn_started`). Example: `hp` 80 and an effective
   maximum of 50 give 80 at the start and, on the first turn, `hp_capped` with
   `amount` 30 and `hp` 50.
-- **Percentages of hit points** (`heal`, `lose_hp`) are of the effective maximum,
-  rounded down. A `lose_hp` that comes to 0 does nothing and emits nothing.
+- **Percentages of hit points** (`heal`, `lose_hp`, `revive`) are of the effective
+  maximum, rounded down. A `lose_hp` that comes to 0 does nothing and emits
+  nothing; a `revive` that comes to 0 gives 1 HP.
 
 ## Bozza del formato
 

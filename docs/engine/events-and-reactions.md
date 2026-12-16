@@ -412,6 +412,7 @@ Kinds in *italics* are the announcements of rule 4.
 | `hp_lost` | HP persi | loss with no defences | source, if any | unit | `amount`, `hp` |
 | `hp_capped` | HP limitati | the maximum HP fell below the HP | — | unit | `amount`, `hp` |
 | `knocked_out` | KO | after the damage or loss that leaves 0 HP | source of that damage, if any | who falls | — |
+| `revived` | Rianimato | `revive` on a KO unit | source of the effect, if any | who comes back | `amount` (HP given), `hp` (now: the same) |
 | `status_applied` | Stato applicato | also when applied again | who applies it, if any | bearer | `status`, `turns` (null: permanent), `charges` (null: no charges) |
 | `status_removed` | Stato rimosso | | — | bearer | `status`, `reason`: `expired`, `consumed`, `replaced`, `removed`, `no_charges`, `ko`, `exited` |
 | `charges_changed` | Cariche cambiate | effect `remove_charges` | — | bearer | `status`, `before`, `after` |
@@ -447,7 +448,8 @@ value before and after to report.
 `numeric_overflow` and `entry_failed` never trigger reactions, not even a
 trigger on any event: they tell what the engine did. They are part of the log
 and therefore of the fingerprint. `why` of `effect_skipped` is `condition`,
-`chance`, `no_recipient`, `out_of_reach`, `not_fighting` or `occupied`. For an
+`chance`, `no_recipient`, `out_of_reach`, `not_fighting`, `not_ko` (a `revive`
+on a unit that is not KO) or `occupied`. For an
 effect with a condition or a probability the checks run in the order
 condition, probability, recipient present, recipient fighting, and the
 probability roll is drawn even when the condition is false, so that the
