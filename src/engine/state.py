@@ -221,6 +221,10 @@ class Hit:
         critical: Whether the hit is critical.
         reductions: Percentages by which reactions reduce the hit.
         canceled: Whether a reaction canceled the hit.
+        crit_chance: The `crit_chance` of the source read for the critical
+            roll; `None` until it has been read.
+        dodge_chance: The `dodge_chance` of the target read for the dodge
+            roll; `None` until it has been read.
     """
 
     number: int
@@ -236,6 +240,8 @@ class Hit:
     critical: bool
     reductions: list[int]
     canceled: bool = False
+    crit_chance: int | None = None
+    dodge_chance: int | None = None
 
     def snapshot(self) -> HitSnapshot:
         """Copies what events say about the hit.
@@ -252,6 +258,8 @@ class Hit:
             direction=self.direction,
             critical=self.critical,
             element=self.effect.element,
+            crit_chance=self.crit_chance,
+            dodge_chance=self.dodge_chance,
         )
 
 

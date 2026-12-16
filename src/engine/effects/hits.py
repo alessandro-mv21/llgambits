@@ -157,14 +157,14 @@ class StartHit:
             reductions=[],
         )
         state.hits[number] = hit
-        crit_chance = stat(
+        hit.crit_chance = stat(
             state, self.source, "crit_chance", other=self.target, hit=hit.snapshot()
         )
-        hit.critical = crit < crit_chance
-        dodge_chance = stat(
+        hit.critical = crit < hit.crit_chance
+        hit.dodge_chance = stat(
             state, self.target, "dodge_chance", other=self.source, hit=hit.snapshot()
         )
-        if dodge < dodge_chance:
+        if dodge < hit.dodge_chance:
             event = _event(EventKind.HIT_EVADED, hit)
             return Applied((event,), (ConcludeHit(number, "evaded"),))
         return Applied(children=(AnnounceHit(number),))

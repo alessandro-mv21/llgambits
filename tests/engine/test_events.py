@@ -24,7 +24,16 @@ SAY = Event(
     },
 )
 HIT = HitSnapshot(
-    7, "boss", "ultima", "slash", ("reaction",), Direction.SIDE, True, "fire"
+    7,
+    "boss",
+    "ultima",
+    "slash",
+    ("reaction",),
+    Direction.SIDE,
+    True,
+    "fire",
+    crit_chance=100,
+    dodge_chance=15,
 )
 DAMAGE = Event(
     EventKind.DAMAGE,
@@ -70,10 +79,19 @@ def test_events_serialize_canonically():
         '{"cause":null,"data":{"from":[3,4],"to":[3,3]},"hit":null,"kind":"step","subject":"ramza"}'
     )
     hit = HitSnapshot(
-        3, "boss", "ultima", "slash", ("reaction",), Direction.BACK, False, "physical"
+        3,
+        "boss",
+        "ultima",
+        "slash",
+        ("reaction",),
+        Direction.BACK,
+        False,
+        "physical",
+        crit_chance=10,
     )
     assert canonical_json(hit.to_json()) == (
-        '{"critical":false,"direction":"back","element":"physical","id":3,'
+        '{"crit_chance":10,"critical":false,"direction":"back",'
+        '"dodge_chance":null,"element":"physical","id":3,'
         '"skill":"slash","source":"boss","tags":["reaction"],"target":"ultima"}'
     )
 
@@ -88,6 +106,8 @@ def test_a_hit_snapshot_keeps_each_field_under_its_own_key():
         "direction": "side",
         "critical": True,
         "element": "fire",
+        "crit_chance": 100,
+        "dodge_chance": 15,
     }
 
 
@@ -144,7 +164,18 @@ def test_canonical_json_keeps_non_ascii_characters():
 def test_the_fingerprint_is_portable():
     assert fingerprint([STEP, SAY]) == "6a4ea9a34528"
     assert fingerprint([]) == "4f53cda18c2b"
-    assert fingerprint([DAMAGE]) == "3e42183d8602"
+    assert fingerprint([DAMAGE]) == "ece65c144ecd"
+
+
+def test_the_hit_of_an_event_lists_its_chances():
+    assert canonical_json([DAMAGE.to_json()]) == (
+        '[{"cause":"boss","data":{"amount":12,"element":"fire","hp":30,'
+        '"immune":false,"steps":[["attack",20],["marked",40]]},'
+        '"hit":{"crit_chance":100,"critical":true,"direction":"side",'
+        '"dodge_chance":15,"element":"fire","id":7,"skill":"slash",'
+        '"source":"boss","tags":["reaction"],"target":"ultima"},'
+        '"kind":"damage","subject":"ultima"}]'
+    )
 
 
 def test_the_fingerprint_depends_on_the_order_of_the_events():

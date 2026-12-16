@@ -261,7 +261,8 @@ of the UTF-8 bytes of the **canonical JSON** of a list of events. Each event is
 an object with the five keys `kind`, `cause`, `subject`, `data` and `hit`
 ([the vocabulary](events-and-reactions.md#il-vocabolario-degli-eventi)); `hit` is
 null or an object with `id`, `source`, `target`, `skill`, `tags`, `direction`,
-`critical`, `element`.
+`critical`, `element`, `crit_chance` and `dodge_chance` (the last two are
+integers, or null while the hit has not read them).
 
 Canonical JSON:
 
@@ -285,7 +286,7 @@ Test vectors:
 |---|---|
 | none: `[]` | `4f53cda18c2b` |
 | a step and a line of dialogue (text A) | `6a4ea9a34528` |
-| the damage of a critical hit (text B) | `3e42183d8602` |
+| the damage of a critical hit (text B) | `ece65c144ecd` |
 
 Text A:
 
@@ -296,7 +297,7 @@ Text A:
 Text B:
 
 ```text
-[{"cause":"boss","data":{"amount":12,"element":"fire","hp":30,"immune":false,"steps":[["attack",20],["marked",40]]},"hit":{"critical":true,"direction":"side","element":"fire","id":7,"skill":"slash","source":"boss","tags":["reaction"],"target":"ultima"},"kind":"damage","subject":"ultima"}]
+[{"cause":"boss","data":{"amount":12,"element":"fire","hp":30,"immune":false,"steps":[["attack",20],["marked",40]]},"hit":{"crit_chance":100,"critical":true,"direction":"side","dodge_chance":15,"element":"fire","id":7,"skill":"slash","source":"boss","tags":["reaction"],"target":"ultima"},"kind":"damage","subject":"ultima"}]
 ```
 
 The vectors exercise the serialization; their values are not a battle.

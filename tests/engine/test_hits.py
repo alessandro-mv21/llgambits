@@ -322,6 +322,38 @@ def start(fight, effect=SLASH_EFFECT, tags=(), dodge=57, crit=83, roll=100):
 BASE = [("base", 30), ("defence", 25), ("roll", 25), ("multiplier", 25)]
 
 
+def chances(fight):
+    return [
+        (e.kind.value, e.hit.crit_chance, e.hit.dodge_chance)
+        for e in fight.state.log
+        if e.hit is not None
+    ]
+
+
+def test_every_event_of_a_hit_carries_the_chances_read_when_it_started():
+    fight = duel()
+    start(fight)  # dodge 57, crit 83: lands, not critical
+    assert chances(fight) == [
+        ("hit_incoming", 10, 20),
+        ("damage", 10, 20),
+        ("hit_concluded", 10, 20),
+    ]
+
+
+def test_an_evaded_hit_carries_its_chances_too():
+    fight = duel()
+    start(fight, dodge=12)
+    assert chances(fight) == [("hit_evaded", 10, 20), ("hit_concluded", 10, 20)]
+
+
+def test_the_dodge_chance_is_read_knowing_whether_the_hit_is_critical():
+    shaky = modifier("shaky", "dodge_chance", "add", 30, {"hit": {"critical": True}})
+    for crit, dodge_chance in [(5, 50), (83, 20)]:
+        fight = duel(passives=[shaky], ultima={"passives": ["shaky"]})
+        start(fight, crit=crit)
+        assert {c[1:] for c in chances(fight)} == {(10, dodge_chance)}
+
+
 def test_the_three_numbers_are_drawn_in_order_and_each_decides_its_own_thing():
     fight = duel()
     dice = fight.state.dice = RecordedDice([57, 83], [100])

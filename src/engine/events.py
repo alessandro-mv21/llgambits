@@ -182,6 +182,12 @@ class HitSnapshot:
         direction: Where the hit comes from, relative to the target.
         critical: Whether the hit is a critical one.
         element: Element of the damage.
+        crit_chance: The `crit_chance` of the source that the hit read to
+            decide whether it is critical, read before the hit is known to be
+            critical; `None` while it is being read.
+        dodge_chance: The `dodge_chance` of the target that the hit read to
+            decide whether it is dodged, read knowing whether the hit is
+            critical; `None` until it has been read.
     """
 
     id: int
@@ -192,14 +198,16 @@ class HitSnapshot:
     direction: Direction
     critical: bool
     element: str
+    crit_chance: int | None = None
+    dodge_chance: int | None = None
 
     def to_json(self) -> dict[str, object]:
         """Returns the snapshot as plain JSON values.
 
         Returns:
             A dictionary with the keys `id`, `source`, `target`, `skill`,
-            `tags` (a list), `direction` (its string value), `critical` and
-            `element`.
+            `tags` (a list), `direction` (its string value), `critical`,
+            `element`, `crit_chance` and `dodge_chance`.
         """
         return {
             "id": self.id,
@@ -210,6 +218,8 @@ class HitSnapshot:
             "direction": self.direction.value,
             "critical": self.critical,
             "element": self.element,
+            "crit_chance": self.crit_chance,
+            "dodge_chance": self.dodge_chance,
         }
 
 

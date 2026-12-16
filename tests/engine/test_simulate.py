@@ -86,6 +86,13 @@ def test_previews_use_neutral_dice():
     ] == ["surely"]
 
 
+def test_the_preview_carries_the_chances_of_the_real_hit():
+    [incoming] = [
+        e for e in duel().simulate(COMMAND).events if e.kind == EventKind.HIT_INCOMING
+    ]
+    assert (incoming.hit.crit_chance, incoming.hit.dodge_chance) == (100, 50)
+
+
 def test_calculations_beyond_64_bits_are_flagged():
     stacked = {
         "id": "stacked",

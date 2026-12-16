@@ -52,7 +52,8 @@ a un passo si risolvono prima del successivo (regola 1 di
 Il colpo in corso è un oggetto dello stato, con un identificativo: gli eventi
 lo nominano, e le reazioni all'annuncio lo modificano. Esiste dal tiro
 difensivo alla conclusione, poi si toglie. Gli eventi portano una copia
-dei suoi dati (skill, etichette, direzione, critico, elemento): le reazioni
+dei suoi dati (skill, etichette, direzione, critico, elemento, e le due
+probabilità lette, vedi sotto): le reazioni
 che si applicano dopo, anche quelle al KO, leggono quella. Riduzioni e
 annullamento agiscono solo su un colpo ancora in corso.
 
@@ -73,6 +74,19 @@ Ogni colpo che arriva al tiro difensivo estrae sempre i tre valori, in
 quest'ordine: schivata, roll, critico. Così, in laboratorio, cambiare
 una probabilità non sposta i tiri dei colpi successivi, e due varianti si
 confrontano sullo stesso seed.
+
+Every event of the hit (`hit_evaded`, `hit_incoming`, `damage`,
+`hit_concluded`, ...) carries both chances in its snapshot, `crit_chance` of the
+source and `dodge_chance` of the target, as the hit read them when it started:
+the critical chance first, before the hit is known to be critical, then the
+dodge chance, knowing it. While one is being read, the snapshot given to the
+calculation has it null, so a modifier that depends on the hit never sees a
+chance that is not computed yet. In the numeric example below, the three events
+of case A carry `crit_chance` 10 and `dodge_chance` 20; if a passive of Ultima
+adds 30 to her `dodge_chance` only against critical hits, a critical hit
+(roll below 10) carries 50 and any other carries 20. Edge case: a dodged hit
+still carries both (`hit_evaded` and `hit_concluded` read 10 and 20 in case B),
+and a hit whose target does not fight is not created, so it has none.
 
 ## 2. Annuncio e modifiche del colpo
 
@@ -236,6 +250,12 @@ danno previsto (Defensive Mode lo cambia). L'anteprima diventa una
 **simulazione su una copia dello stato** con tiri neutri: roll centrale,
 schivata e critico solo se certi (probabilità 100). Mostra il danno e anche le
 reazioni che ne seguono (cure, contrattacchi).
+
+The preview shows the chances it reads from the events of the simulated hit
+(`crit_chance` and `dodge_chance` of the snapshot) instead of recomputing them,
+so the studio shows the numbers the engine used, conditional modifiers
+included. Example: a source with `crit_chance` 100 against a target with
+`dodge_chance` 50: the `hit_incoming` of the preview carries 100 and 50.
 
 ## Fuori perimetro
 

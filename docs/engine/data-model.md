@@ -123,7 +123,7 @@ stessa nei comandi, nelle cariche e in "usa una skill"
 | Risorsa di un'unità | valore, massimo, recupero |
 | Stato su un'unità | definizione, fonte (l'ultima che l'ha applicato), turni rimasti (o permanente), cariche; l'ordine di applicazione, che una riapplicazione non cambia |
 | Charge (timeline entry) | number (order of creation), caster, skill, aim cell or target unit or neither, fixed speed, readiness, `from_reaction` (a reaction started it, so its hits keep the tag). A turn needs no entry: the readiness is kept by unit id and the speed is read live |
-| Colpo in corso | id, fonte, bersaglio, skill, il danno da fare (potenza o percentuale degli HP massimi, elemento), etichette, direzione, i tre tiri, riduzioni, annullato |
+| Colpo in corso | id, fonte, bersaglio, skill, il danno da fare (potenza o percentuale degli HP massimi, elemento), etichette, direzione, i tre tiri, le probabilità di critico e di schivata lette (vuote finché non lette), riduzioni, annullato |
 | Effetto in coda | tipo, parametri, fonte, **origine** (le istanze di reazione da cui discende) |
 | Event | `kind`, `cause`, `subject`, `data` (keys as in the [vocabulary](events-and-reactions.md#il-vocabolario-degli-eventi)), `hit` (copy of the hit, or none). A single event type serves every kind |
 
