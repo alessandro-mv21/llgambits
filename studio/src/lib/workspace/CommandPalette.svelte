@@ -5,6 +5,8 @@
     id: string;
     /** Text shown, and matched against what is typed. */
     label: string;
+    /** Extra text, shown in monospace and matched too, such as an id. */
+    detail?: string;
     /** What choosing the line does. */
     run: () => void;
   }
@@ -31,9 +33,14 @@
   let index = $state(0);
 
   const results = $derived(
-    rank(query, items, (item) => item.label).slice(0, MAX_SHOWN),
+    rank(query, items, (item) =>
+      item.detail ? `${item.label} ${item.detail}` : item.label,
+    ).slice(0, MAX_SHOWN),
   );
-  const active = $derived(results[index]);
+  // The items can change while the palette is open (the library is fetched
+  // again), so the chosen line is kept inside the results.
+  const current = $derived(Math.max(0, Math.min(index, results.length - 1)));
+  const active = $derived(results[current]);
   const optionId = (item: PaletteItem) => `${uid}-${item.id}`;
 
   // Keep the native dialog in step with `open`, as `ui/Dialog` does.
@@ -74,10 +81,10 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      index = Math.min(results.length - 1, index + 1);
+      index = Math.min(results.length - 1, current + 1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      index = Math.max(0, index - 1);
+      index = Math.max(0, current - 1);
     } else if (event.key === "Enter") {
       event.preventDefault();
       choose(active);
@@ -113,12 +120,13 @@
       <li
         id={optionId(item)}
         role="option"
-        aria-selected={i === index}
-        class:active={i === index}
+        aria-selected={i === current}
+        class:active={i === current}
         onclick={() => choose(item)}
         onmousemove={() => (index = i)}
       >
         {item.label}
+        {#if item.detail}<code>{item.detail}</code>{/if}
       </li>
     {/each}
   </ul>
@@ -162,6 +170,15 @@
     font-size: var(--text-sm);
     border-radius: var(--radius-sm);
     cursor: pointer;
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  li code {
+    font-size: var(--text-xs);
+    opacity: 0.8;
   }
   li.active {
     color: var(--accent-ink);

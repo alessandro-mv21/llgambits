@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { kindLabel } from "../kinds";
   import { browserSessionStorage } from "../storage";
   import { LayoutState } from "../state/layout.svelte";
@@ -36,7 +37,8 @@
   const tabs = new TabsState(browserSessionStorage(), scope);
   const layout = new LayoutState(scope);
 
-  let root: HTMLElement | undefined = $state();
+  let tabBar: TabBar | undefined = $state();
+  let centreArea: HTMLElement | undefined = $state();
   let paletteOpen = $state(false);
   let bottomTab = $state("problems");
 
@@ -62,35 +64,46 @@
     ...project.library.map((entry) => ({
       id: `open:${tabKey(entry)}`,
       label: `Open ${kindLabel(entry.kind)} ${displayName(entry)}`,
+      detail: entry.id,
       run: () => tabs.open({ kind: entry.kind, id: entry.id }),
     })),
   ]);
 
+  // Closing a tab destroys the focused button; the focus goes to the tab that
+  // becomes active, or to the centre area when none is left.
+  async function closeActiveTab() {
+    tabs.closeActive();
+    await tick();
+    if (!tabBar?.focusActive()) centreArea?.focus();
+  }
+
   function onkeydown(event: KeyboardEvent) {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      // `code`, not `key`: Option changes the character on macOS. Ctrl+W is
+      // not usable, the browser keeps it.
+      if (event.code === "KeyW" && tabs.active && !dialogIsOpen()) {
+        event.preventDefault();
+        void closeActiveTab();
+      }
       return;
     }
-    const key = event.key.toLowerCase();
-    if (key === "k") {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "k"
+    ) {
       event.preventDefault();
       paletteOpen = !paletteOpen;
-    } else if (
-      key === "w" &&
-      !paletteOpen &&
-      tabs.active &&
-      root?.contains(document.activeElement)
-    ) {
-      // Only when focus is in the workspace and a tab can close; otherwise
-      // the browser keeps its own Ctrl+W.
-      event.preventDefault();
-      tabs.closeActive();
     }
   }
+
+  const dialogIsOpen = () => document.querySelector("dialog[open]") !== null;
 </script>
 
 <svelte:window {onkeydown} />
 
-<div class="workspace" bind:this={root}>
+<div class="workspace">
   <TopBar
     projectName={summary.name}
     onpalette={() => (paletteOpen = true)}
@@ -116,14 +129,16 @@
     {/snippet}
 
     {#snippet centre()}
-      <div class="centre">
+      <div class="centre" tabindex="-1" bind:this={centreArea}>
         <TabBar
+          bind:this={tabBar}
           tabs={tabs.list}
           activeKey={tabs.activeKey}
           label={tabLabel}
           describe={(tab) => `${kindLabel(tab.kind)} ${tab.id}`}
           onfocus={(tab) => tabs.focus(tab)}
           onclose={(tab) => tabs.close(tab)}
+          onempty={() => centreArea?.focus()}
         />
         {#if tabs.active}
           {@const tab = tabs.active}

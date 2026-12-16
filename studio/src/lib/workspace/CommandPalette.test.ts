@@ -67,4 +67,39 @@ describe("CommandPalette", () => {
     await fireEvent.click(screen.getByText("Open skill Attack"));
     expect(run.attack).toHaveBeenCalledOnce();
   });
+
+  it("finds an entry by its id as well as by its name", async () => {
+    const run = vi.fn();
+    render(CommandPalette, {
+      open: true,
+      items: [
+        { id: "x", label: "Open skill Big fire", detail: "fireball", run },
+        { id: "y", label: "Open skill Cold", detail: "frost", run: vi.fn() },
+      ],
+    });
+    await type(screen.getByRole("combobox"), "fireball");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(1);
+    expect(options[0].textContent).toContain("Open skill Big fire");
+    expect(options[0].querySelector("code")?.textContent).toBe("fireball");
+  });
+
+  it("keeps the chosen line valid when the items shrink", async () => {
+    const run = { a: vi.fn(), b: vi.fn(), c: vi.fn() };
+    const items = [
+      { id: "a", label: "Open a", run: run.a },
+      { id: "b", label: "Open b", run: run.b },
+      { id: "c", label: "Open c", run: run.c },
+    ];
+    const { rerender } = render(CommandPalette, { open: true, items });
+    const input = screen.getByRole("combobox");
+    await press(input, "ArrowDown");
+    await press(input, "ArrowDown");
+    await rerender({ open: true, items: items.slice(0, 1) });
+    expect(screen.getAllByRole("option")[0].getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    await press(input, "Enter");
+    expect(run.a).toHaveBeenCalledOnce();
+  });
 });

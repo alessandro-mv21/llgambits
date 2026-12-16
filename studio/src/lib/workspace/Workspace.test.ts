@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { beforeEach, describe, expect, it } from "vitest";
+import { project } from "../state/project.svelte";
+import Workspace from "./Workspace.svelte";
+
+// jsdom lacks what the layout and the palette use.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
+
+const summary = {
+  name: "Test",
+  path: "/test",
+  revision: 1,
+  counts: {},
+  problems: 0,
+};
+const fireball = { kind: "skills", id: "fireball" };
+const attack = { kind: "skills", id: "attack" };
+
+function openWorkspace(tabs = [fireball, attack], active = "skills/fireball") {
+  sessionStorage.setItem("studio.tabs:/test", JSON.stringify({ tabs, active }));
+  project.library = [
+    {
+      ...fireball,
+      path: "content/skills/fireball.json",
+      name: "Fireball",
+      problems: 0,
+      playable: null,
+      unplayable_reason: null,
+    },
+  ];
+  render(Workspace, { summary });
+}
+
+const tabNames = () =>
+  screen
+    .getAllByRole("tab")
+    .map((t) => t.textContent?.trim())
+    .filter((t) => !t?.startsWith("Problems"));
+
+beforeEach(() => sessionStorage.clear());
+
+describe("closing tabs from the keyboard", () => {
+  it("Delete on a tab moves focus to the tab that becomes active", async () => {
+    openWorkspace();
+    expect(tabNames()).toEqual(["Fireball", "attack"]);
+    screen.getByRole("tab", { name: "Fireball" }).focus();
+    await fireEvent.keyDown(document.activeElement!, { key: "Delete" });
+    await waitFor(() => expect(tabNames()).toEqual(["attack"]));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("tab", { name: "attack" }),
+      ),
+    );
+  });
+
+  it("Alt+W closes the active tab, whatever the character Option types", async () => {
+    openWorkspace();
+    await fireEvent.keyDown(document.body, {
+      key: "∑",
+      code: "KeyW",
+      altKey: true,
+    });
+    await waitFor(() => expect(tabNames()).toEqual(["attack"]));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("tab", { name: "attack" }),
+      ),
+    );
+  });
+
+  it("the last tab closes with the focus kept in the centre", async () => {
+    openWorkspace([fireball], "skills/fireball");
+    await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
+    await waitFor(() => expect(tabNames()).toEqual([]));
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement?.classList.contains("centre")).toBe(true);
+  });
+
+  it("Ctrl+W is left to the browser", async () => {
+    openWorkspace();
+    await fireEvent.keyDown(document.body, { key: "w", ctrlKey: true });
+    expect(tabNames()).toEqual(["Fireball", "attack"]);
+  });
+
+  it("Alt+W does nothing while a dialog is open", async () => {
+    openWorkspace();
+    await fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    await waitFor(() => screen.getByRole("combobox"));
+    await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
+    expect(tabNames()).toEqual(["Fireball", "attack"]);
+  });
+
+  it("names the shortcut in the close button of the active tab", () => {
+    openWorkspace();
+    expect(
+      screen.getByRole("button", { name: "Close Fireball" }).title,
+    ).toMatch(/Alt\+W|Option\+W/);
+  });
+});

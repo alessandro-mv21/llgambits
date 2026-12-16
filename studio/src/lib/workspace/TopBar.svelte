@@ -3,6 +3,7 @@
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
+  import { isMac } from "../platform";
   import { theme } from "../state/theme.svelte";
   import Button from "../ui/Button.svelte";
   import IconButton from "../ui/IconButton.svelte";
@@ -15,9 +16,6 @@
   }
 
   let { projectName, onpalette, onclose }: Props = $props();
-
-  const mac =
-    typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 </script>
 
 <header>
@@ -37,7 +35,7 @@
   <Button variant="quiet" onclick={onpalette}>
     <Search size={16} aria-hidden="true" />
     Commands
-    <Kbd>{mac ? "Cmd+K" : "Ctrl+K"}</Kbd>
+    <Kbd>{isMac ? "Cmd+K" : "Ctrl+K"}</Kbd>
   </Button>
   <div class="theme" role="group" aria-label="Theme">
     <IconButton

@@ -1,5 +1,7 @@
 <script lang="ts">
   import X from "@lucide/svelte/icons/x";
+  import { tick } from "svelte";
+  import { isMac } from "../platform";
   import { tabDomId, tabKey, type TabRef } from "../state/tabs.svelte";
 
   interface Props {
@@ -12,16 +14,37 @@
     describe: (tab: TabRef) => string;
     onfocus: (tab: TabRef) => void;
     onclose: (tab: TabRef) => void;
+    /** Called when the last tab was closed from the keyboard; take the focus. */
+    onempty?: () => void;
   }
 
-  let { tabs, activeKey, label, describe, onfocus, onclose }: Props = $props();
+  let { tabs, activeKey, label, describe, onfocus, onclose, onempty }: Props =
+    $props();
 
   let buttons: Record<string, HTMLButtonElement | undefined> = {};
+
+  /**
+   * Moves focus to the active tab; false when there is none. Closing a tab
+   * destroys the focused button, so the focus is given back after it.
+   */
+  export function focusActive(): boolean {
+    const button = activeKey === null ? undefined : buttons[activeKey];
+    button?.focus();
+    return button !== undefined;
+  }
+
+  const closeShortcut = isMac ? "Option+W" : "Alt+W";
+
+  async function closeFromKeyboard(tab: TabRef) {
+    onclose(tab);
+    await tick();
+    if (!focusActive()) onempty?.();
+  }
 
   function onkeydown(event: KeyboardEvent, index: number) {
     if (event.key === "Delete") {
       event.preventDefault();
-      onclose(tabs[index]);
+      void closeFromKeyboard(tabs[index]);
       return;
     }
     const last = tabs.length - 1;
@@ -76,12 +99,15 @@
       >
         {label(tab)}
       </button>
-      <!-- Not a tab stop: the keyboard closes a tab with Delete or Ctrl+W. -->
+      <!-- Not a tab stop: the keyboard closes a tab with Delete or Alt+W. -->
       <button
         type="button"
         class="close"
         tabindex="-1"
         aria-label="Close {label(tab)}"
+        title={active
+          ? `Close ${label(tab)} (${closeShortcut})`
+          : `Close ${label(tab)}`}
         onclick={() => onclose(tab)}
       >
         <X size={14} aria-hidden="true" />
