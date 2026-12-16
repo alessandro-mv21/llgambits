@@ -39,6 +39,13 @@ with Ctrl+C. Options:
 The server runs one open project at a time. A second browser tab on the same
 server shows the same project.
 
+The same in two scripts, runnable from any folder:
+
+```sh
+scripts/studio-frontend.sh build   # installs the npm packages if needed, then builds
+scripts/studio-backend.sh          # starts the server; takes the options above
+```
+
 ## Projects
 
 A project is a folder with a `project.json` file and a `content/` folder
@@ -76,9 +83,10 @@ projects (`.studio.json`).
 
 ## Developing the interface
 
-`npm --prefix studio run dev` serves the interface with hot reload on
-another port and forwards `/api` to the server at `http://127.0.0.1:8765`
-(`STUDIO_API` changes that). The checks are
+`npm --prefix studio run dev` (or `scripts/studio-frontend.sh`) serves the
+interface with hot reload on <http://localhost:5173> and forwards `/api` to the
+server at `http://127.0.0.1:8765` (`STUDIO_API` changes that); keep
+`scripts/studio-backend.sh --no-browser` running beside it. The checks are
 `npm --prefix studio run check`, `npm --prefix studio test` and
 `npm --prefix studio run e2e` (which builds first and starts its own server
 on a throwaway projects folder). The end-to-end tests drive Chromium, which is
