@@ -1,7 +1,9 @@
 # Risorse e stati
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026**; non ancora implementata.
+**Decisa il 10 dicembre 2026**.
+
+Implemented in `src/engine/`: see the [code map](code-map.md#resources-statuses-and-hit-points).
 
 ## In una frase
 
@@ -165,6 +167,23 @@ macchina.
   normale; il gruppo toglie solo gli stati *diversi*.
 - **KO e uscita:** gli stati si svuotano come oggi; le risorse restano, ma
   nessuno le usa.
+
+## Exact rules from the implementation
+
+- **Cause of a resource change.** Costs and recovery have no cause; gain, loss
+  and set have the source of the effect as cause.
+- **Consumed or removed.** A status removed by a reaction of **that very
+  instance** goes with reason `consumed` (a mark that goes away when it is
+  used); removed by anything else, also by another status of the same unit, the
+  reason is `removed`.
+- **Charges are capped from the first application:** 9 charges on a status whose
+  maximum is 3 give 3.
+- **Starting hit points.** The `hp` written in the scenario, or else the
+  **effective** maximum, so that a passive that raises `max_hp` counts from the
+  start. The written `hp` is checked at load against the base `max_hp` only: if
+  a passive lowers the maximum below it, the start emits `hp_capped`.
+- **Percentages of hit points** (`heal`, `lose_hp`) are of the effective maximum,
+  rounded down. A `lose_hp` that comes to 0 does nothing and emits nothing.
 
 ## Bozza del formato
 

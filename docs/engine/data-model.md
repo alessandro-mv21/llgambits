@@ -2,9 +2,12 @@
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
 **Sintesi del 10 dicembre 2026** delle aree decise, **confermata** lo stesso
-giorno con la [revisione completa](review/2026-12-10-revisione-completa.md);
-non ancora implementata. Le regole stanno nei documenti delle singole aree:
+giorno con la [revisione completa](review/2026-12-10-revisione-completa.md).
+Le regole stanno nei documenti delle singole aree:
 qui ci sono solo le strutture e i loro legami.
+
+Implemented in `src/engine/`: the structures are in `state.py`, `events.py` and
+`defs/` (see the [code map](code-map.md)).
 
 ## In una frase
 
@@ -84,8 +87,10 @@ stessa nei comandi, nelle cariche e in "usa una skill"
   modello da sovrascrivere.
 - **Riserva:** unità come sopra, senza posizione: la riceve quando entra.
 - **Variabili:** nome e valore iniziale (intero).
-- **Obiettivi:** esito (vittoria, sconfitta o pareggio), testo, condizione, se
-  è attivo all'inizio.
+- **Objectives:** `id` (unique in the scenario), result (victory, defeat or
+  draw), text, condition, whether it is active at the start. With none written
+  there are two defaults, `opponents_out` and `players_out`
+  ([direction](direction.md#6-exact-rules-of-objectives-and-effects)).
 - **Regia:** reazioni senza portatore ([La regia](direction.md)).
 
 ## Stato della battaglia
@@ -98,16 +103,17 @@ stessa nei comandi, nelle cariche e in "usa una skill"
 | Griglia | quella dello scenario, se c'è |
 | Unità | tutte, nell'ordine dello scenario, poi la riserva |
 | Zone | per cella: definizione, fonte, turni rimasti |
-| Timeline | le voci, i turni extra in attesa |
-| Turno in corso | unità, si è mossa, ha agito, è extra, è saltato, è chiuso, comandi dati |
+| Timeline | readiness of the turn of each unit (by id); the charges; the queue of extra turns |
+| Turn in play | number, unit, extra, moved, acted, skipped, commands given; there is no “closed” flag, a finished turn is removed |
 | Colpi in corso | per id, dal tiro difensivo alla conclusione (una reazione può aprirne un altro prima che il primo si concluda) |
 | Variabili | nome → valore |
 | Obiettivi | quali sono attivi |
 | Limiti delle reazioni | per istanza: scattata in questo turno, in questa battaglia |
-| Contatori | turni iniziati della battaglia; numero della prossima carica |
+| Counters | turns started in the battle; effects applied so far; **one** counter that numbers statuses, zones, hits and charges, so that numbers never repeat and give the order of creation |
 | Dadi | il generatore PCG32, creato dal seed ([Contenuti](content.md#per-il-porting)) |
 | Esito | nessuno, oppure risultato e motivo |
 | Registro | gli eventi, in ordine |
+| Overflows | names of the calculations of the current effect that went beyond 64 bits, turned into events ([content](content.md#64-bit-checked-and-unchecked-sites)) |
 
 ### Le istanze
 
@@ -116,10 +122,14 @@ stessa nei comandi, nelle cariche e in "usa una skill"
 | Unità | id, squadra, boss, statistiche base, skill (lista che la regia può cambiare), passive, stato (in campo, KO, uscita, in riserva), posizione, orientamento, HP, risorse, stati, turni iniziati |
 | Risorsa di un'unità | valore, massimo, recupero |
 | Stato su un'unità | definizione, fonte (l'ultima che l'ha applicato), turni rimasti (o permanente), cariche; l'ordine di applicazione, che una riapplicazione non cambia |
-| Voce di timeline | tipo (turno o carica), prontezza; per il turno l'unità (velocità letta dal vivo); per la carica chi lancia, skill, mira (cella, unità o nessuna), velocità fissa, numero d'ordine di creazione |
+| Charge (timeline entry) | number (order of creation), caster, skill, aim cell or target unit or neither, fixed speed, readiness, `from_reaction` (a reaction started it, so its hits keep the tag). A turn needs no entry: the readiness is kept by unit id and the speed is read live |
 | Colpo in corso | id, fonte, bersaglio, skill, il danno da fare (potenza o percentuale degli HP massimi, elemento), etichette, direzione, i tre tiri, riduzioni, annullato |
 | Effetto in coda | tipo, parametri, fonte, **origine** (le istanze di reazione da cui discende) |
-| Evento | tipo, causa, soggetto, dati (skill, copia del colpo, cella, valori prima e dopo, motivo), come nella [tabella degli eventi](events-and-reactions.md#il-vocabolario-degli-eventi) |
+| Event | `kind`, `cause`, `subject`, `data` (keys as in the [vocabulary](events-and-reactions.md#il-vocabolario-degli-eventi)), `hit` (copy of the hit, or none). There is one type of event for every kind |
+
+Units, statuses and zones also remember in which effect they were created, so
+that they do not hear its events. A dialogue line in an event keeps the name of
+the speaker (`speaker`) and, if it is a unit, its id (`unit`).
 
 Le statistiche effettive **non si salvano**: si calcolano a ogni lettura
 dalla base e dai modificatori di passive e stati.
@@ -179,6 +189,9 @@ contenuto *regole*.
   ma qui non serve).
 - **Vocabolari:** un tipo per effetto, evento e condizione, con un metodo
   "applica" o "vale".
+- **Events:** one type with `kind` and a `data` dictionary, not one class for
+  each kind: triggers filter on keys, serialization is immediate and in Godot it
+  maps to a `Dictionary`.
 - **Segnali:** comodi per far sapere all'interfaccia che è successo
   qualcosa, ma un gestore di segnale non deve mai cambiare lo stato. I segnali
   di Godot sono chiamate sincrone (differite solo con `CONNECT_DEFERRED`): un

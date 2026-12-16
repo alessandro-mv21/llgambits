@@ -1,7 +1,9 @@
 # Contenuti, replay e fine della battaglia
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026**; non ancora implementata.
+**Decisa il 10 dicembre 2026**.
+
+Implemented in `src/engine/`: see the [code map](code-map.md#content-and-errors).
 
 ## In una frase
 
@@ -81,6 +83,11 @@ content/scenarios/zeirchele.json: units[2].skills[1]: unknown skill "holy_swrod"
 content/scenarios/froggit.json: direction[0].condition: "allies" needs a bearer
 ```
 
+The path of a field names only what is written in the file. The tags that the
+loader uses to choose a member of a union (which kind of condition, of effect, of
+trigger) never appear: a misspelt field of an effect reads
+`effects[0].effect.powr`, not the name of the model it was checked against.
+
 ## Determinismo
 
 Stessi contenuti, stesso seed e stessi comandi danno la stessa battaglia,
@@ -131,6 +138,14 @@ Usi:
   eventi.
 
 Quando il formato cambia, i replay vecchi si buttano come gli altri file.
+
+**What the implementation adds.** Commands are saved in full, defaulted fields
+included (`"facing": null`, `"target": null`); the content is written as the
+files are, without the fields left at their defaults. Playing a replay again
+stops at the first difference and says where: at the start (no command index), at
+a command whose events differ, or at a command that the rules now refuse
+(`illegal: ` and the reason). Only the fingerprints are compared; the recorded
+outcome is not checked on its own.
 
 ## Fine della battaglia
 
@@ -214,6 +229,93 @@ il cancello.
     mascherati, `(x >> k) & ((1 << (64 - k)) - 1)`, perché su un numero
     negativo `>>` porta dentro il segno.
 
+### Fingerprint of the events
+
+A port is checked against the simulator by comparing fingerprints, so this is the
+one format that has to be reproduced byte for byte.
+
+A fingerprint is the first **12 hexadecimal digits** (lowercase) of the SHA-256
+of the UTF-8 bytes of the **canonical JSON** of a list of events. Each event is
+an object with the five keys `kind`, `cause`, `subject`, `data` and `hit`
+([the vocabulary](events-and-reactions.md#il-vocabolario-degli-eventi)); `hit` is
+null or an object with `id`, `source`, `target`, `skill`, `tags`, `direction`,
+`critical`, `element`.
+
+Canonical JSON:
+
+- the keys of every object in order of code point;
+- `,` and `:` as the only separators, no whitespace anywhere;
+- cells and pairs as arrays, enumerations as their string, numbers as integers,
+  `true`, `false`, `null`;
+- in strings only these are escaped: `"` as `\"`, `\` as `\\`, backspace, form
+  feed, line feed, carriage return and tab as `\b`, `\f`, `\n`, `\r`, `\t`, and
+  every other character from U+0000 to U+001F as `\u00xx` with lowercase digits.
+  Everything else is written as it is, non-ASCII included: many serializers
+  escape `/`, `'`, `<` or non-ASCII by default, which changes the hash.
+
+The list covers all the events of the log, the log-only ones too. A replay has
+one fingerprint for the start of the battle and one for the events added by each
+command.
+
+Test vectors:
+
+| Events | Fingerprint |
+|---|---|
+| none: `[]` | `4f53cda18c2b` |
+| a step and a line of dialogue (text A) | `6a4ea9a34528` |
+| the damage of a critical hit (text B) | `3e42183d8602` |
+
+Text A:
+
+```text
+[{"cause":null,"data":{"from":[3,4],"to":[3,3]},"hit":null,"kind":"step","subject":"ramza"},{"cause":null,"data":{"id":"intro","lines":[{"speaker":"Narratore","text":"Città","unit":null}]},"hit":null,"kind":"dialogue","subject":null}]
+```
+
+Text B:
+
+```text
+[{"cause":"boss","data":{"amount":12,"element":"fire","hp":30,"immune":false,"steps":[["attack",20],["marked",40]]},"hit":{"critical":true,"direction":"side","element":"fire","id":7,"skill":"slash","source":"boss","tags":["reaction"],"target":"ultima"},"kind":"damage","subject":"ultima"}]
+```
+
+The vectors exercise the serialization; their values are not a battle.
+
+### 64-bit: checked and unchecked sites
+
+This makes the *64 bit* point above precise: not every calculation is checked.
+The simulator computes with unbounded integers. It never changes a result
+because of the 64-bit limit: it reports the calculation and goes on with the
+exact value. A game with 64-bit integers would give another number there.
+
+**Checked**: every product and every divisor. Each has a name, used as `where`
+in the `numeric_overflow` event:
+
+| `where` | What is multiplied |
+|---|---|
+| `<stat> of <unit>` | value of an `add` modifier × its `per` quantity; the sum × the percentages of the `mul` modifiers; the divisor 100ⁿ |
+| `damage to <unit>` | every product of a damage, hit or indirect; numerator and denominator after each reduction |
+| `hit points of <unit>` | a percentage of the maximum hit points in a heal or a loss |
+| `turn of <unit>` | percentage × threshold in a delay or an advance |
+| `condition of <unit>` | hit points or resource × 100, and threshold × maximum, when a percentage is compared |
+
+**Unchecked**:
+
+| Where | Calculation |
+|---|---|
+| sums | a resource gain, the recovery of a turn, `add_variable`, the plain `add` modifiers of a statistic |
+| timeline | readiness + speed × elapsed time, and the wait |
+| grid | coordinates and movement costs |
+
+So a sum that goes beyond the range and is then only compared, clamped or divided
+by the wait is not reported.
+
+**When it is reported.** For calculations made inside the battle: applying an
+effect and answering its events, the validation done by `execute`, the check of
+the objectives, the setup and start of the battle. Questions that change nothing
+(legal commands, aims, recipients, the preview of the turn order, `validate`) do
+not report. Each name is written once per place, in the order of first
+appearance. `numeric_overflow` is a log-only event and is part of the
+fingerprint.
+
 ## Casi limite
 
 - **Modello di unità cambiato:** cambia ogni scenario che lo usa, tranne
@@ -250,9 +352,25 @@ Nello scenario:
 Altri campi dello scenario: `"turn_limit": 300`. Replay:
 
 ```json
-{"format": 2, "seed": 42,
- "content": {"scenario": {}, "skills": [], "statuses": [], "passives": [], "units": []},
- "start_fingerprint": "1b7e03",
- "commands": [{"command": {"type": "end_turn", "unit": "ramza"}, "fingerprint": "9f2c41"}],
- "outcome": {"result": "draw", "reason": "turn_limit", "turns": 1000}}
+{"format": 2, "seed": 1,
+ "content": {"scenario": {"...": "..."}, "elements": [], "resources": ["..."],
+             "statuses": [], "passives": ["..."], "skills": ["..."],
+             "zones": [], "units": []},
+ "start_fingerprint": "9b17ccc288a5",
+ "commands": [
+   {"command": {"type": "move", "unit": "ramza", "path": [[3, 3], [3, 2]]},
+    "fingerprint": "1a7b6dc03807"},
+   {"command": {"type": "skill", "unit": "ramza", "skill": "attack",
+                "aim": [2, 2], "target": null},
+    "fingerprint": "91e84f2732a0"},
+   {"command": {"type": "end_turn", "unit": "ramza", "facing": "left"},
+    "fingerprint": "0ec39fcf65f9"}
+ ],
+ "outcome": {"result": "victory", "reason": "objective", "turns": 17,
+             "objectives": ["opponents_out"]}}
 ```
+
+These are the first three commands of the 34 that
+`play wiegraf --seed 1 --content tests/engine/fixtures/content` records (see
+[how to run it](code-map.md#command-line)); the `"..."` stand for documents cut
+here.

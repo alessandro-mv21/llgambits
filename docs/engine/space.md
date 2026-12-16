@@ -1,7 +1,9 @@
 # Lo spazio
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026**; non ancora implementata.
+**Decisa il 10 dicembre 2026**.
+
+Implemented in `src/engine/`: see the [code map](code-map.md#space-commands-and-the-controller).
 
 ## In una frase
 
@@ -79,6 +81,10 @@ confrontata con un numero ("almeno 2" per chi sta sopra, "al massimo −2" per
 chi sta sotto). Vuole un'altra unità (quella del colpo o dell'evento); senza,
 è falsa.
 
+Without a grid every difference in elevation is 0: with another unit in the
+context "at least 2" is false, "0" is true, and with no other unit the
+condition is false as always.
+
 L'altezza **non** cambia il danno da sola: il vantaggio dell'altura, se si
 vuole, è un modificatore con questa condizione. Così ogni regola sull'altezza
 sta nei contenuti e si vede.
@@ -110,6 +116,14 @@ Una terza skill, *Fuoco*: area a palla di raggio 1, `vertical` 1.
 | L'Arciere tira a Ramza in (0, 0): vale Altura? | Sì: dislivello 5 − 0 = 5, almeno 2 |
 | E con Ramza in (3, 1)? | No: dislivello 5 − 4 = 1. Salire toglie il vantaggio |
 | Fuoco mirato su (2, 1), alta 2: quali celle prende? | (2, 1), (2, 0) e (1, 1), alte 2, 2 e 1. Restano fuori (3, 1), alta 4, e (2, 2), alta 0 |
+
+The path in the first row is one of the cheapest. The one the engine lists in
+the legal commands is **(0, 1), (1, 1), (2, 1), (3, 1)**, and the reason is the
+tie-break, which a rewrite has to reproduce exactly: Dijkstra's algorithm with a
+frontier ordered by (cost, order of insertion), neighbours visited up, down,
+left, right, and a cell's path replaced only by a **strictly** cheaper one. From
+(0, 0) the neighbour below, (0, 1), is found before the one on the right,
+(1, 0), so every tie between the two goes to the path through (0, 1).
 
 ## Orientamento
 
@@ -144,6 +158,16 @@ Quando una carica si risolve, chi l'ha lanciata non si gira di nuovo.
 
 Evento nuovo: *unità girata* (unità, prima, dopo, motivo: passo, skill, fine
 turno, ingresso). Solo se l'orientamento cambia davvero.
+
+Two details matter for the log. A step emits `unit_turned` (if the facing
+changes) and **then** `step`. A unit that enters the battle gets `unit_turned`
+(reason `entered`) even if the facing does not change.
+
+**A step onto a cell that has been occupied meanwhile** (a reaction can bring a
+unit onto the path) does not happen: the log says `effect_skipped` with why
+`occupied`, the movement ends there and the move counts as used. Occupancy, KO
+units included, is the only thing checked again at each step: the cost and the
+`jump` of the path were checked with the command.
 
 Il controller automatico, senza indicazioni, finisce il turno guardando il
 nemico più vicino.
@@ -185,6 +209,10 @@ unità ha la passiva *Fianchi scoperti*, con due modificatori condizionali su
 Una regola che vale per tutti, come questa, oggi va data a ogni unità; se
 capiterà spesso, le passive potranno avere `all_units` come le risorse (area
 dei contenuti).
+
+In the example content of the repository
+(`tests/engine/fixtures/content`, scenario `wiegraf`) only Wiegraf has the
+passive: Ramza's `dodge_chance` is 0, so on him it could not be observed.
 
 Direzione dei colpi su Wiegraf (v = (0, 1)) a seconda di dove sta chi colpisce:
 
@@ -263,6 +291,13 @@ dal Lampmaster al combattimento avanzato). Senza griglia `movement_range`,
 `jump`, `vertical_range`, `vertical` e l'orientamento si ignorano; lo scenario
 non è valido solo se una sua unità ha, anche dalla regia, skill con palla,
 croce o effetti sulle celle, o se una condizione guarda le celle.
+
+Two consequences of the table as implemented. Without a grid only a unit on the
+field with hit points left can be aimed at, so a KO unit cannot be targeted,
+while on a grid its cell can: whether that is wanted is an
+[open design point](code-map.md#open-design-points). A reinforcement comes
+after all the units of the scenario in the order of the units, which without a
+grid is also the order of the recipients.
 
 ## Fuori dal perimetro
 

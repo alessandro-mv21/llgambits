@@ -1,7 +1,9 @@
 # Comandi e legalità
 
 Parte della specifica del motore ([indice della revisione](coverage.md)).
-**Decisa il 10 dicembre 2026**; non ancora implementata.
+**Decisa il 10 dicembre 2026**.
+
+Implemented in `src/engine/`: see the [code map](code-map.md#space-commands-and-the-controller).
 
 ## In una frase
 
@@ -104,6 +106,10 @@ seed suo: se pescasse dai dadi della battaglia, cambierebbe i tiri di tutto
 quello che viene dopo, e due prove con lo stesso seed non sarebbero più
 confrontabili.
 
+**Chances in a preview.** The same rule as for dodge and critical holds for the
+`chance` of an effect: in a simulation it acts only if it is 100. A preview never
+shows an effect that might not happen.
+
 ## Il controller automatico minimo
 
 Un segnaposto per far muovere i nemici finché non ci sono i gambit, in tre
@@ -121,6 +127,13 @@ Chi progetta lo guida con l'ordine delle skill dell'unità: la prima è la
 preferita. Il controller minimo non usa le skill libere: le usano le persone
 e, nella fase 3, i gambit, nei quali queste tre regole diventeranno una lista
 predefinita.
+
+**Exact definitions.** An *enemy* is a unit of the other team that is on the
+field with hit points left. The nearest enemy is measured from the cell where the
+unit stands now (ties: the order of the scenario). Rule 2 moves only to a cell
+**strictly** nearer to that enemy than the current one, so a unit that is boxed in
+does not walk back; among equally near cells the first of the list wins. A
+command that the rules refuse is not counted towards the cap of 100 commands.
 
 ## Esempi
 
