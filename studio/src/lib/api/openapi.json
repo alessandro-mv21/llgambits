@@ -389,6 +389,16 @@
         "properties": {
           "kind": {
             "type": "string",
+            "enum": [
+              "elements",
+              "resources",
+              "statuses",
+              "passives",
+              "skills",
+              "zones",
+              "units",
+              "scenarios"
+            ],
             "title": "Kind"
           },
           "id": {
@@ -408,6 +418,16 @@
         "properties": {
           "kind": {
             "type": "string",
+            "enum": [
+              "elements",
+              "resources",
+              "statuses",
+              "passives",
+              "skills",
+              "zones",
+              "units",
+              "scenarios"
+            ],
             "title": "Kind"
           },
           "id": {
@@ -471,6 +491,16 @@
         "properties": {
           "kind": {
             "type": "string",
+            "enum": [
+              "elements",
+              "resources",
+              "statuses",
+              "passives",
+              "skills",
+              "zones",
+              "units",
+              "scenarios"
+            ],
             "title": "Kind"
           },
           "id": {
@@ -634,7 +664,17 @@
           "kind": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "elements",
+                  "resources",
+                  "statuses",
+                  "passives",
+                  "skills",
+                  "zones",
+                  "units",
+                  "scenarios"
+                ]
               },
               {
                 "type": "null"

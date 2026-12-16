@@ -30,6 +30,11 @@ class ProjectState {
   problemsError: ApiError | null = $state(null);
   /** Why the start-up check failed; set when `phase` is `failed`. */
   startError: ApiError | null = $state(null);
+  /**
+   * The project the server turned out to have forgotten (it restarted), kept
+   * so the picker can offer to reopen it; null otherwise.
+   */
+  forgotten: { name: string; path: string } | null = $state(null);
 
   /** Asks the server for the open project, and picks the first screen. */
   async start(): Promise<void> {
@@ -49,6 +54,7 @@ class ProjectState {
 
   /** Shows the workspace of a project the server has just opened. */
   enter(summary: ProjectSummary): void {
+    this.forgotten = null;
     this.summary = summary;
     this.#forget();
     this.phase = "workspace";
@@ -78,9 +84,21 @@ class ProjectState {
    * server keeps it open until another one is opened.
    */
   close(): void {
+    this.forgotten = null;
     this.summary = null;
     this.#forget();
     this.phase = "picker";
+  }
+
+  /**
+   * Goes back to the project picker because the server says no project is
+   * open, as after a restart. The project is remembered in `forgotten`, so
+   * that the picker can offer to reopen it; nothing is reopened here.
+   */
+  serverForgotProject(): void {
+    const known = this.summary;
+    this.close();
+    if (known) this.forgotten = { name: known.name, path: known.path };
   }
 
   #forget(): void {

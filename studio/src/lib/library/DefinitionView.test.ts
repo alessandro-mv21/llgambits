@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { project } from "../state/project.svelte";
 import DefinitionView from "./DefinitionView.svelte";
 
 const get = vi.hoisted(() => vi.fn());
@@ -39,7 +40,7 @@ function answer(problems: { field: string; message: string }[]) {
   });
 }
 
-const tab = { kind: "skills", id: "fireball" };
+const tab = { kind: "skills" as const, id: "fireball" };
 const entry = {
   ...tab,
   path: "content/skills/fireball.json",
@@ -49,9 +50,89 @@ const entry = {
   unplayable_reason: null,
 };
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+  project.library = [];
+});
 
 describe("DefinitionView", () => {
+  const scenario = {
+    kind: "scenarios" as const,
+    id: "duel",
+    path: "content/scenarios/duel.json",
+    name: "Duel",
+    problems: 0,
+    playable: false,
+    unplayable_reason:
+      "content/skills/fireball.json: effects[0].power: Not a number",
+  };
+
+  it("says in words why a scenario is unplayable, and links the file", async () => {
+    answer([]);
+    project.library = [{ ...entry, problems: 1 }, scenario];
+    const onopen = vi.fn();
+    render(DefinitionView, {
+      tab: { kind: "scenarios", id: "duel" },
+      entry: scenario,
+      revision: 1,
+      reveal: null,
+      onrevealed: vi.fn(),
+      onopen,
+    });
+    const why = screen.getByText("Unplayable:").parentElement!;
+    expect(why.textContent?.replace(/\s+/g, " ")).toContain(
+      "Unplayable: content/skills/fireball.json: effects[0].power: Not a number",
+    );
+    await fireEvent.click(
+      screen.getByRole("button", { name: "content/skills/fireball.json" }),
+    );
+    expect(onopen).toHaveBeenCalledWith({ kind: "skills", id: "fireball" });
+  });
+
+  it("shows a reason that names no file as plain text", () => {
+    answer([]);
+    const plain = { ...scenario, unplayable_reason: "project.json: broken" };
+    project.library = [plain];
+    render(DefinitionView, {
+      tab: { kind: "scenarios", id: "duel" },
+      entry: plain,
+      revision: 1,
+      reveal: null,
+      onrevealed: vi.fn(),
+    });
+    expect(
+      screen.getByText("Unplayable:").parentElement?.textContent,
+    ).toContain("project.json: broken");
+    expect(screen.queryByRole("button", { name: /project.json/ })).toBeNull();
+  });
+
+  it("does not link the scenario's own file, and says nothing for a playable one", () => {
+    answer([]);
+    const own = {
+      ...scenario,
+      unplayable_reason: "content/scenarios/duel.json: name: Required",
+    };
+    project.library = [own];
+    const { unmount } = render(DefinitionView, {
+      tab: { kind: "scenarios", id: "duel" },
+      entry: own,
+      revision: 1,
+      reveal: null,
+      onrevealed: vi.fn(),
+    });
+    expect(screen.getByText("Unplayable:")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /duel.json/ })).toBeNull();
+    unmount();
+    render(DefinitionView, {
+      tab: { kind: "scenarios", id: "duel" },
+      entry: { ...scenario, playable: true, unplayable_reason: null },
+      revision: 1,
+      reveal: null,
+      onrevealed: vi.fn(),
+    });
+    expect(screen.queryByText("Unplayable:")).toBeNull();
+  });
+
   it("shows the header, the note and the numbered text", async () => {
     answer([]);
     render(DefinitionView, {

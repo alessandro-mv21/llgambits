@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { findFieldLine, groupLibrary } from "./library";
+import { findFieldLine, groupLibrary, parseUnplayableReason } from "./library";
+import type { Kind } from "./kinds";
 import type { LibraryEntry } from "./state/project.svelte";
 
 function entry(
-  kind: string,
+  kind: Kind,
   id: string,
   extra: Partial<LibraryEntry> = {},
 ): LibraryEntry {
@@ -153,5 +154,47 @@ describe("findFieldLine", () => {
   it("is not fooled by regular expression characters", () => {
     expect(findFieldLine('{"a.b": 1}', "a.b")).toBeNull();
     expect(findFieldLine('{"a": {"b": 1}}', "a.b")).toBe(1);
+  });
+});
+
+describe("parseUnplayableReason", () => {
+  const entries = [
+    {
+      kind: "skills" as const,
+      id: "fireball",
+      path: "content/skills/fireball.json",
+    },
+    { kind: "units" as const, id: "mage", path: "content/units/mage.json" },
+  ];
+
+  it("splits the file from the field and message", () => {
+    expect(
+      parseUnplayableReason(
+        "content/skills/fireball.json: effects[0].power: Not a number",
+        entries,
+      ),
+    ).toEqual({
+      path: "content/skills/fireball.json",
+      ref: { kind: "skills", id: "fireball" },
+      rest: "effects[0].power: Not a number",
+    });
+  });
+
+  it("takes a reason without a field the same way", () => {
+    const parsed = parseUnplayableReason(
+      "content/units/mage.json: Unknown skill",
+      entries,
+    );
+    expect(parsed.ref).toEqual({ kind: "units", id: "mage" });
+    expect(parsed.rest).toBe("Unknown skill");
+  });
+
+  it("leaves a reason that names no file of the library whole", () => {
+    expect(parseUnplayableReason("project.json: bad", entries)).toEqual({
+      path: null,
+      ref: null,
+      rest: "project.json: bad",
+    });
+    expect(parseUnplayableReason("it has problems", entries).ref).toBeNull();
   });
 });

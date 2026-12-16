@@ -19,7 +19,7 @@ const summary = (path: string, revision: number) => ({
   problems: 0,
 });
 const entry = (id: string) => ({
-  kind: "skills",
+  kind: "skills" as const,
   id,
   path: `content/skills/${id}.json`,
   name: null,
@@ -50,6 +50,7 @@ function serve(server: {
 
 function openProject(path = "/p", revision = 1) {
   project.summary = summary(path, revision);
+  project.phase = "workspace";
   project.library = [entry("fireball"), entry("attack")];
   project.libraryLoaded = true;
 }
@@ -165,5 +166,60 @@ describe("ChangeWatcher", () => {
     await new Promise((r) => setTimeout(r, 60));
     expect(get).toHaveBeenCalledWith("/api/project/revision");
     expect(get).not.toHaveBeenCalledWith("/api/library");
+  });
+
+  it("goes back to the picker when the server has no project open", async () => {
+    openProject("/p", 1);
+    get.mockResolvedValue({
+      error: { error: { message: "No project is open" } },
+      response: new Response(null, { status: 409 }),
+    });
+    render(ChangeWatcher, { tabs: tabsOf("fireball"), interval: 10 });
+    await waitFor(() => expect(project.phase).toBe("picker"));
+    expect(project.summary).toBeNull();
+    expect(project.forgotten).toEqual({ name: "P", path: "/p" });
+    // Nothing is reopened on its own.
+    expect(get).not.toHaveBeenCalledWith("/api/library");
+  });
+
+  it("says that contact was lost after three silent polls, and clears the note", async () => {
+    vi.useFakeTimers();
+    try {
+      openProject("/p", 1);
+      let up = false;
+      get.mockImplementation(async (url: string) => {
+        if (!up) throw new Error("offline");
+        if (url === "/api/project/revision") {
+          return ok({ revision: 1, path: "/p" });
+        }
+        throw new Error(`unexpected ${url}`);
+      });
+      render(ChangeWatcher, { tabs: tabsOf(), interval: 1000 });
+      const lostNote = () =>
+        screen.getByRole("status").textContent?.includes("Lost contact");
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(lostNote()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(lostNote()).toBe(true);
+      expect(project.phase).toBe("workspace");
+      up = true;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(lostNote()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not count answers that are errors as lost contact", async () => {
+    openProject("/p", 1);
+    get.mockResolvedValue({
+      error: { error: { message: "Boom" } },
+      response: new Response(null, { status: 500 }),
+    });
+    render(ChangeWatcher, { tabs: tabsOf(), interval: 10 });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(get.mock.calls.length).toBeGreaterThan(3);
+    expect(document.body.textContent).not.toContain("Lost contact");
   });
 });

@@ -13,6 +13,20 @@
   let openError: { section: "recent" | "folder"; error: ApiError } | null =
     $state(null);
   let opening: string | null = $state(null);
+  // Why reopening the forgotten project failed, shown under its notice.
+  let reopenError: ApiError | null = $state(null);
+
+  async function reopen(path: string) {
+    reopenError = null;
+    opening = path;
+    try {
+      await project.openFolder(path);
+    } catch (error) {
+      reopenError = asApiError(error);
+    } finally {
+      opening = null;
+    }
+  }
 
   async function load() {
     listError = null;
@@ -69,6 +83,25 @@
 
 <main>
   <h1>llgambits studio</h1>
+  {#if project.forgotten}
+    {@const forgotten = project.forgotten}
+    <div class="forgotten">
+      <Notice tone="danger">
+        <p>The server has no project open (it may have restarted).</p>
+        <Button
+          disabled={opening !== null}
+          onclick={() => reopen(forgotten.path)}
+        >
+          {opening === forgotten.path
+            ? "Opening..."
+            : `Reopen ${forgotten.name}`}
+        </Button>
+      </Notice>
+      {#if reopenError}
+        <ErrorNotice error={reopenError} />
+      {/if}
+    </div>
+  {/if}
   <p class="lead">Open a project, or start a new one.</p>
 
   {#if listError}
@@ -126,6 +159,14 @@
     max-width: 56rem;
     margin: 0 auto;
     padding: var(--space-6) var(--space-4);
+  }
+  .forgotten {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+  .forgotten p {
+    margin: 0 0 var(--space-2);
   }
   .lead {
     color: var(--ink-muted);

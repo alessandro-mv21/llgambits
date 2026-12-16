@@ -7,7 +7,7 @@ import ProblemsPanel from "./ProblemsPanel.svelte";
 const problems = [
   {
     path: "content/skills/fireball.json",
-    kind: "skills",
+    kind: "skills" as const,
     id: "fireball",
     field: "effects[0].power",
     message: "Not a number",

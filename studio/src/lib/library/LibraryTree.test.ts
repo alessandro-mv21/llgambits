@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
+import type { Kind } from "../kinds";
 import type { LibraryEntry } from "../state/project.svelte";
 import LibraryTree from "./LibraryTree.svelte";
 
 function entry(
-  kind: string,
+  kind: Kind,
   id: string,
   extra: Partial<LibraryEntry> = {},
 ): LibraryEntry {

@@ -198,8 +198,11 @@ export interface components {
          * @description A content named by its kind and id.
          */
         ContentRef: {
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
             /** Id */
             id: string;
         };
@@ -220,8 +223,11 @@ export interface components {
          *         used_by: The contents that name it.
          */
         ContentView: {
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
             /** Id */
             id: string;
             /** Path */
@@ -254,8 +260,11 @@ export interface components {
          *             problem that stops it, as `path: field: message`; else None.
          */
         Entry: {
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
             /** Id */
             id: string;
             /** Path */
@@ -332,7 +341,7 @@ export interface components {
             /** Path */
             path: string;
             /** Kind */
-            kind: string | null;
+            kind: ("elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios") | null;
             /** Id */
             id: string | null;
             /** Field */

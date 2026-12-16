@@ -1,5 +1,7 @@
 """The FastAPI application of the studio."""
 
+from pathlib import Path, PurePosixPath
+
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -29,8 +31,10 @@ def create_app(settings: Settings) -> FastAPI:
     description (`/api/openapi.json`) live under `/api`; routers are added here with
     `app.include_router`. Any other GET or HEAD path that matches no route is
     answered by the single-page fallback: a file of `settings.frontend_dir`
-    when there is one, else its `index.html`, else a page saying that the
-    interface is not built. An unknown `/api` path is a 404 in the error shape.
+    when there is one, else its `index.html` (never cached by the browser, so
+    a new build is picked up), else a page saying that the interface is not
+    built. An unknown `/api` path, and an unknown file (under `/assets/` or
+    with a file extension), is a 404 in the error shape rather than a page.
 
     Args:
         settings: Host, folders and options of the server.
@@ -79,7 +83,30 @@ def _serve_frontend(settings: Settings, path: str) -> Response:
     try:
         candidate = (root / path.lstrip("/")).resolve()
     except ValueError:  # e.g. an embedded null character
-        return FileResponse(index)
+        return _index_page(index)
+    if candidate == index:
+        return _index_page(index)
     if candidate.is_file() and candidate.is_relative_to(root):
         return FileResponse(candidate)
-    return FileResponse(index)
+    if _is_file_path(path):
+        return error_response("Not found", status=404)
+    return _index_page(index)
+
+
+def _is_file_path(path: str) -> bool:
+    """Tells whether a path asks for a file rather than for a page of the app.
+
+    It does when it is under `/assets/` or its last segment has an extension
+    (`/favicon.ico`, `/assets/app.js`); such a path that matches nothing must
+    not be answered with the app's page.
+    """
+    return path.startswith("/assets/") or "." in PurePosixPath(path).name
+
+
+def _index_page(index: Path) -> Response:
+    """The app's entry page, which the browser must revalidate on every visit.
+
+    Its scripts have hashed names, so an old copy would point to files that a
+    new build removed.
+    """
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})

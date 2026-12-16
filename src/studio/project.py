@@ -14,9 +14,9 @@ from collections import Counter, defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Literal
+from typing import Literal, cast
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError
 
 from src.engine.catalog import KINDS, Catalog
 from src.engine.content.errors import ContentError, ContentErrors
@@ -37,6 +37,21 @@ from src.studio.errors import StudioError
 PROJECT_FILE = "project.json"
 CONTENT_DIR = "content"
 
+Kind = Literal[
+    "elements",
+    "resources",
+    "statuses",
+    "passives",
+    "skills",
+    "zones",
+    "units",
+    "scenarios",
+]
+"""A kind of content, as the API names it: the keys of `KINDS`, in its order.
+
+The API models use it so that the OpenAPI description lists the kinds.
+"""
+
 _Key = tuple[str, str]
 """A content: its kind and its id."""
 
@@ -47,15 +62,20 @@ _Snapshot = frozenset[tuple[str, int, int]]
 class ProjectFile(BaseModel):
     """The contents of a project's `project.json`.
 
+    Like the content files, it is strict: a key it does not define is refused,
+    and so is a value of another type (a `seed` written as a string).
+
     Attributes:
         format: Version of the file format; always 1.
         name: Display name of the project, 1 to 80 characters.
         seed: Seed of the random numbers of the project's simulations.
     """
 
+    model_config = ConfigDict(extra="forbid", strict=True)
+
     format: Literal[1]
     name: str = Field(min_length=1, max_length=80)
-    seed: int = 1
+    seed: StrictInt = 1
 
     @classmethod
     def read(cls, folder: Path) -> ProjectFile:
@@ -120,7 +140,7 @@ class Problem:
     """
 
     path: str
-    kind: str | None
+    kind: Kind | None
     id: str | None
     field: str
     message: str
@@ -149,7 +169,7 @@ class Entry:
             problem that stops it, as `path: field: message`; else None.
     """
 
-    kind: str
+    kind: Kind
     id: str
     path: str
     name: str | None
@@ -372,7 +392,7 @@ class Project:
     def _problem(self, error: ContentError) -> Problem:
         """Converts an error of the engine, making its path relative."""
         relative = self._relative(error.path)
-        kind = PurePosixPath(relative).parent.name
+        kind = cast(Kind, PurePosixPath(relative).parent.name)
         return Problem(
             relative, kind, PurePosixPath(relative).stem, error.field, error.reason
         )
@@ -413,7 +433,7 @@ class Project:
                 playable = reason is None
             entries.append(
                 Entry(
-                    kind,
+                    cast(Kind, kind),
                     content_id,
                     relative,
                     name if isinstance(name, str) else None,

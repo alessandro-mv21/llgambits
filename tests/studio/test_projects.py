@@ -3,12 +3,15 @@
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
 
+from src.engine.catalog import KINDS
 from src.studio.app import create_app
 from src.studio.config import Settings
+from src.studio.project import Kind, ProjectFile
 
 
 def _make_project(folder: Path, name: str = "Existing") -> Path:
@@ -47,12 +50,21 @@ def test_two_projects_with_the_same_name_get_different_folders(
     assert third["path"] == str(settings.projects_dir / "my-game-3")
 
 
-def test_a_name_without_letters_or_digits_is_refused(client: TestClient) -> None:
-    response = client.post("/api/projects", json={"name": "!!!"})
-    assert response.status_code == 400
-    error = response.json()["error"]
-    assert error["message"] == "The name needs at least one letter or digit"
-    assert error["field"] == "name"
+def test_a_name_without_ascii_letters_or_digits_slugs_to_project(
+    client: TestClient, settings: Settings
+) -> None:
+    paths = []
+    for name in ("日本", "!!!", "日本"):
+        response = client.post("/api/projects", json={"name": name})
+        assert response.status_code == 200
+        assert response.json()["name"] == name
+        paths.append(response.json()["path"])
+    assert paths == [
+        str(settings.projects_dir / slug)
+        for slug in ("project", "project-2", "project-3")
+    ]
+    saved = json.loads((settings.projects_dir / "project" / "project.json").read_text())
+    assert saved["name"] == "日本"
 
 
 def test_a_name_of_the_wrong_length_is_an_invalid_request(client: TestClient) -> None:
@@ -237,3 +249,34 @@ def test_paths_that_cannot_be_resolved_are_a_missing_folder(
         response = client.post("/api/project/open", json={"path": path})
         assert response.status_code == 404
         assert response.json()["error"]["message"] == f"No folder at {path}"
+
+
+def test_project_json_is_strict(client: TestClient, settings: Settings) -> None:
+    for text in (
+        '{"format": 1, "name": "X", "seed": "5"}',
+        '{"format": 1, "name": "X", "seed": 1.5}',
+        '{"format": 1, "name": "X", "seed": true}',
+        '{"format": 1, "name": "X", "colour": "red"}',
+    ):
+        folder = settings.projects_dir / "strict"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "project.json").write_text(text)
+        response = client.post("/api/project/open", json={"path": str(folder)})
+        assert response.status_code == 400, text
+        assert response.json()["error"]["message"].startswith(
+            "project.json is not valid: "
+        )
+
+
+def test_the_examples_project_json_is_what_the_server_writes(
+    settings: Settings, tmp_path: Path
+) -> None:
+    example = settings.example_dir
+    ProjectFile.read(example).write(tmp_path)
+    assert (tmp_path / "project.json").read_text() == (
+        example / "project.json"
+    ).read_text()
+
+
+def test_the_kind_type_lists_the_engine_kinds() -> None:
+    assert get_args(Kind) == tuple(KINDS)

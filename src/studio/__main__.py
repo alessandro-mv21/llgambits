@@ -32,7 +32,7 @@ def parse_args(argv: Sequence[str] | None = None) -> Settings:
         "--projects-dir",
         type=Path,
         default=defaults.projects_dir,
-        help="folder that holds the projects (created if missing)",
+        help="folder that holds the projects (created if missing); `~` and relative paths are resolved",
     )
     parser.add_argument(
         "--no-browser", action="store_true", help="do not open the browser"
@@ -41,7 +41,7 @@ def parse_args(argv: Sequence[str] | None = None) -> Settings:
     return Settings(
         host=args.host,
         port=args.port,
-        projects_dir=args.projects_dir,
+        projects_dir=args.projects_dir.expanduser().resolve(),
         frontend_dir=defaults.frontend_dir,
         open_browser=not args.no_browser,
     )

@@ -1,14 +1,14 @@
 """Routes to read the contents of the open project and its problems."""
 
 import json
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from src.engine.catalog import KINDS
 from src.studio.errors import StudioError
-from src.studio.project import Entry, Problem, Project
+from src.studio.project import Entry, Kind, Problem, Project
 from src.studio.routes.projects import current_project
 
 router = APIRouter(tags=["content"])
@@ -19,7 +19,7 @@ CurrentProject = Annotated[Project, Depends(current_project)]
 class ContentRef(BaseModel):
     """A content named by its kind and id."""
 
-    kind: str
+    kind: Kind
     id: str
 
 
@@ -39,7 +39,7 @@ class ContentView(BaseModel):
         used_by: The contents that name it.
     """
 
-    kind: str
+    kind: Kind
     id: str
     path: str
     text: str
@@ -54,7 +54,9 @@ def _reject_constant(name: str) -> Any:
 
 
 def _refs(keys: list[tuple[str, str]]) -> list[ContentRef]:
-    return [ContentRef(kind=kind, id=content_id) for kind, content_id in keys]
+    return [
+        ContentRef(kind=cast(Kind, kind), id=content_id) for kind, content_id in keys
+    ]
 
 
 @router.get("/library")
@@ -98,7 +100,7 @@ def get_content(kind: str, content_id: str, project: CurrentProject) -> ContentV
         except ValueError, RecursionError:
             pass
     return ContentView(
-        kind=kind,
+        kind=entry.kind,
         id=content_id,
         path=entry.path,
         text=text,

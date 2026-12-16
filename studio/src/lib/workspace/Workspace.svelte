@@ -135,9 +135,11 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       // `code`, not `key`: Option changes the character on macOS. Ctrl+W is
-      // not usable, the browser keeps it.
+      // not usable, the browser keeps it. A held key repeats the event: it
+      // must close one tab, not all of them.
       if (
         event.code === "KeyW" &&
+        !event.repeat &&
         tabs.active &&
         !dialogIsOpen() &&
         !isEditable(event.target)
@@ -210,6 +212,7 @@
                 revision={summary.revision}
                 {reveal}
                 onrevealed={() => (reveal = null)}
+                onopen={open}
               />
             {/key}
           </div>

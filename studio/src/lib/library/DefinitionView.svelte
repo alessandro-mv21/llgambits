@@ -1,8 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { findFieldLine } from "../library";
+  import { findFieldLine, parseUnplayableReason } from "../library";
   import { kindLabel } from "../kinds";
-  import { displayName, type LibraryEntry } from "../state/project.svelte";
+  import {
+    displayName,
+    project,
+    type LibraryEntry,
+  } from "../state/project.svelte";
   import { tabKey, type TabRef } from "../state/tabs.svelte";
   import Badge from "../ui/Badge.svelte";
   import Notice from "../ui/Notice.svelte";
@@ -26,9 +30,21 @@
     reveal: Reveal | null;
     /** The request in `reveal` was handled. */
     onrevealed: () => void;
+    /** Opens another definition, from the file an unplayable scenario names. */
+    onopen?: (ref: TabRef) => void;
   }
 
-  let { tab, entry, revision, reveal, onrevealed }: Props = $props();
+  let { tab, entry, revision, reveal, onrevealed, onopen }: Props = $props();
+
+  // Why a scenario cannot be played; the file it names is a link to it.
+  const unplayable = $derived(
+    entry?.playable === false
+      ? parseUnplayableReason(
+          entry.unplayable_reason ?? "it has problems",
+          project.library,
+        )
+      : null,
+  );
 
   const loader = new ContentLoader();
   $effect(() => {
@@ -78,6 +94,20 @@
       <code>{tab.id}</code>
       {#if entry}<code>{entry.path}</code>{/if}
     </p>
+    {#if unplayable}
+      <p class="unplayable">
+        <strong>Unplayable:</strong>
+        {#if unplayable.ref && unplayable.path !== entry?.path}
+          {@const ref = unplayable.ref}
+          <button type="button" class="link path" onclick={() => onopen?.(ref)}>
+            {unplayable.path}
+          </button>:
+        {:else if unplayable.path}
+          <code>{unplayable.path}</code>:
+        {/if}
+        {unplayable.rest}
+      </p>
+    {/if}
   </header>
 
   {#if loader.error}
@@ -162,6 +192,19 @@
   }
   .meta code {
     font-size: var(--text-xs);
+  }
+  .unplayable {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+    color: var(--danger);
+  }
+  .unplayable code,
+  .link.path {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .link.path {
+    margin-left: 0;
   }
   h3 {
     margin: 0 0 var(--space-1);

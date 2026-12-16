@@ -27,7 +27,8 @@ monospace (by the id alone when the file has no name), sorted by name.
 
 - A red number marks a file with problems, with how many.
 - A scenario that cannot be played is marked **Unplayable**: its file or
-  something it refers to does not load. The reason is the tooltip.
+  something it refers to does not load. The reason is the tooltip, and the
+  definition view states it in its header.
 - **Search** keeps the definitions whose name or id contains the text, ignoring
   case. **With problems** keeps only those with problems. The counts then
   show the matches.
@@ -42,8 +43,10 @@ closes a kind), Space selects.
 
 ## The definition view
 
-A tab shows one definition, read-only for now: its name, kind, id and file,
-the problems of the file, and the file's text with line numbers. A problem has
+A tab shows one definition, read-only for now: its name, kind, id and file
+(for a scenario that cannot be played, also "Unplayable:" and why; when the
+reason starts with the file of another definition, that file is a link that
+opens it), the problems of the file, and the file's text with line numbers. A problem has
 a field path such as `effects[0].effect.power`; the studio looks for that key
 in the text and marks its line. This is a best effort: when the key cannot be
 found (or the file is not valid JSON), the problem is listed without a mark.
@@ -83,6 +86,12 @@ with each change on disk) and its folder. A different folder means the server
 now has another project open, for instance because another browser tab opened
 it: the studio then starts over with that project, even when the revision is
 the same number (every project's revision starts at 1).
+
+If the server forgets the project (it restarted, so no project is open), the
+studio goes back to the project picker and says so, with a "Reopen" button for
+the project it had. It never reopens on its own. When the server cannot be
+reached for three checks in a row, a quiet note says "Lost contact with the
+studio server"; it goes away when the server answers again.
 
 A file that stops being valid does not disappear: it stays in the library with
 its problems, and its text is shown as it is on disk.

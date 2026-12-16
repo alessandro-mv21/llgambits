@@ -43,7 +43,7 @@ export const palette: Record<"light" | "dark", Palette> = {
     inkMuted: "#6b6150",
     rule: "#ddd5c7",
     border: "#cfc5b4",
-    accent: "#c2410c",
+    accent: "#b53b0b",
     accentInk: "#ffffff",
     info: "#2f5d8a",
     danger: "#a33a2f",

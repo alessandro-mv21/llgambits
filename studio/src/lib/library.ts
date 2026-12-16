@@ -1,10 +1,10 @@
-import { KINDS, kindTitle } from "./kinds";
+import { KINDS, kindTitle, type Kind } from "./kinds";
 import { displayName, type LibraryEntry } from "./state/project.svelte";
 
 /** The entries of one kind, as the library shows them. */
 export interface LibraryGroup {
   /** Kind as the API names it (the folder, in the plural). */
-  kind: string;
+  kind: Kind;
   /** Heading of the kind ("Statuses"). */
   label: string;
   entries: LibraryEntry[];
@@ -53,6 +53,47 @@ export function groupLibrary(
     label: kindTitle(kind),
     entries: kept.filter((e) => e.kind === kind).sort(byNameThenId),
   }));
+}
+
+/** An `unplayable_reason` taken apart. */
+export interface UnplayableReason {
+  /** The file the reason starts with; null when it starts with none of the library's. */
+  path: string | null;
+  /** The content of that file; null when `path` is. */
+  ref: { kind: Kind; id: string } | null;
+  /** What follows the file (`field: message`), or the whole reason without a file. */
+  rest: string;
+}
+
+/**
+ * Takes apart the reason a scenario is unplayable, which the server writes as
+ * `<path>: <field>: <message>` (the field is left out when the problem is
+ * about the whole file), so that the file can be linked.
+ *
+ * Args:
+ *   reason: The `unplayable_reason` of a library entry.
+ *   entries: The entries of the library, whose `path` is looked for at the
+ *     start of the reason. The longest match wins.
+ */
+export function parseUnplayableReason(
+  reason: string,
+  entries: Pick<LibraryEntry, "kind" | "id" | "path">[],
+): UnplayableReason {
+  let found: (typeof entries)[number] | null = null;
+  for (const entry of entries) {
+    if (
+      reason.startsWith(`${entry.path}: `) &&
+      (found === null || entry.path.length > found.path.length)
+    ) {
+      found = entry;
+    }
+  }
+  if (found === null) return { path: null, ref: null, rest: reason };
+  return {
+    path: found.path,
+    ref: { kind: found.kind, id: found.id },
+    rest: reason.slice(found.path.length + 2),
+  };
 }
 
 /** Last key of a field path such as `effects[0].effect.power`, without indices. */

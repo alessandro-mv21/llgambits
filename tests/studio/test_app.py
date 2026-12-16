@@ -103,10 +103,48 @@ def test_with_a_build_the_root_and_unknown_paths_serve_the_app(
     assert client.get("/").text == "<html>the app</html>"
     assert client.get("/projects/some/page").text == "<html>the app</html>"
     assert client.get("/assets/app.js").text == "console.log('app')"
-    assert client.get("/../secret.txt").text == "<html>the app</html>"
-    assert client.get("/%2e%2e/secret.txt").text == "<html>the app</html>"
+    for path in ("/../secret.txt", "/%2e%2e/secret.txt"):
+        response = client.get(path)
+        assert response.status_code == 404
+        assert "secret" not in response.text
     assert client.get("/api/health").json() == {"status": "ok"}
     assert client.get("/api/nothing-here").status_code == 404
+
+
+def test_the_app_page_is_never_cached(settings: Settings) -> None:
+    dist = settings.frontend_dir
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>the app</html>")
+    (dist / "assets" / "app.js").write_text("console.log('app')")
+    client = TestClient(create_app(settings))
+
+    for path in ("/", "/index.html", "/projects/some/page"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
+    assert "no-cache" not in client.get("/assets/app.js").headers.get(
+        "cache-control", ""
+    )
+
+
+def test_a_missing_file_is_a_404_in_the_error_shape_not_the_app(
+    settings: Settings,
+) -> None:
+    dist = settings.frontend_dir
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>the app</html>")
+    client = TestClient(create_app(settings))
+
+    for path in ("/assets/old-1a2b.js", "/assets/nested/x", "/favicon.ico", "/a/b.css"):
+        response = client.get(path)
+        assert response.status_code == 404, path
+        assert response.json() == {
+            "error": {
+                "message": "Not found",
+                "path": None,
+                "field": None,
+                "details": None,
+            }
+        }
+    assert client.get("/projects/some/page").status_code == 200
 
 
 def test_framework_pages_do_not_shadow_the_app(settings: Settings) -> None:
@@ -115,8 +153,9 @@ def test_framework_pages_do_not_shadow_the_app(settings: Settings) -> None:
     (dist / "index.html").write_text("<html>the app</html>")
     client = TestClient(create_app(settings))
 
-    for path in ("/docs", "/redoc", "/openapi.json"):
+    for path in ("/docs", "/redoc"):
         assert client.get(path).text == "<html>the app</html>"
+    assert client.get("/openapi.json").status_code == 404
     assert client.get("/api/openapi.json").json()["openapi"].startswith("3.")
     assert client.get("/api/docs").status_code == 200
 
@@ -156,6 +195,19 @@ def test_the_arguments_set_host_port_and_projects_dir(tmp_path: Path) -> None:
         projects_dir=tmp_path,
         open_browser=False,
     )
+
+
+def test_the_projects_dir_is_made_absolute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+    assert parse_args(["--projects-dir", "games"]).projects_dir == tmp_path / "games"
+    assert parse_args(["--projects-dir", "~/games"]).projects_dir == (
+        tmp_path / "home" / "games"
+    )
+    assert parse_args(["--projects-dir", "a/../b"]).projects_dir == tmp_path / "b"
 
 
 def test_the_openapi_description_is_printed(

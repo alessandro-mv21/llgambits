@@ -25,8 +25,8 @@ const summary = {
   counts: {},
   problems: 0,
 };
-const fireball = { kind: "skills", id: "fireball" };
-const attack = { kind: "skills", id: "attack" };
+const fireball = { kind: "skills" as const, id: "fireball" };
+const attack = { kind: "skills" as const, id: "attack" };
 
 function openWorkspace(tabs = [fireball, attack], active = "skills/fireball") {
   sessionStorage.setItem("studio.tabs:/test", JSON.stringify({ tabs, active }));
@@ -81,6 +81,22 @@ describe("closing tabs from the keyboard", () => {
         screen.getByRole("tab", { name: "attack" }),
       ),
     );
+  });
+
+  it("a held Alt+W closes one tab, not all of them", async () => {
+    openWorkspace();
+    await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
+    await waitFor(() => expect(tabNames()).toEqual(["attack"]));
+    for (let i = 0; i < 3; i++) {
+      await fireEvent.keyDown(document.body, {
+        code: "KeyW",
+        altKey: true,
+        repeat: true,
+      });
+    }
+    expect(tabNames()).toEqual(["attack"]);
+    await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
+    await waitFor(() => expect(tabNames()).toEqual([]));
   });
 
   it("the last tab closes with the focus kept in the centre", async () => {

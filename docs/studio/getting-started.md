@@ -33,7 +33,7 @@ with Ctrl+C. Options:
 |---|---|---|
 | `--host HOST` | `127.0.0.1` | Address to listen on. The studio has no login: keep it on the local machine |
 | `--port PORT` | `8765` | Port |
-| `--projects-dir DIR` | `~/llgambits-projects` | The folder that holds your projects; created when missing |
+| `--projects-dir DIR` | `~/llgambits-projects` | The folder that holds your projects; created when missing. `~` and relative paths are resolved |
 | `--no-browser` | off | Do not open the browser |
 
 The server runs one open project at a time. A second browser tab on the same
@@ -60,7 +60,10 @@ The first screen, the project picker, offers:
 
 - **Recent projects** and **projects in the projects folder**: Open.
 - **New project**: an empty project in the projects folder. The folder is
-  named after the project (`My project` becomes `my-project`).
+  named after the project (`My project` becomes `my-project`; a name with no
+  ASCII letter or digit, such as `日本`, gives `project`, and a taken folder
+  name gets `-2`, `-3`, ...). The project keeps its real name in `project.json`,
+  which accepts only the keys `format`, `name` and `seed` (a whole number).
 - **Copy the example**: copies `examples/sampler/` into the projects folder
   under the name you give, and opens the copy. The example is a finished
   project with an element, resources, statuses, passives, skills and four
@@ -78,4 +81,6 @@ another port and forwards `/api` to the server at `http://127.0.0.1:8765`
 (`STUDIO_API` changes that). The checks are
 `npm --prefix studio run check`, `npm --prefix studio test` and
 `npm --prefix studio run e2e` (which builds first and starts its own server
-on a throwaway projects folder).
+on a throwaway projects folder). The end-to-end tests drive Chromium, which is
+downloaded once with `npx --prefix studio playwright install chromium`; run
+that before the first `e2e`.

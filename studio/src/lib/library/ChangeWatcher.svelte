@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { api, unwrap } from "../api/client";
+  import { api, ApiError, unwrap } from "../api/client";
   import { kindLabel } from "../kinds";
   import { project } from "../state/project.svelte";
   import { tabDomId, tabKey, type TabsState } from "../state/tabs.svelte";
@@ -26,8 +26,13 @@
   let closed: string[] = $state([]);
   /** Grows with every update of the note, to restart its timer. */
   let stamp = $state(0);
+  /** Polls in a row that got no answer from the server. */
+  let silent = 0;
+  /** Whether the server has been out of reach for several polls. */
+  let lost = $state(false);
 
-  const message = $derived(
+  /** What changed; it goes away on its own. */
+  const changes = $derived(
     [
       reloaded ? "Files changed on disk: reloaded." : "",
       closed.length > 0
@@ -37,11 +42,17 @@
       .filter((part) => part !== "")
       .join(" "),
   );
+  // Lost contact stays until a poll gets an answer.
+  const message = $derived(
+    [changes, lost ? "Lost contact with the studio server" : ""]
+      .filter((part) => part !== "")
+      .join(" "),
+  );
 
-  // The note goes away on its own.
+  // The note about changes goes away on its own.
   $effect(() => {
     void stamp;
-    if (message === "") return;
+    if (changes === "") return;
     const timer = setTimeout(() => {
       reloaded = false;
       closed = [];
@@ -76,16 +87,39 @@
     });
   });
 
+  /** Polls without an answer before the note says contact was lost. */
+  const SILENT_POLLS = 3;
+
+  /**
+   * Looks at why a call failed. Returns true when the server says it has no
+   * project open (it restarted): the page then goes back to the picker. A
+   * call that got no answer counts towards the note about lost contact; any
+   * other failure is for the next poll to retry.
+   */
+  function failed(error: unknown): boolean {
+    if (!(error instanceof ApiError)) return false;
+    if (error.status === 409) {
+      project.serverForgotProject();
+      return true;
+    }
+    silent = error.status === 0 ? silent + 1 : 0;
+    lost = silent >= SILENT_POLLS;
+    return false;
+  }
+
   async function check(): Promise<void> {
     const known = project.summary;
     if (!known) return;
     let answer;
     try {
       answer = await unwrap(api.GET("/api/project/revision"));
-    } catch {
+    } catch (error) {
       // The server is busy or gone: the next look tries again.
+      failed(error);
       return;
     }
+    silent = 0;
+    lost = false;
     // The revision restarts at 1 for every project, so only the pair tells
     // that nothing changed.
     if (
@@ -97,7 +131,8 @@
     let fresh;
     try {
       fresh = await unwrap(api.GET("/api/project"));
-    } catch {
+    } catch (error) {
+      failed(error);
       return;
     }
     if (project.summary?.path !== known.path) return;

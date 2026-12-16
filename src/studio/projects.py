@@ -27,16 +27,18 @@ def slugify(name: str) -> str:
 
     The result is lowercase ASCII made of letters, digits and single hyphens:
     accents are dropped ("Café" gives "cafe") and every other run of
-    characters becomes one hyphen, with none at either end.
+    characters becomes one hyphen, with none at either end. A name left with
+    nothing ("日本", "!!!") gives `project`.
 
     Args:
         name: The display name.
 
     Returns:
-        The slug, empty when the name has no letter or digit.
+        The slug; `project` when the name has no ASCII letter or digit.
     """
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+    return slug or "project"
 
 
 class Workspace:
@@ -107,8 +109,6 @@ class Workspace:
         Returns:
             The new project, now the open one.
 
-        Raises:
-            StudioError: If the name has no letter or digit.
         """
         folder = self._new_folder(name)
         try:
@@ -130,8 +130,7 @@ class Workspace:
             The new project, now the open one.
 
         Raises:
-            StudioError: If the name has no letter or digit, or the example
-                project is missing.
+            StudioError: If the example project is missing.
         """
         example_dir = self._settings.example_dir
         if not example_dir.is_dir():
@@ -189,13 +188,10 @@ class Workspace:
     def _new_folder(self, name: str) -> Path:
         """Creates and returns a free folder named after `name`.
 
-        The folder is `<slug>`, or `<slug>-2`, `<slug>-3`, ... when taken.
+        The folder is `<slug>`, or `<slug>-2`, `<slug>-3`, ... when taken; a
+        name without ASCII letters or digits has the slug `project`.
         """
         slug = slugify(name)
-        if not slug:
-            raise StudioError(
-                "The name needs at least one letter or digit", field="name"
-            )
         self.projects_dir.mkdir(parents=True, exist_ok=True)
         number = 1
         while True:
