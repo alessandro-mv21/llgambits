@@ -1,7 +1,7 @@
 import pytest
 
-from src.engine.content.errors import ContentErrors
-from src.engine.content.refs import used_content
+from src.engine.content.errors import ContentError, ContentErrors
+from src.engine.content.refs import referenced_content
 from src.engine.content.units import ResourceSpec, UnitProblem, resolve_unit
 from src.engine.defs.content import ResourcePatch
 from tests.engine.helpers import (
@@ -722,7 +722,7 @@ def test_unit_models_are_overridden_field_by_field():
     }
 
 
-def test_used_content_follows_references():
+def test_referenced_content_follows_references():
     burn = {"id": "burn", "name": "Burn"}
     catalog = make_catalog(
         statuses=[burn, MARK],
@@ -749,8 +749,8 @@ def test_used_content_follows_references():
         ],
         scenario=scenario(unit("a", skills=["attack"], passives=["p"])),
     )
-    used = used_content(catalog, "test")
-    assert (used["statuses"], used["skills"], used["passives"]) == (
+    found = referenced_content(catalog, "test")
+    assert (found["statuses"], found["skills"], found["passives"]) == (
         ["burn", "mark"],
         ["attack"],
         ["p"],
@@ -839,6 +839,163 @@ def test_a_zone_created_by_the_direction_has_no_source_either():
     assert [e.split(": ")[1] for e in errors] == [
         "reactions[0].effects[0].effect.power"
     ]
+
+
+def applies(status: str, who: str) -> dict:
+    """An effect entry of a reaction that gives `status` to `who`."""
+    return to(who, {"type": "apply_status", "status": status, "turns": 2})
+
+
+def creates(zone: str, who: str) -> dict:
+    """An effect entry of a reaction that creates `zone` under `who`."""
+    return to(who, {"type": "create_zone", "zone": zone, "turns": 2})
+
+
+def holder(id: str, *entries: dict) -> dict:
+    """A status or a zone that does `entries` when its subject starts a turn."""
+    trigger = {"event": "turn_started", "role": "subject"}
+    return {"id": id, "name": id, "reactions": [reaction(trigger, *entries)]}
+
+
+BURN = holder("burn", to("bearer", {"type": "damage", "power": 50}))
+TRAP = holder("trap", to("subject", {"type": "use_skill", "skill": "s"}))
+NO_POWER = ContentError(
+    "statuses/burn.json",
+    "reactions[0].effects[0].effect.power",
+    "power needs a source, and a status applied without a source has none",
+)
+NO_BEARER = ContentError(
+    "zones/trap.json",
+    "reactions[0].effects[0].effect",
+    "use_skill needs a bearer, and a zone placed without a source has none",
+)
+
+
+def starts(*entries: dict) -> list[dict]:
+    """A direction that does `entries` when the battle starts."""
+    return [reaction("battle_started", *entries)]
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        # The direction gives the status.
+        (
+            given(
+                statuses=[BURN],
+                scenario=scenario(unit("a"), direction=starts(applies("burn", "a"))),
+            ),
+            NO_POWER,
+        ),
+        # A zone of the board gives it.
+        (
+            given(
+                statuses=[BURN],
+                zones=[holder("swamp", applies("burn", "subject"))],
+                scenario=scenario(
+                    unit("a"),
+                    board=grid(
+                        zones=[{"zone": "swamp", "cell": [2, 0], "turns": None}]
+                    ),
+                ),
+            ),
+            NO_POWER,
+        ),
+        # A zone the direction creates gives it.
+        (
+            given(
+                statuses=[BURN],
+                zones=[holder("pit", applies("burn", "subject"))],
+                scenario=scenario(unit("a"), direction=starts(creates("pit", "a"))),
+            ),
+            NO_POWER,
+        ),
+        # A status without a source gives another one.
+        (
+            given(
+                statuses=[BURN, holder("lit", applies("burn", "bearer"))],
+                scenario=scenario(unit("a"), direction=starts(applies("lit", "a"))),
+            ),
+            NO_POWER,
+        ),
+        # A status without a source creates a zone, which has none either.
+        (
+            given(
+                statuses=[holder("trapper", creates("trap", "bearer"))],
+                zones=[TRAP],
+                skills=[skill("s", enemies(HEAL))],
+                scenario=scenario(unit("a"), direction=starts(applies("trapper", "a"))),
+            ),
+            NO_BEARER,
+        ),
+        # A skill gives the status with a source, the direction without.
+        (
+            given(
+                statuses=[BURN],
+                skills=[
+                    skill(
+                        "s",
+                        enemies({"type": "apply_status", "status": "burn", "turns": 1}),
+                    )
+                ],
+                scenario=scenario(
+                    unit("a", skills=["s"]), direction=starts(applies("burn", "a"))
+                ),
+            ),
+            NO_POWER,
+        ),
+    ],
+    ids=[
+        "direction",
+        "board zone",
+        "direction zone",
+        "status status",
+        "status zone",
+        "both ways",
+    ],
+)
+def test_a_status_applied_without_a_source_has_none_for_what_it_does(content, expected):
+    with pytest.raises(ContentErrors) as raised:
+        make_catalog(**content)
+    assert raised.value.errors == (expected,)
+
+
+def test_a_status_only_applied_with_a_source_can_deal_damage_by_power():
+    inflict = skill(
+        "s", enemies({"type": "apply_status", "status": "burn", "turns": 1})
+    )
+    named = reaction(
+        "turn_started",
+        to("a", {"type": "remove_status", "status": "burn"}),
+        condition={"has_status": "burn", "of": "a"},
+    )
+    catalog = make_catalog(
+        statuses=[BURN],
+        skills=[inflict],
+        scenario=scenario(unit("a", skills=["s"]), direction=[named]),
+    )
+    assert "burn" in catalog.statuses
+
+
+def test_a_status_without_a_source_still_has_a_bearer_that_uses_skills():
+    catalog = make_catalog(
+        statuses=[holder("rage", to("bearer", {"type": "use_skill", "skill": "s"}))],
+        skills=[skill("s", enemies({"type": "damage", "power": 50}))],
+        scenario=scenario(unit("a"), direction=starts(applies("rage", "a"))),
+    )
+    assert "rage" in catalog.statuses
+
+
+@pytest.mark.parametrize("result", ["interrupted", "win", 3])
+def test_a_wrong_result_says_the_results_there_are(result):
+    bad = scenario(unit("a"), objectives=[GOAL | {"result": result}])
+    with pytest.raises(ContentErrors) as raised:
+        make_catalog(scenario=bad)
+    assert raised.value.errors == (
+        ContentError(
+            S, "objectives[0].result", 'expected "victory", "defeat" or "draw"'
+        ),
+    )
 
 
 def test_a_consistent_catalog_has_no_errors():
@@ -970,7 +1127,7 @@ def test_a_unit_model_with_a_grid_skill_is_reported_on_the_unit_that_takes_it():
     ]
 
 
-def test_used_content_includes_everything_a_scenario_reaches():
+def test_referenced_content_includes_everything_a_scenario_reaches():
     burn = {"id": "burn", "name": "Burn"}
     model = {
         "id": "goblin",
@@ -1017,13 +1174,12 @@ def test_used_content_includes_everything_a_scenario_reaches():
             ],
         ),
     )
-    used = used_content(catalog, "test")
-    assert used == {
+    assert referenced_content(catalog, "test") == {
         "elements": ["fire"],
         "resources": ["ap", "mana"],
         "statuses": [],
-        "passives": ["p"],
-        "skills": ["fresh", "counter"],
+        "passives": ["p", "old_p"],
+        "skills": ["old", "fresh", "counter"],
         "zones": ["mud"],
         "units": ["goblin"],
         "scenarios": ["test"],
@@ -1032,7 +1188,14 @@ def test_used_content_includes_everything_a_scenario_reaches():
 
 def named_by_a_filter() -> dict:
     """A gridless scenario whose passive only names `meteor` in a trigger."""
-    meteor = skill("meteor", {"to": "cells", "effect": CREATE_FIRE["effect"]})
+    meteor = skill(
+        "meteor",
+        {
+            "to": "cells",
+            "effect": CREATE_FIRE["effect"],
+            "if": {"unit_state": "ko", "of": "boss"},
+        },
+    )
     watcher = {
         "id": "watcher",
         "name": "Watcher",
@@ -1048,9 +1211,11 @@ def named_by_a_filter() -> dict:
     }
 
 
-def test_a_skill_that_is_only_named_is_not_used():
+def test_a_skill_that_is_only_named_is_not_checked_against_the_battle():
+    # `meteor` names a unit that this scenario does not have: it loads all the
+    # same, since nothing here can use it.
     catalog = make_catalog(**named_by_a_filter())
-    assert used_content(catalog, "test")["skills"] == []
+    assert referenced_content(catalog, "test")["skills"] == ["meteor"]
 
 
 def test_a_skill_named_in_a_filter_or_taken_away_must_still_exist():

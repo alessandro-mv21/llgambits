@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from src.engine.catalog import KINDS
 from src.engine.commands import IllegalCommand
+from src.engine.content.errors import ContentError, ContentErrors
 from src.engine.controller import choose, play_out
 from src.engine.defs.base import Facing
 from src.engine.defs.commands import EndTurnCommand, MoveCommand, SkillCommand
@@ -17,7 +18,17 @@ from src.engine.replay import (
     load_replay,
     save_replay,
 )
-from tests.engine.helpers import enemies, make_catalog, scenario, skill, stats, unit
+from tests.engine.helpers import (
+    enemies,
+    make_catalog,
+    reaction,
+    say,
+    scenario,
+    skill,
+    stats,
+    to,
+    unit,
+)
 
 
 def recorded():
@@ -369,3 +380,182 @@ def test_every_kind_of_content_is_copied_in_catalog_order_and_plays_back(tmp_pat
     assert loaded == replay
     assert loaded.commands[0].command == move and loaded.commands[1].command == fireball
     assert check_replay(loaded) is None
+
+
+def assert_plays_back(catalog, tmp_path, held: dict[str, list[str]]) -> None:
+    """Records a battle on `catalog`, saves it and checks it, and that the
+    replay holds the ids of `held`."""
+    recorder = Recorder(catalog, "test", seed=5)
+    play_out(recorder)
+    save_replay(recorder.replay(), tmp_path / "replay.json")
+    loaded = load_replay(tmp_path / "replay.json")
+    assert check_replay(loaded) is None
+    assert {kind: [d["id"] for d in loaded.content[kind]] for kind in held} == held
+
+
+# A skill nobody has, with references of its own.
+METEOR = skill(
+    "meteor",
+    enemies({"type": "apply_status", "status": "scorched", "turns": 2}),
+    enemies({"type": "damage", "power": 100, "element": "fire"}),
+    costs=[{"resource": "mana", "amount": 1}],
+)
+METEOR_NEEDS = {
+    "skills": ["attack", "meteor"],
+    "statuses": ["scorched"],
+    "resources": ["mana"],
+    "elements": ["fire"],
+}
+NAMED_ONLY = {
+    "trigger filter": {
+        "passives": [
+            {
+                "id": "wary",
+                "name": "Wary",
+                "reactions": [
+                    reaction(
+                        {"event": "skill_used", "skill": "meteor"}, to(None, say("!"))
+                    )
+                ],
+            }
+        ]
+    },
+    "hit condition": {
+        "passives": [
+            {
+                "id": "wary",
+                "name": "Wary",
+                "modifiers": [
+                    {
+                        "stat": "defence",
+                        "op": "add",
+                        "value": 5,
+                        "if": {"hit": {"skill": "meteor"}},
+                    }
+                ],
+            }
+        ]
+    },
+    "skill taken away": {
+        "passives": [{"id": "wary", "name": "Wary"}],
+        "direction": [
+            reaction(
+                "battle_started",
+                to("frisk", {"type": "take_skill", "skill": "meteor"}),
+            )
+        ],
+    },
+}
+
+
+@pytest.mark.parametrize("case", NAMED_ONLY.values(), ids=NAMED_ONLY)
+def test_a_replay_holds_what_is_only_named_and_what_that_names(case, tmp_path):
+    catalog = make_catalog(
+        elements=[{"id": "fire", "name": "Fire"}],
+        resources=[{"id": "mana", "name": "Mana", "max": 3, "start": 3, "per_turn": 0}],
+        statuses=[{"id": "scorched", "name": "Scorched"}],
+        passives=case["passives"],
+        skills=[skill("attack", enemies({"type": "damage", "power": 100})), METEOR],
+        scenario=scenario(
+            unit("frisk", at=None, skills=["attack"], passives=["wary"]),
+            unit("froggit", team="opponent", at=None, skills=["attack"]),
+            gridless=True,
+            direction=case.get("direction", []),
+        ),
+    )
+    assert_plays_back(catalog, tmp_path, METEOR_NEEDS)
+
+
+def test_a_replay_holds_the_lists_of_a_model_the_scenario_replaces(tmp_path):
+    model = {
+        "id": "frog",
+        "name": "Frog",
+        "stats": stats(resistances={"fire": 50}),
+        "skills": ["croak"],
+        "passives": ["slimy"],
+        "resources": {"mana": {}},
+    }
+    catalog = make_catalog(
+        elements=[{"id": "fire", "name": "Fire"}],
+        resources=[{"id": "mana", "name": "Mana", "max": 3, "start": 3, "per_turn": 0}],
+        passives=[{"id": "slimy", "name": "Slimy"}],
+        skills=[
+            skill("attack", enemies({"type": "damage", "power": 100})),
+            skill("croak", enemies({"type": "heal", "amount": 1})),
+        ],
+        units=[model],
+        scenario=scenario(
+            unit("frisk", at=None, skills=["attack"]),
+            {
+                "id": "froggit",
+                "unit": "frog",
+                "team": "opponent",
+                "skills": ["attack"],
+                "passives": [],
+            },
+            gridless=True,
+        ),
+    )
+    assert_plays_back(
+        catalog,
+        tmp_path,
+        {
+            "skills": ["attack", "croak"],
+            "passives": ["slimy"],
+            "resources": ["mana"],
+            "elements": ["fire"],
+        },
+    )
+
+
+def _without_the_id_of_a_skill(content):
+    del content["skills"][0]["id"]
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        (
+            dict.clear,
+            [
+                ContentError("content", key, "missing")
+                for key in (*[k for k in KINDS if k != "scenarios"], "scenario")
+            ],
+        ),
+        (
+            lambda content: content.pop("zones"),
+            [ContentError("content", "zones", "missing")],
+        ),
+        (
+            lambda content: content.update(skills={"a": 1}),
+            [ContentError("content", "skills", "expected a list")],
+        ),
+        (
+            _without_the_id_of_a_skill,
+            [
+                ContentError("content.skills[0]", "id", "Field required"),
+                ContentError(
+                    "scenarios/test.json",
+                    "units[0].skills[0]",
+                    'unknown skill "attack"',
+                ),
+                ContentError(
+                    "scenarios/test.json",
+                    "units[1].skills[0]",
+                    'unknown skill "attack"',
+                ),
+            ],
+        ),
+        (
+            lambda content: content.update(scenario=7),
+            [ContentError("content.scenario", "", "expected a JSON object")],
+        ),
+    ],
+    ids=["empty", "a kind missing", "not a list", "no id", "scenario not an object"],
+)
+def test_contents_edited_by_hand_are_content_errors(edit, expected):
+    replay = recorded()
+    edit(replay.content)
+    with pytest.raises(ContentErrors) as raised:
+        check_replay(replay)
+    assert list(raised.value.errors) == expected

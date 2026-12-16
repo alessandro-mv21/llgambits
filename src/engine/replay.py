@@ -4,11 +4,11 @@ A battle is determined by its contents, its seed and its commands, so a replay
 holds exactly these, plus fingerprints to tell whether the engine still plays
 the battle the way it was recorded:
 
-- `content`: a copy of the scenario and of every definition it uses, laid out
-  as the files are (aliases such as `if` and `not`, defaults left out). A
-  replay stays valid when the files change afterwards. The key `scenario` holds
-  the scenario; every other kind of `KINDS` has a key with the list of the
-  documents used, empty if none.
+- `content`: a copy of the scenario and of every definition it refers to
+  (`referenced_content`), laid out as the files are (aliases such as `if` and
+  `not`, defaults left out). A replay stays valid when the files change
+  afterwards. The key `scenario` holds the scenario; every other kind of
+  `KINDS` has a key with the list of the documents referred to, empty if none.
 - `seed`: the seed of the dice.
 - `start_fingerprint`: the fingerprint of the events of the log once the
   battle has started (battle begun, first turn).
@@ -40,8 +40,9 @@ from src.engine.battle import Battle
 from src.engine.catalog import KINDS, Catalog
 from src.engine.commands import IllegalCommand
 from src.engine.constants import FORMAT_VERSION
+from src.engine.content.errors import ContentError, ContentErrors
 from src.engine.content.loading import Document, build_catalog
-from src.engine.content.refs import used_content
+from src.engine.content.refs import referenced_content
 from src.engine.defs.base import Result
 from src.engine.defs.commands import Command
 from src.engine.events import fingerprint
@@ -86,7 +87,8 @@ class Replay(BaseModel):
         format: Version of the file format.
         seed: Seed of the dice of the battle.
         content: The scenario under `scenario`, and under every other kind of
-            `KINDS` the list of the documents of that kind the scenario uses.
+            `KINDS` the list of the documents of that kind the scenario refers
+            to.
         start_fingerprint: Fingerprint of the events of the log once the
             battle has started.
         commands: The commands accepted, in order.
@@ -133,42 +135,63 @@ def _dump(content: object) -> Any:
 
 
 def _content_of(catalog: Catalog, scenario_id: str) -> dict[str, Any]:
-    """Copies the contents a scenario uses, as a replay holds them.
+    """Copies the contents a scenario refers to, as a replay holds them.
 
     Args:
         catalog: Where the contents are defined.
         scenario_id: Id of the scenario.
 
     Returns:
-        The scenario under `scenario` and the used documents of every other
-        kind, in the order of the catalog.
+        The scenario under `scenario` and the documents it refers to of every
+        other kind, in the order of the catalog.
     """
-    used = used_content(catalog, scenario_id)
+    referenced = referenced_content(catalog, scenario_id)
     content: dict[str, Any] = {SCENARIO: _dump(catalog.scenarios[scenario_id])}
     for kind in KINDS:
         if kind != "scenarios":
             definitions = getattr(catalog, kind)
-            content[kind] = [_dump(definitions[i]) for i in used[kind]]
+            content[kind] = [_dump(definitions[i]) for i in referenced[kind]]
     return content
 
 
 def _catalog_of(content: dict[str, Any]) -> Catalog:
     """Loads the contents of a replay into a catalog.
 
+    The content of a replay comes from a file that anybody can edit, so nothing
+    is taken for granted about its shape. A document is named in the errors by
+    its kind and id, like a file (`skills/attack.json`), and by its place in
+    the replay if it has no id (`content.skills[0]`).
+
     Args:
         content: The `content` of a replay.
 
     Returns:
-        The catalog.
+        The catalog, whose only scenario is the one of the replay.
 
     Raises:
-        ContentErrors: If the contents are not valid.
+        ContentErrors: If a key is missing or does not hold a list (`scenario`
+            holds one document), or if the documents are not valid.
     """
-    documents = [
-        Document(kind, f"{kind}/{data['id']}.json", data)
-        for kind in KINDS
-        for data in ([content[SCENARIO]] if kind == "scenarios" else content[kind])
-    ]
+    documents: list[Document] = []
+    errors: list[ContentError] = []
+    for kind in KINDS:
+        key = SCENARIO if kind == "scenarios" else kind
+        if key not in content:
+            errors.append(ContentError("content", key, "missing"))
+            continue
+        held = content[key]
+        if key != SCENARIO and not isinstance(held, list):
+            errors.append(ContentError("content", key, "expected a list"))
+            continue
+        for i, data in enumerate([held] if key == SCENARIO else held):
+            content_id = data.get("id") if isinstance(data, dict) else None
+            if isinstance(content_id, str):
+                path = f"{kind}/{content_id}.json"
+            else:
+                path = f"content.{key}" + ("" if key == SCENARIO else f"[{i}]")
+            documents.append(Document(kind, path, data))
+    if errors:
+        raise ContentErrors(tuple(errors))
     return build_catalog(documents)
 
 
@@ -260,11 +283,11 @@ def check_replay(replay: Replay) -> Divergence | None:
         that the rules now refuse is a difference at its index.
 
     Raises:
-        ContentErrors: If the contents of the replay are not valid.
+        ContentErrors: If the contents of the replay are not valid: a kind
+            missing or not held as a list, or a document that loading refuses.
     """
-    battle = Battle.create(
-        _catalog_of(replay.content), replay.content[SCENARIO]["id"], replay.seed
-    )
+    catalog = _catalog_of(replay.content)
+    battle = Battle.create(catalog, next(iter(catalog.scenarios)), replay.seed)
     battle.start()
     actual = fingerprint(battle.state.log)
     if actual != replay.start_fingerprint:

@@ -33,6 +33,21 @@ _ON_THE_BOARD = (UnitStatus.ON_FIELD, UnitStatus.KO)
 """States of the units that are still in the battle: alive or KO, as opposed to exited or in the reserve."""
 
 
+def split_aim(aim: Aim) -> tuple[Cell | None, str | None]:
+    """Splits an aim into the two fields that commands, events and charges keep.
+
+    Args:
+        aim: What a skill is aimed at.
+
+    Returns:
+        The cell and the unit id: the aim in the one of its kind and None in the
+        other; both None for an aim at nothing.
+    """
+    cell = aim if isinstance(aim, tuple) else None
+    unit_id = aim if isinstance(aim, str) else None
+    return cell, unit_id
+
+
 @dataclass(frozen=True)
 class Targets:
     """The recipients of one effect entry of a skill.

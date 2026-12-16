@@ -8,10 +8,11 @@ and goes on with the exact value.
 
 What is checked: every product and every divisor (a power of 100) that can
 take a value of the content beyond the range, and nothing else. Sums and
-differences are never checked, because a wrapping sum gives the same number
-modulo 2^64 as the exact one, so the result only differs once a product or a
-division has read it, and that is checked. The checked calculations, with the
-name each one is noted under:
+differences are not checked. A checked product that reads a sum beyond the range
+is worked out on the exact sum, so it is reported in its turn; a sum that is
+only compared, clamped or divided is not reported, although a 64-bit engine
+would give another result there. The checked calculations, with the name each
+one is noted under:
 
 - `"<stat> of <unit>"`: in `stat`, the value of an `add` modifier times its
   `per` quantity, the sum times the percentages of the `mul` modifiers, and
@@ -29,7 +30,7 @@ name each one is noted under:
 
 Deliberately not checked:
 
-- sums, for the reason above: a resource gain (`resources.py`), `add_variable` (`direction.py`), the
+- sums: a resource gain (`resources.py`), `add_variable` (`direction.py`), the
   per-turn recovery of resources (`turn.py`) and a plain `add` modifier in
   `stat`;
 - the timeline: `speed * delta` in `timeline.py` and `turn.py` advances the
@@ -43,8 +44,10 @@ A calculation is reported when it is made inside the battle: while an effect
 is applied and its events answered, when a command is validated by `execute`,
 when `consequences` checks the objectives, and at the setup of the battle.
 Questions a caller asks on its own (`legal_commands`, `aims_for`,
-`recipients_for`, `skill_problem`, `turn_order`, `validate`) are never
-reported.
+`recipients_for`, `skill_problem`, `turn_order`, `validate`) are not reported
+once the battle has started: what they note is dropped before the next report.
+Those asked between `Battle.create` and `Battle.start` are the exception, since
+`start` reports everything noted so far, the setup included.
 
 A computation reports itself with `note_overflow`, naming itself in `where`.
 The battle collects the names and writes one `numeric_overflow` event for each
@@ -64,9 +67,9 @@ _PERCENT = 100
 def exceeds_i64(*values: int) -> bool:
     """Tells whether any value is too large for a signed 64-bit integer.
 
-    The test is on the absolute value, so the smallest 64-bit integer, -2**63,
-    counts as too large too: a computation that reaches it is already as far
-    from the range as one that reaches 2**63.
+    The test is on the absolute value, so -2**63 counts as too large although a
+    signed 64-bit integer holds it: the range checked is symmetric, from
+    -`I64_MAX` to `I64_MAX`.
 
     Args:
         *values: Integers to check, typically the intermediate results of one

@@ -11,8 +11,9 @@ log keeps, then `Result: <result> (<reason>) after <turns> turns`.
 
 `replay` plays a recorded battle again and prints `Replay OK: <n> commands`, or
 where it first differs, `Diverges at command <i>: expected <fingerprint>, got
-<fingerprint>` (`at start` instead of `command <i>` if the start of the battle
-differs).
+<fingerprint>` (`at start` instead of `command <i>` if the events of the start
+differ). For a command that the rules now refuse, `got` is followed by
+`illegal: <reason>` instead of a fingerprint.
 
 `schema` prints the JSON Schema of one kind of file (the kinds of content,
 `commands`, `replays`), or of all of them as one object if no kind is given.
@@ -20,9 +21,11 @@ With `--out DIR` it writes `<kind>.schema.json` in `DIR` instead, for the kind
 given or for all, and prints a line `Wrote <file>` for each.
 
 Exit codes: 0 if all went well; 1 if a replay diverges; 2 if the input is not
-valid: contents that fail to load (one error per line on standard error), a
-scenario that does not exist, a replay file that cannot be read or is not a
-replay, a file to record to that cannot be written. Wrong arguments are refused by `argparse`, which exits with 2 as well.
+valid: a `--content` directory that does not exist, contents that fail to load
+(one error per line on standard error), a scenario that does not exist, a replay
+file that cannot be read or is not a replay, a file to record to or a directory
+of schemas that cannot be written. Wrong arguments are refused by `argparse`,
+which exits with 2 as well.
 """
 
 import argparse
@@ -34,7 +37,11 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from src.engine.catalog import Catalog
-from src.engine.content.errors import ContentError, ContentErrors, field_path
+from src.engine.content.errors import (
+    ContentError,
+    ContentErrors,
+    validation_problems,
+)
 from src.engine.content.loading import DEFAULT_ROOTS, load_catalog
 from src.engine.content.schema import SCHEMA_KINDS, all_schemas, schema_for
 from src.engine.controller import play_out
@@ -59,6 +66,9 @@ def _fail(errors: Sequence[object]) -> int:
 
 def _play(args: argparse.Namespace) -> int:
     """Plays a scenario and tells it. See the module docstring."""
+    missing = [folder for folder in args.content or [] if not folder.is_dir()]
+    if missing:
+        return _fail([f"{folder}: the directory does not exist" for folder in missing])
     try:
         catalog: Catalog = load_catalog(args.content or DEFAULT_ROOTS)
     except ContentErrors as errors:
@@ -90,8 +100,8 @@ def _replay(args: argparse.Namespace) -> int:
     except ValidationError as error:
         return _fail(
             [
-                ContentError(str(path), field_path(item["loc"]), item["msg"])
-                for item in error.errors()
+                ContentError(str(path), field, reason)
+                for field, reason in validation_problems(error)
             ]
         )
     except (OSError, ValueError) as error:
@@ -117,11 +127,14 @@ def _schema(args: argparse.Namespace) -> int:
         shown = schemas if args.kind is None else schemas[args.kind]
         print(json.dumps(shown, indent=2))
         return 0
-    args.out.mkdir(parents=True, exist_ok=True)
-    for kind, schema in schemas.items():
-        file = args.out / f"{kind}.schema.json"
-        file.write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
-        print(f"Wrote {file}")
+    try:
+        args.out.mkdir(parents=True, exist_ok=True)
+        for kind, schema in schemas.items():
+            file = args.out / f"{kind}.schema.json"
+            file.write_text(json.dumps(schema, indent=2) + "\n", encoding="utf-8")
+            print(f"Wrote {file}")
+    except OSError as error:
+        return _fail([f"{args.out}: {error.strerror}"])
     return 0
 
 

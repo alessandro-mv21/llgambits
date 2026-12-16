@@ -1,4 +1,5 @@
-"""Life of a unit: dealing damage, healing, losing hit points and going down."""
+"""Life of a unit: dealing damage, healing, losing hit points, going down and
+leaving the fight."""
 
 from dataclasses import dataclass
 
@@ -12,6 +13,31 @@ from src.engine.events import Event, EventKind, HitSnapshot
 from src.engine.numbers import percent_of
 from src.engine.state import BattleState
 from src.engine.stats import stat
+
+
+def withdraw(state: BattleState, unit_id: str, reason: str) -> list[Event]:
+    """Takes from a unit that stops fighting what only a fighting unit keeps.
+
+    The unit leaves the timeline, loses all its statuses and has its charges
+    canceled. Its pending extra turns stay where they are, and are lost when
+    their turn comes. Whoever calls this has already changed the state of the
+    unit and builds the event that says why.
+
+    Args:
+        state: The battle.
+        unit_id: Id of the unit.
+        reason: Why it stops fighting: `ko` or `exited`.
+
+    Returns:
+        A `status_removed` for each of its statuses in the order they were
+        applied, then a `charge_canceled` for each of its charges in the order
+        they were started, all with `reason`.
+    """
+    state.timeline.readiness.pop(unit_id, None)
+    events = []
+    for status in list(state.units[unit_id].statuses):
+        events += drop_status(state, unit_id, status, reason)
+    return events + cancel_charges(state, unit_id, reason)
 
 
 @dataclass(frozen=True)
@@ -30,10 +56,8 @@ class KnockOut:
     def apply(self, state: BattleState) -> Applied:
         """Makes the unit KO, if it is on the field with no hit points.
 
-        A KO unit stays on its cell and keeps occupying it. It leaves the
-        timeline and loses all its statuses. Its charges are canceled; its
-        pending extra turns stay where they are, and are lost when their turn
-        comes.
+        A KO unit stays on its cell and keeps occupying it, but no longer has
+        what a fighting unit keeps (`withdraw`).
 
         Args:
             state: The battle.
@@ -49,12 +73,8 @@ class KnockOut:
         if not unit.on_field or unit.hp > 0:
             return Applied()
         unit.unit_state = UnitStatus.KO
-        del state.timeline.readiness[self.unit]
-        events = [Event(EventKind.KNOCKED_OUT, self.source, self.unit)]
-        for status in list(unit.statuses):
-            events += drop_status(state, self.unit, status, "ko")
-        events += cancel_charges(state, self.unit, "ko")
-        return Applied(events=tuple(events))
+        knocked_out = Event(EventKind.KNOCKED_OUT, self.source, self.unit)
+        return Applied(events=(knocked_out, *withdraw(state, self.unit, "ko")))
 
 
 def deal_damage(

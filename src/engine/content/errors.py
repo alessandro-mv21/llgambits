@@ -2,6 +2,11 @@
 
 from dataclasses import dataclass
 
+from pydantic import ValidationError
+
+_VALUE_ERROR = "Value error, "
+"""What pydantic puts before the message of a `ValueError` of a validator."""
+
 
 @dataclass(frozen=True)
 class ContentError:
@@ -65,3 +70,20 @@ def field_path(loc: tuple[str | int, ...]) -> str:
         elif not part.startswith("@"):
             path += f".{part}" if path else part
     return path
+
+
+def validation_problems(error: ValidationError) -> list[tuple[str, str]]:
+    """Reads what pydantic found wrong, as the errors of the engine say it.
+
+    Args:
+        error: What pydantic raised.
+
+    Returns:
+        For each problem, the path of its field (`field_path`) and its reason,
+        in the order of pydantic. The reason of a rule written as a validator
+        is the message of the rule, without what pydantic puts before it.
+    """
+    return [
+        (field_path(item["loc"]), item["msg"].removeprefix(_VALUE_ERROR))
+        for item in error.errors()
+    ]

@@ -6,11 +6,11 @@ Level 1 and 2 look at one file by itself. Here the whole catalog is looked at:
   elements, zones, unit models, and the units, variables and objectives of the
   scenario;
 - each piece sits where it makes sense: no bearer or sides in the direction, the
-  objectives or a zone put on the grid by the scenario (they have no "I"); cause
-  and subject only in reactions; the effects that only the direction can write
-  only there; `use_skill` and `damage` by `power` only where there is a bearer and
-  a source; `reduce_hit` and `cancel_hit` only in reactions to `hit_incoming`;
-  charges only on statuses that have them;
+  objectives or a zone without a source (they have no "I"); cause and subject
+  only in reactions; the effects that only the direction can write only there;
+  `use_skill` only where there is a bearer and `damage` by `power` only where
+  there is a source; `reduce_hit` and `cancel_hit` only in reactions to
+  `hit_incoming`; charges only on statuses that have them;
 - every scenario is consistent: its units are merged with their models and have
   their place on the grid, the reserve comes with objectives, a battle without
   a grid has nothing that needs one.
@@ -20,6 +20,11 @@ naming an unknown id. Passives, statuses, skills and zones are looked at once
 by themselves and then again for each scenario that uses them, because what
 they say about units, variables and the grid depends on the scenario; the same
 error is never reported twice.
+
+A status or a zone has a source when a unit gives or creates it, and none when
+it comes from the direction, from the board or from a status or a zone that has
+none. By themselves they are looked at as having one; each scenario that uses
+them looks at them as it does use them, once for each of the two ways.
 """
 
 from dataclasses import dataclass, field
@@ -32,7 +37,7 @@ from src.engine.content.refs import (
     Ref,
     join,
     node_refs,
-    reach,
+    used_in,
     walk_content,
     walk_scenario,
 )
@@ -65,7 +70,6 @@ _SINGULAR = {
     "zones": "zone",
     "units": "unit model",
 }
-_ROLES = ("bearer", "other", "cause", "subject")
 
 
 def _needs_grid(skill: SkillDef) -> bool:
@@ -434,7 +438,7 @@ def check_catalog(catalog: Catalog) -> list[ContentError]:
         run = _Pass(catalog, catalog.paths["scenarios", scenario.id], scenario)
         run.scenario_rules()
         errors.extend(run.errors)
-        for kind, content_id, source in reach(catalog, scenario).visits:
+        for kind, content_id, source in used_in(catalog, scenario):
             definition = getattr(catalog, kind)[content_id]
             run = _Pass(catalog, catalog.paths[kind, content_id], scenario)
             run.nodes(list(walk_content(definition, source=source)))

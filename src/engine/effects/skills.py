@@ -1,9 +1,10 @@
 """Using a skill: turning toward the aim, paying, announcing and doing its effects.
 
 Every use of a skill, whether it comes from a command, from a reaction or from
-a charge that resolves, goes through the same steps. This module holds the two
-effects that carry them out; the validation (step 1) belongs to whoever asks
-for the use (`commands.validate` for a command):
+a charge that resolves, goes through the same steps. This module holds the
+effects that carry them out (`UseSkill`, `StartCharge`, `ResolveCharge` and
+`AnnounceSkill`) and the handler of `use_skill`; the validation (step 1) belongs
+to whoever asks for the use (`commands.validate` for a command):
 
     UseSkill -> AnnounceSkill -> Do, Do, ... (one for each effect and recipient)
 
@@ -98,7 +99,13 @@ from src.engine.effects.resources import set_resource_value
 from src.engine.events import Event, EventKind
 from src.engine.space import facing_toward
 from src.engine.state import BattleState, ChargeEntry
-from src.engine.targeting import Aim, in_reach, recipients_of, skill_targets
+from src.engine.targeting import (
+    Aim,
+    in_reach,
+    recipients_of,
+    skill_targets,
+    split_aim,
+)
 from src.engine.timeline import wait
 
 
@@ -222,8 +229,7 @@ class StartCharge:
         speed = state.catalog.skills[self.skill].charge_speed
         assert speed is not None, "only a skill with a charge speed is charged"
         waiting = wait(0, speed)
-        cell = self.aim if isinstance(self.aim, tuple) else None
-        target = self.aim if isinstance(self.aim, str) else None
+        cell, target = split_aim(self.aim)
         number = state.new_number()
         state.timeline.charges.append(
             ChargeEntry(
@@ -318,10 +324,11 @@ class AnnounceSkill:
             return Applied()
         definition = state.catalog.skills[self.skill]
         targets = skill_targets(state, self.unit, self.skill, self.aim)
+        cell, target = split_aim(self.aim)
         data = {
             "skill": self.skill,
-            "aim": self.aim if isinstance(self.aim, tuple) else None,
-            "target": self.aim if isinstance(self.aim, str) else None,
+            "aim": cell,
+            "target": target,
             "recipients": recipients_of(targets),
             "from_reaction": self.from_reaction,
             "from_charge": self.from_charge,

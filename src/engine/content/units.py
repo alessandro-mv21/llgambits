@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 
 from src.engine.catalog import Catalog
-from src.engine.content.errors import field_path
+from src.engine.content.errors import validation_problems
 from src.engine.defs.content import ResourceDef, ResourcePatch, UnitDef
 from src.engine.defs.scenario import ScenarioUnit
 from src.engine.defs.stats import BASE_STATS, Stats
@@ -124,9 +124,8 @@ def _merged_stats(
     try:
         return Stats.model_validate(values | {"resistances": resistances})
     except ValidationError as error:
-        for item in error.errors():
-            reason = item["msg"].removeprefix("Value error, ")
-            problems.append(UnitProblem(f"stats.{field_path(item['loc'])}", reason))
+        for field, reason in validation_problems(error):
+            problems.append(UnitProblem(f"stats.{field}", reason))
         return None
 
 

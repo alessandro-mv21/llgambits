@@ -2,9 +2,15 @@
 
 A schema describes a file format for whoever writes the files by hand or with
 a tool: one for each kind of content (`KINDS`), one for commands and one for
-replays. They are the schemas of the models that load the files, so they are
-always as strict as the engine: the keys are the ones the files use (aliases
-such as `if` and `not`, not the names of the Python fields).
+replays. They are the schemas of the models that load the files, so the keys are
+the ones the files use (aliases such as `if` and `not`, not the names of the
+Python fields).
+
+A schema says less than the engine checks. The rules written as code (no element
+can be `physical`, a ball needs a radius of at least 1, `damage` takes exactly
+one of `power` and `max_hp_percent`) and the checks across files are not in it.
+The other way round, the models convert some values that a schema refuses, such
+as `"80"` for an integer.
 """
 
 from typing import Any

@@ -20,7 +20,11 @@ from pydantic import ValidationError
 
 from src.engine.catalog import KINDS, Catalog
 from src.engine.constants import FORMAT_VERSION
-from src.engine.content.errors import ContentError, ContentErrors, field_path
+from src.engine.content.errors import (
+    ContentError,
+    ContentErrors,
+    validation_problems,
+)
 from src.engine.content.validate import check_catalog
 from src.engine.defs.content import (
     ContentDef,
@@ -39,8 +43,6 @@ ROOT = Path(__file__).resolve().parents[3]
 
 DEFAULT_ROOTS = (ROOT / "content", ROOT / "user")
 """Where contents are read from: those of the game, then those of the user."""
-
-_VALUE_ERROR = "Value error, "
 
 
 @dataclass(frozen=True)
@@ -112,26 +114,6 @@ def _check_format(data: dict[str, Any]) -> str | None:
     return f"format {seen}, expected {FORMAT_VERSION}"
 
 
-def _validation_errors(path: str, error: ValidationError) -> list[ContentError]:
-    """Turns the errors of pydantic into errors with file and field.
-
-    Args:
-        path: File that was being validated.
-        error: What pydantic raised.
-
-    Returns:
-        One error for each one of pydantic.
-    """
-    return [
-        ContentError(
-            path,
-            field_path(item["loc"]),
-            item["msg"].removeprefix(_VALUE_ERROR),
-        )
-        for item in error.errors()
-    ]
-
-
 def build_catalog(documents: Sequence[Document]) -> Catalog:
     """Validates documents and gathers them in a catalog.
 
@@ -171,7 +153,10 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
         try:
             content = KINDS[document.kind].model_validate(fields)
         except ValidationError as error:
-            errors.extend(_validation_errors(document.path, error))
+            errors.extend(
+                ContentError(document.path, field, reason)
+                for field, reason in validation_problems(error)
+            )
             continue
         content_id: str = content.id
         stem = PurePath(document.path).stem

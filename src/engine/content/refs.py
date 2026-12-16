@@ -5,8 +5,13 @@ name something or depend on who it is about: conditions, quantities, entries of
 effects, triggers, modifiers, costs and the units of a scenario. Each piece
 comes as a `Node` with the path of its field and the `Context` it is in, that
 is who the context lets it name: whether there is a bearer ("I"), a source, an
-event with a cause and a subject. `node_refs` lists the ids a node names. Both
-the validation of references and `used_content` are built on them.
+event with a cause and a subject. `node_refs` lists the ids a node names.
+
+On top of them, one walk goes from a scenario to the contents it leads to, in
+two widths. `used_in` follows what the battle can put to use, and gives the
+contents to validate against the scenario. `referenced_content` follows every
+id, and gives the definitions that loading the scenario needs, which are those a
+replay copies.
 
 Example: the condition `{"has_status": "mark", "of": "other"}` in the `if` of
 the first effect of a skill is the node `effects[0].if`, in the context of a
@@ -75,7 +80,9 @@ class Context:
         bearer: Whether there is an "I": the unit that has the passive or the
             status, that uses the skill, or that created the zone.
         source: Whether the effects have a source, which `damage` by `power`
-            needs: the unit whose attack the power is a percentage of.
+            needs: the unit whose attack the power is a percentage of. The
+            statuses and zones those effects give or create have one only if
+            the effects do.
         other: Whether there is an "other" unit: the recipient of an effect or
             the other unit of an event or of a hit.
         events: Whether there is an event, so a cause and a subject.
@@ -101,12 +108,19 @@ MODIFIER = Context("a modifier", True, True, True, False, False)
 """A modifier of a passive or a status: its owner is the bearer."""
 
 REACTION = Context("a reaction", True, True, True, True, False)
-"""A reaction of a passive, a status or a zone created by a unit."""
+"""A reaction of a passive, or of a status or a zone that comes from a unit."""
+
+SOURCELESS_STATUS = Context(
+    "a status applied without a source", True, False, True, True, False
+)
+"""A status given by the direction, or by a zone or a status that has no
+source: whoever has it is still its bearer."""
 
 SOURCELESS_ZONE = Context(
     "a zone placed without a source", False, False, True, True, False
 )
-"""A zone that the scenario puts on the grid or its direction creates."""
+"""A zone that the scenario puts on the grid, or that its direction, another
+such zone or a status without a source creates."""
 
 DIRECTION = Context("the scenario direction", False, False, True, True, True)
 """The reactions of the scenario itself."""
@@ -146,10 +160,11 @@ class Ref:
             and `objectives` (of the scenario).
         id: The id.
         field: Path of the field that holds it.
-        source: For a zone, whether it is created with a source.
-        gives: Whether naming the id makes the content used. A skill named by
-            the filter of a trigger or taken away from a unit is only looked
-            up: nothing gives it to anyone.
+        source: For a status or a zone, whether giving or creating it gives it
+            a source.
+        gives: Whether naming the id puts the content to use. A skill named by
+            the filter of a trigger, by the condition about a hit or taken away
+            from a unit is only looked up: nothing gives it to anyone.
     """
 
     kind: str
@@ -264,9 +279,10 @@ def walk_content(definition: object, *, source: bool = True) -> Iterator[Node]:
     Args:
         definition: The definition. Elements and resources have nothing to
             visit.
-        source: For a zone, whether it is created by a unit (it has a bearer
-            and a source) or placed by the scenario (it has neither). Ignored
-            for the other kinds.
+        source: For a status or a zone, whether it comes from a unit. A status
+            has a bearer either way, and a source only if it does; a zone
+            without one has neither a bearer nor a source. Ignored for the
+            other kinds.
 
     Yields:
         The nodes, in the order of the file.
@@ -278,7 +294,9 @@ def walk_content(definition: object, *, source: bool = True) -> Iterator[Node]:
             yield from _entry(f"effects[{i}]", entry, SKILL)
     elif isinstance(definition, PassiveDef | StatusDef):
         yield from _modifiers(definition.modifiers)
-        yield from _reactions("reactions", definition.reactions, REACTION)
+        sourceless = isinstance(definition, StatusDef) and not source
+        ctx = SOURCELESS_STATUS if sourceless else REACTION
+        yield from _reactions("reactions", definition.reactions, ctx)
     elif isinstance(definition, ZoneDef):
         ctx = REACTION if source else SOURCELESS_ZONE
         yield from _reactions("reactions", definition.reactions, ctx)
@@ -342,7 +360,8 @@ def _effect_refs(field: str, effect: object, ctx: Context) -> Iterator[Ref]:
     Args:
         field: Path of the effect.
         effect: The effect.
-        ctx: Context it sits in, which tells whether a zone has a source.
+        ctx: Context it sits in, which tells whether the status it gives or
+            the zone it creates has a source.
 
     Yields:
         The element, status, zone, resource, skill, unit, variable or
@@ -351,7 +370,9 @@ def _effect_refs(field: str, effect: object, ctx: Context) -> Iterator[Ref]:
     match effect:
         case DamageEffect(element=element) if element != "physical":
             yield Ref("elements", element, join(field, "element"))
-        case ApplyStatusEffect() | RemoveStatusEffect() | RemoveChargesEffect():
+        case ApplyStatusEffect():
+            yield Ref("statuses", effect.status, join(field, "status"), ctx.source)
+        case RemoveStatusEffect() | RemoveChargesEffect():
             yield Ref("statuses", effect.status, join(field, "status"))
         case CreateZoneEffect():
             yield Ref("zones", effect.zone, join(field, "zone"), ctx.source)
@@ -450,60 +471,49 @@ def node_refs(node: Node) -> Iterator[Ref]:
             yield Ref("zones", value.zone, join(field, "zone"), False)
 
 
-@dataclass(frozen=True)
-class Reach:
-    """What a scenario uses, directly and through other contents.
-
-    Attributes:
-        ids: Ids used, by kind.
-        visits: The statuses, passives, skills and zones to look into, each
-            as kind, id and whether it is created with a source, in the order
-            of the catalog. A zone that the scenario both places and has
-            created by units appears twice.
-    """
-
-    ids: dict[str, set[str]]
-    visits: list[tuple[str, str, bool]]
+_Visit = tuple[str, str, bool]
+"""A content reached by the walk: its kind, its id and, for a status or a zone,
+whether it comes from a unit (True for the other kinds)."""
 
 
-def reach(catalog: Catalog, scenario: ScenarioDef) -> Reach:
-    """Finds everything a scenario uses, however indirectly.
+def _walk(catalog: Catalog, scenario: ScenarioDef, *, named: bool) -> set[_Visit]:
+    """Goes from a scenario to every content it leads to, however indirectly.
 
     The units give their model, skills, passives, resources and the elements
-    they resist; the resources that every unit has are used by all. The
-    direction, the objectives and the zones on the board name more. Skills,
-    passives, statuses and zones name in turn statuses, skills (through `use
-    a skill` and `give a skill`; a skill that a trigger filters on or that
-    `take a skill` removes is only named, not used), zones, resources and
-    elements. A unit model's own lists are not followed: a unit that
-    replaces them does not use the ones of the model.
+    they resist, as merged; the resources that every unit has belong to all.
+    The direction, the objectives and the zones on the board name more. Skills,
+    passives, statuses and zones name in turn statuses, skills, zones,
+    resources and elements, and are looked into for them.
 
     Args:
         catalog: Where everything is defined.
         scenario: The scenario.
+        named: Whether to follow every id that loading needs to find, and not
+            only those the battle can put to use: also the skills that are only
+            looked up (see `Ref.gives`) and the lists of the unit models, which
+            a unit of the scenario may replace.
 
     Returns:
-        The ids and the contents to look into. A reference to an id that the
-        catalog does not have is skipped.
+        The contents reached, except the scenario itself. A status or a zone
+        that both has a source and has none is there twice. A reference to an
+        id that the catalog does not have is skipped.
     """
-    ids: dict[str, set[str]] = {kind: set() for kind in KINDS}
-    ids["scenarios"].add(scenario.id)
-    visited: set[tuple[str, str, bool]] = set()
-    pending: list[tuple[str, str, bool]] = []
+    followed = (*FOLLOWED, "units") if named else FOLLOWED
+    visited: set[_Visit] = set()
+    pending: list[_Visit] = []
 
     def add(kind: str, content_id: str, source: bool = True) -> None:
         if content_id not in getattr(catalog, kind):
             return
-        ids[kind].add(content_id)
-        if kind in FOLLOWED:
-            key = (kind, content_id, source if kind == "zones" else True)
-            if key not in visited:
-                visited.add(key)
-                pending.append(key)
+        visit = (kind, content_id, source if kind in ("statuses", "zones") else True)
+        if visit not in visited:
+            visited.add(visit)
+            if kind in followed:
+                pending.append(visit)
 
     def add_refs(node: Node) -> None:
         for ref in node_refs(node):
-            if ref.kind in KINDS and ref.gives:
+            if ref.kind in KINDS and (named or ref.gives):
                 add(ref.kind, ref.id, ref.source)
 
     for resource in catalog.resources.values():
@@ -530,41 +540,64 @@ def reach(catalog: Catalog, scenario: ScenarioDef) -> Reach:
         kind, content_id, source = pending.pop()
         for node in walk_content(getattr(catalog, kind)[content_id], source=source):
             add_refs(node)
-    visits = [
+    return visited
+
+
+def used_in(catalog: Catalog, scenario: ScenarioDef) -> list[tuple[str, str, bool]]:
+    """Lists the contents to look into that a scenario puts to use.
+
+    These are the statuses, passives, skills and zones that the battle can
+    have: skills given by the units or by the direction and those a reaction
+    makes a unit use, statuses applied or read, zones. A skill that a trigger
+    filters on, that a condition about a hit names or that `take a skill`
+    removes is only named, and a unit model's own lists are not followed: a
+    unit that replaces them does not use the ones of the model.
+
+    Args:
+        catalog: Where everything is defined.
+        scenario: The scenario.
+
+    Returns:
+        Each content as kind, id and whether it comes from a unit, in the order
+        of `FOLLOWED` and then of the catalog. A status or a zone that the
+        scenario gives or places both with and without a source appears twice,
+        the one with a source first.
+    """
+    visited = _walk(catalog, scenario, named=False)
+    return [
         (kind, content_id, source)
         for kind in FOLLOWED
         for content_id in getattr(catalog, kind)
         for source in (True, False)
         if (kind, content_id, source) in visited
     ]
-    return Reach(ids, visits)
 
 
-def used_content(catalog: Catalog, scenario_id: str) -> dict[str, list[str]]:
-    """Lists the contents a scenario uses, for each kind.
+def referenced_content(catalog: Catalog, scenario_id: str) -> dict[str, list[str]]:
+    """Lists every content a scenario refers to, for each kind.
 
-    A content is used when the scenario names it or when something it uses
-    does: skills given by the units or by the direction, those a reaction makes
-    a unit use, statuses applied or read, zones, resources including those
-    every unit has, elements.
+    A content is referred to when the scenario names it or when something it
+    refers to does, whether or not the battle can ever put it to use: a skill
+    only named by a trigger, and whatever that skill names, is here, and so are
+    the lists of a unit model that the scenario replaces. A catalog of these
+    contents and the scenario loads as the whole one does, and the resources
+    that every unit has are among them.
 
     Args:
         catalog: Where everything is defined.
         scenario_id: Id of the scenario.
 
     Returns:
-        For each kind in `KINDS`, the ids used, in the order of the catalog.
-        The scenario itself is among the scenarios.
+        For each kind in `KINDS`, the ids referred to, in the order of the
+        catalog. The scenario itself is among the scenarios.
 
     Raises:
         KeyError: If the catalog has no such scenario.
     """
-    found = reach(catalog, catalog.scenarios[scenario_id]).ids
+    scenario = catalog.scenarios[scenario_id]
+    found = {(kind, i) for kind, i, _ in _walk(catalog, scenario, named=True)}
+    found.add(("scenarios", scenario_id))
     return {
-        kind: [
-            content_id
-            for content_id in getattr(catalog, kind)
-            if content_id in found[kind]
-        ]
+        kind: [i for i in getattr(catalog, kind) if (kind, i) in found]
         for kind in KINDS
     }

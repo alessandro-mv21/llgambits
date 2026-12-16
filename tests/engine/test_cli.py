@@ -362,3 +362,47 @@ def test_the_module_runs_as_a_program():
     )
     assert done.returncode == 0 and done.stderr == ""
     assert json.loads(done.stdout) == schema_for("elements")
+
+
+def test_schemas_that_cannot_be_written_are_an_error(tmp_path, capsys):
+    target = tmp_path / "plain_file"
+    target.write_text("")
+    code, out, err = run(capsys, "schema", "skills", "--out", target)
+    assert (code, out) == (2, "")
+    assert err.startswith(f"{target}: ") and len(err.splitlines()) == 1
+
+
+def test_a_content_folder_that_does_not_exist_is_an_error(tmp_path, capsys):
+    missing = tmp_path / "nothing"
+    code, out, err = run(
+        capsys, "play", "wiegraf", "--content", FIXTURES, "--content", missing
+    )
+    assert (code, out) == (2, "")
+    assert err == f"{missing}: the directory does not exist\n"
+
+
+def test_a_replay_with_a_command_that_breaks_a_rule_says_the_rule(tmp_path, capsys):
+    path = record(tmp_path, capsys)
+    data = json.loads(path.read_text())
+    data["commands"][0]["command"] = {
+        "type": "skill",
+        "unit": "ramza",
+        "skill": "attack",
+        "aim": [0, 0],
+        "target": "wiegraf",
+    }
+    path.write_text(json.dumps(data))
+    code, out, err = run(capsys, "replay", path)
+    assert (code, out) == (2, "")
+    assert err == (
+        f"{path}: commands[0].command: "
+        "a skill takes aim (a cell) or target (a unit), not both\n"
+    )
+
+
+def test_a_replay_with_a_kind_of_content_missing_is_an_error(tmp_path, capsys):
+    path = record(tmp_path, capsys)
+    data = json.loads(path.read_text())
+    del data["content"]["zones"]
+    path.write_text(json.dumps(data))
+    assert run(capsys, "replay", path) == (2, "", "content: zones: missing\n")

@@ -94,6 +94,7 @@ from src.engine.targeting import (
     reaches_something,
     recipients_of,
     skill_targets,
+    split_aim,
     valid_aims,
 )
 
@@ -374,13 +375,8 @@ def legal_commands(state: BattleState) -> list[Command]:
     for skill in unit.skills:
         if _use_problem(state, unit.id, skill) is None:
             commands += [
-                SkillCommand(
-                    unit=unit.id,
-                    skill=skill,
-                    aim=aim if isinstance(aim, tuple) else None,
-                    target=aim if isinstance(aim, str) else None,
-                )
-                for aim in aims_for(state, unit.id, skill)
+                SkillCommand(unit=unit.id, skill=skill, aim=cell, target=target)
+                for cell, target in map(split_aim, aims_for(state, unit.id, skill))
             ]
     if state.grid is None:
         return [*commands, EndTurnCommand(unit=unit.id)]

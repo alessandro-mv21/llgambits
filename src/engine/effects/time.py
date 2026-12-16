@@ -5,8 +5,8 @@ with the order of the turns (the timeline itself is `src.engine.timeline`):
 
 - `delay_turn` and `advance_turn` lower or raise the readiness of the turn of
   the recipient by a percentage of the threshold (1000): `percent * 1000 //
-  100`, always a whole number of tenths (both operands are positive, so the
-  division rounds the same way in every language). Nothing limits the result:
+  100`, which is exactly 10 for each percent, so nothing is rounded. Nothing
+  limits the result:
   a delayed turn may go below 0, an advanced one above the threshold. A turn
   with readiness 800 delayed by 50% goes to 300; delayed by 90% it goes to -100
   and needs more time than a turn that started from 0. A turn with readiness 900
@@ -44,8 +44,8 @@ def _shift_readiness(
 ) -> Applied:
     """Moves the readiness of the recipient's turn by a percentage of the threshold.
 
-    The shift is `percent * THRESHOLD // 100`, rounded down (it is never
-    negative here), with the sign of `sign`: 50% of 1000 is 500. The product
+    The shift is `percent * THRESHOLD // 100`, an exact division since the
+    threshold is 1000, with the sign of `sign`: 50% of 1000 is 500. The product
     is checked against 64 bits and noted for the calculation
     `"turn of <recipient>"`.
 

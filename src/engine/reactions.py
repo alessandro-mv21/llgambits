@@ -14,7 +14,9 @@ where `<i>` is the place of the reaction among those of the definition. Limits
 and the arrest of chains belong to the instance, not to the definition: two
 units with the same passive have two listeners.
 
-This module only reads the state. `Battle.drain` uses it to answer events.
+`Battle.drain` uses this module to answer events. The one thing it changes in
+the state is the record of the limits that are spent (`spend_limit`); everything
+else only reads it.
 """
 
 from collections.abc import Sequence

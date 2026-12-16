@@ -90,8 +90,9 @@ class Battle:
         """Starts the battle and goes on until the first command is due.
 
         A chain of its own. First come the `numeric_overflow` events of the
-        calculations made when the battle was set up (the starting hit points
-        of a unit), then the battle is announced, then `consequences` starts
+        calculations noted since `create`: those of the setup (the starting hit
+        points of a unit) and those of any question asked on the battle
+        meanwhile. Then the battle is announced, then `consequences` starts
         the first turn, and whatever turns pass by themselves.
         """
         self.begin_chain()

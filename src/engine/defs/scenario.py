@@ -176,6 +176,10 @@ class ScenarioUnit(Def):
         return value
 
 
+_OBJECTIVE_RESULTS = (Result.VICTORY, Result.DEFEAT, Result.DRAW)
+"""The results an objective can give: a battle is only interrupted by a cap."""
+
+
 class ObjectiveDef(Def):
     """Condition that ends the battle when it holds.
 
@@ -194,6 +198,14 @@ class ObjectiveDef(Def):
     text: str
     condition: Condition
     active: bool = True
+
+    @field_validator("result", mode="before")
+    @classmethod
+    def _a_result_an_objective_can_give(cls, value: object) -> object:
+        if value not in _OBJECTIVE_RESULTS:
+            expected = [f'"{result}"' for result in _OBJECTIVE_RESULTS]
+            raise ValueError(f"expected {', '.join(expected[:-1])} or {expected[-1]}")
+        return value
 
 
 class ScenarioDef(ContentDef):

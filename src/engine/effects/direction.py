@@ -52,9 +52,8 @@ from src.engine.defs.effects import (
     TakeSkillEffect,
 )
 from src.engine.effects.base import Applied, Call, handles, recipient_unit
+from src.engine.effects.life import withdraw
 from src.engine.effects.movement import occupied
-from src.engine.effects.statuses import drop_status
-from src.engine.effects.time import cancel_charges
 from src.engine.events import Event, EventKind
 from src.engine.space import by_distance, facing_toward_nearest
 from src.engine.state import BattleState, UnitState
@@ -154,7 +153,7 @@ def add_variable(state: BattleState, effect: AddVariableEffect, call: Call) -> A
 
 @handles("exit")
 def exit_unit(state: BattleState, effect: ExitEffect, call: Call) -> Applied:
-    """Takes the recipient out of the battle, alive.
+    """Takes the recipient, on the field or KO, out of the battle.
 
     Args:
         state: The battle.
@@ -173,19 +172,10 @@ def exit_unit(state: BattleState, effect: ExitEffect, call: Call) -> Applied:
         return Applied()
     unit.unit_state = UnitStatus.EXITED
     unit.position = None
-    state.timeline.readiness.pop(unit.id, None)
-    events = [
-        Event(
-            EventKind.UNIT_EXITED,
-            call.source,
-            unit.id,
-            {"reason": effect.reason},
-        )
-    ]
-    for status in list(unit.statuses):
-        events += drop_status(state, unit.id, status, "exited")
-    events += cancel_charges(state, unit.id, "exited")
-    return Applied(events=tuple(events))
+    exited = Event(
+        EventKind.UNIT_EXITED, call.source, unit.id, {"reason": effect.reason}
+    )
+    return Applied(events=(exited, *withdraw(state, unit.id, "exited")))
 
 
 def _free_cell(state: BattleState, wanted: Cell) -> Cell | None:
