@@ -273,6 +273,56 @@ that table, for each event a trigger can listen to: `role`, `cause` and
 form builders and ports: the validators keep their own checks, and a filter that
 is not listed for an event never matches it.
 
+### Sentences
+
+`content/sentences.py` says what a definition does in plain English, so an editor
+can show it beside the fields and `cli describe KIND ID` can print it. It never
+needs a battle, only the definition and a way to name what it mentions. Where
+`describe.py` narrates what happened, this says what is written. It is the
+specification of a text, not of the engine: a port needs it only if its editor
+shows sentences.
+
+- **Names.** A `Namer` turns `(kind, id)` into a display name: the `name` of a
+  content (`catalog_namer`), the id for what it cannot name, and for the unit
+  words `the bearer`, `the other`, `the cause`, `the subject`. `with_units`
+  wraps a namer so the units of a scenario, reserve included, are called by their
+  name, or their model's, or their id.
+- **Wording.** Present tense; one sentence per entry, ending with a period;
+  names, never ids (ids that name nothing, such as a reason or a variable, are
+  written as they are); a number with its unit, the same as `x-unit` (`250% of
+  attack`, `3 turns`, `10 cells`); conditions as clauses after `if` (reactions,
+  effects) or `while` (modifiers); no field names.
+- **What there is.** `describe_effect_entry`, `describe_reaction`,
+  `describe_modifier`, `describe_cost`, `describe_objective`, `describe_unit`,
+  `describe_condition` (a clause, used inside the others) and `summarize`, one
+  or two sentences for any of the eight kinds.
+- **Entries.** `ENTRY_LISTS` names, for each kind, the lists described entry by
+  entry: `effects` and `costs` of a skill; `modifiers` and `reactions` of a
+  status and a passive; `reactions` of a zone; `units`, `reserve`, `objectives`
+  and `direction` of a scenario. `describe_entries(kind, data, name)` takes the
+  content as written, even invalid or half-edited, and gives the sentence of
+  each entry by its path (`effects[0]`). An entry is validated on its own, as a
+  file is (strictly), and has no sentence (`None`) if it fails; a missing or
+  non-list field has no entries. It never raises on bad data.
+
+Examples, from the example project:
+
+| Definition | Sentence |
+|---|---|
+| status `poison`, reaction | When its turn starts, the bearer loses 5% of its maximum HP. |
+| passive `at_deaths_door`, modifier | Outgoing damage ×150% while the bearer's HP is below 10%. |
+| passive `healing_fire`, reaction | When it deals a hit, if the other has Burn, heals the bearer by 25% of its maximum HP, at most once per turn. |
+| resource `ap` | Up to 10, starts at 3, +1 each turn. Every unit has it. |
+| skill `fireball` | Deals Fire damage at 250% of attack to an enemy within 10 cells. |
+
+Edge cases: a modifier of `mul` is written `×150%`, one of `add` with its sign
+(`Attack +10`, `Movement range +1 cell`); a quantity read as a percentage is
+compared with a `%` (`the bearer's HP is below 10%`). An empty `all` reads
+`always` and an empty `any` `never`; a group inside a group, and a negation, are
+put in parentheses so `and` and `or` never mix. The reach of a skill (`within 10
+cells`) ends its first sentence; costs, charging and the shape of the area come
+in a second one (`It costs 2 AP.`). A skill with `max_distance` 0 says no reach.
+
 ## Per il porting
 
 - **Divisione.** Le divisioni intere arrotondano **per difetto**, anche con

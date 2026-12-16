@@ -138,7 +138,7 @@ _UNIT_OF_NAME = {
 _UNIT_OF_SUFFIX = {"_percent": "percent", "_chance": "percent"}
 
 
-def _unit_of(name: str) -> str | None:
+def unit_of(name: str) -> str | None:
     """Gives the unit of the numbers a property holds, by its name.
 
     Args:
@@ -263,7 +263,7 @@ class _AnnotatedSchema(GenerateJsonSchema):
             name = names[alias]
             doc = _documented(model, name)
             kind = _refers_to(model, name)
-            unit = _unit_of(name)
+            unit = unit_of(name)
             if doc is not None:
                 prop["description"] = doc
             if kind is not None:

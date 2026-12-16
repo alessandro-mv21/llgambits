@@ -344,6 +344,33 @@ def test_an_unknown_schema_kind_is_a_usage_error(capsys):
     assert "spells" in captured.err
 
 
+def test_the_cli_describes_a_content(capsys):
+    code, out, err = run(capsys, "describe", "skills", "fireball")
+    assert (code, err) == (0, "")
+    assert out.splitlines() == [
+        "Deals Fire damage at 250% of attack to an enemy within 10 cells.",
+        "effects[0]: Deals Fire damage at 250% of attack to an enemy.",
+    ]
+
+
+def test_the_cli_describes_a_scenario_with_the_names_of_its_units(capsys):
+    code, out, err = run(capsys, "describe", "scenarios", "incendiario")
+    assert (code, err) == (0, "")
+    lines = out.splitlines()
+    assert lines[0].startswith("A battle on a 2 by 1 board with 2 units")
+    assert (
+        "direction[0]: When the battle starts, applies Mark to Boss permanently."
+        in lines
+    )
+    assert any(line.startswith("units[0]: Incendiario is a unit") for line in lines)
+
+
+def test_the_cli_refuses_a_content_that_does_not_exist(capsys):
+    code, out, err = run(capsys, "describe", "skills", "nope")
+    assert (code, out) == (2, "")
+    assert err.startswith('Unknown content "skills/nope"; skills has: attack, ')
+
+
 def test_a_command_is_required(capsys):
     with pytest.raises(SystemExit) as stop:
         main([])

@@ -22,6 +22,7 @@ Modules are always imported and launched with the `src.` prefix.
 ```sh
 uv run python -m src.engine.cli play SCENARIO [--seed N] [--content DIR ...] [--record FILE]
 uv run python -m src.engine.cli replay FILE
+uv run python -m src.engine.cli describe KIND ID
 uv run python -m src.engine.cli schema [KIND] [--out DIR]
 ```
 
@@ -35,6 +36,10 @@ uv run python -m src.engine.cli schema [KIND] [--out DIR]
   `at start` in place of `command <i>` means that the events of the start
   differ; a command that the rules now refuse prints `got illegal: <reason>`
   in place of a fingerprint.
+- **`describe`** prints what a content of the example project does, in
+  English: its summary, then one line `<path>: <sentence>` for each entry of its
+  lists (`effects[0]`, `reactions[1]`, `units[2]`...). A scenario names its units
+  by their names. See [content, sentences](content.md#sentences).
 - **`schema`** prints the JSON Schema of one kind of file (`elements`,
   `resources`, `statuses`, `passives`, `skills`, `zones`, `units`,
   `scenarios`, `commands`, `replays`), or all of them in one object. With
@@ -44,7 +49,7 @@ uv run python -m src.engine.cli schema [KIND] [--out DIR]
 |---|---|
 | 0 | all went well |
 | 1 | a replay diverges |
-| 2 | invalid input: a `--content` directory that does not exist, content that does not load (one error per line on stderr), unknown scenario, a replay that cannot be read or is not one, a record file or a schema directory that cannot be written, wrong arguments |
+| 2 | invalid input: a `--content` directory that does not exist, content that does not load (one error per line on stderr), unknown scenario or content, a replay that cannot be read or is not one, a record file or a schema directory that cannot be written, wrong arguments |
 
 **Which content.** Without `--content`, `play` reads the content of the example
 project, `examples/sampler/content`. A project is a folder with a `project.json`
@@ -76,7 +81,8 @@ divergence.
 `describe(event, names)` in `describe.py` turns one event into one line of
 English; `TEMPLATES` has one function per `EventKind`. It depends only on
 `events.py`, so the interface of the game can be written against events
-alone.
+alone. The same goes for definitions: `content/sentences.py` writes what a
+content does as sentences, see [content, sentences](content.md#sentences).
 
 ### Example content
 
@@ -115,7 +121,7 @@ rewrite the engine in. Paths are under `src/engine/`.
 | 14 | `commands.py` | legality, legal commands, command to effects |
 | 15 | `battle.py`, `controller.py` | the loop; the minimal controller |
 | 16 | `replay.py` | recording and checking |
-| 17 | `content/schema.py` | JSON Schemas |
+| 17 | `content/schema.py`, `content/sentences.py` | JSON Schemas; content as sentences |
 | 18 | `cli.py` | the command line |
 
 One exception: `conditions.py` and `stats.py` need each other (a condition on
@@ -231,6 +237,7 @@ Tests are under `tests/engine/`.
 | Outcome, turn limit, effect and command caps | `battle.py`: `Battle.consequences`, `Battle.execute`, `Battle.drain` | `test_turns.py`, `test_cycle.py`, `test_moves.py`, `test_skill_use.py` |
 | 64-bit checks | `numbers.py`: `note_overflow`, `percent_of` | `test_numbers.py`, `test_simulate.py` |
 | Schemas and command line | `content/schema.py`: `schema_for`, `all_schemas`, `REFERS_TO`, `FREE_IDS` (descriptions, `x-refers-to`, `x-unit`); `defs/reactions.py`: `EVENT_FILTERS`; `cli.py`: `main` | `content/test_schema.py`, `test_cli.py` |
+| Content as sentences | `content/sentences.py`: `summarize`, `describe_entries`, `describe_reaction`, `describe_modifier`, `describe_condition`, `describe_effect_entry`, `catalog_namer`, `with_units` | `content/test_sentences.py`, `test_cli.py` |
 
 ### Data model
 

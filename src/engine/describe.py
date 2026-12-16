@@ -47,7 +47,7 @@ def _template(kind: EventKind) -> Callable[[Template], Template]:
     return register
 
 
-def _cell(cell: object) -> str:
+def cell_text(cell: object) -> str:
     """Writes a cell as `(x, y)`."""
     assert isinstance(cell, tuple), "a cell is a pair of coordinates"
     return f"({', '.join(str(part) for part in cell)})"
@@ -56,7 +56,7 @@ def _cell(cell: object) -> str:
 def _where(value: object, name: Namer) -> str:
     """Writes what an effect acts on: a cell, or a unit by its name."""
     if isinstance(value, tuple):
-        return _cell(value)
+        return cell_text(value)
     assert isinstance(value, str), "an effect acts on a cell or on a unit"
     return name(value)
 
@@ -66,20 +66,20 @@ def _from(event: Event, name: Namer, word: str = "from") -> str:
     return "" if event.cause is None else f" {word} {name(event.cause)}"
 
 
-def _plural(count: object, noun: str) -> str:
+def plural(count: object, noun: str) -> str:
     """Writes a count and its noun: `1 turn`, `3 turns`."""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
-def _duration(turns: object) -> str:
+def duration(turns: object) -> str:
     """Writes how long a status or a zone lasts, or that it stays."""
-    return " permanently" if turns is None else f" for {_plural(turns, 'turn')}"
+    return " permanently" if turns is None else f" for {plural(turns, 'turn')}"
 
 
 def _aim(data: Mapping[str, object], name: Namer) -> str:
     """Writes where a skill goes: ` at <cell>`, ` on <unit>` or nothing."""
     if data["aim"] is not None:
-        return f" at {_cell(data['aim'])}"
+        return f" at {cell_text(data['aim'])}"
     if data["target"] is not None:
         assert isinstance(data["target"], str), "a target is a unit id"
         return f" on {name(data['target'])}"
@@ -115,7 +115,7 @@ def _turn_skipped(event: Event, name: Namer) -> str:
 @_template(EventKind.TURN_CLOSING)
 def _turn_closing(event: Event, name: Namer) -> str:
     cell = event.data["cell"]
-    where = "" if cell is None else f" at {_cell(cell)}"
+    where = "" if cell is None else f" at {cell_text(cell)}"
     return f"{name(event.subject)} is about to end the turn{where}"
 
 
@@ -171,9 +171,7 @@ def _unit_turned(event: Event, name: Namer) -> str:
 @_template(EventKind.STEP)
 def _step(event: Event, name: Namer) -> str:
     data = event.data
-    return (
-        f"{name(event.subject)} steps from {_cell(data['from'])} to {_cell(data['to'])}"
-    )
+    return f"{name(event.subject)} steps from {cell_text(data['from'])} to {cell_text(data['to'])}"
 
 
 @_template(EventKind.HIT_EVADED)
@@ -258,10 +256,10 @@ def _revived(event: Event, name: Namer) -> str:
 def _status_applied(event: Event, name: Namer) -> str:
     data = event.data
     charges = data["charges"]
-    suffix = "" if charges is None else f" ({_plural(charges, 'charge')})"
+    suffix = "" if charges is None else f" ({plural(charges, 'charge')})"
     return (
         f"{name(event.subject)} gets {data['status']}{_from(event, name)}"
-        f"{_duration(data['turns'])}{suffix}"
+        f"{duration(data['turns'])}{suffix}"
     )
 
 
@@ -284,15 +282,15 @@ def _charges_changed(event: Event, name: Namer) -> str:
 def _zone_created(event: Event, name: Namer) -> str:
     data = event.data
     return (
-        f"{data['zone']} appears at {_cell(data['cell'])}"
-        f"{_from(event, name, 'by')}{_duration(data['turns'])}"
+        f"{data['zone']} appears at {cell_text(data['cell'])}"
+        f"{_from(event, name, 'by')}{duration(data['turns'])}"
     )
 
 
 @_template(EventKind.ZONE_REMOVED)
 def _zone_removed(event: Event, name: Namer) -> str:
     data = event.data
-    return f"{data['zone']} at {_cell(data['cell'])} disappears ({data['reason']})"
+    return f"{data['zone']} at {cell_text(data['cell'])} disappears ({data['reason']})"
 
 
 @_template(EventKind.RESOURCE_CHANGED)
@@ -338,7 +336,7 @@ def _objective_changed(event: Event, name: Namer) -> str:
 @_template(EventKind.UNIT_ENTERED)
 def _unit_entered(event: Event, name: Namer) -> str:
     cell = event.data["cell"]
-    where = "the battle" if cell is None else f"at {_cell(cell)}"
+    where = "the battle" if cell is None else f"at {cell_text(cell)}"
     return f"{name(event.subject)} enters {where}"
 
 
