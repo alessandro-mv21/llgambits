@@ -6,6 +6,7 @@ studio keeps its projects in one projects directory, together with
 """
 
 import json
+import logging
 import re
 import shutil
 import unicodedata
@@ -16,6 +17,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from src.studio.config import Settings
 from src.studio.errors import StudioError
+
+logger = logging.getLogger(__name__)
 
 PROJECT_FILE = "project.json"
 RECENT_FILE = ".studio.json"
@@ -132,7 +135,12 @@ class Workspace:
             StudioError: If there is no such folder (status 404), or it is not
                 a valid project (status 400).
         """
-        folder = Path(path).expanduser().resolve()
+        try:
+            folder = Path(path).expanduser().resolve()
+        except RuntimeError, ValueError:  # unknown `~user`, null character
+            raise StudioError(
+                f"No folder at {path}", status=404, path=str(path)
+            ) from None
         if not folder.is_dir():
             raise StudioError(f"No folder at {folder}", status=404, path=str(folder))
         project_file = ProjectFile.read(folder)
@@ -154,9 +162,13 @@ class Workspace:
             StudioError: If the name has no letter or digit.
         """
         folder = self._new_folder(name)
-        ProjectFile(format=1, name=name).write(folder)
-        (folder / "content").mkdir()
-        return self.open(folder)
+        try:
+            ProjectFile(format=1, name=name).write(folder)
+            (folder / "content").mkdir()
+            return self.open(folder)
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
 
     def copy_example(self, name: str) -> Path:
         """Copies the example project into a new folder and opens it.
@@ -169,13 +181,25 @@ class Workspace:
             The absolute path of the new project.
 
         Raises:
-            StudioError: If the name has no letter or digit.
+            StudioError: If the name has no letter or digit, or the example
+                project is missing.
         """
+        example_dir = self._settings.example_dir
+        if not example_dir.is_dir():
+            raise StudioError(
+                f"The example project is missing at {example_dir}",
+                status=500,
+                path=str(example_dir),
+            )
         folder = self._new_folder(name)
-        shutil.copytree(self._settings.example_dir, folder, dirs_exist_ok=True)
-        example = ProjectFile.read(folder)
-        example.model_copy(update={"name": name}).write(folder)
-        return self.open(folder)
+        try:
+            shutil.copytree(example_dir, folder, dirs_exist_ok=True)
+            example = ProjectFile.read(folder)
+            example.model_copy(update={"name": name}).write(folder)
+            return self.open(folder)
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
 
     def list_projects(self) -> list[tuple[str, Path]]:
         """Lists the valid projects of the projects directory.
@@ -246,9 +270,16 @@ class Workspace:
         return [Path(entry) for entry in entries if isinstance(entry, str)]
 
     def _remember(self, folder: Path) -> None:
-        """Puts `folder` first in the recent record, keeping the latest ten."""
+        """Puts `folder` first in the recent record, keeping the latest ten.
+
+        A record that cannot be written is logged and skipped: the recent list
+        is a convenience and must not fail an open.
+        """
         recent = [folder] + [p for p in self._load_recent() if p != folder]
         record = {"recent": [str(p) for p in recent[:MAX_RECENT]]}
-        self.projects_dir.mkdir(parents=True, exist_ok=True)
         text = json.dumps(record, indent=2) + "\n"
-        (self.projects_dir / RECENT_FILE).write_text(text, encoding="utf-8")
+        try:
+            self.projects_dir.mkdir(parents=True, exist_ok=True)
+            (self.projects_dir / RECENT_FILE).write_text(text, encoding="utf-8")
+        except OSError:
+            logger.warning("Cannot save the recent projects", exc_info=True)

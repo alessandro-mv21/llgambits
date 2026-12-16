@@ -1,11 +1,13 @@
 """Tests of the project routes: list, create, copy the example, open, recent."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from src.studio.app import create_app
 from src.studio.config import Settings
 
 
@@ -188,3 +190,47 @@ def test_the_list_shows_the_projects_of_the_projects_directory(
         {"name": "alpha", "path": str(settings.projects_dir / "a")},
         {"name": "Bravo", "path": str(settings.projects_dir / "b")},
     ]
+
+
+def test_an_unwritable_recent_record_does_not_fail_the_open(
+    client: TestClient, settings: Settings, tmp_path: Path
+) -> None:
+    (settings.projects_dir / ".studio.json").mkdir(parents=True)
+    folder = _make_project(tmp_path / "ok", "Ok")
+    response = client.post("/api/project/open", json={"path": str(folder)})
+    assert response.status_code == 200
+    created = client.post("/api/projects", json={"name": "Made"})
+    assert created.status_code == 200
+    assert client.app.state.workspace.path == settings.projects_dir / "made"  # type: ignore[attr-defined]
+
+
+def test_a_missing_example_is_reported_and_leaves_no_folder(
+    settings: Settings, tmp_path: Path
+) -> None:
+    missing = tmp_path / "no-example"
+    app_settings = replace(settings, example_dir=missing)
+    client = TestClient(create_app(app_settings))
+    response = client.post("/api/projects/example", json={"name": "Copy"})
+    assert response.status_code == 500
+    error = response.json()["error"]
+    assert error["message"] == f"The example project is missing at {missing}"
+    assert not (settings.projects_dir / "copy").exists()
+
+
+def test_a_failed_copy_removes_its_folder(settings: Settings, tmp_path: Path) -> None:
+    broken = tmp_path / "broken-example"
+    broken.mkdir()
+    (broken / "project.json").write_text("{}")
+    client = TestClient(create_app(replace(settings, example_dir=broken)))
+    response = client.post("/api/projects/example", json={"name": "Copy"})
+    assert response.status_code == 400
+    assert not (settings.projects_dir / "copy").exists()
+
+
+def test_paths_that_cannot_be_resolved_are_a_missing_folder(
+    client: TestClient,
+) -> None:
+    for path in ("~nosuchuser-xyz/a", "bad\x00path"):
+        response = client.post("/api/project/open", json={"path": path})
+        assert response.status_code == 404
+        assert response.json()["error"]["message"] == f"No folder at {path}"
