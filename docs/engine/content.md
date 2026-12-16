@@ -74,6 +74,21 @@ Tre livelli, tutti al caricamento, con **tutti** gli errori insieme:
    scenario o nella riserva; uno scenario con una riserva ha obiettivi
    scritti.
 
+**Strict types.** A file is read with strict types: where an integer is
+expected, `"80"`, `true` and `100.0` are load errors (at the field, for
+example `units/goblin.json: stats.max_hp`), and so is `1` where a boolean is
+expected. Cells are still written as arrays and elements, teams and the like
+as strings. Definitions built in code are not affected.
+
+**Rules added to the checks across files.**
+- `apply_status` with more `charges` than the status holds is refused at
+  `charges`: `status "shield" holds at most 3 charges` (3 loads, 4 does not).
+- In a skill entry with `to: cells` or `to: user`, writing `sides` or `alive`
+  is refused, even with their default values: `sides is only for to=units`,
+  `alive is only for to=units`.
+- `enter` of a unit that is not in the reserve of the scenario is refused at
+  `unit`: `unit "b" is not in the reserve of scenario "test"`.
+
 **Sources.** A status or a zone has a source when a unit gives or creates it.
 It has none when it comes from the direction, from a zone of the board, or from
 a status or a zone that itself has none. What such a status or zone does is

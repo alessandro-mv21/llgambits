@@ -19,7 +19,7 @@ import pytest
 
 from src.engine.battle import Battle
 from src.engine.content.loading import load_catalog
-from src.engine.defs.base import Direction, Facing
+from src.engine.defs.base import Direction, Facing, UnitStatus
 from src.engine.defs.commands import EndTurnCommand, MoveCommand, SkillCommand
 from src.engine.events import LOG_ONLY, Event, EventKind
 from src.engine.stats import stat
@@ -84,6 +84,20 @@ def test_incendiario_follows_the_four_rules():
     assert [
         (e.data["amount"], e.data["hp"]) for e in events if e.kind == EventKind.HEAL
     ] == [(15, 45)]
+
+
+def test_the_boss_knocked_out_in_one_blow_says_nothing():
+    fight = battle("incendiario")
+    hero = fight.state.units["incendiario"]
+    hero.stats = hero.stats.model_copy(update={"attack": 30})
+    boss = fight.state.units["boss"]
+    boss.hp = 60
+    events = attack_incendiario(fight)
+    assert [d.data["amount"] for d in of_kind(events, EventKind.DAMAGE)] == [60]
+    assert boss.hp == 0 and boss.unit_state is UnitStatus.KO
+    assert of_kind(events, EventKind.DIALOGUE) == []
+    assert of_kind(events, EventKind.STATUS_APPLIED) == []
+    assert [s.status for s in boss.statuses] == []
 
 
 def test_the_boss_after_the_first_hit_has_burn_for_three_turns_and_a_permanent_fury():

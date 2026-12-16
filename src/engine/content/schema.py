@@ -9,8 +9,8 @@ Python fields).
 A schema says less than the engine checks. The rules written as code (no element
 can be `physical`, a ball needs a radius of at least 1, `damage` takes exactly
 one of `power` and `max_hp_percent`) and the checks across files are not in it.
-The other way round, the models convert some values that a schema refuses, such
-as `"80"` for an integer.
+Loading is strict about types, as a schema is: `"80"`, `true` and `100.0` are
+not integers, and `1` is not a boolean.
 """
 
 from typing import Any

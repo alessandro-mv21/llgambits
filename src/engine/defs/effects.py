@@ -566,8 +566,10 @@ class SkillEffectEntry(_EffectEntry):
     A zone is created on cells, so `create_zone` goes with `to` set to
     `cells` and nothing else does. A dialogue is said once, so it goes with
     `to` set to `user`. Only a knocked out unit can be revived, so `revive`
-    goes with `to` set to `units` and `alive` false. A skill cannot hold the effects in `REACTION_ONLY` or
-    in `DIRECTION_ONLY`.
+    goes with `to` set to `units` and `alive` false. A skill cannot hold the
+    effects in `REACTION_ONLY` or in `DIRECTION_ONLY`. `sides` and `alive` are
+    only for `to` set to `units`: writing them with `cells` or `user` is an
+    error, even with their default values.
 
     Attributes:
         to: What the effect acts on: the units in the area of the skill, the
@@ -602,6 +604,10 @@ class SkillEffectEntry(_EffectEntry):
             )
         if self.to == "units" and not self.sides:
             raise ValueError("to=units needs at least one of sides")
+        if self.to != "units":
+            for name in ("sides", "alive"):
+                if name in self.model_fields_set:
+                    raise ValueError(f"{name} is only for to=units")
         return self
 
 

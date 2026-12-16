@@ -1,8 +1,8 @@
 # Code map of the engine
 
 Where each part of the specification lives in `src/engine/`, in what order the
-modules can be rewritten, what depends on Python, and which design choices are
-still yours to make. The rules themselves are in the area documents (index:
+modules can be rewritten, what depends on Python, and the design decisions the
+specification left open. The rules themselves are in the area documents (index:
 [coverage](coverage.md)); the docstrings in `src/engine/` hold the details and
 worked examples, one per module.
 
@@ -288,12 +288,12 @@ A rewrite has to decide each of these on purpose.
   importing `src.engine.effects` registers the handlers. Internal effects
   (turn, hit, skill, step) are small frozen classes with an `apply` method.
 
-## Open design points
+## Design decisions
 
 Choices the specification did not settle, or where the code deliberately
-differs from a first reading of it. The code does what the "Now" line says;
-none of this is decided. "Not pinned" means that no test fails if the
-behaviour changes.
+differs from a first reading of it. They were decided on 16 December: each
+point says what the code does (`Rule:`) and which tests pin it (`Pinned:`).
+"Not pinned" means that no test fails if the behaviour changes.
 
 Already settled (15 December): the engine will not be ported bit for bit, so
 `numeric_overflow` events stay in the fingerprint, content integers are not
@@ -302,67 +302,54 @@ bounded at load and the names of the checked calculations are not frozen.
 ### Events, reactions and the loop
 
 1. **Order of the reaction reports in the log.**
-   Now: each event is logged and immediately followed by the
+   Rule: each event is logged and immediately followed by the
    `reaction_fired` / `reaction_blocked` reports of the reactions to it.
-   Alternative: all the events of an effect, then the reports. It changes
-   every fingerprint with reactions.
    Pinned: `test_cycle.py::test_the_reports_of_reactions_follow_the_event_they_answer_in_the_log`.
 2. **The effect cap after the outcome is set is silent.**
-   Now: the queue is dropped and nothing says so; a victory dialogue can be
+   Rule: the queue is dropped and nothing says so; a victory dialogue can be
    cut short without a trace.
-   Alternative: a log-only event that says the queue was dropped.
    Pinned: `test_cycle.py::test_a_battle_that_is_already_over_keeps_its_outcome_when_the_cap_stops_what_follows`.
 3. **Automatic turns count toward one command's cap.**
-   Now: the effects of the turns that follow a command belong to its chain.
+   Rule: the effects of the turns that follow a command belong to its chain.
    With two units stunned forever the battle ends `interrupted`
    (`effect_cap`) after 166 turns instead of a draw at the turn limit of
    1000.
-   Alternative: count each turn start as a new chain, or stop earlier with a
-   draw.
    Pinned: the counting rule by
    `test_turns.py::test_the_effects_of_the_following_turns_count_toward_the_cap_of_the_command`;
    the stunned case is not pinned.
 4. **`hit_dealt` and `hit_taken` for a zone look at the cell.**
-   Now: for a zone created by a unit, `hit_dealt` means "the unit on my cell
+   Rule: for a zone created by a unit, `hit_dealt` means "the unit on my cell
    deals a hit", while "I" in its conditions is its creator.
-   Alternative: hits dealt and taken by the creator.
    Pinned: `test_cycle.py::test_a_zone_hears_hits_dealt_and_taken_by_the_cells_of_the_units`.
 5. **A zone placed by the scenario cannot listen to hits.**
-   Now: `role: cause|subject` is accepted on a zone without a source (it
+   Rule: `role: cause|subject` is accepted on a zone without a source (it
    looks at the cell), `hit_dealt` and `hit_taken` are refused at load.
-   Alternative: accept them too, since the engine already resolves them by
-   cell (decide together with point 4).
    Pinned: `content/test_validate.py::test_a_zone_placed_without_a_source_still_has_roles_because_they_look_at_the_cell`.
 
 ### Zones
 
 6. **Creating a zone again on its cell makes a new one.**
-   Now: turns and limits restart, unlike a status applied again, which keeps
+   Rule: turns and limits restart, unlike a status applied again, which keeps
    its instance and limits.
-   Alternative: refresh the same instance.
    Pinned: `test_zones.py::test_a_zone_on_a_cell_is_replaced_first_removed_then_created`,
    `test_a_new_zone_is_born_in_its_own_effect`.
 7. **A zone made by a status's reaction belongs to who applied the status.**
-   Now: that unit is its source and its "I", not the bearer of the status.
-   Alternative: the bearer.
+   Rule: that unit is its source and its "I", not the bearer of the status.
    Pinned: `test_zones.py::test_the_zone_a_status_makes_comes_from_whoever_applied_the_status`.
 8. **A new zone does nothing to whoever already stands there.**
-   Now: it hears only later events; an "on creation" effect has to be in the
+   Rule: it hears only later events; an "on creation" effect has to be in the
    skill itself.
-   Alternative: an event for a zone appearing under a unit.
    Pinned: `test_zones.py::test_a_new_zone_does_not_hear_its_creation_but_hears_the_events_after`.
 
 ### Hits
 
 9. **An evaded hit still says whether it was critical.**
-   Now: the three numbers are drawn and the events of an evaded hit carry
+   Rule: the three numbers are drawn and the events of an evaded hit carry
    `critical` as rolled, so a reaction can ask "was it a critical?".
-   Alternative: `critical` false for an evaded hit.
    Pinned: `test_hits.py::test_the_first_percentage_is_the_dodge_and_the_second_the_critical`.
 10. **Power 0 or attack 0 still deals 1.**
-    Now: the minimum applies unless a factor of the immunity list is zero, so
+    Rule: the minimum applies unless a factor of the immunity list is zero, so
     a "touch" skill with power 0 deals 1 damage.
-    Alternative: no minimum when the base is 0.
     Pinned: the minimum rule in `test_damage.py`; the attack 0 case by
     `test_hits.py::test_defence_never_goes_below_zero_and_the_minimum_is_one`;
     the power 0 case is not pinned.
@@ -370,131 +357,146 @@ bounded at load and the names of the checked calculations are not frozen.
 ### Using skills and commands
 
 11. **A user that falls before the announcement uses nothing.**
-    Now: if the reactions to its turning or to its costs take it out,
+    Rule: if the reactions to its turning or to its costs take it out,
     nothing is announced; the costs stay paid and the action spent.
-    Alternative: the skill happens anyway, as after the announcement.
     Pinned: `test_skill_use.py::test_a_user_knocked_out_by_the_reaction_to_its_turn_announces_nothing`,
     `test_a_user_knocked_out_by_the_reaction_to_its_cost_announces_nothing`.
 12. **Paying a cost has no cause.**
-    Now: `resource_changed` with reason `cost` has `cause: null`, so a
+    Rule: `resource_changed` with reason `cost` has `cause: null`, so a
     reaction with `role: cause` never fires on the bearer's own payments.
-    Alternative: the user as cause.
     Pinned: `test_skill_use.py::test_the_costs_are_paid_in_the_order_of_the_skill`.
 13. **An `all` skill used by a reaction is aimed at its user.**
-    Now: its own cell (nothing without a grid); the recipient of `use_skill`
+    Rule: its own cell (nothing without a grid); the recipient of `use_skill`
     is not looked at, though it must still exist.
-    Alternative: none obvious; listed so it is a conscious rule.
     Pinned: `test_counters.py::test_a_skill_with_the_all_area_is_aimed_at_the_cell_of_its_user`.
-14. **`use_skill` on a fallen recipient differs between the two modes.**
-    Now: with a grid a KO unit keeps its cell, so the skill is announced with
-    no recipients (and reactions to `skill_used` fire); without a grid nothing
-    happens (`out_of_reach`). An exited recipient gives `no_recipient` with a
-    grid and `out_of_reach` without.
-    Alternative: the same behaviour in both.
+14. **`use_skill` on a fallen recipient behaves the same in both modes.**
+    Rule: a KO unit is a recipient with a grid (it keeps its cell) and
+    without one (it is aimed by id): the skill is announced with no
+    recipients, and the reactions to `skill_used` fire. An exited unit, or
+    one in the reserve, gives `no_recipient` in both modes.
     Pinned: `test_counters.py::test_a_knocked_out_recipient_still_has_a_cell_and_the_skill_reaches_no_one`,
-    `test_without_a_grid_a_recipient_that_does_not_fight_is_out_of_reach`.
-15. **KO units cannot be aimed without a grid.**
-    Now: a unit aim must be on the field with hit points left, so a skill
-    with `alive: false` and a single-unit target is unusable without a grid.
-    A charge aimed earlier at a unit that then goes KO still reaches it with
-    its `alive: false` effects (not with the others), although
-    [timeline](timeline.md#carica) says a unit no longer on the field gives no
-    recipient.
-    Alternative (recommended by the review): accept KO units as aims, as a
-    grid accepts their cell; with an `alive: true` skill the answer becomes
-    "reaches no one".
-    Pinned: `test_gridless.py::test_a_unit_that_is_knocked_out_or_has_left_cannot_be_aimed_at`,
-    and cases in `test_targeting.py`, `test_counters.py`, `test_skill_use.py`.
+    `test_a_recipient_with_no_cell_cannot_be_aimed_at`,
+    `test_without_a_grid_a_knocked_out_recipient_is_aimed_at_and_reaches_no_one`,
+    `test_without_a_grid_a_recipient_that_has_left_gives_no_recipient`.
+15. **KO units can be aimed without a grid.**
+    Rule: a unit aim without a grid must be on the field or knocked out
+    (`targeting.on_the_board`), as a grid accepts their cell; a unit that has
+    exited or is in the reserve cannot be aimed. Recipients are still
+    filtered by `alive`, so a skill with `alive: true` aimed at a KO unit
+    reaches no one and one with `alive: false` (a revive) reaches it. A
+    charge aimed at a unit that then goes KO follows the same rule.
+    Pinned: `test_gridless.py::test_a_knocked_out_unit_can_be_aimed_at_but_one_that_has_left_cannot`,
+    `test_a_charge_aimed_at_a_unit_that_goes_down_reaches_it_only_with_alive_false_effects`,
+    `test_a_charge_aimed_at_a_unit_that_has_left_reaches_no_one`;
+    `test_targeting.py::test_without_a_grid_any_unit_on_the_field_or_knocked_out_can_be_aimed_at`.
 16. **Message for a target given to an `all` skill without a grid.**
-    Now: `this skill aims at its user`, which suggests passing the user as
-    target.
-    Alternative: `this skill takes no target`.
-    Pinned: `test_skill_use.py`.
+    Rule: `this skill takes no target`, whoever the target is (with a grid
+    the aim is the user and the message stays `this skill aims at its user`).
+    Pinned: `test_skill_use.py::test_skill_commands_without_a_grid`.
 17. **Refused commands do not count toward the command cap.**
-    Now: a decider that only sends illegal commands is never stopped by the
+    Rule: a decider that only sends illegal commands is never stopped by the
     engine; `play_out` lets the `IllegalCommand` out instead of asking again.
-    Alternative: count them.
     Pinned: `test_moves.py::test_the_commands_of_a_turn_are_counted_and_a_refused_one_is_not`,
     `test_controller.py::test_a_controller_that_sends_an_illegal_command_is_not_covered_up`.
 18. **A charged counterattack can bounce across turns.**
-    Now: the lineage does not cross the timeline, so two charged
+    Rule: the lineage does not cross the timeline, so two charged
     counters without the tag condition answer each other until the turn
     limit; content must write "the hit is not from a reaction".
-    Alternative: carry the lineage in the charge.
     Not pinned.
 
 ### Turns and outcome
 
 19. **A team with no unit at all counts as out.**
-    Now: a scenario with only player units and no written objectives ends in
+    Rule: a scenario with only player units and no written objectives ends in
     victory, 0 turns, right after `battle_started`.
-    Alternative: refuse such a scenario at load.
     Not pinned (the default objectives are, in `test_outcome.py`).
 
 ### Direction
 
 20. **`exit` works on KO units and on units at 0 hit points.**
-    Now: content can dodge a `unit_state: ko` objective (a defeat on "Frisk is
+    Rule: content can dodge a `unit_state: ko` objective (a defeat on "Frisk is
     KO" plus a direction reaction that makes Frisk exit on `knocked_out`), and
     a unit that exits at 0 hit points is never knocked out.
-    Alternative: `exit` only for units that fight ("leaves without KO"). The
-    present rule allows an FF Tactics style "crystal after KO".
     Pinned: `test_direction.py::test_a_unit_that_is_knocked_out_can_exit_and_frees_its_cell`,
     `test_a_unit_that_exits_with_no_hit_points_left_is_never_knocked_out`.
 21. **A dying unit does not hear its own damage.**
-    Now: at 0 hit points a unit no longer fights, so "last words" reactions
-    cannot live on the dying unit; they go on the direction, another unit or
-    a zone.
-    Alternative: let the subject hear the event that takes it to 0.
+    Rule: at 0 hit points a unit no longer fights, so "last words" reactions
+    to the damage cannot live on the dying unit; they go on the direction,
+    another unit or a zone.
     Pinned: `test_cycle.py::test_bearers_out_of_the_fight_and_newborns_do_not_listen`,
     `test_life.py::test_reactions_to_lethal_damage_cannot_save_the_target`.
+21b. **A unit's statuses and passives hear its own `knocked_out`.**
+    Rule: the only exception to point 21, and only with the role `subject`:
+    the reactions of the fallen unit's statuses and passives are collected
+    before its statuses are removed, after the cause's and before the other
+    units'. A "Reraise" status or an "auto-life" passive with
+    `once_per_battle` is ordinary content (`revive` its bearer). A unit
+    revived in the chain of its own KO keeps its team in the battle, and a
+    unit knocked out during its own turn loses the rest of that turn even if
+    it is revived (`Turn.knocked_out`).
+    Pinned: `test_revive.py::test_the_fallen_unit_hears_only_its_own_knock_out_as_subject`,
+    `test_who_answers_a_knock_out_cause_first_then_the_fallen_unit_then_the_others`,
+    `test_a_unit_knocked_out_and_revived_during_its_own_turn_loses_the_rest_of_it`,
+    `test_a_boss_revived_in_the_chain_of_its_knock_out_keeps_the_battle_going`.
 22. **A zone never hears the exit of the unit on its cell.**
-    Now: the unit has no cell by the time `unit_exited` is answered.
-    Alternative: `unit_exited` carries `cell`, as `step` carries `to`.
+    Rule: the unit has no cell by the time `unit_exited` is answered.
     Not pinned.
 23. **`unit_turned` on entry is emitted even if nothing changes.**
-    Now: a reinforcement written with a facing still emits it, with `before`
+    Rule: a reinforcement written with a facing still emits it, with `before`
     equal to `after`.
-    Alternative: leave a reserve unit without facing until it enters.
     Pinned: `test_direction.py::test_a_reinforcement_written_with_a_facing_keeps_it_and_says_so`.
 24. **Reinforcements keep the order of the reserve.**
-    Now: an entering unit stays in the unit order where the reserve lists it,
+    Rule: an entering unit stays in the unit order where the reserve lists it,
     after the scenario units. [Space](space.md#senza-griglia) says "at the end
     of its side", which could mean the order of entry.
-    Alternative: order of entry.
     Pinned: `test_setup.py::test_the_units_keep_the_order_of_the_scenario_with_the_reserve_last`;
     the order of entry is not pinned either way.
 25. **Giving or taking a skill emits no event.**
-    Now: the log does not show it.
-    Alternative: a new event kind (to decide in the second plan, if the
-    laboratory needs it).
+    Rule: the log does not show it.
     Pinned: `test_direction.py::test_a_skill_is_given_at_the_end_of_the_list_once_and_changes_no_definition`.
 
 ### Vocabulary and content
 
 26. **`extra_turn` carries no data.**
-    Now: an extra turn never changes readiness, so the event has no
+    Rule: an extra turn never changes readiness, so the event has no
     before/after.
-    Alternative: carry the readiness for uniformity with `readiness_changed`.
     Pinned: `test_timeline_battle.py::test_an_extra_turn_goes_last_in_the_queue_and_changes_no_readiness`.
-27. **Charges above the maximum of a status are capped silently.**
-    Now: `apply_status` with `charges: 9` on a status with maximum 3 gives 3.
-    Alternative: a load error.
-    Pinned: the cap when applied again, in
+27. **Charges above the maximum of a status are a load error.**
+    Rule: `apply_status` with `charges` above the `charges` of the status is
+    refused at `charges` (`status "shield" holds at most 3 charges`). Applying
+    a status again adds the charges and still caps them at the maximum at run
+    time.
+    Pinned: `content/test_validate.py::test_charges_above_the_maximum_of_the_status_are_an_error`;
+    the cap when applied again, in
     `test_statuses.py::test_applying_again_adds_the_charges_up_to_the_maximum`.
 28. **Starting hit points are checked against the base `max_hp`.**
-    Now: a passive that lowers `max_hp` lets a scenario start a unit above its
+    Rule: a passive that lowers `max_hp` lets a scenario start a unit above its
     effective maximum (hp 80 with maximum 50); the excess is removed with
     `hp_capped` at its first turn.
-    Alternative: check the effective maximum, or cap at setup.
     Pinned: the base check in `content/test_validate.py`; the cap at the first
     turn is not pinned for this case.
-29. **`sides` and `alive` are accepted where they mean nothing** (`to: cells`,
-    `to: user`).
-    Alternative: refuse them at load.
-    Pinned: `test_targeting.py::test_an_entry_on_cells_has_no_unit_recipients_even_with_sides`.
-30. **Types are coerced.**
-    Now: `"80"`, `true` and `100.0` load as integers.
-    Alternative: strict types, worth deciding before an LLM writes content
-    (phase 4).
-    Not pinned.
+29. **`sides` and `alive` are refused where they mean nothing.**
+    Rule: in a skill entry with `to: cells` or `to: user`, writing `sides` or
+    `alive` (even with their default values) is a load error: `sides is only
+    for to=units`, `alive is only for to=units`. A `revive` entry that is not
+    `to: units` with `alive: false` keeps its own message, which comes first.
+    Pinned: `defs/test_effects.py::test_sides_and_alive_are_only_for_units`,
+    `test_revive_in_a_skill_needs_alive_false`.
+30. **Types are strict at load.**
+    Rule: each file is validated in strict mode: `"80"`, `true` and `100.0`
+    are errors where an integer is expected, and `1` where a boolean is.
+    Arrays are still accepted for cells and strings for enums. Definitions
+    built in code are not affected.
+    Pinned: `content/test_loading.py::test_a_value_of_the_wrong_type_is_a_load_error`,
+    `test_cells_and_enums_load_from_json_values`.
+31. **`enter` names a unit of the reserve.**
+    Rule: an `enter` effect of the direction that names a unit that is not in
+    the reserve of its scenario is a load error at `unit`: `unit "b" is not
+    in the reserve of scenario "test"`. Before, it loaded and did nothing.
+    Pinned: `content/test_validate.py::test_entering_a_unit_that_is_not_in_the_reserve_is_an_error`.
+32. **`unit_state: on_field` holds at 0 hit points before the KO is applied.**
+    Rule: a unit taken to 0 is still on the field while the reactions to the
+    damage run; a condition that means "alive" also checks hit points. The
+    `incendiario` fixture adds `hp > 0` to its boss's half-life reaction, so
+    a boss taken from 60 to 0 in one blow says nothing.
+    Pinned: `test_spec_examples.py::test_the_boss_knocked_out_in_one_blow_says_nothing`.

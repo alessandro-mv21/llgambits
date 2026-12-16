@@ -35,6 +35,7 @@
       "condition": {
         "all": [
           {"unit_state": "on_field", "of": "boss"},
+          {"compare": {"quantity": "hp", "of": "boss"}, "op": ">", "value": 0},
           {"compare": {"quantity": "hp", "of": "boss", "percent": true}, "op": "<", "value": 50}
         ]
       },

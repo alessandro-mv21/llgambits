@@ -379,3 +379,26 @@ def test_revive_in_a_skill_with_alive_false_loads():
         {"sides": ["ally"], "alive": False, "effect": REVIVE}
     )
     assert entry.effect.type == "revive"
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"to": "cells", "effect": {"type": "create_zone", "zone": "fire", "turns": 1}},
+        {"to": "user", "effect": SAY},
+    ],
+    ids=["cells", "user"],
+)
+@pytest.mark.parametrize(
+    "written, reason",
+    [
+        ({"sides": ["enemy"]}, "sides is only for to=units"),
+        ({"alive": True}, "alive is only for to=units"),
+        ({"alive": False}, "alive is only for to=units"),
+    ],
+)
+def test_sides_and_alive_are_only_for_units(entry, written, reason):
+    with pytest.raises(ValidationError) as error:
+        SkillEffectEntry.model_validate(entry | written)
+    assert reason in str(error.value)
+    assert SkillEffectEntry.model_validate(entry).to == entry["to"]

@@ -247,9 +247,8 @@ Meteora come una voce tra le altre.
 - A user that no longer fights when the charge should start (a reaction to its
   turning or paying took it out) starts no charge.
 - Without a grid, a charge aimed at a unit that has gone KO still names it: an
-  effect with `alive: false` reaches it, an effect on living units does not.
-  Whether this is wanted is an
-  [open design point](code-map.md#open-design-points).
+  effect with `alive: false` reaches it, an effect on living units does not
+  ([design decision 15](code-map.md#design-decisions)).
 
 ## Cosa non cambia
 

@@ -9,7 +9,7 @@ con il modello dei dati confermato.
 **Status, 16 December 2026.** The specification is implemented in
 `src/engine/`. The [code map](code-map.md) says where each rule lives, in which
 order to rewrite the modules, and collects the
-[design points still open](code-map.md#open-design-points). What the documents
+[design decisions](code-map.md#design-decisions). What the documents
 say about the laboratory (interface, editors) belongs to the second plan; the
 four reference battles to the third.
 
@@ -77,13 +77,13 @@ Lo **scheletro regge**. Tre strutture vanno **riprogettate**, due pezzi
 | Orientamento | Spazio, colpo | Aggiungere |
 | Mira libera (skill libere) | Comandi | Aggiungere |
 | Interrompere un'azione in carica | Timeline | Aggiungere |
+| Revive a KO unit (Phoenix, Reraise): [Direction](direction.md) | Life, reactions | Added |
 
 ## Fuori perimetro *(confermato il 10 dicembre)*
 
 Non servono al banco di prova; ogni area dice come si aggiungerebbero, dove
 serve.
 
-- Rianimare un'unità KO (Fenice, Reraise di FF Tactics).
 - Il bonus di FF Tactics a chi aspetta (CT −60, −80 o −100).
 - Una probabilità che dipende da una statistica (il Brave del contrattacco di
   FF Tactics): la `chance` degli effetti è un numero fisso.

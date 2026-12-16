@@ -5,7 +5,15 @@ import pytest
 
 from src.engine.content.errors import ContentErrors
 from src.engine.content.loading import Document, build_catalog, load_catalog
-from tests.engine.helpers import enemies, make_catalog, skill
+from src.engine.defs.base import Team
+from tests.engine.helpers import (
+    enemies,
+    make_catalog,
+    scenario,
+    skill,
+    stats,
+    unit,
+)
 
 HIT = {"sides": ["enemy"], "effect": {"type": "damage", "power": 100}}
 
@@ -106,3 +114,42 @@ def test_documents_that_are_not_objects_or_lack_a_format_are_reported():
         "elements/a.json: expected a JSON object",
         "elements/b.json: format: format missing, expected 2",
     ]
+
+
+@pytest.mark.parametrize("value", ["80", True, 100.0])
+def test_a_value_of_the_wrong_type_is_a_load_error(value):
+    with pytest.raises(ContentErrors) as raised:
+        make_catalog(
+            units=[{"id": "goblin", "name": "Goblin", "stats": stats(max_hp=value)}]
+        )
+    assert [(e.path, e.field) for e in raised.value.errors] == [
+        ("units/goblin.json", "stats.max_hp")
+    ]
+
+
+def test_cells_and_enums_load_from_json_values():
+    catalog = make_catalog(
+        scenario(
+            unit("a"),
+            reserve=[unit("r", team=Team.OPPONENT, at=None)],
+            objectives=[
+                {
+                    "id": "win",
+                    "result": "victory",
+                    "text": "Win",
+                    "condition": {"unit_state": "ko", "of": "a"},
+                }
+            ],
+            direction=[
+                {
+                    "trigger": {"event": "battle_started"},
+                    "effects": [
+                        {"effect": {"type": "enter", "unit": "r", "cell": (4, 4)}}
+                    ],
+                }
+            ],
+        )
+    )
+    loaded = catalog.scenarios["test"]
+    assert loaded.reserve[0].team is Team.OPPONENT
+    assert loaded.direction[0].effects[0].effect.cell == (4, 4)

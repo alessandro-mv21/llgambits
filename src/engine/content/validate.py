@@ -277,6 +277,16 @@ class _Pass:
                 self.error(
                     join(field, "charges"), f'status "{effect.status}" has no charges'
                 )
+            elif (
+                effect.charges is not None
+                and status
+                and status.charges is not None
+                and effect.charges > status.charges
+            ):
+                self.error(
+                    join(field, "charges"),
+                    f'status "{effect.status}" holds at most {status.charges} charges',
+                )
         elif isinstance(effect, RemoveChargesEffect):
             status = self.catalog.statuses.get(effect.status)
             if status and status.charges is None:
@@ -302,7 +312,10 @@ class _Pass:
             self._enter(field, effect)
 
     def _enter(self, field: str, effect: EnterEffect) -> None:
-        """Checks the cell where a unit enters against the grid.
+        """Checks the unit that enters and the cell where it does.
+
+        The unit has to be in the reserve of the scenario; the cell is checked
+        against the grid.
 
         Args:
             field: Path of the effect.
@@ -311,6 +324,12 @@ class _Pass:
         scenario = self.scenario
         if scenario is None:
             return
+        if all(unit.id != effect.unit for unit in scenario.reserve):
+            self.error(
+                join(field, "unit"),
+                f'unit "{effect.unit}" is not in the reserve of scenario '
+                f'"{scenario.id}"',
+            )
         where = join(field, "cell")
         if scenario.board is None:
             if effect.cell is not None:

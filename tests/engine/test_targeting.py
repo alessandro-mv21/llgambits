@@ -522,21 +522,6 @@ def test_a_unit_on_the_field_with_no_hit_points_left_is_a_recipient_only_if_the_
     ]
 
 
-def test_an_entry_on_cells_has_no_unit_recipients_even_with_sides():
-    state = battle(
-        skill(
-            "scorch",
-            {"to": "cells", "sides": ["enemy"], "effect": ZONE},
-            area={"shape": "ball", "radius": 1},
-        ),
-        units=[foe("goblin", (2, 1))],
-        zones=[FIRE],
-    )
-    assert skill_targets(state, "ramza", "scorch", (2, 2)) == [
-        Targets(cells=((2, 2), (2, 1), (1, 2), (3, 2), (2, 3)))
-    ]
-
-
 def test_entries_on_cells_take_the_cells_of_the_area_that_are_not_obstacles():
     state = battle(
         skill(

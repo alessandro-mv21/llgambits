@@ -1243,3 +1243,65 @@ def test_a_zone_skill_of_a_unit_without_a_grid_is_reported_once():
             'and scenario "test" has none'
         )
     ]
+
+
+def charges_applied(charges: int) -> dict:
+    return {
+        "statuses": [{"id": "shield", "name": "Shield", "charges": 3}],
+        "skills": [
+            skill(
+                "s",
+                enemies(
+                    {
+                        "type": "apply_status",
+                        "status": "shield",
+                        "turns": 1,
+                        "charges": charges,
+                    }
+                ),
+            )
+        ],
+    }
+
+
+def test_charges_above_the_maximum_of_the_status_are_an_error():
+    with pytest.raises(ContentErrors) as raised:
+        make_catalog(**charges_applied(4))
+    assert [(e.path, e.field, e.reason) for e in raised.value.errors] == [
+        (
+            "skills/s.json",
+            "effects[0].effect.charges",
+            'status "shield" holds at most 3 charges',
+        )
+    ]
+    assert make_catalog(**charges_applied(3)).skills["s"]
+
+
+def entering(who: str) -> dict:
+    return {
+        "scenario": scenario(
+            unit("a"),
+            unit("b", at=(1, 0)),
+            reserve=[unit("r", team="opponent", at=None)],
+            objectives=[GOAL],
+            direction=[
+                reaction(
+                    "battle_started",
+                    to(None, {"type": "enter", "unit": who, "cell": [4, 4]}),
+                )
+            ],
+        )
+    }
+
+
+def test_entering_a_unit_that_is_not_in_the_reserve_is_an_error():
+    with pytest.raises(ContentErrors) as raised:
+        make_catalog(**entering("b"))
+    assert [(e.path, e.field, e.reason) for e in raised.value.errors] == [
+        (
+            S,
+            "direction[0].effects[0].effect.unit",
+            'unit "b" is not in the reserve of scenario "test"',
+        )
+    ]
+    assert make_catalog(**entering("r")).scenarios["test"]

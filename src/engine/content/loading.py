@@ -119,7 +119,9 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
 
     For each document, in order: it has to be a JSON object; its `format` has
     to be the current one, or the document is skipped; it has to pass the
-    validation of its kind; its file name has to be its id; and no document of
+    validation of its kind, which is strict (a number is not a string, nor a
+    boolean, nor a float with a fraction: `"80"`, `true` and `100.0` are not
+    integers); its file name has to be its id; and no document of
     the same kind before it may have the same id. The documents that pass are
     then checked together for the ids they name and where they use them (see
     `check_catalog`): a document that failed before is not in the catalog, so
@@ -151,7 +153,9 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
             errors.append(ContentError(document.path, "format", problem))
             continue
         try:
-            content = KINDS[document.kind].model_validate(fields)
+            content = KINDS[document.kind].model_validate_json(
+                json.dumps(fields), strict=True
+            )
         except ValidationError as error:
             errors.extend(
                 ContentError(document.path, field, reason)

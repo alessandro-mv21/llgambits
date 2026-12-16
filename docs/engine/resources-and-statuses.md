@@ -176,8 +176,10 @@ macchina.
   instance** goes with reason `consumed` (a mark that goes away when it is
   used); removed by anything else, also by another status of the same unit, the
   reason is `removed`.
-- **Charges are capped from the first application:** 9 charges on a status whose
-  maximum is 3 give 3.
+- **Charges above the maximum are a load error:** an `apply_status` that writes
+  4 charges for a status whose maximum is 3 is refused at load (`status
+  "shield" holds at most 3 charges`). Applying again caps at the maximum at run
+  time: 2 charges plus 2 more give 3.
 - **Starting hit points.** The `hp` written in the scenario, or else the
   **effective** maximum, so that a passive that raises `max_hp` counts from the
   start. The written `hp` is checked at load against the base `max_hp` only: if
