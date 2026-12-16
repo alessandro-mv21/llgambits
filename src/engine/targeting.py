@@ -29,8 +29,20 @@ from src.engine.state import BattleState, UnitState
 Aim = Cell | str | None
 """What a skill is aimed at: a cell, a unit id, or nothing."""
 
-_ON_THE_BOARD = (UnitStatus.ON_FIELD, UnitStatus.KO)
-"""States of the units that are still in the battle: alive or KO, as opposed to exited or in the reserve."""
+
+def on_the_board(unit: UnitState) -> bool:
+    """Tells whether a unit is still in the battle: on the field or KO.
+
+    A KO unit stays where it fell, so it can be aimed at (to revive it, or to
+    rob it); one that has exited or is in the reserve cannot.
+
+    Args:
+        unit: The unit.
+
+    Returns:
+        True if the unit is on the field, with hit points or not, or is KO.
+    """
+    return unit.unit_state in (UnitStatus.ON_FIELD, UnitStatus.KO)
 
 
 def split_aim(aim: Aim) -> tuple[Cell | None, str | None]:
@@ -94,8 +106,9 @@ def in_reach(
     and, if the skill has a `vertical_range`, at most that much higher or
     lower than the unit's cell. A skill with the `all` area can only be aimed
     at the cell of its user. Without a grid, the aim has to be a unit on the
-    field with hit points left, or `None` for a skill with the `all` area; reach
-    and heights do not count.
+    field or KO, or `None` for a skill with the `all` area; reach and heights do
+    not count. Who is aimed at has no say in whether the aim reaches anyone:
+    that is `valid_aims`.
 
     Whether the aim covers any recipient is a different question, answered by
     `valid_aims`.
@@ -120,7 +133,7 @@ def in_reach(
         if definition.area.shape == "all":
             return aim is None
         target = state.units.get(aim) if isinstance(aim, str) else None
-        return target is not None and target.fighting
+        return target is not None and on_the_board(target)
     origin = _origin(state, user, at)
     if not isinstance(aim, tuple) or not grid.inside(aim):
         return False
@@ -221,7 +234,7 @@ def _recipients(
     return tuple(
         unit.id
         for unit in covered
-        if (unit.fighting if entry.alive else unit.unit_state in _ON_THE_BOARD)
+        if (unit.fighting if entry.alive else on_the_board(unit))
         and relation(state, user, unit.id) in entry.sides
     )
 

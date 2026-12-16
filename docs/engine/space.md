@@ -292,12 +292,18 @@ dal Lampmaster al combattimento avanzato). Senza griglia `movement_range`,
 non è valido solo se una sua unità ha, anche dalla regia, skill con palla,
 croce o effetti sulle celle, o se una condizione guarda le celle.
 
-Two consequences of the table as implemented. Without a grid only a unit on the
-field with hit points left can be aimed at, so a KO unit cannot be targeted,
-while on a grid its cell can: whether that is wanted is an
-[open design point](code-map.md#open-design-points). A reinforcement comes
-after all the units of the scenario in the order of the units, which without a
-grid is also the order of the recipients.
+Two consequences of the table as implemented. A KO unit can be aimed at in
+both modes: with a grid its cell stays aimable, without one the unit is aimed
+at while it is on the field or KO, and one that has exited or is in the
+reserve cannot be (`"x" cannot be targeted`). Aiming is a different question
+from reaching: the recipients of an entry are still filtered by `alive`, so a
+skill with `alive: true` aimed at a KO unit is refused with `"x" reaches no
+one`, while a revive written with `alive: false` can be aimed at it. Example:
+Ivy is KO, Zed has exited; Mira's `raise` (`to: units`, `sides: [ally]`,
+`alive: false`, revive 5) has one aim, Ivy, and her `strike` (`alive: true`)
+has none: aimed at Ivy it says `"ivy" reaches no one`, at Zed `"zed" cannot be
+targeted`. A reinforcement comes after all the units of the scenario in the
+order of the units, which without a grid is also the order of the recipients.
 
 ## Fuori dal perimetro
 

@@ -49,9 +49,9 @@ For a skill:
    `this skill aims at its user`); the skill reaches no one from it
    (`(0, 0) reaches no one`). Without a grid: a cell is given (`aim at a unit,
    not a cell`); no unit is given, for a skill that is not `all` (`this skill
-   needs an aim`); the unit is not on the field with hit points left, or does
-   not exist (`"x" cannot be targeted`); a unit is given to an `all` skill
-   (`this skill aims at its user`); the skill reaches no one (`"frisk" reaches
+   needs an aim`); the unit is not on the field or KO, or does not exist
+   (`"x" cannot be targeted`); a unit is given to an `all` skill (`this skill
+   takes no target`); the skill reaches no one (`"frisk" reaches
    no one`; `this skill reaches no one` for an `all` skill, which has no unit
    to name).
 
@@ -222,7 +222,9 @@ def _aim_problem(state: BattleState, command: SkillCommand) -> str | None:
         return f"{aim} is outside the board"
     if not in_reach(state, unit_id, skill_id, aim):
         if all_area:
-            return "this skill aims at its user"
+            return (
+                "this skill aims at its user" if grid else "this skill takes no target"
+            )
         return f"{aim} is out of reach" if grid else f'"{aim}" cannot be targeted'
     targets = skill_targets(state, unit_id, skill_id, aim)
     if not reaches_something(state.catalog.skills[skill_id], targets):

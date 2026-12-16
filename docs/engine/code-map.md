@@ -196,7 +196,7 @@ Tests are under `tests/engine/`.
 |---|---|---|
 | Grid, distance, areas, paths, jump | `space.py`: `Grid`, `distance`, `by_distance`, `ball`, `cross`, `cheapest_paths`, `path_problem` | `test_space.py`, `test_moves.py` |
 | Facing and hit direction | `space.py`: `step_facing`, `facing_toward`, `facing_toward_nearest`, `hit_direction` | `test_space.py`, `test_moves.py`, `test_hits.py` |
-| Reach, aims, recipients, `vertical_range`, `vertical` | `targeting.py`: `in_reach`, `candidate_aims`, `area_cells`, `skill_targets`, `valid_aims` | `test_targeting.py` |
+| Reach, aims, recipients, `vertical_range`, `vertical` | `targeting.py`: `in_reach`, `on_the_board`, `candidate_aims`, `area_cells`, `skill_targets`, `valid_aims` | `test_targeting.py` |
 | Steps of a move | `effects/movement.py`: `Move`, `Step`, `occupied`, `move_cost` | `test_moves.py` |
 | Zones | `effects/zones.py`: `create_zone`, `drop_zone` | `test_zones.py` |
 | Without a grid | `targeting.py`, `commands.py`, `effects/skills.py` | `test_gridless.py` |

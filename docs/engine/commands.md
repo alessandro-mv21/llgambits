@@ -51,6 +51,19 @@ turno ed è in campo.
 | **Usa skill** | la skill e la mira: una cella, o un'unità senza griglia | non ha ancora agito, oppure la skill è libera; ha la skill; può pagarne tutti i costi; la mira è valida (portata, dislivello, raggiunge qualcosa: l'area, con il filtro, contiene almeno un destinatario); con area *tutti* la mira è la sua cella |
 | **Fine turno** | l'orientamento, facoltativo | sempre |
 
+Aim checks of *usa skill* and their messages, in this order. With a grid: no
+cell (`this skill needs an aim`), a unit given (`aim at a cell, not a unit`), a
+cell off the board (`(9, 9) is outside the board`), out of reach (`(3, 1) is
+out of reach`; for an *all* skill any cell but the user's: `this skill aims at
+its user`), nobody reached (`(0, 0) reaches no one`). Without a grid: a cell
+given (`aim at a unit, not a cell`), no unit for a skill that is not *all*
+(`this skill needs an aim`), a unit that does not exist, has exited or is in
+the reserve (`"x" cannot be targeted`; a KO unit can be aimed at), a unit
+given to an *all* skill (`this skill takes no target`), nobody reached (`"x"
+reaches no one`; `this skill reaches no one` for an *all* skill). Example: Ivy
+is KO; `strike` (`alive: true`) aimed at her is refused with `"ivy" reaches no
+one`, a revive written with `alive: false` is legal.
+
 Un comando illegale lascia lo stato com'è e dice **perché** è illegale, con
 un messaggio. Serve al laboratorio, e servirà a capire cosa sbaglia un
 gambit scritto dal modello.

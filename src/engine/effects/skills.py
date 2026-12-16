@@ -102,6 +102,7 @@ from src.engine.state import BattleState, ChargeEntry
 from src.engine.targeting import (
     Aim,
     in_reach,
+    on_the_board,
     recipients_of,
     skill_targets,
     split_aim,
@@ -359,19 +360,19 @@ def use_skill(state: BattleState, effect: UseSkillEffect, call: Call) -> Applied
     does not spend the action (`UseSkill` with `command` false), and the hits
     it makes carry the tag `reaction`.
 
-    Where the skill is aimed depends on the skill. With a grid, a skill with
-    the `all` area takes the cell of its user (it is aimed at no one), and any
-    other the cell of the recipient, whether or not it still fights: a unit
-    knocked out keeps its cell. Without a grid, a skill with the `all` area
-    has no aim and any other is aimed at the recipient, who has to fight to be
-    in reach.
+    Where the skill is aimed depends on the skill. A skill with the `all` area
+    is aimed at no one: with a grid it takes the cell of its user, without one
+    it has no aim. Any other is aimed at the recipient, whether or not it still
+    fights: a unit knocked out keeps its cell with a grid and is still on the
+    board without one, so the skill is announced with no recipients unless it
+    reaches the dead.
 
     The effect does nothing, and says why, for the first of these reasons that
-    holds: the unit that uses the skill does not fight (`not_fighting`); with a
-    grid, a skill that is aimed at the recipient and a recipient with no cell
-    (`no_recipient`); the aim is not in reach (`out_of_reach`), which is the
-    distance and `vertical_range` of the skill with a grid, and a recipient that
-    does not fight without one.
+    holds: the unit that uses the skill does not fight (`not_fighting`); a
+    skill that is aimed at the recipient and a recipient that is off the board
+    (`no_recipient`: with no cell with a grid, exited or in the reserve
+    without one); the aim is not in reach (`out_of_reach`), which is the
+    distance and `vertical_range` of the skill, and only with a grid.
 
     Example: Wiegraf (on (2, 2)) has a counter, "use *Attack* (reach 1) on the
     other". Ramza hits him with *Bow* (reach 3) from (2, 0), and Wiegraf
@@ -399,6 +400,8 @@ def use_skill(state: BattleState, effect: UseSkillEffect, call: Call) -> Applied
     else:
         recipient = recipient_unit(state, call)
         if state.grid is None:
+            if not on_the_board(recipient):
+                return skipped(effect, call, "no_recipient")
             aim = recipient.id
         elif recipient.position is None:
             return skipped(effect, call, "no_recipient")

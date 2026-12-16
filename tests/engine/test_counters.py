@@ -476,14 +476,30 @@ def test_without_a_grid_the_aim_is_the_recipient_or_nothing_for_the_all_area():
     )
 
 
-@pytest.mark.parametrize("state", [UnitStatus.KO, UnitStatus.EXITED])
-def test_without_a_grid_a_recipient_that_does_not_fight_is_out_of_reach(state):
+def test_without_a_grid_a_knocked_out_recipient_is_aimed_at_and_reaches_no_one():
     fight = bodyguard("lunge", gridless=True)
-    fight.state.units["foe"].unit_state = state
+    foe = fight.state.units["foe"]
+    foe.hp, foe.unit_state = 0, UnitStatus.KO
+    fight.drain(
+        [
+            Do(
+                _EFFECT.validate_python({"type": "use_skill", "skill": "lunge"}),
+                Call(me="guard", source="mage", recipient="foe", from_reaction=True),
+            )
+        ]
+    )
+    assert used(fight) == [("guard", "lunge", [], True)]
+    assert of_kind(fight, EventKind.SKILL_USED)[0].data["target"] == "foe"
+    assert of_kind(fight, EventKind.EFFECT_SKIPPED) == []
+
+
+def test_without_a_grid_a_recipient_that_has_left_gives_no_recipient():
+    fight = bodyguard("lunge", gridless=True)
+    fight.state.units["foe"].unit_state = UnitStatus.EXITED
     assert skipped_for(invoke(fight, "lunge", "foe")) == {
         "effect": "use_skill",
         "recipient": "foe",
-        "why": "out_of_reach",
+        "why": "no_recipient",
     }
     nova = invoke(fight, "nova", "foe")
     assert nova.children == (UseSkill("guard", "nova", None, False, True),)

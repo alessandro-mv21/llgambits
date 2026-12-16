@@ -294,7 +294,16 @@ RALLY = skill(
     },
     area={"shape": "all"},
 )
-ARENA_SKILLS = [STRIKE, MEND, SWEEP, RALLY]
+RAISE = skill(
+    "raise",
+    {
+        "to": "units",
+        "sides": ["ally"],
+        "alive": False,
+        "effect": {"type": "revive", "amount": 5},
+    },
+)
+ARENA_SKILLS = [STRIKE, MEND, SWEEP, RALLY, RAISE]
 
 
 def arena(**content):
@@ -304,7 +313,7 @@ def arena(**content):
         gl(
             "mira",
             stats={"speed": 120, "attack": 40},
-            skills=["strike", "mend", "sweep", "rally"],
+            skills=["strike", "mend", "sweep", "rally", "raise"],
         ),
         gl("zed", "opponent", stats={"max_hp": 90}),
         gl("abe", "opponent", stats={"max_hp": 80}),
@@ -327,6 +336,7 @@ def test_a_point_skill_is_aimed_at_a_unit_and_reaches_that_unit_alone():
         SkillCommand(unit="mira", skill="mend", target="mira"),
         SkillCommand(unit="mira", skill="sweep"),
         SkillCommand(unit="mira", skill="rally"),
+        SkillCommand(unit="mira", skill="raise", target="ivy"),
         EndTurnCommand(unit="mira"),
     ]
     fight.execute(SkillCommand(unit="mira", skill="strike", target="abe"))
@@ -406,10 +416,11 @@ def test_a_skill_is_not_limited_by_distance_or_height_without_a_grid():
     assert skill_problem(fight.state, "mira", "close") is None
 
 
-def test_a_unit_that_is_knocked_out_or_has_left_cannot_be_aimed_at():
+def test_a_knocked_out_unit_can_be_aimed_at_but_one_that_has_left_cannot():
     fight = arena()
-    knock_out(fight, "zed")
+    knock_out(fight, "ivy", "zed")
     assert aims_for(fight.state, "mira", "strike") == ["abe"]
+    assert aims_for(fight.state, "mira", "raise") == ["ivy"]
     do(fight, {"type": "exit", "reason": "fled"}, recipient="abe", me="mira")
     assert aims_for(fight.state, "mira", "strike") == []
     assert skill_problem(fight.state, "mira", "strike") == "no valid aim"
@@ -424,8 +435,14 @@ def test_a_unit_that_is_knocked_out_or_has_left_cannot_be_aimed_at():
         )
     with pytest.raises(IllegalCommand, match="this skill reaches no one"):
         fight.execute(SkillCommand(unit="mira", skill="sweep"))
+    with pytest.raises(IllegalCommand, match='"zed" reaches no one'):
+        fight.execute(SkillCommand(unit="mira", skill="strike", target="zed"))
     with pytest.raises(IllegalCommand, match='"abe" cannot be targeted'):
         fight.execute(SkillCommand(unit="mira", skill="strike", target="abe"))
+    fight.execute(SkillCommand(unit="mira", skill="raise", target="ivy"))
+    [revived] = events_of(fight, EventKind.REVIVED)
+    assert (revived.subject, revived.data["hp"]) == ("ivy", 5)
+    assert hp(fight)["ivy"] == 5 and fight.state.units["ivy"].on_field
 
 
 def test_the_questions_about_aims_and_recipients_answer_with_units():
@@ -675,6 +692,49 @@ def test_a_charge_is_canceled_when_its_caster_is_knocked_out():
     [canceled] = events_of(fight, EventKind.CHARGE_CANCELED)
     assert (canceled.cause, canceled.data["reason"]) == ("mira", "ko")
     assert not fight.state.timeline.charges
+
+
+RITE = skill(
+    "rite",
+    {"to": "units", "sides": ["ally"], "effect": {"type": "heal", "amount": 10}},
+    {
+        "to": "units",
+        "sides": ["ally"],
+        "alive": False,
+        "effect": {"type": "revive", "amount": 5},
+    },
+    charge_speed=50,
+)
+
+
+def test_a_charge_aimed_at_a_unit_that_goes_down_reaches_it_only_with_alive_false_effects():
+    fight = started(
+        gl("mira", stats={"speed": 120}, skills=["rite"]),
+        gl("ivy", stats={"speed": 100, "max_hp": 90}, hp=50),
+        gl("zed", "opponent", stats={"speed": 70}),
+        skills=[RITE],
+    )
+    steady(fight)
+    fight.execute(SkillCommand(unit="mira", skill="rite", target="ivy"))
+    knock_out(fight, "ivy")
+    turns_until_used(fight)
+    [used] = events_of(fight, EventKind.SKILL_USED)
+    assert used.data["target"] == "ivy" and used.data["from_charge"]
+    assert used.data["recipients"] == ["ivy"]
+    assert not events_of(fight, EventKind.HEAL)
+    [revived] = events_of(fight, EventKind.REVIVED)
+    assert (revived.subject, revived.data["hp"]) == ("ivy", 5)
+    assert hp(fight)["ivy"] == 5
+
+
+def test_a_charge_aimed_at_a_unit_that_has_left_reaches_no_one():
+    fight = caster()
+    fight.execute(SkillCommand(unit="mira", skill="bolt", target="abe"))
+    do(fight, {"type": "exit", "reason": "fled"}, recipient="abe", me="mira")
+    turns_until_used(fight)
+    [used] = events_of(fight, EventKind.SKILL_USED)
+    assert used.data["target"] == "abe" and used.data["recipients"] == []
+    assert not events_of(fight, EventKind.DAMAGE)
 
 
 # --- Reactions and the direction of the battle. ---

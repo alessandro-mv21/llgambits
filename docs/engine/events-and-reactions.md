@@ -284,7 +284,7 @@ gli stessi passi:
 1. **Validation:** for a command, its legality
    ([commands](commands.md)); for the `use_skill` effect of a reaction, only
    that the user **fights** (on the field with hit points left) and that the
-   aim is in reach, `vertical_range` included.
+   aim is in reach (`vertical_range` included with a grid).
 2. **Orientamento:** chi la usa si gira verso la mira
    ([Lo spazio](space.md#quando-cambia)).
 3. **Costi e azione:** per un comando, paga i costi e spende l'azione; una
@@ -319,13 +319,15 @@ charge that keeps the tag when it resolves. The aim depends on the skill:
 | Skill | With a grid | Without a grid |
 |---|---|---|
 | area `all` | the user's own cell; the recipient of `use_skill` is not looked at | nothing |
-| any other | the cell of the recipient, also if it is KO (a KO unit keeps its cell) | the recipient, who has to fight |
+| any other | the cell of the recipient, also if it is KO (a KO unit keeps its cell) | the recipient, also if it is KO (it is still on the board) |
 
 When it does nothing, the log has `effect_skipped` with the first reason that
-holds: `not_fighting` (the user), `no_recipient` (with a grid, a recipient with
-no cell), `out_of_reach`. So the same situation can read differently in the two
-modes: a KO recipient gives an announcement with no recipients on a grid, and
-`out_of_reach` without one.
+holds: `not_fighting` (the user), `no_recipient` (a recipient that is off the
+board: with a grid one with no cell, without one a unit that has exited or is
+in the reserve), `out_of_reach` (distance or `vertical_range`, with a grid
+only). The two modes read the same: a KO recipient gives an announcement with
+no recipients (unless the skill reaches the dead), and one that has exited
+gives `no_recipient`.
 
 ## Esempio numerico
 

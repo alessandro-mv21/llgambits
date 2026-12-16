@@ -187,7 +187,7 @@ def test_illegal_skill_commands_on_a_grid(command, reason):
         ({"skill": "compliment", "aim": [0, 0]}, "aim at a unit, not a cell"),
         ({"skill": "compliment", "target": "nobody"}, '"nobody" cannot be targeted'),
         ({"skill": "compliment", "target": "frisk"}, '"frisk" reaches no one'),
-        ({"skill": "ping", "target": "froggit"}, "this skill aims at its user"),
+        ({"skill": "ping", "target": "froggit"}, "this skill takes no target"),
     ],
 )
 def test_illegal_skill_commands_without_a_grid(command, reason):
@@ -487,9 +487,9 @@ def frogs(**fields):
         ({"skill": "compliment", "target": "frisk"}, '"frisk" reaches no one'),
         ({"skill": "compliment", "target": "toriel"}, '"toriel" reaches no one'),
         ({"skill": "ping"}, None),
-        ({"skill": "ping", "target": "froggit"}, "this skill aims at its user"),
-        ({"skill": "ping", "target": "nobody"}, "this skill aims at its user"),
-        ({"skill": "ping", "target": "frisk"}, "this skill aims at its user"),
+        ({"skill": "ping", "target": "froggit"}, "this skill takes no target"),
+        ({"skill": "ping", "target": "nobody"}, "this skill takes no target"),
+        ({"skill": "ping", "target": "frisk"}, "this skill takes no target"),
         ({"skill": "ping", "aim": (0, 0)}, "aim at a unit, not a cell"),
         ({"skill": "scream"}, None),
     ],
@@ -498,18 +498,18 @@ def test_skill_commands_without_a_grid(fields, reason):
     assert refusal(frogs(), unit="frisk", **fields) == reason
 
 
-def test_a_target_has_to_be_on_the_field_with_hit_points_left():
+def test_a_target_has_to_be_on_the_field_or_knocked_out():
     fight = frogs()
     fight.state.units["froggit"].hp = 0
     assert (
         refusal(fight, unit="frisk", skill="compliment", target="froggit")
-        == '"froggit" cannot be targeted'
+        == '"froggit" reaches no one'
     )
     fight.state.units["froggit"].hp = 5
     fight.state.units["froggit"].unit_state = UnitStatus.KO
     assert (
         refusal(fight, unit="frisk", skill="compliment", target="froggit")
-        == '"froggit" cannot be targeted'
+        == '"froggit" reaches no one'
     )
     fight.state.units["froggit"].unit_state = UnitStatus.EXITED
     assert (

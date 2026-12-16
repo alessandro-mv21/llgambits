@@ -7,6 +7,7 @@ from src.engine.targeting import (
     area_cells,
     candidate_aims,
     in_reach,
+    on_the_board,
     reaches_something,
     recipients_of,
     skill_targets,
@@ -280,7 +281,7 @@ def test_an_aim_of_the_wrong_kind_is_out_of_reach():
     assert in_reach(bare, "frisk", "rally", None)
 
 
-def test_without_a_grid_any_unit_on_the_field_with_hit_points_can_be_aimed_at():
+def test_without_a_grid_any_unit_on_the_field_or_knocked_out_can_be_aimed_at():
     # Neither distance nor height count, even at 0.
     bare = gridless(
         skill("attack", enemies(HIT), max_distance=0, vertical_range=0),
@@ -291,10 +292,20 @@ def test_without_a_grid_any_unit_on_the_field_with_hit_points_can_be_aimed_at():
     bare.units["whimsun"].unit_state = UnitStatus.KO
     bare.units["moldsmal"].unit_state = UnitStatus.EXITED
     bare.units["loox"].hp = 0
-    assert not in_reach(bare, "frisk", "attack", "whimsun")
+    assert in_reach(bare, "frisk", "attack", "whimsun")
     assert not in_reach(bare, "frisk", "attack", "moldsmal")
-    assert not in_reach(bare, "frisk", "attack", "loox")
-    assert candidate_aims(bare, "frisk", "attack") == ["frisk", "froggit"]
+    assert in_reach(bare, "frisk", "attack", "loox")
+    assert candidate_aims(bare, "frisk", "attack") == [
+        "frisk",
+        "froggit",
+        "whimsun",
+        "loox",
+    ]
+    bare.units["froggit"].unit_state = UnitStatus.RESERVE
+    assert not in_reach(bare, "frisk", "attack", "froggit")
+    assert on_the_board(bare.units["whimsun"]) and not on_the_board(
+        bare.units["froggit"]
+    )
 
 
 def test_candidate_aims_go_from_the_nearest_cell_then_y_then_x():

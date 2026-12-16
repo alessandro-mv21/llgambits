@@ -144,8 +144,14 @@ l'annuncio *skill usata* e gli effetti
 
 - la mira resta la **cella** scelta, e i destinatari si calcolano su quella
   cella **adesso**: chi si è spostato evita il colpo, chi è arrivato lo prende.
-  Senza griglia la mira è l'unità scelta: se non è più in campo, nessun
-  destinatario;
+  Without a grid the aim is the unit chosen, and the same holds as on a grid
+  (where a KO unit keeps its cell): if it went KO meanwhile, only the effects
+  with `alive: false` reach it, so a skill with a single `alive: true` damage
+  has no recipient; if it has exited or is back in the reserve, no effect
+  reaches it. Example: Mira charges a skill with an `alive: true` heal of 10
+  and an `alive: false` revive of 5 at Ivy (50 HP); Ivy goes KO before the
+  charge is ready: `skill_used` lists Ivy as recipient, the heal does not
+  happen and the revive leaves her at 5 HP;
 - la portata non si ricontrolla;
 - le statistiche di chi lancia sono quelle del momento della risoluzione;
 - i colpi sono colpi normali ([Il colpo](hits.md)), con schivata e reazioni.
