@@ -35,8 +35,12 @@ function serve(server: {
   library: ReturnType<typeof entry>[];
 }) {
   get.mockImplementation(async (url: string) => {
-    if (url === "/api/project/revision")
-      return ok({ revision: server.summary.revision });
+    if (url === "/api/project/revision") {
+      return ok({
+        revision: server.summary.revision,
+        path: server.summary.path,
+      });
+    }
     if (url === "/api/project") return ok(server.summary);
     if (url === "/api/library") return ok(server.library);
     if (url === "/api/problems") return ok([]);
@@ -116,6 +120,42 @@ describe("ChangeWatcher", () => {
     await waitFor(() =>
       expect(project.library.map((e) => e.id)).toEqual(["x"]),
     );
+  });
+
+  it("starts over for another project with the same revision", async () => {
+    openProject("/p", 1);
+    serve({ summary: summary("/other", 1), library: [entry("x")] });
+    render(ChangeWatcher, { tabs: tabsOf("fireball"), interval: 10 });
+    await waitFor(() => expect(project.summary?.path).toBe("/other"));
+    await waitFor(() =>
+      expect(project.library.map((e) => e.id)).toEqual(["x"]),
+    );
+  });
+
+  it("restarts the note's timer when it updates again", async () => {
+    vi.useFakeTimers();
+    try {
+      openProject("/p", 1);
+      const server = {
+        summary: summary("/p", 2),
+        library: [entry("fireball"), entry("attack")],
+      };
+      serve(server);
+      render(ChangeWatcher, { tabs: tabsOf(), interval: 1000 });
+      await vi.advanceTimersByTimeAsync(1000);
+      const note = screen.getByRole("status");
+      expect(note.textContent).toContain("reloaded");
+      await vi.advanceTimersByTimeAsync(6000);
+      server.summary = summary("/p", 3);
+      await vi.advanceTimersByTimeAsync(1000);
+      // 7 s after the first note, 1 s after the second: still shown.
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(note.textContent).toContain("reloaded");
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(note.textContent).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not reload when the revision is the same", async () => {

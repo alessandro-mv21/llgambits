@@ -97,7 +97,8 @@ export interface paths {
         };
         /**
          * Get Revision
-         * @description Gives the revision of the open project, for polling for changes.
+         * @description Gives the revision and the path of the open project, for polling for
+         *     changes: a client reloads when either differs from what it knows.
          */
         get: operations["get_revision_api_project_revision_get"];
         put?: never;
@@ -395,6 +396,24 @@ export interface components {
             /** Problems */
             problems: number;
         };
+        /**
+         * RevisionView
+         * @description What a client polls to know whether to reload.
+         *
+         *     The revision is a counter of the open project that starts at 1 for every
+         *     project opened, so two projects can share a value: the path tells them
+         *     apart.
+         *
+         *     Attributes:
+         *         revision: The project's revision (see `ProjectSummary`).
+         *         path: Absolute path of the open project's folder.
+         */
+        RevisionView: {
+            /** Revision */
+            revision: number;
+            /** Path */
+            path: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -576,9 +595,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["RevisionView"];
                 };
             };
             /** @description Default Response */

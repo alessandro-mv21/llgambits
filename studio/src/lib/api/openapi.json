@@ -199,7 +199,7 @@
           "projects"
         ],
         "summary": "Get Revision",
-        "description": "Gives the revision of the open project, for polling for changes.",
+        "description": "Gives the revision and the path of the open project, for polling for\nchanges: a client reloads when either differs from what it knows.",
         "operationId": "get_revision_api_project_revision_get",
         "responses": {
           "200": {
@@ -207,11 +207,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "integer"
-                  },
-                  "type": "object",
-                  "title": "Response Get Revision Api Project Revision Get"
+                  "$ref": "#/components/schemas/RevisionView"
                 }
               }
             }
@@ -762,6 +758,25 @@
         ],
         "title": "ProjectSummary",
         "description": "The open project at a glance.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder.\n    revision: Grows by one each time the files on disk change.\n    counts: Number of content files of each kind, every kind present.\n    problems: Number of problems in all the files."
+      },
+      "RevisionView": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "path"
+        ],
+        "title": "RevisionView",
+        "description": "What a client polls to know whether to reload.\n\nThe revision is a counter of the open project that starts at 1 for every\nproject opened, so two projects can share a value: the path tells them\napart.\n\nAttributes:\n    revision: The project's revision (see `ProjectSummary`).\n    path: Absolute path of the open project's folder."
       }
     }
   }

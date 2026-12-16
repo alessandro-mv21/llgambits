@@ -76,9 +76,13 @@ the project changed (`project.json`, or a `.json` file in a kind's folder:
 added, deleted or modified). When it did, the library, the problems and the
 open definitions are loaded again and a quiet note says "Files changed on disk:
 reloaded". Tabs of files that are gone are closed, and the note says which.
-When the page becomes visible again the studio checks at once. If the server
-now has a different project open (another browser tab changed it), the studio
-starts over with that project.
+When the page becomes visible again the studio checks at once.
+
+The check compares two things: the project's revision (a counter that grows
+with each change on disk) and its folder. A different folder means the server
+now has another project open, for instance because another browser tab opened
+it: the studio then starts over with that project, even when the revision is
+the same number (every project's revision starts at 1).
 
 A file that stops being valid does not disappear: it stays in the library with
 its problems, and its text is shown as it is on disk.

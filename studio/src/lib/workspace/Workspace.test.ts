@@ -49,7 +49,10 @@ const tabNames = () =>
     .map((t) => t.textContent?.trim())
     .filter((t) => !t?.startsWith("Problems"));
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  project.libraryLoaded = false;
+});
 
 describe("closing tabs from the keyboard", () => {
   it("Delete on a tab moves focus to the tab that becomes active", async () => {
@@ -97,6 +100,27 @@ describe("closing tabs from the keyboard", () => {
     // Outside the field it still closes the active tab.
     await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
     await waitFor(() => expect(tabNames()).toEqual(["attack"]));
+  });
+
+  it("Alt+W still closes the tab after a checkbox was ticked", async () => {
+    openWorkspace();
+    const box = screen.getByLabelText("With problems");
+    box.focus();
+    await fireEvent.keyDown(box, { code: "KeyW", altKey: true });
+    await waitFor(() => expect(tabNames()).toEqual(["attack"]));
+  });
+
+  it("keeps the focus in the tabs when a tab's file vanishes", async () => {
+    openWorkspace();
+    screen.getByRole("tab", { name: "attack" }).focus();
+    // The library, loaded, has no "attack": its tab closes under the focus.
+    project.libraryLoaded = true;
+    await waitFor(() => expect(tabNames()).toEqual(["Fireball"]));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("tab", { name: "Fireball" }),
+      ),
+    );
   });
 
   it("Ctrl+W is left to the browser", async () => {

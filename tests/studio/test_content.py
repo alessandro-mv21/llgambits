@@ -26,6 +26,14 @@ def edit(folder: Path, kind: str, content_id: str, **changes: object) -> None:
     path.write_text(json.dumps(json.loads(path.read_text()) | changes))
 
 
+def test_the_revision_route_names_the_project_it_is_about(
+    client: TestClient,
+) -> None:
+    folder = open_sampler(client)
+    body = client.get("/api/project/revision").json()
+    assert body == {"revision": 1, "path": str(folder)}
+
+
 def library(client: TestClient) -> dict[tuple[str, str], dict]:
     response = client.get("/api/library")
     assert response.status_code == 200

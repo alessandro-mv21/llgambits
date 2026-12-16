@@ -3,22 +3,29 @@
   import { api, unwrap } from "../api/client";
   import { kindLabel } from "../kinds";
   import { project } from "../state/project.svelte";
-  import { tabKey, type TabsState } from "../state/tabs.svelte";
+  import { tabDomId, tabKey, type TabsState } from "../state/tabs.svelte";
   import { Poller } from "./watch";
 
   interface Props {
     /** The open tabs; the ones whose file is gone get closed. */
     tabs: TabsState;
+    /**
+     * Called after tabs were closed because their file is gone. `hadFocus` is
+     * true when the keyboard focus was in one of them, which leaves it nowhere.
+     */
+    onclosed?: (hadFocus: boolean) => void;
     /** Milliseconds between two looks at the project's revision. */
     interval?: number;
   }
 
-  let { tabs, interval = 2000 }: Props = $props();
+  let { tabs, onclosed, interval = 2000 }: Props = $props();
 
   /** True after a reload caused by a change on disk. */
   let reloaded = $state(false);
   /** Tabs closed because their file is gone. */
   let closed: string[] = $state([]);
+  /** Grows with every update of the note, to restart its timer. */
+  let stamp = $state(0);
 
   const message = $derived(
     [
@@ -33,6 +40,7 @@
 
   // The note goes away on its own.
   $effect(() => {
+    void stamp;
     if (message === "") return;
     const timer = setTimeout(() => {
       reloaded = false;
@@ -50,25 +58,40 @@
     const gone = tabs.list.filter((tab) => !known.has(tabKey(tab)));
     if (gone.length === 0) return;
     untrack(() => {
+      const active = document.activeElement;
+      const hadFocus = gone.some(
+        (tab) =>
+          document
+            .getElementById(tabDomId(tab))
+            ?.parentElement?.contains(active) ||
+          document.getElementById(`${tabDomId(tab)}-panel`)?.contains(active),
+      );
       for (const tab of gone) tabs.close(tab);
       closed = [
         ...closed,
         ...gone.map((tab) => `${kindLabel(tab.kind)} ${tab.id}`),
       ];
+      stamp += 1;
+      onclosed?.(hadFocus);
     });
   });
 
   async function check(): Promise<void> {
     const known = project.summary;
     if (!known) return;
-    let revision: number;
+    let answer;
     try {
-      revision = (await unwrap(api.GET("/api/project/revision"))).revision;
+      answer = await unwrap(api.GET("/api/project/revision"));
     } catch {
       // The server is busy or gone: the next look tries again.
       return;
     }
-    if (project.summary?.path !== known.path || revision === known.revision) {
+    // The revision restarts at 1 for every project, so only the pair tells
+    // that nothing changed.
+    if (
+      project.summary?.path !== known.path ||
+      (answer.path === known.path && answer.revision === known.revision)
+    ) {
       return;
     }
     let fresh;
@@ -90,7 +113,10 @@
     if (project.summary?.path !== known.path) return;
     // The new revision goes last: the open definitions load again with it.
     project.summary = fresh;
-    if (library && problems) reloaded = true;
+    if (library && problems) {
+      reloaded = true;
+      stamp += 1;
+    }
   }
 
   onMount(() => {
@@ -105,7 +131,7 @@
 </script>
 
 <!-- Always in the page, so that a screen reader announces what it gets. -->
-<p class="note" role="status" hidden={message === ""}>{message}</p>
+<p class="note" class:idle={message === ""} role="status">{message}</p>
 
 <style>
   .note {
@@ -121,5 +147,9 @@
     background: var(--surface);
     border: var(--rule-width) solid var(--border);
     border-radius: var(--radius-md);
+  }
+  .idle {
+    opacity: 0;
+    pointer-events: none;
   }
 </style>

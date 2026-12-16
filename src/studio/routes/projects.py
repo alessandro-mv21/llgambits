@@ -42,6 +42,22 @@ class ProjectSummary(BaseModel):
     problems: int
 
 
+class RevisionView(BaseModel):
+    """What a client polls to know whether to reload.
+
+    The revision is a counter of the open project that starts at 1 for every
+    project opened, so two projects can share a value: the path tells them
+    apart.
+
+    Attributes:
+        revision: The project's revision (see `ProjectSummary`).
+        path: Absolute path of the open project's folder.
+    """
+
+    revision: int
+    path: str
+
+
 class ProjectList(BaseModel):
     """The projects the studio can offer.
 
@@ -146,6 +162,7 @@ def get_project(
 @router.get("/project/revision")
 def get_revision(
     project: Annotated[Project, Depends(current_project)],
-) -> dict[str, int]:
-    """Gives the revision of the open project, for polling for changes."""
-    return {"revision": project.revision}
+) -> RevisionView:
+    """Gives the revision and the path of the open project, for polling for
+    changes: a client reloads when either differs from what it knows."""
+    return RevisionView(revision=project.revision, path=str(project.root))

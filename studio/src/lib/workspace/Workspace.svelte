@@ -102,17 +102,35 @@
 
   // Closing a tab destroys the focused button; the focus goes to the tab that
   // becomes active, or to the centre area when none is left.
-  async function closeActiveTab() {
-    tabs.closeActive();
+  async function refocus() {
     await tick();
     if (!tabBar?.focusActive()) centreArea?.focus();
   }
 
-  // Fields that take text: Alt+W is not for them.
+  function closeActiveTab() {
+    tabs.closeActive();
+    void refocus();
+  }
+
+  // Inputs that are not for typing text; Alt+W is fine on them.
+  const NOT_TEXT = [
+    "checkbox",
+    "radio",
+    "button",
+    "submit",
+    "reset",
+    "image",
+    "file",
+    "range",
+    "color",
+  ];
+
+  // Controls that take text: Alt+W is not for them.
   const isEditable = (target: EventTarget | null) =>
     target instanceof HTMLElement &&
     (target.isContentEditable ||
-      target.closest("input, textarea, select") !== null);
+      target.closest("textarea, select") !== null ||
+      (target instanceof HTMLInputElement && !NOT_TEXT.includes(target.type)));
 
   function onkeydown(event: KeyboardEvent) {
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
@@ -125,7 +143,7 @@
         !isEditable(event.target)
       ) {
         event.preventDefault();
-        void closeActiveTab();
+        closeActiveTab();
       }
       return;
     }
@@ -225,7 +243,12 @@
     {/snippet}
   </SplitPane>
 
-  <ChangeWatcher {tabs} />
+  <ChangeWatcher
+    {tabs}
+    onclosed={(hadFocus) => {
+      if (hadFocus) void refocus();
+    }}
+  />
 
   <CommandPalette bind:open={paletteOpen} {items} />
 </div>
