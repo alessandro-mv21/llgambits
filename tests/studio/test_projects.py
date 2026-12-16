@@ -23,7 +23,8 @@ def test_creating_a_project_makes_its_folder_and_opens_it(
     response = client.post("/api/projects", json={"name": "My Game"})
     assert response.status_code == 200
     folder = settings.projects_dir / "my-game"
-    assert response.json() == {"name": "My Game", "path": str(folder)}
+    assert response.json()["name"] == "My Game"
+    assert response.json()["path"] == str(folder)
     assert json.loads((folder / "project.json").read_text()) == {
         "format": 1,
         "name": "My Game",
@@ -32,7 +33,7 @@ def test_creating_a_project_makes_its_folder_and_opens_it(
     assert (folder / "project.json").read_text().endswith("\n")
     assert (folder / "content").is_dir()
     assert list((folder / "content").iterdir()) == []
-    assert client.app.state.workspace.path == folder  # type: ignore[attr-defined]
+    assert client.app.state.workspace.project.root == folder  # type: ignore[attr-defined]
 
 
 def test_two_projects_with_the_same_name_get_different_folders(
@@ -67,7 +68,8 @@ def test_copying_the_example_keeps_its_content_and_takes_the_new_name(
     response = client.post("/api/projects/example", json={"name": "Playground"})
     assert response.status_code == 200
     folder = settings.projects_dir / "playground"
-    assert response.json() == {"name": "Playground", "path": str(folder)}
+    assert response.json()["name"] == "Playground"
+    assert response.json()["path"] == str(folder)
     project_file = json.loads((folder / "project.json").read_text())
     assert project_file["name"] == "Playground"
     assert project_file["format"] == 1
@@ -128,7 +130,8 @@ def test_opening_expands_the_home_and_resolves_the_path(
         "/api/project/open", json={"path": "~/home-project/../home-project"}
     )
     assert response.status_code == 200
-    assert response.json() == {"name": "Home", "path": str(folder)}
+    assert response.json()["name"] == "Home"
+    assert response.json()["path"] == str(folder)
 
 
 def test_recent_projects_are_most_recent_first_and_forget_missing_folders(
@@ -201,7 +204,7 @@ def test_an_unwritable_recent_record_does_not_fail_the_open(
     assert response.status_code == 200
     created = client.post("/api/projects", json={"name": "Made"})
     assert created.status_code == 200
-    assert client.app.state.workspace.path == settings.projects_dir / "made"  # type: ignore[attr-defined]
+    assert client.app.state.workspace.project.root == settings.projects_dir / "made"  # type: ignore[attr-defined]
 
 
 def test_a_missing_example_is_reported_and_leaves_no_folder(

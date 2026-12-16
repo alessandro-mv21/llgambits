@@ -6,9 +6,10 @@ the `content` folder of a project:
     examples/sampler/content/skills/fireball.json
     examples/sampler/content/scenarios/tower.json
 
-`read_documents` reads the files of some roots, `build_catalog` validates the
-documents, gathers them in a catalog and checks what the contents name in each
-other (`check_catalog`).
+`read_documents` reads the files of some roots. `check_documents` validates the
+documents, gathers those that pass in a catalog and checks what the contents
+name in each other (`check_catalog`), reporting every problem; `build_catalog`
+is the same but refuses to return a catalog if there is any.
 """
 
 import json
@@ -115,8 +116,10 @@ def _check_format(data: dict[str, Any]) -> str | None:
     return f"format {seen}, expected {FORMAT_VERSION}"
 
 
-def build_catalog(documents: Sequence[Document]) -> Catalog:
-    """Validates documents and gathers them in a catalog.
+def check_documents(
+    documents: Sequence[Document],
+) -> tuple[Catalog, tuple[ContentError, ...]]:
+    """Validates documents and gathers those that pass in a catalog.
 
     For each document, in order: it has to be a JSON object; its `format` has
     to be the current one, or the document is skipped; it has to pass the
@@ -134,11 +137,11 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
             order.
 
     Returns:
-        The catalog.
-
-    Raises:
-        ContentErrors: If any document has a problem, or any content names
-            something that does not exist or uses it where it cannot be.
+        The catalog of the documents that passed the validation of their own
+        file (not necessarily the check of what they name), and every error of
+        all the levels, those of single documents first. Contents that name an
+        unknown id are in the catalog all the same, so it is not safe to run a
+        battle on it unless there are no errors.
     """
     errors: list[ContentError] = []
     loaded: dict[str, dict[str, ContentDef]] = {kind: {} for kind in KINDS}
@@ -187,8 +190,29 @@ def build_catalog(documents: Sequence[Document]) -> Catalog:
         paths=paths,
     )
     errors.extend(check_catalog(catalog))
+    return catalog, tuple(errors)
+
+
+def build_catalog(documents: Sequence[Document]) -> Catalog:
+    """Validates documents and gathers them in a catalog.
+
+    The checks are those of `check_documents`; any error makes the whole load
+    fail.
+
+    Args:
+        documents: Documents to load. Contents appear in the catalog in this
+            order.
+
+    Returns:
+        The catalog.
+
+    Raises:
+        ContentErrors: If any document has a problem, or any content names
+            something that does not exist or uses it where it cannot be.
+    """
+    catalog, errors = check_documents(documents)
     if errors:
-        raise ContentErrors(tuple(errors))
+        raise ContentErrors(errors)
     return catalog
 
 

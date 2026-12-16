@@ -1,0 +1,446 @@
+"""An open project: its files on disk, what loads from them and what is wrong.
+
+A project is a folder with a `project.json` file and a `content/` folder that
+holds one JSON file per content, in the folder of its kind (`content/skills/
+fireball.json`), as the engine reads them. The engine refuses a set of files
+with any problem; a `Project` is tolerant: a file that does not load is a
+problem and an entry of the library with no definition, and everything else
+still loads. It notices changes made to the files on disk (`refresh`) and
+reloads.
+"""
+
+import os
+import threading
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationError
+
+from src.engine.catalog import KINDS, Catalog
+from src.engine.content.errors import ContentError, ContentErrors
+from src.engine.content.loading import (
+    Document,
+    build_catalog,
+    check_documents,
+    read_documents,
+)
+from src.engine.content.refs import (
+    node_refs,
+    referenced_content,
+    walk_content,
+    walk_scenario,
+)
+from src.studio.errors import StudioError
+
+PROJECT_FILE = "project.json"
+CONTENT_DIR = "content"
+
+_Key = tuple[str, str]
+"""A content: its kind and its id."""
+
+_Snapshot = frozenset[tuple[str, int, int]]
+"""The files of a project: relative path, modification time in ns and size."""
+
+
+class ProjectFile(BaseModel):
+    """The contents of a project's `project.json`.
+
+    Attributes:
+        format: Version of the file format; always 1.
+        name: Display name of the project, 1 to 80 characters.
+        seed: Seed of the random numbers of the project's simulations.
+    """
+
+    format: Literal[1]
+    name: str = Field(min_length=1, max_length=80)
+    seed: int = 1
+
+    @classmethod
+    def read(cls, folder: Path) -> ProjectFile:
+        """Reads and validates the `project.json` of `folder`.
+
+        Args:
+            folder: Absolute path of an existing folder.
+
+        Returns:
+            The parsed file.
+
+        Raises:
+            StudioError: If the folder has no `project.json` (status 400), or
+                the file cannot be read or is not valid; the message names the
+                first invalid field.
+        """
+        file = folder / PROJECT_FILE
+        if not file.is_file():
+            raise StudioError(
+                f"{folder} is not a project: it has no {PROJECT_FILE}",
+                path=str(folder),
+            )
+        try:
+            return cls.model_validate_json(file.read_bytes())
+        except ValidationError as error:
+            first = error.errors()[0]
+            where = ".".join(str(part) for part in first["loc"])
+            reason = f"{where}: {first['msg']}" if where else first["msg"]
+            raise StudioError(
+                f"{PROJECT_FILE} is not valid: {reason}", path=str(file)
+            ) from error
+        except OSError as error:
+            raise StudioError(
+                f"{PROJECT_FILE} cannot be read: {error.strerror or error}",
+                path=str(file),
+            ) from error
+
+    def write(self, folder: Path) -> None:
+        """Writes this file as the `project.json` of `folder`.
+
+        The file is indented by two spaces and ends with a newline.
+        """
+        text = self.model_dump_json(indent=2) + "\n"
+        (folder / PROJECT_FILE).write_text(text, encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class Problem:
+    """Something wrong in a file of the project.
+
+    Attributes:
+        path: The file, relative to the project folder with `/` separators
+            (`content/skills/fireball.json`).
+        kind: Kind of content the file is for, from its folder; None for
+            `project.json` and files outside the folders of the kinds.
+        id: Id of the content, the name of the file without `.json`; None when
+            `kind` is.
+        field: Path of the field inside the file, such as
+            `effects[0].effect.power`; empty when the problem is about the
+            file as a whole.
+        message: What is wrong, in a sentence.
+    """
+
+    path: str
+    kind: str | None
+    id: str | None
+    field: str
+    message: str
+
+    def __str__(self) -> str:
+        """Formats the problem as `path: field: message`, without `field` if empty."""
+        if self.field:
+            return f"{self.path}: {self.field}: {self.message}"
+        return f"{self.path}: {self.message}"
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A content file of the project, whether or not it loads.
+
+    Attributes:
+        kind: Kind of content, from the folder of the file.
+        id: Id of the content, the name of the file without `.json`.
+        path: The file, relative to the project folder with `/` separators.
+        name: The `name` the file gives, None if the file is not valid JSON or
+            has no `name` that is a string.
+        problems: How many problems the file has.
+        playable: For a scenario, whether it can be played: its file loads and
+            so does everything it refers to. None for the other kinds.
+        unplayable_reason: For a scenario that is not playable, the first
+            problem that stops it, as `path: field: message`; else None.
+    """
+
+    kind: str
+    id: str
+    path: str
+    name: str | None
+    problems: int
+    playable: bool | None
+    unplayable_reason: str | None
+
+
+class Project:
+    """The project folder that is open, loaded and kept up to date.
+
+    Attributes:
+        root: Absolute path of the project folder.
+        file: The `project.json` as last read. If it becomes invalid the last
+            valid one is kept and the file is reported as a problem.
+        revision: Starts at 1 and grows by one each time `refresh` finds that
+            the files changed. Clients compare it to know when to reload.
+        problems: Every problem of every file, ordered by path then field; for
+            one field, in the order the engine found them.
+        entries: One entry per content file found under `content/<kind>/`,
+            ordered by kind (the order of `KINDS`) and then id.
+    """
+
+    def __init__(self, root: Path, file: ProjectFile) -> None:
+        """Opens a project and loads its contents.
+
+        Args:
+            root: Absolute path of the project folder.
+            file: Its `project.json`, already read.
+        """
+        self.root = root
+        self.file = file
+        self.revision = 1
+        self.problems: list[Problem] = []
+        self.entries: list[Entry] = []
+        self._by_key: dict[_Key, Entry] = {}
+        self._uses: dict[_Key, list[_Key]] = {}
+        self._used_by: dict[_Key, list[_Key]] = {}
+        self._lock = threading.Lock()
+        self._snapshot = self._take_snapshot()
+        self._load()
+
+    def refresh(self) -> bool:
+        """Reloads the project if its files changed since the last load.
+
+        A change is a file of `content/` or `project.json` that was added,
+        deleted or modified (a different modification time or size), and an
+        unchanged project is not read again.
+
+        Returns:
+            Whether the files changed; if so, `revision` grew by one.
+        """
+        with self._lock:
+            snapshot = self._take_snapshot()
+            if snapshot == self._snapshot:
+                return False
+            self._snapshot = snapshot
+            self._load()
+            self.revision += 1
+            return True
+
+    def counts(self) -> dict[str, int]:
+        """Counts the entries of each kind.
+
+        Returns:
+            The number of entries for every kind of `KINDS`, in its order;
+            zero for a kind with none.
+        """
+        found = Counter(entry.kind for entry in self.entries)
+        return {kind: found[kind] for kind in KINDS}
+
+    def entry(self, kind: str, content_id: str) -> Entry | None:
+        """Finds the entry of a content file.
+
+        Args:
+            kind: Kind of content.
+            content_id: Id of the content.
+
+        Returns:
+            The entry, None if the project has no such file.
+        """
+        return self._by_key.get((kind, content_id))
+
+    def problems_of(self, path: str) -> list[Problem]:
+        """Lists the problems of one file.
+
+        Args:
+            path: The file, relative to the project folder.
+
+        Returns:
+            Its problems, ordered by field.
+        """
+        return [problem for problem in self.problems if problem.path == path]
+
+    def uses(self, kind: str, content_id: str) -> list[_Key]:
+        """Lists the contents that a content names.
+
+        Only contents with a file in the project are listed (also those whose
+        file does not load), whatever they are used for, and never the content
+        itself. The rules that are part of the engine, such as the physical
+        element, are not contents.
+
+        Args:
+            kind: Kind of the content.
+            content_id: Its id.
+
+        Returns:
+            Their kinds and ids, by kind (the order of `KINDS`) and then id;
+            empty if the content did not load (its file is a problem and its
+            definition is not known).
+        """
+        return list(self._uses.get((kind, content_id), []))
+
+    def used_by(self, kind: str, content_id: str) -> list[_Key]:
+        """Lists the contents that name a content.
+
+        Args:
+            kind: Kind of the content.
+            content_id: Its id.
+
+        Returns:
+            Their kinds and ids, ordered as in `uses`; also for a content that
+            did not load, so that the effect of fixing it can be seen. Contents
+            that did not load name nothing.
+        """
+        return list(self._used_by.get((kind, content_id), []))
+
+    def _take_snapshot(self) -> _Snapshot:
+        """Records the files that make up the project and their state.
+
+        A file that cannot be examined, because it vanished while the folder
+        was being scanned, is left out: it counts as deleted.
+        """
+        files = [self.root / PROJECT_FILE]
+        for folder, _, names in os.walk(self.root / CONTENT_DIR):
+            files.extend(Path(folder, name) for name in names)
+        snapshot = set()
+        for path in files:
+            try:
+                info = path.stat()
+            except OSError:
+                continue
+            relative = path.relative_to(self.root).as_posix()
+            snapshot.add((relative, info.st_mtime_ns, info.st_size))
+        return frozenset(snapshot)
+
+    def _load(self) -> None:
+        """Reads the files again and rebuilds problems, entries and uses."""
+        found: list[Problem] = []
+        try:
+            self.file = ProjectFile.read(self.root)
+        except StudioError as error:
+            found.append(Problem(PROJECT_FILE, None, None, "", error.message))
+        documents, read_errors = read_documents([self.root / CONTENT_DIR])
+        catalog, check_errors = check_documents(documents)
+        found.extend(self._problem(e) for e in (*read_errors, *check_errors))
+        self.problems = sorted(found, key=lambda p: (p.path, p.field))
+        self.entries = self._entries(documents, read_errors, catalog, found)
+        self._by_key = {(entry.kind, entry.id): entry for entry in self.entries}
+        self._uses, self._used_by = self._references(catalog)
+
+    def _relative(self, path: str) -> str:
+        """Gives the path of a file of the project relative to its folder."""
+        return Path(path).relative_to(self.root).as_posix()
+
+    def _problem(self, error: ContentError) -> Problem:
+        """Converts an error of the engine, making its path relative."""
+        relative = self._relative(error.path)
+        kind = PurePosixPath(relative).parent.name
+        return Problem(
+            relative, kind, PurePosixPath(relative).stem, error.field, error.reason
+        )
+
+    def _entries(
+        self,
+        documents: list[Document],
+        read_errors: list[ContentError],
+        catalog: Catalog,
+        found: list[Problem],
+    ) -> list[Entry]:
+        """Builds the entries, telling for each scenario whether it is playable.
+
+        Args:
+            documents: The files that hold valid JSON.
+            read_errors: The files that could not be read or parsed.
+            catalog: What loads from the documents.
+            found: Every problem, in the order the engine reported them.
+        """
+        first: dict[str, Problem] = {}
+        for problem in found:
+            first.setdefault(problem.path, problem)
+        counts = Counter(problem.path for problem in found)
+        loaded = set(catalog.paths.values())
+        by_path = {document.path: document for document in documents}
+        files = [(d.kind, d.path, d.data) for d in documents]
+        files += [(Path(e.path).parent.name, e.path, None) for e in read_errors]
+        entries = []
+        for kind, path, data in files:
+            relative = self._relative(path)
+            content_id = Path(path).stem
+            name = data.get("name") if isinstance(data, dict) else None
+            playable, reason = None, None
+            if kind == "scenarios" and path not in loaded:
+                playable, reason = False, str(first[relative])
+            elif kind == "scenarios":
+                reason = self._unplayable_reason(catalog, content_id, by_path)
+                playable = reason is None
+            entries.append(
+                Entry(
+                    kind,
+                    content_id,
+                    relative,
+                    name if isinstance(name, str) else None,
+                    counts[relative],
+                    playable,
+                    reason,
+                )
+            )
+        order = list(KINDS)
+        return sorted(entries, key=lambda e: (order.index(e.kind), e.id))
+
+    def _unplayable_reason(
+        self, catalog: Catalog, scenario_id: str, by_path: dict[str, Document]
+    ) -> str | None:
+        """Tells what stops a scenario that loads from being played.
+
+        The scenario and the contents it refers to are loaded on their own,
+        as the engine would load a project made of them. A file that does not
+        load is not in the catalog, so whoever refers to it fails there with an
+        unknown id.
+
+        Args:
+            catalog: What loads from the project's files.
+            scenario_id: Id of a scenario of the catalog.
+            by_path: The documents, by the path they were read from.
+
+        Returns:
+            The first problem as `path: field: message`, None if the scenario
+            is playable.
+        """
+        needed = referenced_content(catalog, scenario_id)
+        documents = [
+            by_path[catalog.paths[(kind, content_id)]]
+            for kind in KINDS
+            for content_id in needed[kind]
+        ]
+        try:
+            build_catalog(documents)
+        except ContentErrors as raised:
+            return str(self._problem(raised.errors[0]))
+        return None
+
+    def _references(
+        self, catalog: Catalog
+    ) -> tuple[dict[_Key, list[_Key]], dict[_Key, list[_Key]]]:
+        """Finds what each loaded content names, and who names each content.
+
+        Args:
+            catalog: What loads from the project's files.
+
+        Returns:
+            What each content names and who names each content, as lists of
+            contents ordered by kind and id; only contents with a file in the
+            project.
+        """
+        order = {kind: i for i, kind in enumerate(KINDS)}
+        uses: dict[_Key, set[_Key]] = {}
+        used_by: dict[_Key, set[_Key]] = defaultdict(set)
+        for kind in KINDS:
+            for content_id, definition in getattr(catalog, kind).items():
+                here = (kind, content_id)
+                nodes = (
+                    walk_scenario(definition)
+                    if kind == "scenarios"
+                    else walk_content(definition)
+                )
+                named = {
+                    (ref.kind, ref.id)
+                    for node in nodes
+                    for ref in node_refs(node)
+                    if ref.kind in KINDS
+                } & self._by_key.keys()
+                named.discard(here)
+                uses[here] = named
+                for other in named:
+                    used_by[other].add(here)
+
+        def ordered(keys: set[_Key]) -> list[_Key]:
+            return sorted(keys, key=lambda key: (order[key[0]], key[1]))
+
+        return (
+            {key: ordered(value) for key, value in uses.items()},
+            {key: ordered(value) for key, value in used_by.items()},
+        )

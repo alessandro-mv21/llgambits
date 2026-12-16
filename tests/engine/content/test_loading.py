@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 
 from src.engine.content.errors import ContentErrors
-from src.engine.content.loading import Document, build_catalog, load_catalog
+from src.engine.content.loading import (
+    Document,
+    build_catalog,
+    check_documents,
+    load_catalog,
+)
 from src.engine.defs.base import Team
 from tests.engine.helpers import (
     enemies,
@@ -164,3 +169,25 @@ def test_cells_and_enums_load_from_json_values():
     loaded = catalog.scenarios["test"]
     assert loaded.reserve[0].team is Team.OPPONENT
     assert loaded.direction[0].effects[0].effect.cell == (4, 4)
+
+
+def test_check_documents_returns_what_loads_and_every_error():
+    def document(data: dict) -> Document:
+        return Document("skills", f"skills/{data['id']}.json", {"format": 2} | data)
+
+    hit = enemies({"type": "damage", "power": 100})
+    burn = enemies({"type": "apply_status", "status": "burn", "turns": 2})
+    documents = [
+        document(skill("attack", hit)),
+        document(skill("typo", hit, colour="red")),
+        document(skill("scorch", burn)),
+    ]
+    catalog, errors = check_documents(documents)
+    assert list(catalog.skills) == ["attack", "scorch"]
+    assert [(e.path, e.field) for e in errors] == [
+        ("skills/typo.json", "colour"),
+        ("skills/scorch.json", "effects[0].effect.status"),
+    ]
+    with pytest.raises(ContentErrors) as raised:
+        build_catalog(documents)
+    assert raised.value.errors == errors

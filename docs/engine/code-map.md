@@ -224,7 +224,7 @@ Tests are under `tests/engine/`.
 | Part | Modules and main functions | Tests |
 |---|---|---|
 | Formats as models | `defs/` | `defs/` |
-| Loading, unit models, the three levels of validation | `content/loading.py`: `read_documents`, `build_catalog`, `load_catalog`; `content/units.py`: `resolve_unit`; `content/validate.py`: `check_catalog`; `content/refs.py`: `used_in`, `referenced_content` | `content/test_loading.py`, `content/test_validate.py` |
+| Loading, unit models, the three levels of validation | `content/loading.py`: `read_documents`, `check_documents` (the catalog of what loads and every error), `build_catalog`, `load_catalog`; `content/units.py`: `resolve_unit`; `content/validate.py`: `check_catalog`; `content/refs.py`: `used_in`, `referenced_content` | `content/test_loading.py`, `content/test_validate.py` |
 | Error paths | `content/errors.py`: `ContentError`, `field_path`, `validation_problems` | `content/test_loading.py`, `content/test_validate.py` |
 | Dice | `dice.py`: `Pcg32`, `BattleDice` | `test_dice.py` |
 | Replay | `replay.py`: `Recorder`, `check_replay`, `save_replay`, `load_replay` | `test_replay.py` |

@@ -11,76 +11,15 @@ import re
 import shutil
 import unicodedata
 from pathlib import Path
-from typing import Literal
-
-from pydantic import BaseModel, Field, ValidationError
 
 from src.studio.config import Settings
 from src.studio.errors import StudioError
+from src.studio.project import Project, ProjectFile
 
 logger = logging.getLogger(__name__)
 
-PROJECT_FILE = "project.json"
 RECENT_FILE = ".studio.json"
 MAX_RECENT = 10
-
-
-class ProjectFile(BaseModel):
-    """The contents of a project's `project.json`.
-
-    Attributes:
-        format: Version of the file format; always 1.
-        name: Display name of the project, 1 to 80 characters.
-        seed: Seed of the random numbers of the project's simulations.
-    """
-
-    format: Literal[1]
-    name: str = Field(min_length=1, max_length=80)
-    seed: int = 1
-
-    @classmethod
-    def read(cls, folder: Path) -> ProjectFile:
-        """Reads and validates the `project.json` of `folder`.
-
-        Args:
-            folder: Absolute path of an existing folder.
-
-        Returns:
-            The parsed file.
-
-        Raises:
-            StudioError: If the folder has no `project.json` (status 400), or
-                the file cannot be read or is not valid; the message names the
-                first invalid field.
-        """
-        file = folder / PROJECT_FILE
-        if not file.is_file():
-            raise StudioError(
-                f"{folder} is not a project: it has no {PROJECT_FILE}",
-                path=str(folder),
-            )
-        try:
-            return cls.model_validate_json(file.read_bytes())
-        except ValidationError as error:
-            first = error.errors()[0]
-            where = ".".join(str(part) for part in first["loc"])
-            reason = f"{where}: {first['msg']}" if where else first["msg"]
-            raise StudioError(
-                f"{PROJECT_FILE} is not valid: {reason}", path=str(file)
-            ) from error
-        except OSError as error:
-            raise StudioError(
-                f"{PROJECT_FILE} cannot be read: {error.strerror or error}",
-                path=str(file),
-            ) from error
-
-    def write(self, folder: Path) -> None:
-        """Writes this file as the `project.json` of `folder`.
-
-        The file is indented by two spaces and ends with a newline.
-        """
-        text = self.model_dump_json(indent=2) + "\n"
-        (folder / PROJECT_FILE).write_text(text, encoding="utf-8")
 
 
 def slugify(name: str) -> str:
@@ -106,22 +45,19 @@ class Workspace:
     One workspace exists per application (`app.state.workspace`).
 
     Attributes:
-        path: Absolute path of the open project, None while none is open.
-        project_file: The `project.json` of the open project, None while none
-            is open.
+        project: The open project, None while none is open.
     """
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
-        self.path: Path | None = None
-        self.project_file: ProjectFile | None = None
+        self.project: Project | None = None
 
     @property
     def projects_dir(self) -> Path:
         """The folder that holds the studio's projects."""
         return self._settings.projects_dir
 
-    def open(self, path: str | Path) -> Path:
+    def open(self, path: str | Path) -> Project:
         """Opens an existing project and moves it to the top of the recent list.
 
         Args:
@@ -129,7 +65,7 @@ class Workspace:
                 absolute.
 
         Returns:
-            The absolute path of the project.
+            The project, now the open one.
 
         Raises:
             StudioError: If there is no such folder (status 404), or it is not
@@ -144,19 +80,32 @@ class Workspace:
         if not folder.is_dir():
             raise StudioError(f"No folder at {folder}", status=404, path=str(folder))
         project_file = ProjectFile.read(folder)
-        self.path = folder
-        self.project_file = project_file
+        self.project = Project(folder, project_file)
         self._remember(folder)
-        return folder
+        return self.project
 
-    def create(self, name: str) -> Path:
+    def current(self) -> Project:
+        """Gives the open project, brought up to date with the files on disk.
+
+        Returns:
+            The open project, refreshed.
+
+        Raises:
+            StudioError: If no project is open (status 409).
+        """
+        if self.project is None:
+            raise StudioError("No project is open", status=409)
+        self.project.refresh()
+        return self.project
+
+    def create(self, name: str) -> Project:
         """Creates an empty project in the projects directory and opens it.
 
         Args:
             name: Display name; the folder is its slug.
 
         Returns:
-            The absolute path of the new project.
+            The new project, now the open one.
 
         Raises:
             StudioError: If the name has no letter or digit.
@@ -170,7 +119,7 @@ class Workspace:
             shutil.rmtree(folder, ignore_errors=True)
             raise
 
-    def copy_example(self, name: str) -> Path:
+    def copy_example(self, name: str) -> Project:
         """Copies the example project into a new folder and opens it.
 
         Args:
@@ -178,7 +127,7 @@ class Workspace:
                 folder is its slug.
 
         Returns:
-            The absolute path of the new project.
+            The new project, now the open one.
 
         Raises:
             StudioError: If the name has no letter or digit, or the example
