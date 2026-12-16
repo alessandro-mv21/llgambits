@@ -1,0 +1,67 @@
+"""The FastAPI application of the studio."""
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from src.studio.config import Settings
+from src.studio.errors import error_response, register_error_handlers
+
+API_PREFIX = "/api"
+
+NOT_BUILT_PAGE = """<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Studio</title></head>
+<body>
+<p>The studio's interface is not built. Run:
+<code>npm --prefix studio ci &amp;&amp; npm --prefix studio run build</code></p>
+</body>
+</html>
+"""
+
+
+def create_app(settings: Settings) -> FastAPI:
+    """Builds the studio application.
+
+    The API lives under `/api`; routers are added here with
+    `app.include_router`. Any other GET or HEAD path that matches no route is
+    answered by the single-page fallback: a file of `settings.frontend_dir`
+    when there is one, else its `index.html`, else a page saying that the
+    interface is not built. An unknown `/api` path is a 404 in the error shape.
+
+    Args:
+        settings: Host, folders and options of the server.
+
+    Returns:
+        The application, ready to be served by uvicorn or a test client.
+    """
+    app = FastAPI(title="llgambits studio")
+    app.state.settings = settings
+    register_error_handlers(app)
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        """Answers while the server is up."""
+        return {"status": "ok"}
+
+    @app.exception_handler(404)
+    async def on_not_found(request: Request, error: StarletteHTTPException) -> Response:
+        path = request.url.path
+        is_api = path == API_PREFIX or path.startswith(API_PREFIX + "/")
+        if is_api or request.method not in ("GET", "HEAD"):
+            return error_response("Not found", status=404)
+        return _serve_frontend(settings, path)
+
+    return app
+
+
+def _serve_frontend(settings: Settings, path: str) -> Response:
+    """Serves a built file for `path`, falling back to the app's entry page."""
+    root = settings.frontend_dir.resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        return HTMLResponse(NOT_BUILT_PAGE)
+    candidate = (root / path.lstrip("/")).resolve()
+    if candidate.is_file() and candidate.is_relative_to(root):
+        return FileResponse(candidate)
+    return FileResponse(index)

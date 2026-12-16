@@ -26,3 +26,15 @@ uvx pyright src
 ```
 
 Senza `--content` la CLI legge `examples/sampler/content`. Le altre opzioni (`--record`, `replay`, `schema`) sono nella [mappa del codice](docs/engine/code-map.md#command-line).
+
+### Running the studio
+
+The studio is a local web server (`src/studio/`) that exposes the engine through an HTTP API and serves the built interface.
+
+```sh
+uv run python -m src.studio    # http://127.0.0.1:8765/, opens the browser
+uv run python -m src.studio --host H --port P --projects-dir DIR --no-browser
+npm --prefix studio ci && npm --prefix studio run build   # builds the interface
+```
+
+Without a build the server still starts and `/` says how to build. Projects live in `--projects-dir` (default `~/llgambits-projects`, created if missing). `uv run python -m src.studio.openapi` prints the OpenAPI description.
