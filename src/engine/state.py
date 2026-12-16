@@ -191,6 +191,9 @@ class Turn:
         moved: Whether the unit has used its move.
         acted: Whether the unit has used its action.
         skipped: Whether the turn is skipped, so that it takes no commands.
+        knocked_out: Whether the unit playing it has been knocked out during
+            it, even if it has been revived since: the rest of the turn is
+            lost.
         commands: Commands given so far.
     """
 
@@ -200,6 +203,7 @@ class Turn:
     moved: bool = False
     acted: bool = False
     skipped: bool = False
+    knocked_out: bool = False
     commands: int = 0
 
 
@@ -330,6 +334,10 @@ class BattleState:
             effect being applied began, one for each time `note_overflow`
             noted one (so a name can repeat). The battle empties it before
             each effect and turns it into `numeric_overflow` events after.
+        fallen_statuses: The statuses a unit had just before the effect being
+            applied knocked it out, by unit id; empty if it knocked out no one.
+            The battle empties it before each effect. The unit loses them in the
+            same effect, but they still answer its `knocked_out`.
     """
 
     catalog: Catalog
@@ -351,6 +359,7 @@ class BattleState:
     outcome: Outcome | None = None
     log: list[Event] = field(default_factory=list)
     overflows: list[str] = field(default_factory=list)
+    fallen_statuses: dict[str, list[StatusInstance]] = field(default_factory=dict)
 
     def unit(self, unit_id: str) -> UnitState:
         """Finds a unit.

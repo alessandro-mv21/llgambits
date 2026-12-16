@@ -139,7 +139,7 @@ Tests are under `tests/engine/`.
 |---|---|---|
 | Event, fingerprint, canonical JSON | `events.py`: `EventKind`, `LOG_ONLY`, `Event` (with `reaction`, the report of the reaction it comes from), `HitSnapshot`, `canonical_json`, `fingerprint` | `test_events.py` |
 | The loop (queue, order of rule 1, arrest, which reaction an event comes from, cap, consequences) | `battle.py`: `Battle.drain`, `Pending`, `Lineage`, `Battle.consequences`, `Battle.execute` | `test_cycle.py`, `test_turns.py` |
-| Listeners, order of rule 2, triggers, limits | `reactions.py`: `listeners`, `triggered`, `spend_limit`, `reaction_effects`; `defs/reactions.py`: `TriggerDef` | `test_cycle.py` |
+| Listeners, order of rule 2 (the fallen unit hears its own KO), triggers, limits | `reactions.py`: `listeners`, `_unit_listeners`, `triggered`, `spend_limit`, `reaction_effects`; `effects/life.py`: `KnockOut` (records `fallen_statuses`); `defs/reactions.py`: `TriggerDef` | `test_cycle.py`, `test_revive.py` |
 | An effect for one recipient, with `if` and `chance` | `effects/do.py`: `Do`; `effects/base.py`: `Effect`, `Applied`, `Call`, `handles`, `skipped` | `test_life.py`, `test_cycle.py` |
 | Using a skill (steps 1 to 5), from a reaction too | `effects/skills.py`: `UseSkill`, `AnnounceSkill`, `use_skill` | `test_skill_use.py`, `test_counters.py` |
 | One line per event | `describe.py`: `describe` | `test_describe.py` |

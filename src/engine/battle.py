@@ -197,8 +197,9 @@ class Battle:
         2. If the objectives give one (`check_outcome`), the outcome is set and
            announced. Each time they are checked, the calculations that went
            beyond 64 bits are reported first, as `numeric_overflow` events.
-        3. If a turn is being played, and its unit fights and the turn is not
-           skipped, it waits for the next command.
+        3. If a turn is being played, and its unit fights and the turn is
+           neither skipped nor lost (its unit was knocked out during it, even if
+           revived since), it waits for the next command.
         4. If a turn is being played otherwise, the turn is closed.
         5. Else the next entry of the timeline is taken: with none the battle
            ends in a draw (reason `no_one_can_act`), and so it does for a turn
@@ -215,7 +216,9 @@ class Battle:
                 self._end(outcome)
             elif turn is None:
                 self._take_next_entry()
-            elif state.units[turn.unit].fighting and not turn.skipped:
+            elif state.units[turn.unit].fighting and not (
+                turn.skipped or turn.knocked_out
+            ):
                 return
             else:
                 self.drain([CloseTurn()])
@@ -275,8 +278,8 @@ class Battle:
         the log of the `reaction_fired` report of the nearest of them, `None`
         if there is none). Taking the first one:
 
-        1. `state.overflows` is emptied and the effect is applied, which
-           changes the state.
+        1. `state.overflows` and `state.fallen_statuses` are emptied and the
+           effect is applied, which changes the state.
         2. Its events are handled one at a time, in order: an event goes in
            the log and is immediately followed there by the reports
            (`reaction_fired`, `reaction_blocked`) of the reactions that answer
@@ -319,6 +322,7 @@ class Battle:
             self._chain += 1
             state.applied += 1
             state.overflows.clear()
+            state.fallen_statuses.clear()
             applied = pending.effect.apply(state)
             first: list[Pending] = []
             for event in applied.events:

@@ -29,7 +29,7 @@ from src.engine.defs.reactions import ActorFilter, ReactionDef, TriggerDef
 from src.engine.effects.base import Call, Effect
 from src.engine.effects.do import Do
 from src.engine.events import LOG_ONLY, Event, EventKind
-from src.engine.state import BattleState, UnitState, ZoneInstance
+from src.engine.state import BattleState, StatusInstance, UnitState, ZoneInstance
 
 
 @dataclass(frozen=True)
@@ -61,8 +61,16 @@ class Listener:
     born: int
 
 
-def _unit_listeners(state: BattleState, unit: UnitState) -> list[Listener]:
-    """Lists the listeners of the passives and then the statuses of a unit."""
+def _unit_listeners(
+    state: BattleState, unit: UnitState, statuses: list[StatusInstance] | None = None
+) -> list[Listener]:
+    """Lists the listeners of the passives and then the statuses of a unit.
+
+    Args:
+        state: The battle.
+        unit: The unit.
+        statuses: The statuses to list; None for the ones the unit has.
+    """
     found = [
         Listener(
             key=f"{unit.id}/passive/{passive}/{i}",
@@ -77,7 +85,7 @@ def _unit_listeners(state: BattleState, unit: UnitState) -> list[Listener]:
         for passive in unit.passives
         for i, reaction in enumerate(state.catalog.passives[passive].reactions)
     ]
-    for status in unit.statuses:
+    for status in unit.statuses if statuses is None else statuses:
         reactions = state.catalog.statuses[status.status].reactions
         found += [
             Listener(
@@ -122,6 +130,11 @@ def listeners(state: BattleState, event: Event) -> list[Listener]:
     the zones, by row (y) and then by column (x), whatever order they were
     created in. The direction comes last.
 
+    The subject of a `knocked_out` is listed too, right after its cause, though
+    it no longer fights: with its passives and the statuses it had just before
+    (`BattleState.fallen_statuses`), in their usual order, but only those
+    reactions whose trigger is `knocked_out` with the role `subject`.
+
     A listener whose bearer has just been created is listed too: whether it
     hears this event is up to `triggered`.
 
@@ -137,9 +150,25 @@ def listeners(state: BattleState, event: Event) -> list[Listener]:
         """Puts the cause first, then the subject, then the others (stable sort)."""
         return 0 if unit.id == event.cause else 1 if unit.id == event.subject else 2
 
+    units = state.fighting_units()
+    fallen = event.subject if event.kind is EventKind.KNOCKED_OUT else None
+    if fallen is not None and fallen in state.fallen_statuses:
+        units.append(state.units[fallen])
+    else:
+        fallen = None
     found: list[Listener] = []
-    for unit in sorted(state.fighting_units(), key=rank):
-        found += _unit_listeners(state, unit)
+    for unit in sorted(units, key=rank):
+        if unit.id == fallen:
+            found += [
+                listener
+                for listener in _unit_listeners(
+                    state, unit, state.fallen_statuses[unit.id]
+                )
+                if listener.reaction.trigger.event == "knocked_out"
+                and listener.reaction.trigger.role == "subject"
+            ]
+        else:
+            found += _unit_listeners(state, unit)
     for cell in sorted(state.zones, key=lambda cell: (cell[1], cell[0])):
         found += _zone_listeners(state, state.zones[cell])
     found += [

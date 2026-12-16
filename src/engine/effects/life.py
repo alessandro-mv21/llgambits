@@ -57,7 +57,10 @@ class KnockOut:
         """Makes the unit KO, if it is on the field with no hit points.
 
         A KO unit stays on its cell and keeps occupying it, but no longer has
-        what a fighting unit keeps (`withdraw`).
+        what a fighting unit keeps (`withdraw`). The statuses it had are kept
+        in `state.fallen_statuses` so that they can answer its `knocked_out`,
+        and if it is the unit in turn, the turn is marked as lost
+        (`Turn.knocked_out`).
 
         Args:
             state: The battle.
@@ -73,6 +76,9 @@ class KnockOut:
         if not unit.on_field or unit.hp > 0:
             return Applied()
         unit.unit_state = UnitStatus.KO
+        state.fallen_statuses[self.unit] = list(unit.statuses)
+        if state.turn is not None and state.turn.unit == self.unit:
+            state.turn.knocked_out = True
         knocked_out = Event(EventKind.KNOCKED_OUT, self.source, self.unit)
         return Applied(events=(knocked_out, *withdraw(state, self.unit, "ko")))
 

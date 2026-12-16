@@ -145,7 +145,10 @@ any). Edge cases:
 `battle_ended`. A scenario with no objectives has two, with fixed ids:
 `opponents_out` (victory) and `players_out` (defeat). A team is out when it has
 no boss on the field, or, if it has no boss at all, no unit on the field. If the
-objectives that hold have different results, the battle is a draw.
+objectives that hold have different results, the battle is a draw. The check
+is made after the whole chain, so a boss that is revived in the chain of its own
+knock out (see [Reraise](events-and-reactions.md#2-valutazione-e-ordine)) never
+leaves its team without a boss, and the battle goes on.
 
 **Dialogue.** In the event each line has `speaker` (the name of the unit, or the
 free text written in the file) and `unit` (the id of the unit, or null), so that

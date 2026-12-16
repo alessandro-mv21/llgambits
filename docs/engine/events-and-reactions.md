@@ -83,7 +83,8 @@ consequences():
             none left -> draw (no_one_can_act)
             a turn past the turn limit -> draw (turn_limit)
             otherwise drain([next entry])
-        else if the unit in turn fights and the turn is not skipped:
+        else if the unit in turn fights and the turn is neither skipped
+                nor lost (its unit was knocked out during it):
             wait for the next command, stop
         else:
             drain([close the turn])
@@ -191,6 +192,44 @@ emissione.
 
 La regia viene per ultima: commenta e cambia la battaglia dopo che le unità
 hanno reagito.
+
+**The unit that falls hears its own knock out.** A KO unit is out of the fight,
+so it is not listed for any event; the one exception is its own `knocked_out`.
+When that event is answered, its subject is listed right after its cause (where
+the subject always goes), with its passives and the statuses it had just before
+the KO, in their usual order. Of these only the reactions whose trigger is
+`knocked_out` with the role `subject` can fire; filters, limits, condition and
+rule 3 are as usual. Their keys and "I" are as if the statuses were still there
+(`b/status/7/0`), while the conditions see the unit as it is now: KO, with no
+statuses. The KO takes the statuses away in the same effect, so they would be
+gone by the time the event is answered: `KnockOut` records them in
+`BattleState.fallen_statuses` first (the loop empties it before each effect).
+The log order does not change: `knocked_out`, its reports, the `status_removed`
+and `charge_canceled` events, then the effects of the reactions that fired.
+
+Example: b has 60 maximum HP and the status Reraise, applied by a: "when I am
+knocked out, I am revived with 25% of my maximum". a takes all of b's HP. The
+log, leaving out the reports, is `hp_lost` (b), `knocked_out` (b),
+`status_removed` (b, reason `ko`), `revived` (b): 25% of 60 is 15 HP, and the
+cause of `revived` is a, who applied the status. With a passive `mourn` on a
+and on c (both on `knocked_out`, role `any`) the reports of the KO are, in
+order: `a/passive/mourn/0` (the cause), `b/status/1/0` (the fallen unit),
+`c/passive/mourn/0` (the others).
+
+Edge cases:
+
+- A reaction with the role `any` does not hear the KO of the unit that holds
+  it, nor does one on another event (a `status_removed` with the role
+  `subject` on a status of the fallen unit stays silent).
+- A limit works as usual: Auto-life with `once_per_battle` revives the unit the
+  first time; the second time it stays KO, with no `revived`.
+- The outcome is checked only after the chain, as always: a boss revived in the
+  chain of its KO keeps its team in the battle.
+- The damage that takes a unit to 0 is still not heard by the unit (see rule 1):
+  between the damage and the KO it is out of the fight.
+- A unit knocked out during its own turn loses the rest of the turn even if it
+  is revived in the same chain (`Turn.knocked_out`): see
+  [commands](commands.md#casi-limite).
 
 ### 3. Arresto
 

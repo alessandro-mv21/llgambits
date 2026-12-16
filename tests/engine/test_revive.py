@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from src.engine.defs.base import UnitStatus
+from src.engine.defs.base import Result, UnitStatus
 from src.engine.defs.commands import EndTurnCommand, SkillCommand
 from src.engine.effects.life import KnockOut
 from src.engine.events import EventKind
@@ -16,6 +16,7 @@ from tests.engine.helpers import (
     reaction,
     say,
     scenario,
+    seen,
     skill,
     to,
     unit,
@@ -27,6 +28,41 @@ RALLY = {
     "name": "Rally",
     "reactions": [
         reaction({"event": "revived", "role": "subject"}, to(None, say("back")))
+    ],
+}
+
+
+RERAISE = {
+    "id": "reraise",
+    "name": "Reraise",
+    "reactions": [
+        reaction(
+            {"event": "knocked_out", "role": "subject"},
+            to("bearer", {"type": "revive", "max_hp_percent": 25}),
+        )
+    ],
+}
+AUTO_LIFE = {
+    "id": "auto_life",
+    "name": "Auto-life",
+    "reactions": [
+        reaction(
+            {"event": "knocked_out", "role": "subject"},
+            to("bearer", {"type": "revive", "amount": 10}),
+            limit="once_per_battle",
+        )
+    ],
+}
+MOURN = {
+    "id": "mourn",
+    "name": "Mourn",
+    "reactions": [reaction("knocked_out", to(None, say("mourn")))],
+}
+ECHO = {
+    "id": "echo",
+    "name": "Echo",
+    "reactions": [
+        reaction({"event": "status_removed", "role": "subject"}, to(None, say("echo")))
     ],
 }
 
@@ -58,6 +94,13 @@ def arena(passives=(), statuses=(), skills=(), units=(), **b_fields):
             ),
         )
     )
+
+
+def teach(fight, passive, *unit_ids):
+    """Gives a passive that the catalog has to units that do not have it."""
+    for unit_id in unit_ids:
+        unit = fight.state.units[unit_id]
+        unit.passives = (*unit.passives, passive)
 
 
 def fallen(fight, unit_id="b"):
@@ -176,3 +219,93 @@ def test_a_skill_revives_a_fallen_ally():
     assert (d.unit_state, d.hp) == (UnitStatus.ON_FIELD, 50)
     [revived] = events_of(fight, EventKind.REVIVED)
     assert (revived.cause, revived.subject) == ("a", "d")
+
+
+def test_a_reraise_status_revives_its_bearer_after_the_knock_out():
+    fight = arena(statuses=[RERAISE])
+    do(fight, {"type": "apply_status", "status": "reraise", "turns": None})
+    start = len(fight.state.log)
+    do(fight, {"type": "lose_hp", "amount": 100})
+    assert seen(fight, start) == [
+        ("hp_lost", "b"),
+        ("knocked_out", "b"),
+        ("status_removed", "b"),
+        ("revived", "b"),
+        ("dialogue", None),  # b's passive rally answers revived
+    ]
+    revived = events_of(fight, EventKind.REVIVED)[0]
+    assert (revived.cause, revived.data["hp"]) == ("a", 15)  # a applied it
+    assert fight.state.units["b"].statuses == []
+
+
+def test_auto_life_revives_once_per_battle():
+    fight = arena(passives=[AUTO_LIFE])
+    do(fight, {"type": "lose_hp", "amount": 100})
+    b = fight.state.units["b"]
+    assert (b.unit_state, b.hp) == (UnitStatus.ON_FIELD, 10)
+    do(fight, {"type": "lose_hp", "amount": 100})
+    assert (b.unit_state, b.hp) == (UnitStatus.KO, 0)
+    assert len(events_of(fight, EventKind.REVIVED)) == 1
+
+
+def test_a_boss_revived_in_the_chain_of_its_knock_out_keeps_the_battle_going():
+    fight = arena(passives=[AUTO_LIFE], boss=True)
+    fight.start()
+    do(fight, {"type": "lose_hp", "amount": 100})
+    fight.consequences()
+    assert fight.state.outcome is None
+    do(fight, {"type": "lose_hp", "amount": 100})
+    fight.consequences()
+    outcome = fight.state.outcome
+    assert outcome is not None
+    assert (outcome.result, outcome.reason) == (Result.VICTORY, "objective")
+
+
+def test_the_fallen_unit_hears_only_its_own_knock_out_as_subject():
+    fight = arena(passives=[MOURN], statuses=[ECHO])
+    teach(fight, "mourn", "c")
+    do(fight, {"type": "apply_status", "status": "echo", "turns": None})
+    do(fight, {"type": "lose_hp", "amount": 100})
+    fired = events_of(fight, EventKind.REACTION_FIRED)
+    assert [e.data["instance"] for e in fired] == ["c/passive/mourn/0"]
+    assert spoken(fight) == ["mourn"]
+
+
+def test_who_answers_a_knock_out_cause_first_then_the_fallen_unit_then_the_others():
+    fight = arena(statuses=[RERAISE], passives=[MOURN])
+    teach(fight, "mourn", "a", "c")
+    b = fight.state.units["b"]
+    b.passives = tuple(p for p in b.passives if p != "mourn")
+    do(fight, {"type": "apply_status", "status": "reraise", "turns": None})
+    number = fight.state.units["b"].statuses[0].number
+    do(fight, {"type": "lose_hp", "amount": 100})
+    [index] = [
+        i
+        for i, event in enumerate(fight.state.log)
+        if event.kind is EventKind.KNOCKED_OUT
+    ]
+    answers = [
+        e.data["instance"]
+        for e in events_of(fight, EventKind.REACTION_FIRED)
+        if e.data["event"] == index
+    ]
+    assert answers == [
+        "a/passive/mourn/0",
+        f"b/status/{number}/0",
+        "c/passive/mourn/0",
+    ]
+
+
+def test_a_unit_knocked_out_and_revived_during_its_own_turn_loses_the_rest_of_it():
+    fight = arena(passives=[AUTO_LIFE])
+    teach(fight, "auto_life", "a")
+    fight.start()
+    assert fight.state.turn is not None and fight.state.turn.unit == "a"
+    do(fight, {"type": "lose_hp", "amount": 100}, recipient="a", source="a")
+    fight.consequences()
+    a = fight.state.units["a"]
+    assert (a.unit_state, a.hp) == (UnitStatus.ON_FIELD, 10)
+    assert "a" in fight.state.timeline.readiness
+    ended = events_of(fight, EventKind.TURN_ENDED)
+    assert [e.subject for e in ended] == ["a"]
+    assert fight.state.turn is not None and fight.state.turn.unit != "a"

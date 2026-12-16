@@ -167,8 +167,10 @@ l'azione resta solo Fine turno, che il laboratorio manda da solo.
 - **Agire prima di muoversi:** legale; dopo l'azione resta la mossa.
 - **Skill libera dopo l'azione:** legale, se si può pagare; resta nell'elenco
   finché si può pagare.
-- **KO o uscita durante il proprio turno** (per esempio per un
-  contrattacco): il turno finisce subito, come oggi.
+- **KO or exit during one's own turn** (a counterattack, for example): the
+  turn ends at once. A unit that is revived in the same chain (Reraise) does
+  not get the turn back: `KnockOut` marks the turn as lost (`Turn.knocked_out`)
+  and `consequences` closes it. The unit is back on the timeline with readiness 0.
 - **Area *tutti*:** una voce sola, mirata sulla propria cella.
 - **Due percorsi con lo stesso costo:** l'elenco porta quello dello
   spareggio fisso; uno diverso, dato da un umano, è legale lo stesso.
