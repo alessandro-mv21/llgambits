@@ -4,8 +4,9 @@ import { humanize } from "../schema";
 const ANY = "any";
 
 /**
- * The events a trigger can listen to, in the groups the engine docs tell them
- * in (`docs/engine/events-and-reactions.md`). `any` stands apart.
+ * The events a trigger can listen to, in the studio's own groups (the engine
+ * docs list the events flat, in `docs/engine/events-and-reactions.md`). `any`
+ * stands apart.
  */
 export const EVENT_GROUPS: readonly {
   label: string;

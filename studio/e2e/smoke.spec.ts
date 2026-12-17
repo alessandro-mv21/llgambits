@@ -15,7 +15,7 @@ test("a new project opens in the workspace, which the palette and the dividers d
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
 
-  await page.getByLabel("Name").first().fill("E2E project");
+  await page.getByLabel("Name", { exact: true }).first().fill("E2E project");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "E2E project" }),

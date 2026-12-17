@@ -9,8 +9,10 @@ open; closing only leaves the page.
 Below it, four areas:
 
 - **Library**, on the left: every definition of the project.
-- **Centre**: the open definitions, one tab each.
-- **Properties**, on the right: what the selected definition uses and what
+- **Centre**: the open definitions, one tab each, each an editor (see
+  [Editing content](editors.md)).
+- **Properties**, on the right: the form of what is selected in the active
+  editor, or, for a definition picked in the library, what it uses and what
   uses it.
 - **Problems**, at the bottom.
 
@@ -36,6 +38,12 @@ monospace (by the id alone when the file has no name), sorted by name.
 Click a definition to select it (Properties follows). Double click, or press
 Enter, to open it in a tab.
 
+Each kind has a **+** button for a new definition, and each definition an
+**Actions** button, with Open, Duplicate, Rename and Delete; a right click, or
+Shift+F10 (or the Menu key) on a focused definition, opens the same menu. F2
+renames the focused definition and Delete deletes it. These and the trash are
+described in [Editing content](editors.md#creating-copying-renaming-deleting).
+
 The library is a tree for assistive technology and the keyboard: Up and Down
 move, Home and End go to the first and last, Right opens a kind or moves into
 it, Left closes a kind or goes up to it, Enter opens a definition (or opens and
@@ -43,33 +51,39 @@ closes a kind), Space selects.
 
 ## The definition view
 
-A tab shows one definition, read-only for now: its name, kind, id and file
+A tab is the editor of one definition: header with its name, kind, id and file
 (for a scenario that cannot be played, also "Unplayable:" and why; when the
 reason starts with the file of another definition, that file is a link that
-opens it), the problems of the file, and the file's text with line numbers. A problem has
-a field path such as `effects[0].effect.power`; the studio looks for that key
-in the text and marks its line. This is a best effort: when the key cannot be
-found (or the file is not valid JSON), the problem is listed without a mark.
-"Line N" next to a problem scrolls to its line.
+opens it), a summary sentence and "Used by", then its entries as sentences.
+[Editing content](editors.md) describes it.
 
 A definition is opened once: opening it again selects its tab.
 
+A file that is not a JSON object (for instance one cut short by another
+program) cannot be edited: its tab shows the problems and the file's text as it
+is, and the studio loads it again when it changes on disk.
+
 ## Properties
 
-The panel describes the selected definition (the last one you clicked in the
-library, or the active tab): **Uses**, the definitions it names, and **Used
-by**, those that name it. They are links that open the other definition. A
-name the project does not have is shown as "not in the project". "Used by" is
-filled even for a file that does not load, so you can see what a broken file
-affects.
+The panel follows the active tab. While the tab's definition is selected, it is
+the form of what is selected in the editor (see
+[Editing content](editors.md#properties)). When you pick another definition in
+the library without opening it, it describes that one instead: **Uses**, the
+definitions it names, and **Used by**, those that name it. They are links that
+open the other definition. A name the project does not have is shown as "not in
+the project". "Used by" is filled even for a file that does not load, so you
+can see what a broken file affects.
 
 ## Problems
 
 The bottom panel lists the problems of the whole project: file, field and
 message, ordered by file then field. The tab shows the count. Click a row (or
-press Enter on its file name) to open that definition and jump to the line of
-the field. Problems in files that are not definitions, such as `project.json`,
-are listed but go nowhere.
+press Enter on its file name) to open that definition, select the entry the
+problem is about and put the focus on its field. Problems in files that are
+not definitions, such as `project.json`, are listed but go nowhere.
+
+The panel's second tab, **Trash**, lists the deleted definitions, which can be
+restored ([Editing content](editors.md#the-trash)).
 
 ## Changes on disk
 
@@ -94,7 +108,8 @@ reached for three checks in a row, a quiet note says "Lost contact with the
 studio server"; it goes away when the server answers again.
 
 A file that stops being valid does not disappear: it stays in the library with
-its problems, and its text is shown as it is on disk.
+its problems. What happens to an editor that is open on a file that changed
+is in [Editing content](editors.md#when-the-file-changes-on-disk).
 
 ## Theme and accent
 
@@ -128,7 +143,12 @@ accent applies, so the accent works the same in every theme mode.
 |---|---|
 | Ctrl+K (Cmd+K on macOS) | Opens and closes the command palette: type to find an action or a definition by name or id, Up and Down to choose, Enter to run, Esc to close |
 | Alt+W (Option+W on macOS) | Closes the active tab. Ignored while you are typing in a field |
-| Delete | On a focused tab, closes it. Focus then moves to the next tab |
+| Delete | On a focused tab, closes it. Focus then moves to the next tab. On a focused definition of the library, deletes it (after a confirmation) |
+| F2 | On a focused definition of the library, renames it |
+| Shift+F10, Menu | On a focused definition or kind of the library, opens its menu |
+| Ctrl+Z (Cmd+Z on macOS) | In an editor, undoes the last change, also while typing in a field |
+| Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z on macOS) | In an editor, does an undone change again |
+| Alt+Up, Alt+Down (Option on macOS) | On a focused entry of an editor, moves it up or down |
 | Left, Right, Home, End | On a focused tab, move between tabs |
 | Middle click | On a tab, closes it |
 | Left, Right, Up, Down | On a focused divider, resize by 16 pixels |
