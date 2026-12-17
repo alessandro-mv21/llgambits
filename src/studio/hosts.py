@@ -10,8 +10,11 @@ page out of the projects on disk.
 It is not what stops a page of another site from writing blindly (a form or a
 `fetch` with `mode: "no-cors"` to `http://localhost:8765` carries the right
 `Host`): there the writes are stopped by their bodies, which the routes accept
-only as `application/json`, a type that a cross-site page cannot send without a
-preflight that the server does not grant.
+only as `application/json` (FastAPI refuses a JSON body of another content
+type), a type that a cross-site page cannot send without a preflight that the
+server does not grant. The one exception is the upload of an image
+(`src.studio.routes.assets`), accepted only as `image/png`, `image/jpeg` or
+`image/webp`, which need a preflight just the same.
 """
 
 from starlette.datastructures import Headers

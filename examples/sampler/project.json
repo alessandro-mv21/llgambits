@@ -1,5 +1,6 @@
 {
   "format": 1,
   "name": "Sampler",
-  "seed": 1
+  "seed": 1,
+  "team_colours": {"player": "#2f7fd0", "opponent": "#d4552f"}
 }

@@ -10,7 +10,14 @@ from src.studio.config import Settings
 from src.studio.errors import ErrorResponse, error_response, register_error_handlers
 from src.studio.hosts import HostCheck, allowed_hosts
 from src.studio.projects import Workspace
-from src.studio.routes import content, library, presentation, projects, scenarios
+from src.studio.routes import (
+    assets,
+    content,
+    library,
+    presentation,
+    projects,
+    scenarios,
+)
 
 API_PREFIX = "/api"
 
@@ -60,6 +67,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_middleware(HostCheck, allowed=allowed_hosts(settings))
 
     app.include_router(projects.router, prefix=API_PREFIX)
+    app.include_router(assets.router, prefix=API_PREFIX)
     app.include_router(content.router, prefix=API_PREFIX)
     app.include_router(library.router, prefix=API_PREFIX)
     app.include_router(scenarios.router, prefix=API_PREFIX)

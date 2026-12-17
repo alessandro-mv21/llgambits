@@ -32,9 +32,12 @@ from src.engine.content.refs import (
     walk_content,
     walk_scenario,
 )
+from src.engine.content.writing import format_json
+from src.studio.assets import asset_files
 from src.studio.errors import StudioError
 from src.studio.presentation import (
     PRESENTATION_FILE,
+    Colour,
     PresentationFile,
     load_presentation,
 )
@@ -68,6 +71,24 @@ _Snapshot = frozenset[tuple[str, int, int, int]]
 """The files of a project: relative path, modification time in ns, size and inode."""
 
 
+class TeamColours(BaseModel):
+    """The colours of the two teams on the board.
+
+    The defaults reach a contrast of 3:1 against the paper of the light theme
+    and of the dark one (WCAG 1.4.11 for graphics), so a token ringed in its
+    team colour reads on both.
+
+    Attributes:
+        player: Colour of the player's units.
+        opponent: Colour of the opponent's units.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    player: Colour = "#2f7fd0"
+    opponent: Colour = "#d4552f"
+
+
 class ProjectFile(BaseModel):
     """The contents of a project's `project.json`.
 
@@ -78,6 +99,7 @@ class ProjectFile(BaseModel):
         format: Version of the file format; always 1.
         name: Display name of the project, 1 to 80 characters.
         seed: Seed of the random numbers of the project's simulations.
+        team_colours: Colours of the two teams on the board.
     """
 
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -85,6 +107,7 @@ class ProjectFile(BaseModel):
     format: Literal[1]
     name: str = Field(min_length=1, max_length=80)
     seed: StrictInt = 1
+    team_colours: TeamColours = Field(default_factory=TeamColours)
 
     @classmethod
     def read(cls, folder: Path) -> ProjectFile:
@@ -122,13 +145,17 @@ class ProjectFile(BaseModel):
                 path=str(file),
             ) from error
 
-    def write(self, folder: Path) -> None:
-        """Writes this file as the `project.json` of `folder`.
+    def text(self) -> str:
+        """Gives the text of the file: every field, in the layout of the files.
 
-        The file is indented by two spaces and ends with a newline.
+        That layout is two-space indentation, an object on one line when it
+        fits in 88 columns, and a final newline (see `format_json`).
         """
-        text = self.model_dump_json(indent=2) + "\n"
-        (folder / PROJECT_FILE).write_text(text, encoding="utf-8")
+        return format_json(self.model_dump(mode="json"))
+
+    def write(self, folder: Path) -> None:
+        """Writes this file as the `project.json` of `folder`."""
+        (folder / PROJECT_FILE).write_text(self.text(), encoding="utf-8")
 
 
 @dataclass(frozen=True)
@@ -333,13 +360,14 @@ class Project:
     def refresh(self) -> bool:
         """Reloads the project if its files changed since the last load.
 
-        A change is `project.json`, `presentation.json` or a `*.json` file in
-        the folder of a kind under `content/` (the files the loader reads) that
-        was added, deleted or modified (a different modification time, size or
-        inode: an atomic save puts a new file in place, which has a new inode
-        even when the size and the timestamp tick are the same). Other files do
-        not count, and an unchanged project is not read again. If the load
-        fails, nothing changes and the next call tries again.
+        A change is `project.json`, `presentation.json`, a `*.json` file in
+        the folder of a kind under `content/` (the files the loader reads) or
+        an image of `assets/` that was added, deleted or modified (a different
+        modification time, size or inode: an atomic save puts a new file in
+        place, which has a new inode even when the size and the timestamp tick
+        are the same). Other files do not count, and an unchanged project is
+        not read again. If the load fails, nothing changes and the next call
+        tries again.
 
         Returns:
             Whether the files changed; if so, `revision` grew by one.
@@ -355,16 +383,18 @@ class Project:
     def _take_snapshot(self) -> _Snapshot:
         """Records the files the loader reads and their state.
 
-        These are `project.json`, `presentation.json` and the `*.json` files of
+        These are `project.json`, `presentation.json`, the `*.json` files of
         the folder of each kind under `content/`, found as `read_documents`
-        finds them. A file that cannot be examined, because it vanished while
-        the folders were being scanned, is left out: it counts as deleted.
+        finds them, and the images of `assets/` (see `asset_files`). A file that
+        cannot be examined, because it vanished while the folders were being
+        scanned, is left out: it counts as deleted.
         """
         files = [self.root / PROJECT_FILE, self.root / PRESENTATION_FILE]
         for kind in KINDS:
             folder = self.root / CONTENT_DIR / kind
             if folder.is_dir():
                 files.extend(path for path in folder.glob("*.json") if path.is_file())
+        files.extend(asset_files(self.root))
         snapshot = set()
         for path in files:
             try:

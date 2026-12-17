@@ -33,6 +33,7 @@ def test_creating_a_project_makes_its_folder_and_opens_it(
         "format": 1,
         "name": "My Game",
         "seed": 1,
+        "team_colours": {"player": "#2f7fd0", "opponent": "#d4552f"},
     }
     assert (folder / "project.json").read_text().endswith("\n")
     assert (folder / "content").is_dir()

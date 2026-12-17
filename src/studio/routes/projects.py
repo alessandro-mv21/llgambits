@@ -3,10 +3,11 @@
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
-from src.studio.project import Project
+from src.studio.project import PROJECT_FILE, Project, ProjectFile, TeamColours
 from src.studio.routes.deps import CurrentProject, workspace
+from src.studio.writes import require_open, save_settings
 
 router = APIRouter(tags=["projects"])
 
@@ -55,6 +56,31 @@ class RevisionView(BaseModel):
 
     revision: int
     path: str
+
+
+class ProjectSettings(BaseModel):
+    """What the settings of a project hold.
+
+    Attributes:
+        name: Display name, 1 to 80 characters.
+        seed: Seed of the random numbers of the project's simulations.
+        team_colours: Colours of the two teams on the board.
+    """
+
+    name: str = Field(min_length=1, max_length=80)
+    seed: StrictInt
+    team_colours: TeamColours
+
+
+class SaveSettings(ProjectSettings):
+    """Body of the route that saves the project's settings.
+
+    Attributes:
+        project: Absolute path of the project the client has open; the save is
+            refused if the server has another one open.
+    """
+
+    project: str
 
 
 class ProjectList(BaseModel):
@@ -146,3 +172,32 @@ def get_revision(project: CurrentProject) -> RevisionView:
     """Gives the revision and the path of the open project, for polling for
     changes: a client reloads when either differs from what it knows."""
     return RevisionView(revision=project.state().revision, path=str(project.root))
+
+
+@router.get("/project/settings")
+def get_settings(project: CurrentProject) -> ProjectSettings:
+    """Gives the settings of the open project, as its `project.json` holds them."""
+    file = project.state().file
+    return ProjectSettings(
+        name=file.name, seed=file.seed, team_colours=file.team_colours
+    )
+
+
+@router.put("/project/settings")
+def put_settings(body: SaveSettings, project: CurrentProject) -> ProjectSummary:
+    """Saves the project's name, seed and team colours over its `project.json`.
+
+    The file is rewritten whole, in the layout of the other files, and the
+    answer is the summary a GET of the project would give now, with the new
+    revision. A save is refused (409) when it is for another project than the
+    open one.
+    """
+    require_open(project, body.project, PROJECT_FILE)
+    save_settings(
+        project,
+        ProjectFile(
+            format=1, name=body.name, seed=body.seed, team_colours=body.team_colours
+        ),
+    )
+    project.refresh()
+    return _summary(project)

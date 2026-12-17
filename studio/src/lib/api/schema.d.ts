@@ -109,6 +109,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settings
+         * @description Gives the settings of the open project, as its `project.json` holds them.
+         */
+        get: operations["get_settings_api_project_settings_get"];
+        /**
+         * Put Settings
+         * @description Saves the project's name, seed and team colours over its `project.json`.
+         *
+         *     The file is rewritten whole, in the layout of the other files, and the
+         *     answer is the summary a GET of the project would give now, with the new
+         *     revision. A save is refused (409) when it is for another project than the
+         *     open one.
+         */
+        put: operations["put_settings_api_project_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assets
+         * @description Lists the project's images, sorted by name.
+         */
+        get: operations["list_assets_api_assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Asset
+         * @description Gives an image's bytes with its content type.
+         *
+         *     The name is checked before the file system is touched. The answer is
+         *     marked `nosniff` and must be revalidated by the browser, so a replaced
+         *     image shows at once. A name the rule allows with no such image is a 404.
+         */
+        get: operations["get_asset_api_assets__name__get"];
+        /**
+         * Put Asset
+         * @description Adds an image: the body is the image itself, sent as its own content type.
+         *
+         *     Refused with 409 when it is for another project than the open one (checked
+         *     first), or when an image of that name exists and `replace` is false; with
+         *     400 when the name is not one the rule allows (1 to 64 lowercase letters,
+         *     digits, `-` and `_`, then `.png`, `.jpg`, `.jpeg` or `.webp`), the content
+         *     type is not the one the extension means, or the bytes do not start like
+         *     that format; with 413 when the body is over 2 MiB. The size is enforced as
+         *     the body is read, so a larger one is never held in memory. The answer
+         *     carries the new revision.
+         */
+        put: operations["put_asset_api_assets__name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library": {
         parameters: {
             query?: never;
@@ -385,6 +471,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AssetInfo
+         * @description An image of the project.
+         *
+         *     Attributes:
+         *         name: File name, such as `knight.png`.
+         *         size: Size in bytes.
+         */
+        AssetInfo: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /**
+         * AssetSaved
+         * @description The answer to an image upload.
+         *
+         *     Attributes:
+         *         revision: The project's revision after the image was written.
+         */
+        AssetSaved: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            /** Revision */
+            revision: number;
+        };
         /**
          * ContentFile
          * @description A file of the project, as the answer of a rename lists it.
@@ -680,6 +795,22 @@ export interface components {
             path: string;
         };
         /**
+         * ProjectSettings
+         * @description What the settings of a project hold.
+         *
+         *     Attributes:
+         *         name: Display name, 1 to 80 characters.
+         *         seed: Seed of the random numbers of the project's simulations.
+         *         team_colours: Colours of the two teams on the board.
+         */
+        ProjectSettings: {
+            /** Name */
+            name: string;
+            /** Seed */
+            seed: number;
+            team_colours: components["schemas"]["TeamColours"];
+        };
+        /**
          * ProjectSummary
          * @description The open project at a glance.
          *
@@ -815,6 +946,23 @@ export interface components {
             force: boolean;
         };
         /**
+         * SaveSettings
+         * @description Body of the route that saves the project's settings.
+         *
+         *     Attributes:
+         *         project: Absolute path of the project the client has open; the save is
+         *             refused if the server has another one open.
+         */
+        SaveSettings: {
+            /** Name */
+            name: string;
+            /** Seed */
+            seed: number;
+            team_colours: components["schemas"]["TeamColours"];
+            /** Project */
+            project: string;
+        };
+        /**
          * SavedContent
          * @description A content after it was written: its view, from the file as written.
          *
@@ -875,6 +1023,30 @@ export interface components {
          * @enum {string}
          */
         Team: "player" | "opponent";
+        /**
+         * TeamColours
+         * @description The colours of the two teams on the board.
+         *
+         *     The defaults reach a contrast of 3:1 against the paper of the light theme
+         *     and of the dark one (WCAG 1.4.11 for graphics), so a token ringed in its
+         *     team colour reads on both.
+         *
+         *     Attributes:
+         *         player: Colour of the player's units.
+         *         opponent: Colour of the opponent's units.
+         */
+        TeamColours: {
+            /**
+             * Player
+             * @default #2f7fd0
+             */
+            player: string;
+            /**
+             * Opponent
+             * @default #d4552f
+             */
+            opponent: string;
+        };
         /**
          * TrashEntry
          * @description A deleted content in the trash.
@@ -1136,6 +1308,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_settings_api_project_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSettings"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_settings_api_project_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_assets_api_assets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetInfo"][];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_asset_api_assets__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_asset_api_assets__name__put: {
+        parameters: {
+            query: {
+                project: string;
+                replace?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetSaved"];
                 };
             };
             /** @description Default Response */

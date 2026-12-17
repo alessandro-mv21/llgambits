@@ -28,6 +28,7 @@ from src.engine.catalog import KINDS, SINGULAR
 from src.engine.content.refs import rename_references
 from src.engine.content.writing import content_hash, format_document
 from src.engine.defs.base import ID_PATTERN
+from src.studio.assets import ASSETS_DIR
 from src.studio.errors import StudioError
 from src.studio.files import read_json_file
 from src.studio.presentation import (
@@ -37,10 +38,12 @@ from src.studio.presentation import (
 )
 from src.studio.project import (
     CONTENT_DIR,
+    PROJECT_FILE,
     TRASH_DIR,
     Entry,
     Kind,
     Project,
+    ProjectFile,
     ProjectState,
 )
 
@@ -146,8 +149,8 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(microsecond=0)
 
 
-def _stage(path: Path, text: str, like: Path | None) -> Path:
-    """Writes a text to a new temporary file next to a file.
+def _stage(path: Path, contents: str | bytes, like: Path | None) -> Path:
+    """Writes a text or bytes to a new temporary file next to a file.
 
     The temporary file is in the same folder as `path` (the same filesystem,
     so moving it over `path` is atomic), is flushed to disk and does not end
@@ -155,7 +158,7 @@ def _stage(path: Path, text: str, like: Path | None) -> Path:
 
     Args:
         path: Absolute path of the file the text is meant for.
-        text: The contents, written as UTF-8 with the line ends it has.
+        contents: Bytes, or a text written as UTF-8 with the line ends it has.
         like: A file whose permissions the temporary file takes; None to keep
             the default ones.
 
@@ -169,8 +172,10 @@ def _stage(path: Path, text: str, like: Path | None) -> Path:
         dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
     )
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as file:
-            file.write(text)
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(
+                contents.encode("utf-8") if isinstance(contents, str) else contents
+            )
             file.flush()
             os.fsync(file.fileno())
         if like is not None:
@@ -309,6 +314,57 @@ def save_presentation(
             _replace(_stage(path, text, like=like), path)
         except OSError as error:
             raise _io_error(PRESENTATION_FILE, "written", error) from error
+
+
+def save_settings(project: Project, file: ProjectFile) -> None:
+    """Writes the settings over the project's `project.json`.
+
+    The file is replaced whole, in one step, under the project's write lock.
+
+    Args:
+        project: The open project.
+        file: The new contents of `project.json`.
+
+    Raises:
+        StudioError: If the file cannot be written (status 500).
+    """
+    with project.write_lock:
+        try:
+            write_atomically(project.root / PROJECT_FILE, file.text())
+        except OSError as error:
+            raise _io_error(PROJECT_FILE, "written", error) from error
+
+
+def save_asset(project: Project, name: str, data: bytes, replace: bool) -> None:
+    """Writes an image of the project, creating the `assets/` folder if need be.
+
+    Like a save, the file appears whole or not at all, and the check that
+    the image does not exist yet and the write happen under the project's
+    write lock.
+
+    Args:
+        project: The open project.
+        name: The image name, already checked.
+        data: The image, already checked.
+        replace: Whether an image of that name may be overwritten.
+
+    Raises:
+        StudioError: If an image of that name exists and `replace` is false
+            (status 409), or the file cannot be written (status 500).
+    """
+    relative = f"{ASSETS_DIR}/{name}"
+    path = project.root / relative
+    with project.write_lock:
+        if path.exists() and not replace:
+            raise StudioError(
+                f"An image named {name} exists", status=409, path=relative
+            )
+        try:
+            path.parent.mkdir(exist_ok=True)
+            like = path if path.is_file() else None
+            _replace(_stage(path, data, like=like), path)
+        except OSError as error:
+            raise _io_error(relative, "written", error) from error
 
 
 def create_content(project: Project, kind: str, content_id: str, text: str) -> None:

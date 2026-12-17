@@ -225,6 +225,253 @@
         }
       }
     },
+    "/api/project/settings": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Settings",
+        "description": "Gives the settings of the open project, as its `project.json` holds them.",
+        "operationId": "get_settings_api_project_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Put Settings",
+        "description": "Saves the project's name, seed and team colours over its `project.json`.\n\nThe file is rewritten whole, in the layout of the other files, and the\nanswer is the summary a GET of the project would give now, with the new\nrevision. A save is refused (409) when it is for another project than the\nopen one.",
+        "operationId": "put_settings_api_project_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "List Assets",
+        "description": "Lists the project's images, sorted by name.",
+        "operationId": "list_assets_api_assets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Assets Api Assets Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{name}": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Get Asset",
+        "description": "Gives an image's bytes with its content type.\n\nThe name is checked before the file system is touched. The answer is\nmarked `nosniff` and must be revalidated by the browser, so a replaced\nimage shows at once. A name the rule allows with no such image is a 404.",
+        "operationId": "get_asset_api_assets__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Put Asset",
+        "description": "Adds an image: the body is the image itself, sent as its own content type.\n\nRefused with 409 when it is for another project than the open one (checked\nfirst), or when an image of that name exists and `replace` is false; with\n400 when the name is not one the rule allows (1 to 64 lowercase letters,\ndigits, `-` and `_`, then `.png`, `.jpg`, `.jpeg` or `.webp`), the content\ntype is not the one the extension means, or the bytes do not start like\nthat format; with 413 when the body is over 2 MiB. The size is enforced as\nthe body is read, so a larger one is never held in memory. The answer\ncarries the new revision.",
+        "operationId": "put_asset_api_assets__name__put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "replace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Replace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetSaved"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/library": {
       "get": {
         "tags": [
@@ -886,6 +1133,49 @@
   },
   "components": {
     "schemas": {
+      "AssetInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "size"
+        ],
+        "title": "AssetInfo",
+        "description": "An image of the project.\n\nAttributes:\n    name: File name, such as `knight.png`.\n    size: Size in bytes."
+      },
+      "AssetSaved": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "size",
+          "revision"
+        ],
+        "title": "AssetSaved",
+        "description": "The answer to an image upload.\n\nAttributes:\n    revision: The project's revision after the image was written."
+      },
       "ContentFile": {
         "properties": {
           "path": {
@@ -1450,6 +1740,31 @@
         "title": "ProjectRef",
         "description": "A project as the lists and the open routes name it.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder."
       },
+      "ProjectSettings": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "team_colours": {
+            "$ref": "#/components/schemas/TeamColours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "seed",
+          "team_colours"
+        ],
+        "title": "ProjectSettings",
+        "description": "What the settings of a project hold.\n\nAttributes:\n    name: Display name, 1 to 80 characters.\n    seed: Seed of the random numbers of the project's simulations.\n    team_colours: Colours of the two teams on the board."
+      },
       "ProjectSummary": {
         "properties": {
           "name": {
@@ -1620,6 +1935,36 @@
         "title": "SavePresentation",
         "description": "Body of the route that saves the presentation.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open.\n    base_hash: `hash` of the view the edit started from.\n    data: The whole document.\n    force: Whether to overwrite a file that is no longer the version\n        `base_hash` names."
       },
+      "SaveSettings": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "team_colours": {
+            "$ref": "#/components/schemas/TeamColours"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "seed",
+          "team_colours",
+          "project"
+        ],
+        "title": "SaveSettings",
+        "description": "Body of the route that saves the project's settings.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open."
+      },
       "SavedContent": {
         "properties": {
           "kind": {
@@ -1768,6 +2113,26 @@
         ],
         "title": "Team",
         "description": "Side a unit fights for."
+      },
+      "TeamColours": {
+        "properties": {
+          "player": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Player",
+            "default": "#2f7fd0"
+          },
+          "opponent": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Opponent",
+            "default": "#d4552f"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TeamColours",
+        "description": "The colours of the two teams on the board.\n\nThe defaults reach a contrast of 3:1 against the paper of the light theme\nand of the dark one (WCAG 1.4.11 for graphics), so a token ringed in its\nteam colour reads on both.\n\nAttributes:\n    player: Colour of the player's units.\n    opponent: Colour of the opponent's units."
       },
       "TrashEntry": {
         "properties": {

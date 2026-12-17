@@ -275,6 +275,7 @@ def test_a_file_that_is_not_json_has_no_summary_and_no_sentences(
         ("POST", f"{SKILL}/duplicate"),
         ("POST", "/api/content/skills"),
         ("DELETE", SKILL),
+        ("PUT", "/api/project/settings"),
         ("POST", "/api/trash/temp--20261217T101500Z.json/restore"),
     ],
 )
