@@ -74,9 +74,8 @@ _Snapshot = frozenset[tuple[str, int, int, int]]
 class TeamColours(BaseModel):
     """The colours of the two teams on the board.
 
-    The defaults reach a contrast of 3:1 against the paper of the light theme
-    and of the dark one (WCAG 1.4.11 for graphics), so a token ringed in its
-    team colour reads on both.
+    Both are required wherever the colours are given; a project without the
+    key gets `default_team_colours`.
 
     Attributes:
         player: Colour of the player's units.
@@ -85,8 +84,18 @@ class TeamColours(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    player: Colour = "#2f7fd0"
-    opponent: Colour = "#d4552f"
+    player: Colour
+    opponent: Colour
+
+
+def default_team_colours() -> TeamColours:
+    """Gives the colours of a new project, or of a `project.json` without any.
+
+    Each reaches a contrast of 3:1 against the paper of the light theme and of
+    the dark one (WCAG 1.4.11 for graphics), so a token ringed in its team
+    colour reads on both.
+    """
+    return TeamColours(player="#2f7fd0", opponent="#d4552f")
 
 
 class ProjectFile(BaseModel):
@@ -107,7 +116,7 @@ class ProjectFile(BaseModel):
     format: Literal[1]
     name: str = Field(min_length=1, max_length=80)
     seed: StrictInt = 1
-    team_colours: TeamColours = Field(default_factory=TeamColours)
+    team_colours: TeamColours = Field(default_factory=default_team_colours)
 
     @classmethod
     def read(cls, folder: Path) -> ProjectFile:

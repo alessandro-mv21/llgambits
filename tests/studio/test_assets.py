@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from src.studio.assets import content_type_of
+from src.studio.errors import StudioError
 from tests.studio.helpers import open_sampler
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"data"
@@ -109,7 +111,15 @@ def test_a_request_without_a_content_type_is_refused(client: TestClient) -> None
 
 @pytest.mark.parametrize(
     "name",
-    ["..%2Fx.png", "../x.png", "x.svg", "X.png", "a b.png", "x.png.png", "x", ".png"],
+    [
+        "..%2Fx.png",
+        "x.svg",
+        "X.png",
+        "a b.png",
+        "x.png.png",
+        "x",
+        ".png",
+    ],
 )
 def test_a_name_outside_the_rule_is_refused(client: TestClient, name: str) -> None:
     folder = open_sampler(client)
@@ -118,10 +128,25 @@ def test_a_name_outside_the_rule_is_refused(client: TestClient, name: str) -> No
         put(client, name, PNG),
         client.get(f"/api/assets/{name}"),
     ):
-        assert response.status_code in (400, 404), response.text
+        assert response.status_code == 400, response.text
         assert response.content != b"secret"
     assert (folder / "x.png").read_bytes() == b"secret"
     assert not (folder / "assets").exists()
+
+
+def test_a_path_that_climbs_out_is_not_an_image_name(client: TestClient) -> None:
+    """The client folds `../x.png` into `/api/x.png`, which no route answers."""
+    folder = open_sampler(client)
+    (folder / "x.png").write_bytes(b"secret")
+    assert put(client, "../x.png", PNG).status_code == 404
+    assert client.get("/api/assets/../x.png").status_code == 404
+    assert (folder / "x.png").read_bytes() == b"secret"
+    assert not (folder / "assets").exists()
+
+
+def test_a_trailing_newline_is_not_part_of_a_valid_name() -> None:
+    with pytest.raises(StudioError):
+        content_type_of("a.png\n")
 
 
 def test_a_name_of_the_wrong_shape_says_the_rule(client: TestClient) -> None:

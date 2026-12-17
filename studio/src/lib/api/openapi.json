@@ -226,42 +226,12 @@
       }
     },
     "/api/project/settings": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "summary": "Get Settings",
-        "description": "Gives the settings of the open project, as its `project.json` holds them.",
-        "operationId": "get_settings_api_project_settings_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectSettings"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
       "put": {
         "tags": [
           "projects"
         ],
         "summary": "Put Settings",
-        "description": "Saves the project's name, seed and team colours over its `project.json`.\n\nThe file is rewritten whole, in the layout of the other files, and the\nanswer is the summary a GET of the project would give now, with the new\nrevision. A save is refused (409) when it is for another project than the\nopen one.",
+        "description": "Saves the project's name, seed and team colours over its `project.json`.\n\nThe file is rewritten whole, in the layout of the other files, and the\nanswer is the project's summary now, with the new revision. A save is refused (409) when it is for another project than the\nopen one.",
         "operationId": "put_settings_api_project_settings_put",
         "requestBody": {
           "content": {
@@ -1740,31 +1710,6 @@
         "title": "ProjectRef",
         "description": "A project as the lists and the open routes name it.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder."
       },
-      "ProjectSettings": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "seed": {
-            "type": "integer",
-            "title": "Seed"
-          },
-          "team_colours": {
-            "$ref": "#/components/schemas/TeamColours"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "seed",
-          "team_colours"
-        ],
-        "title": "ProjectSettings",
-        "description": "What the settings of a project hold.\n\nAttributes:\n    name: Display name, 1 to 80 characters.\n    seed: Seed of the random numbers of the project's simulations.\n    team_colours: Colours of the two teams on the board."
-      },
       "ProjectSummary": {
         "properties": {
           "name": {
@@ -1774,6 +1719,13 @@
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "team_colours": {
+            "$ref": "#/components/schemas/TeamColours"
           },
           "revision": {
             "type": "integer",
@@ -1795,12 +1747,14 @@
         "required": [
           "name",
           "path",
+          "seed",
+          "team_colours",
           "revision",
           "counts",
           "problems"
         ],
         "title": "ProjectSummary",
-        "description": "The open project at a glance.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder.\n    revision: Grows by one each time the files on disk change.\n    counts: Number of content files of each kind, every kind present.\n    problems: Number of problems in all the files."
+        "description": "The open project at a glance.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder.\n    seed: Seed of the random numbers of its simulations.\n    team_colours: Colours of the two teams on the board.\n    revision: Grows by one each time the files on disk change.\n    counts: Number of content files of each kind, every kind present.\n    problems: Number of problems in all the files."
       },
       "RenameContent": {
         "properties": {
@@ -1937,6 +1891,10 @@
       },
       "SaveSettings": {
         "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
           "name": {
             "type": "string",
             "maxLength": 80,
@@ -1949,21 +1907,17 @@
           },
           "team_colours": {
             "$ref": "#/components/schemas/TeamColours"
-          },
-          "project": {
-            "type": "string",
-            "title": "Project"
           }
         },
         "type": "object",
         "required": [
+          "project",
           "name",
           "seed",
-          "team_colours",
-          "project"
+          "team_colours"
         ],
         "title": "SaveSettings",
-        "description": "Body of the route that saves the project's settings.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open."
+        "description": "Body of the route that saves the project's settings.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open.\n    name: Display name, 1 to 80 characters.\n    seed: Seed of the random numbers of the simulations.\n    team_colours: Colours of the two teams; both are required."
       },
       "SavedContent": {
         "properties": {
@@ -2119,20 +2073,22 @@
           "player": {
             "type": "string",
             "pattern": "^#[0-9a-f]{6}$",
-            "title": "Player",
-            "default": "#2f7fd0"
+            "title": "Player"
           },
           "opponent": {
             "type": "string",
             "pattern": "^#[0-9a-f]{6}$",
-            "title": "Opponent",
-            "default": "#d4552f"
+            "title": "Opponent"
           }
         },
         "additionalProperties": false,
         "type": "object",
+        "required": [
+          "player",
+          "opponent"
+        ],
         "title": "TeamColours",
-        "description": "The colours of the two teams on the board.\n\nThe defaults reach a contrast of 3:1 against the paper of the light theme\nand of the dark one (WCAG 1.4.11 for graphics), so a token ringed in its\nteam colour reads on both.\n\nAttributes:\n    player: Colour of the player's units.\n    opponent: Colour of the opponent's units."
+        "description": "The colours of the two teams on the board.\n\nBoth are required wherever the colours are given; a project without the\nkey gets `default_team_colours`.\n\nAttributes:\n    player: Colour of the player's units.\n    opponent: Colour of the opponent's units."
       },
       "TrashEntry": {
         "properties": {

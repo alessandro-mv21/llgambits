@@ -89,6 +89,8 @@ describe("the calls", () => {
       name: "P",
       path: "/p",
       revision: 1,
+      seed: 1,
+      team_colours: { player: "#2f7fd0", opponent: "#d4552f" },
       counts: {},
       problems: 0,
     };
@@ -207,6 +209,8 @@ describe("the operations of the workspace", () => {
       name: "P",
       path: "/p",
       revision: 1,
+      seed: 1,
+      team_colours: { player: "#2f7fd0", opponent: "#d4552f" },
       counts: {},
       problems: 0,
     };

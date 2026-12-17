@@ -116,18 +116,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Settings
-         * @description Gives the settings of the open project, as its `project.json` holds them.
-         */
-        get: operations["get_settings_api_project_settings_get"];
+        get?: never;
         /**
          * Put Settings
          * @description Saves the project's name, seed and team colours over its `project.json`.
          *
          *     The file is rewritten whole, in the layout of the other files, and the
-         *     answer is the summary a GET of the project would give now, with the new
-         *     revision. A save is refused (409) when it is for another project than the
+         *     answer is the project's summary now, with the new revision. A save is refused (409) when it is for another project than the
          *     open one.
          */
         put: operations["put_settings_api_project_settings_put"];
@@ -795,28 +790,14 @@ export interface components {
             path: string;
         };
         /**
-         * ProjectSettings
-         * @description What the settings of a project hold.
-         *
-         *     Attributes:
-         *         name: Display name, 1 to 80 characters.
-         *         seed: Seed of the random numbers of the project's simulations.
-         *         team_colours: Colours of the two teams on the board.
-         */
-        ProjectSettings: {
-            /** Name */
-            name: string;
-            /** Seed */
-            seed: number;
-            team_colours: components["schemas"]["TeamColours"];
-        };
-        /**
          * ProjectSummary
          * @description The open project at a glance.
          *
          *     Attributes:
          *         name: Display name from its `project.json`.
          *         path: Absolute path of its folder.
+         *         seed: Seed of the random numbers of its simulations.
+         *         team_colours: Colours of the two teams on the board.
          *         revision: Grows by one each time the files on disk change.
          *         counts: Number of content files of each kind, every kind present.
          *         problems: Number of problems in all the files.
@@ -826,6 +807,9 @@ export interface components {
             name: string;
             /** Path */
             path: string;
+            /** Seed */
+            seed: number;
+            team_colours: components["schemas"]["TeamColours"];
             /** Revision */
             revision: number;
             /** Counts */
@@ -952,15 +936,18 @@ export interface components {
          *     Attributes:
          *         project: Absolute path of the project the client has open; the save is
          *             refused if the server has another one open.
+         *         name: Display name, 1 to 80 characters.
+         *         seed: Seed of the random numbers of the simulations.
+         *         team_colours: Colours of the two teams; both are required.
          */
         SaveSettings: {
+            /** Project */
+            project: string;
             /** Name */
             name: string;
             /** Seed */
             seed: number;
             team_colours: components["schemas"]["TeamColours"];
-            /** Project */
-            project: string;
         };
         /**
          * SavedContent
@@ -1027,24 +1014,17 @@ export interface components {
          * TeamColours
          * @description The colours of the two teams on the board.
          *
-         *     The defaults reach a contrast of 3:1 against the paper of the light theme
-         *     and of the dark one (WCAG 1.4.11 for graphics), so a token ringed in its
-         *     team colour reads on both.
+         *     Both are required wherever the colours are given; a project without the
+         *     key gets `default_team_colours`.
          *
          *     Attributes:
          *         player: Colour of the player's units.
          *         opponent: Colour of the opponent's units.
          */
         TeamColours: {
-            /**
-             * Player
-             * @default #2f7fd0
-             */
+            /** Player */
             player: string;
-            /**
-             * Opponent
-             * @default #d4552f
-             */
+            /** Opponent */
             opponent: string;
         };
         /**
@@ -1308,35 +1288,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionView"];
-                };
-            };
-            /** @description Default Response */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    get_settings_api_project_settings_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectSettings"];
                 };
             };
             /** @description Default Response */

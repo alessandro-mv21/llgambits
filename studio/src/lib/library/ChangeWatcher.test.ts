@@ -15,6 +15,8 @@ const summary = (path: string, revision: number) => ({
   name: "P",
   path,
   revision,
+  seed: 1,
+  team_colours: { player: "#2f7fd0", opponent: "#d4552f" },
   counts: {},
   problems: 0,
 });

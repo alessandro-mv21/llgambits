@@ -30,6 +30,8 @@ class ProjectSummary(BaseModel):
     Attributes:
         name: Display name from its `project.json`.
         path: Absolute path of its folder.
+        seed: Seed of the random numbers of its simulations.
+        team_colours: Colours of the two teams on the board.
         revision: Grows by one each time the files on disk change.
         counts: Number of content files of each kind, every kind present.
         problems: Number of problems in all the files.
@@ -37,6 +39,8 @@ class ProjectSummary(BaseModel):
 
     name: str
     path: str
+    seed: int
+    team_colours: TeamColours
     revision: int
     counts: dict[str, int]
     problems: int
@@ -58,29 +62,21 @@ class RevisionView(BaseModel):
     path: str
 
 
-class ProjectSettings(BaseModel):
-    """What the settings of a project hold.
-
-    Attributes:
-        name: Display name, 1 to 80 characters.
-        seed: Seed of the random numbers of the project's simulations.
-        team_colours: Colours of the two teams on the board.
-    """
-
-    name: str = Field(min_length=1, max_length=80)
-    seed: StrictInt
-    team_colours: TeamColours
-
-
-class SaveSettings(ProjectSettings):
+class SaveSettings(BaseModel):
     """Body of the route that saves the project's settings.
 
     Attributes:
         project: Absolute path of the project the client has open; the save is
             refused if the server has another one open.
+        name: Display name, 1 to 80 characters.
+        seed: Seed of the random numbers of the simulations.
+        team_colours: Colours of the two teams; both are required.
     """
 
     project: str
+    name: str = Field(min_length=1, max_length=80)
+    seed: StrictInt
+    team_colours: TeamColours
 
 
 class ProjectList(BaseModel):
@@ -126,6 +122,8 @@ def _summary(project: Project) -> ProjectSummary:
     return ProjectSummary(
         name=state.file.name,
         path=str(project.root),
+        seed=state.file.seed,
+        team_colours=state.file.team_colours,
         revision=state.revision,
         counts=state.counts(),
         problems=len(state.problems),
@@ -174,22 +172,12 @@ def get_revision(project: CurrentProject) -> RevisionView:
     return RevisionView(revision=project.state().revision, path=str(project.root))
 
 
-@router.get("/project/settings")
-def get_settings(project: CurrentProject) -> ProjectSettings:
-    """Gives the settings of the open project, as its `project.json` holds them."""
-    file = project.state().file
-    return ProjectSettings(
-        name=file.name, seed=file.seed, team_colours=file.team_colours
-    )
-
-
 @router.put("/project/settings")
 def put_settings(body: SaveSettings, project: CurrentProject) -> ProjectSummary:
     """Saves the project's name, seed and team colours over its `project.json`.
 
     The file is rewritten whole, in the layout of the other files, and the
-    answer is the summary a GET of the project would give now, with the new
-    revision. A save is refused (409) when it is for another project than the
+    answer is the project's summary now, with the new revision. A save is refused (409) when it is for another project than the
     open one.
     """
     require_open(project, body.project, PROJECT_FILE)

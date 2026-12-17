@@ -22,6 +22,8 @@ const summary = {
   name: "Test",
   path: "/test",
   revision: 1,
+  seed: 1,
+  team_colours: { player: "#2f7fd0", opponent: "#d4552f" },
   counts: {},
   problems: 0,
 };

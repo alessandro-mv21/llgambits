@@ -259,6 +259,7 @@ def test_project_json_is_strict(client: TestClient, settings: Settings) -> None:
         '{"format": 1, "name": "X", "seed": 1.5}',
         '{"format": 1, "name": "X", "seed": true}',
         '{"format": 1, "name": "X", "colour": "red"}',
+        '{"format": 1, "name": "X", "team_colours": {"player": "#112233"}}',
     ):
         folder = settings.projects_dir / "strict"
         folder.mkdir(parents=True, exist_ok=True)

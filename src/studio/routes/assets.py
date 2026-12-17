@@ -26,6 +26,7 @@ from src.studio.assets import (
     content_type_of,
 )
 from src.studio.errors import StudioError
+from src.studio.project import Project
 from src.studio.routes.deps import CurrentProject
 from src.studio.writes import require_open, save_asset
 
@@ -122,7 +123,12 @@ async def put_asset(
     check_content_type(name, request.headers.get("content-type"))
     data = await _read_limited(request, name)
     check_bytes(name, data)
-    await run_in_threadpool(save_asset, project, name, data, replace)
+    return await run_in_threadpool(_save, project, name, data, replace)
+
+
+def _save(project: Project, name: str, data: bytes, replace: bool) -> AssetSaved:
+    """Writes the image, reloads the project and gives the new revision."""
+    save_asset(project, name, data, replace)
     project.refresh()
     return AssetSaved(name=name, size=len(data), revision=project.state().revision)
 

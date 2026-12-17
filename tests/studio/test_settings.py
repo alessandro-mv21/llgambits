@@ -55,19 +55,16 @@ def test_settings_are_saved_and_read_back(client: TestClient) -> None:
     response = client.put("/api/project/settings", json=settings_body(folder))
     assert response.status_code == 200, response.text
     assert response.json()["name"] == "Renamed"
-    read_back = {
-        "name": "Renamed",
-        "seed": 7,
-        "team_colours": {"player": "#112233", "opponent": "#445566"},
-    }
+    assert response.json()["seed"] == 7
+    colours = {"player": "#112233", "opponent": "#445566"}
+    assert response.json()["team_colours"] == colours
     assert json.loads((folder / "project.json").read_text()) == {
         "format": 1,
         "name": "Renamed",
         "seed": 7,
         "team_colours": {"player": "#112233", "opponent": "#445566"},
     }
-    assert client.get("/api/project/settings").json() == read_back
-    assert client.get("/api/project").json()["name"] == "Renamed"
+    assert client.get("/api/project").json() == response.json()
 
 
 def test_a_settings_save_bumps_the_revision(client: TestClient) -> None:
@@ -97,6 +94,9 @@ def test_settings_for_another_project_are_refused(client: TestClient) -> None:
         {"seed": 1.5},
         {"team_colours": {"player": "red", "opponent": "#445566"}},
         {"team_colours": {"player": "#ABCDEF", "opponent": "#445566"}},
+        {"team_colours": {"player": "#112233"}},
+        {"team_colours": {"opponent": "#445566"}},
+        {"team_colours": {}},
     ],
 )
 def test_invalid_settings_are_refused_and_change_nothing(
