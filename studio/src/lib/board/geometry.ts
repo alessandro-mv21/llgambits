@@ -109,9 +109,45 @@ export function neighbour(
         : direction === "left"
           ? [x - 1, y]
           : [x + 1, y];
-  const inside =
-    next[0] >= 0 && next[1] >= 0 && next[0] < width && next[1] < height;
-  return inside ? next : null;
+  return inside(next, width, height) ? next : null;
+}
+
+/** Whether a cell is on a board of `width` by `height` cells. */
+export function inside(cell: Cell, width: number, height: number): boolean {
+  return cell[0] >= 0 && cell[1] >= 0 && cell[0] < width && cell[1] < height;
+}
+
+/**
+ * The cells a straight line crosses from one cell to another (Bresenham), so
+ * that a fast pointer leaves no gap in a stroke.
+ *
+ * Args:
+ *   from: Where the line starts.
+ *   to: Where it ends.
+ *
+ * Returns:
+ *   The cells after `from` up to and including `to`, in order; none if they
+ *   are the same cell.
+ */
+export function cellsBetween(from: Cell, to: Cell): Cell[] {
+  const [dx, dy] = [Math.abs(to[0] - from[0]), -Math.abs(to[1] - from[1])];
+  const [sx, sy] = [from[0] < to[0] ? 1 : -1, from[1] < to[1] ? 1 : -1];
+  const cells: Cell[] = [];
+  let [x, y] = from;
+  let error = dx + dy;
+  while (x !== to[0] || y !== to[1]) {
+    const doubled = 2 * error;
+    if (doubled >= dy) {
+      error += dy;
+      x += sx;
+    }
+    if (doubled <= dx) {
+      error += dx;
+      y += sy;
+    }
+    cells.push([x, y]);
+  }
+  return cells;
 }
 
 /**

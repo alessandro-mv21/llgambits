@@ -34,9 +34,11 @@
   import {
     cellAt,
     cellKey,
+    cellsBetween,
     cellRect,
     elevationTint,
     groupByCell,
+    inside,
     layoutFor,
     neighbour,
     type Point,
@@ -53,16 +55,48 @@
     zoneLooks: Record<string, ResolvedZone>;
     /** Marks over the cells, in drawing order. */
     highlights?: Highlight[];
-    /** The cell the keyboard is on; none until the user first presses an arrow. */
+    /**
+     * The cell the keyboard is on; none until the user first presses an arrow.
+     * One that is not on the board (after a resize) counts as none.
+     */
     cursor?: Cell | null;
-    /** A click on a cell, or Enter or Space on the cursor cell, with the event that caused it. */
+    /**
+     * Painting: a press on any cell, a token's included, starts a stroke
+     * instead of being a click or a drag.
+     */
+    paint?: boolean;
+    /**
+     * A click on a cell (a press and a release on it, even with a token
+     * dragged a little), or Enter or Space on the cursor cell, with the event
+     * that caused it. Not called while painting.
+     */
     oncell?: (cell: Cell, event: PointerEvent | KeyboardEvent) => void;
     /** A token has been pressed and dragged: the drag starts. */
     ondragstart?: (key: string) => void;
-    /** A dragged token is let go on a cell. Not called when it is let go outside the board. */
+    /** A dragged token is let go on another cell. */
     ondrop?: (key: string, cell: Cell) => void;
-    /** An arrow key asks for the cursor to move there; never past the edge. */
-    oncursor?: (cell: Cell) => void;
+    /**
+     * A drag that started ends without a drop: cancelled, with Escape, let go
+     * outside the board, or let go on the cell it started on (which is also a
+     * click).
+     */
+    ondragend?: () => void;
+    /** While painting, a stroke starts on the pressed cell. */
+    onstrokestart?: (cell: Cell, event: PointerEvent) => void;
+    /**
+     * A stroke reaches a cell it has not been on since it last left one. A
+     * fast move reports every cell on the way, in order. Nothing is reported
+     * while the pointer is outside the board.
+     */
+    onstroke?: (cell: Cell, event: PointerEvent) => void;
+    /** The stroke is over: released anywhere, cancelled or interrupted. */
+    onstrokeend?: () => void;
+    /**
+     * An arrow key asks for the cursor to move there; never past the edge,
+     * and not with Shift, which is left to the page. The event tells a key
+     * held (`repeat`) from a press.
+     */
+    oncursor?: (cell: Cell, event: KeyboardEvent) => void;
   }
 
   let {
@@ -72,9 +106,14 @@
     zoneLooks,
     highlights = [],
     cursor = null,
+    paint = false,
     oncell,
     ondragstart,
     ondrop,
+    ondragend,
+    onstrokestart,
+    onstroke,
+    onstrokeend,
     oncursor,
   }: Props = $props();
 
@@ -94,14 +133,25 @@
 
   let room = $state({ w: 0, h: 0 });
   let svg: SVGSVGElement;
+  /** The pointer that is down on the board, from its press to its release. */
   let press = $state<{
+    pointerId: number;
     cell: Cell;
     start: Point;
+    /** The token pressed, if it can be dragged. */
     key: string | null;
     dragging: boolean;
+    /** Whether the press is a paint stroke, as the board was when it began. */
+    stroke: boolean;
+    /** The stroke's last cell. */
+    last: Cell;
   } | null>(null);
   let pointer = $state<Point | null>(null);
 
+  /** The cursor if it is on the board. */
+  const live = $derived(
+    cursor && inside(cursor, board.width, board.height) ? cursor : null,
+  );
   const layout = $derived(layoutFor(board.width, board.height, room));
   const columns = $derived(Array.from({ length: board.width }, (_, x) => x));
   const rows = $derived(Array.from({ length: board.height }, (_, y) => y));
@@ -153,19 +203,54 @@
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
+  /** Ends the press and tells what it was in the middle of. */
+  function cancelPress() {
+    if (!press) return;
+    const { dragging, stroke } = press;
+    press = null;
+    pointer = null;
+    if (stroke) onstrokeend?.();
+    else if (dragging) ondragend?.();
+  }
+
+  /** Reports the cells of the stroke from its last one to the one under the pointer. */
+  function extendStroke(target: Cell | null, event: PointerEvent) {
+    if (!press || !target) return;
+    for (const cell of cellsBetween(press.last, target))
+      onstroke?.(cell, event);
+    press.last = target;
+  }
+
   function onpointerdown(event: PointerEvent) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || press) return;
     const start = pointOf(event);
     const cell = cellAt(start, layout);
     if (!cell) return;
-    const token = tokensAt.get(cellKey(cell))?.at(-1);
-    press = { cell, start, key: token?.key ?? null, dragging: false };
+    const token = paint ? undefined : tokensAt.get(cellKey(cell))?.at(-1);
+    press = {
+      pointerId: event.pointerId,
+      cell,
+      start,
+      key: token?.key ?? null,
+      dragging: false,
+      stroke: paint,
+      last: cell,
+    };
     pointer = start;
+    if (paint) onstrokestart?.(cell, event);
   }
 
   function onpointermove(event: PointerEvent) {
-    if (!press) return;
+    if (!press || event.pointerId !== press.pointerId) return;
+    if (event.buttons === 0) {
+      cancelPress();
+      return;
+    }
     pointer = pointOf(event);
+    if (press.stroke) {
+      extendStroke(cellAt(pointer, layout), event);
+      return;
+    }
     const moved = Math.hypot(
       pointer.x - press.start.x,
       pointer.y - press.start.y,
@@ -177,50 +262,68 @@
   }
 
   function onpointerup(event: PointerEvent) {
-    if (!press) return;
-    const { cell, key, dragging } = press;
+    if (!press || event.pointerId !== press.pointerId) return;
+    const { cell, key, dragging, stroke } = press;
     const target = cellAt(pointOf(event), layout);
-    press = null;
-    pointer = null;
-    if (!target) return;
-    if (dragging && key !== null) ondrop?.(key, target);
-    else if (!dragging && cellKey(target) === cellKey(cell))
-      oncell?.(target, event);
+    if (stroke) {
+      extendStroke(target, event);
+      cancelPress();
+      return;
+    }
+    const home = target !== null && cellKey(target) === cellKey(cell);
+    if (dragging && key !== null && target && !home) {
+      press = null;
+      pointer = null;
+      ondrop?.(key, target);
+      return;
+    }
+    cancelPress();
+    if (home) oncell?.(target, event);
   }
 
-  function onpointercancel() {
-    press = null;
-    pointer = null;
+  function onpointercancel(event: PointerEvent) {
+    if (press && event.pointerId === press.pointerId) cancelPress();
+  }
+
+  /** Escape gives up the drag or the stroke in progress. */
+  function onwindowkeydown(event: KeyboardEvent) {
+    if (event.key === "Escape") cancelPress();
   }
 
   /**
-   * Arrows move the cursor, with Shift too; Enter and Space act on it. Every
-   * other key, and the arrows with Alt, Ctrl or Meta (browser shortcuts), are
-   * left alone and bubble up to the page.
+   * Arrows move the cursor; Enter and Space act on it. Every other key, and
+   * the arrows with Shift (for the page to use) or with Alt, Ctrl or Meta
+   * (browser shortcuts), are left alone and bubble up to the page.
    */
   function onkeydown(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
     if (Object.hasOwn(DIRECTIONS, event.key)) {
       event.preventDefault();
-      const next = cursor
-        ? neighbour(cursor, DIRECTIONS[event.key], board.width, board.height)
+      const next = live
+        ? neighbour(live, DIRECTIONS[event.key], board.width, board.height)
         : ([0, 0] as Cell);
-      if (next) oncursor?.(next);
-    } else if ((event.key === "Enter" || event.key === " ") && cursor) {
+      if (next) oncursor?.(next, event);
+    } else if ((event.key === "Enter" || event.key === " ") && live) {
       event.preventDefault();
-      oncell?.(cursor, event);
+      oncell?.(live, event);
     }
   }
 </script>
 
-<svelte:window {onpointermove} {onpointerup} {onpointercancel} />
+<svelte:window
+  {onpointermove}
+  {onpointerup}
+  {onpointercancel}
+  onkeydown={onwindowkeydown}
+/>
 
 <div class="board" bind:clientWidth={room.w} bind:clientHeight={room.h}>
   <svg
     bind:this={svg}
     role="grid"
     aria-label="Board"
-    aria-activedescendant={cursor ? cellId(cursor) : undefined}
+    aria-activedescendant={live ? cellId(live) : undefined}
     tabindex="0"
     width={layout.width}
     height={layout.height}
@@ -325,27 +428,13 @@
                 {/if}
               </g>
             {/each}
-            {#if elevation !== 0}
-              <text
-                data-part="elevation"
-                x={rect.x + rect.width - 3}
-                y={rect.y + rect.height - 3}
-                text-anchor="end"
-                font-size={Math.max(10, layout.size * 0.3)}
-                fill={obstacles.has(cellKey([x, y]))
-                  ? "var(--board)"
-                  : "var(--ink)"}
-              >
-                {elevation}
-              </text>
-            {/if}
           </g>
         {/each}
       </g>
     {/each}
 
     {#each highlights as highlight, i (i)}
-      {#each highlight.cells as cell (cellKey(cell))}
+      {#each highlight.cells as cell, j (j)}
         {@const rect = cellRect(cell, layout)}
         <rect
           data-part="highlight"
@@ -381,8 +470,28 @@
       {/each}
     </g>
 
-    {#if cursor}
-      {@const rect = cellRect(cursor, layout)}
+    <g aria-hidden="true">
+      {#each rows as y (y)}
+        {#each columns as x (x)}
+          {#if elevationAt(x, y) !== 0}
+            {@const rect = cellRect([x, y], layout)}
+            <text
+              data-part="elevation"
+              class="elevation"
+              x={rect.x + rect.width - 3}
+              y={rect.y + rect.height - 3}
+              text-anchor="end"
+              font-size={Math.max(10, layout.size * 0.3)}
+            >
+              {elevationAt(x, y)}
+            </text>
+          {/if}
+        {/each}
+      {/each}
+    </g>
+
+    {#if live}
+      {@const rect = cellRect(live, layout)}
       <rect
         data-part="cursor"
         class="cursor"
@@ -449,6 +558,15 @@
     stroke: var(--border);
     stroke-width: 1;
     shape-rendering: crispEdges;
+  }
+  /* A halo in the board's colour keeps the number readable over a token. */
+  .elevation {
+    fill: var(--ink);
+    stroke: var(--board);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    pointer-events: none;
   }
   .highlight {
     pointer-events: none;

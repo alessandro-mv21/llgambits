@@ -113,7 +113,7 @@ describe("Board cells", () => {
   it("draws the elevation as a number and tints the high cells", () => {
     const { container } = render(Board, base);
     const numbers = [...container.querySelectorAll("[data-part='elevation']")];
-    expect(numbers.map((n) => n.textContent)).toEqual(["1", "2"]);
+    expect(numbers.map((n) => n.textContent?.trim())).toEqual(["1", "2"]);
     const tint = (name: string) =>
       Number(
         cell(name)
@@ -125,6 +125,18 @@ describe("Board cells", () => {
       tint("1, 1, elevation 1"),
     );
     expect(tint("1, 1, elevation 1")).toBeGreaterThan(0);
+  });
+
+  it("draws the elevation numbers over the tokens, so that they stay readable", () => {
+    const { container } = render(Board, {
+      ...base,
+      board: { ...board, elevation: [[0], [0], [3]] },
+    });
+    const number = container.querySelector("[data-part='elevation']")!;
+    const token = container.querySelector("foreignObject")!;
+    expect(
+      token.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
   });
 
   it("draws an obstacle solid, and nothing else is", () => {
@@ -261,6 +273,24 @@ describe("Board tokens and highlights", () => {
     expect(cell(/Iron Knight, player$/)).toBeTruthy();
   });
 
+  it("lets a highlight list a cell twice", () => {
+    const { container } = render(Board, {
+      ...base,
+      highlights: [
+        {
+          cells: [
+            [0, 0],
+            [0, 0],
+          ] as Cell[],
+          kind: "area",
+        },
+      ],
+    });
+    expect(container.querySelectorAll("[data-part='highlight']")).toHaveLength(
+      2,
+    );
+  });
+
   it("draws a highlight over each of its cells, by kind", () => {
     const { container } = render(Board, {
       ...base,
@@ -311,7 +341,10 @@ describe("Board keyboard", () => {
     const oncursor = vi.fn();
     render(Board, { ...base, cursor: [2, 1] as Cell, oncursor });
     await fireEvent.keyDown(grid(), { key });
-    expect(oncursor).toHaveBeenCalledExactlyOnceWith(expected);
+    expect(oncursor).toHaveBeenCalledExactlyOnceWith(
+      expected,
+      expect.any(KeyboardEvent),
+    );
   });
 
   it("stops at the edges", async () => {
@@ -326,7 +359,10 @@ describe("Board keyboard", () => {
     const oncursor = vi.fn();
     render(Board, { ...base, oncursor });
     await fireEvent.keyDown(grid(), { key: "ArrowRight" });
-    expect(oncursor).toHaveBeenCalledExactlyOnceWith([0, 0]);
+    expect(oncursor).toHaveBeenCalledExactlyOnceWith(
+      [0, 0],
+      expect.any(KeyboardEvent),
+    );
   });
 
   it("keeps the page from scrolling under the arrows", async () => {
@@ -357,20 +393,40 @@ describe("Board keyboard", () => {
     expect(oncell).not.toHaveBeenCalled();
   });
 
-  it("moves with Shift held and leaves the event to its parent, as it does any other key", async () => {
+  it("hands Shift+arrow and the other keys it has no use for to its parent", async () => {
     const oncursor = vi.fn();
-    const heard = vi.fn();
+    const heard: KeyboardEvent[] = [];
     const { container } = render(Board, {
       ...base,
       cursor: [2, 1] as Cell,
       oncursor,
     });
-    container.addEventListener("keydown", (event) => heard(event.key));
+    container.addEventListener("keydown", (event) => heard.push(event));
     await fireEvent.keyDown(grid(), { key: "ArrowRight", shiftKey: true });
-    expect(oncursor).toHaveBeenCalledExactlyOnceWith([3, 1]);
     await fireEvent.keyDown(grid(), { key: "t" });
+    expect(oncursor).not.toHaveBeenCalled();
+    expect(heard.map((event) => event.key)).toEqual(["ArrowRight", "t"]);
+    expect(heard.some((event) => event.defaultPrevented)).toBe(false);
+  });
+
+  it("starts again at the first cell when the cursor is off a smaller board", async () => {
+    const oncursor = vi.fn();
+    const props = { ...base, cursor: [5, 5] as Cell, oncursor };
+    const { container, rerender } = render(Board, {
+      ...props,
+      board: { width: 8, height: 8 },
+    });
+    expect(grid().hasAttribute("aria-activedescendant")).toBe(true);
+    await rerender(props);
+    expect(grid().hasAttribute("aria-activedescendant")).toBe(false);
+    expect(container.querySelector("[data-part='cursor']")).toBeNull();
+    await fireEvent.keyDown(grid(), { key: "ArrowLeft" });
+    expect(oncursor).toHaveBeenCalledExactlyOnceWith(
+      [0, 0],
+      expect.any(KeyboardEvent),
+    );
+    await fireEvent.keyDown(grid(), { key: "Enter" });
     expect(oncursor).toHaveBeenCalledOnce();
-    expect(heard.mock.calls).toEqual([["ArrowRight"], ["t"]]);
   });
 
   it("leaves the shortcuts of the browser alone", async () => {
@@ -416,8 +472,8 @@ describe("Board pointer", () => {
     const [oncell, ondragstart, ondrop] = [vi.fn(), vi.fn(), vi.fn()];
     render(Board, { ...base, oncell, ondragstart, ondrop });
     await fireEvent.pointerDown(grid(), middle(knight.cell));
-    await fireEvent.pointerMove(grid(), middle([1, 2]));
-    await fireEvent.pointerMove(grid(), middle([2, 1]));
+    await fireEvent.pointerMove(grid(), { ...middle([1, 2]), buttons: 1 });
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
     await fireEvent.pointerUp(grid(), middle([2, 1]));
     expect(ondragstart).toHaveBeenCalledExactlyOnceWith("knight");
     expect(ondrop).toHaveBeenCalledExactlyOnceWith("knight", [2, 1]);
@@ -432,11 +488,13 @@ describe("Board pointer", () => {
     await fireEvent.pointerMove(grid(), {
       clientX: start.clientX + 2,
       clientY: start.clientY,
+      buttons: 1,
     });
     expect(ondragstart).not.toHaveBeenCalled();
     await fireEvent.pointerMove(grid(), {
       clientX: start.clientX + 8,
       clientY: start.clientY,
+      buttons: 1,
     });
     expect(ondragstart).toHaveBeenCalledOnce();
   });
@@ -445,7 +503,11 @@ describe("Board pointer", () => {
     const [oncell, ondrop] = [vi.fn(), vi.fn()];
     render(Board, { ...base, oncell, ondrop });
     await fireEvent.pointerDown(grid(), middle(knight.cell));
-    await fireEvent.pointerMove(grid(), { clientX: 500, clientY: 500 });
+    await fireEvent.pointerMove(grid(), {
+      clientX: 500,
+      clientY: 500,
+      buttons: 1,
+    });
     await fireEvent.pointerUp(grid(), { clientX: 500, clientY: 500 });
     expect(ondrop).not.toHaveBeenCalled();
     expect(oncell).not.toHaveBeenCalled();
@@ -455,7 +517,7 @@ describe("Board pointer", () => {
     const ondrop = vi.fn();
     render(Board, { ...base, ondrop });
     await fireEvent.pointerDown(grid(), middle(knight.cell));
-    await fireEvent.pointerMove(grid(), middle([2, 1]));
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
     await fireEvent.pointerCancel(grid(), middle([2, 1]));
     await fireEvent.pointerUp(grid(), middle([2, 1]));
     expect(ondrop).not.toHaveBeenCalled();
@@ -465,7 +527,7 @@ describe("Board pointer", () => {
     const [ondragstart, ondrop] = [vi.fn(), vi.fn()];
     render(Board, { ...base, ondragstart, ondrop });
     await fireEvent.pointerDown(grid(), middle([3, 0]));
-    await fireEvent.pointerMove(grid(), middle([2, 1]));
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
     await fireEvent.pointerUp(grid(), middle([2, 1]));
     expect(ondragstart).not.toHaveBeenCalled();
     expect(ondrop).not.toHaveBeenCalled();
@@ -483,12 +545,224 @@ describe("Board pointer", () => {
     const { container } = render(Board, base);
     expect(container.querySelector("[data-part='drag']")).toBeNull();
     await fireEvent.pointerDown(grid(), middle(knight.cell));
-    await fireEvent.pointerMove(grid(), middle([2, 1]));
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
     expect(container.querySelector("[data-part='drag']")).not.toBeNull();
     const target = container.querySelector("[data-part='drop-target']");
     expect(startsIn(target, [2, 1])).toBe(true);
     await fireEvent.pointerUp(grid(), middle([2, 1]));
     expect(container.querySelector("[data-part='drag']")).toBeNull();
     expect(container.querySelector("[data-part='drop-target']")).toBeNull();
+  });
+
+  it("counts a small drag that ends on the start cell as a click", async () => {
+    const [oncell, ondragstart, ondragend, ondrop] = [
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+    ];
+    render(Board, { ...base, oncell, ondragstart, ondragend, ondrop });
+    const start = middle(knight.cell);
+    await fireEvent.pointerDown(grid(), start);
+    const nudged = { clientX: start.clientX + 6, clientY: start.clientY };
+    await fireEvent.pointerMove(grid(), { ...nudged, buttons: 1 });
+    await fireEvent.pointerUp(grid(), nudged);
+    expect(oncell.mock.calls.map((call) => call[0])).toEqual([knight.cell]);
+    expect(ondrop).not.toHaveBeenCalled();
+    expect(ondragstart).toHaveBeenCalledOnce();
+    expect(ondragend).toHaveBeenCalledOnce();
+  });
+
+  it("says the drag is over when it is released outside the board", async () => {
+    const [ondragstart, ondragend] = [vi.fn(), vi.fn()];
+    render(Board, { ...base, ondragstart, ondragend });
+    await fireEvent.pointerDown(grid(), middle(knight.cell));
+    await fireEvent.pointerMove(grid(), {
+      clientX: 500,
+      clientY: 500,
+      buttons: 1,
+    });
+    await fireEvent.pointerUp(grid(), { clientX: 500, clientY: 500 });
+    expect(ondragend).toHaveBeenCalledOnce();
+  });
+
+  it("says the drag is over when it is cancelled, and when it is dropped it is not", async () => {
+    const [ondrop, ondragend] = [vi.fn(), vi.fn()];
+    render(Board, { ...base, ondrop, ondragend });
+    await fireEvent.pointerDown(grid(), middle(knight.cell));
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
+    await fireEvent.pointerCancel(grid());
+    expect(ondragend).toHaveBeenCalledOnce();
+    await fireEvent.pointerDown(grid(), middle(knight.cell));
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
+    await fireEvent.pointerUp(grid(), middle([2, 1]));
+    expect(ondrop).toHaveBeenCalledOnce();
+    expect(ondragend).toHaveBeenCalledOnce();
+  });
+
+  it("cancels a drag on Escape", async () => {
+    const [ondrop, ondragend] = [vi.fn(), vi.fn()];
+    const { container } = render(Board, { ...base, ondrop, ondragend });
+    await fireEvent.pointerDown(grid(), middle(knight.cell));
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
+    await fireEvent.keyDown(grid(), { key: "Escape" });
+    expect(ondragend).toHaveBeenCalledOnce();
+    expect(container.querySelector("[data-part='drag']")).toBeNull();
+    await fireEvent.pointerUp(grid(), middle([2, 1]));
+    expect(ondrop).not.toHaveBeenCalled();
+  });
+
+  it("drops the press when the pointer moves with no button down", async () => {
+    const [ondrop, ondragend] = [vi.fn(), vi.fn()];
+    render(Board, { ...base, ondrop, ondragend });
+    await fireEvent.pointerDown(grid(), middle(knight.cell));
+    await fireEvent.pointerMove(grid(), { ...middle([1, 2]), buttons: 1 });
+    expect(ondragend).not.toHaveBeenCalled();
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 0 });
+    expect(ondragend).toHaveBeenCalledOnce();
+    await fireEvent.pointerUp(grid(), middle([2, 1]));
+    expect(ondrop).not.toHaveBeenCalled();
+  });
+
+  it("follows one pointer, and ignores a second one", async () => {
+    const [oncell, ondrop] = [vi.fn(), vi.fn()];
+    render(Board, { ...base, oncell, ondrop });
+    await fireEvent.pointerDown(grid(), {
+      ...middle(knight.cell),
+      pointerId: 1,
+    });
+    await fireEvent.pointerDown(grid(), { ...middle([3, 0]), pointerId: 2 });
+    await fireEvent.pointerUp(grid(), { ...middle([3, 0]), pointerId: 2 });
+    expect(oncell).not.toHaveBeenCalled();
+    await fireEvent.pointerUp(grid(), { ...middle(knight.cell), pointerId: 1 });
+    expect(oncell.mock.calls.map((call) => call[0])).toEqual([knight.cell]);
+  });
+});
+
+describe("Board strokes", () => {
+  const strokes = () => ({
+    onstrokestart: vi.fn(),
+    onstroke: vi.fn(),
+    onstrokeend: vi.fn(),
+    oncell: vi.fn(),
+    ondragstart: vi.fn(),
+  });
+  const cellsOf = (mock: ReturnType<typeof vi.fn>) =>
+    mock.mock.calls.map((call) => call[0]);
+
+  it("starts a stroke on the pressed cell and ends it on release", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle([2, 1]));
+    await fireEvent.pointerUp(grid(), middle([2, 1]));
+    expect(cellsOf(calls.onstrokestart)).toEqual([[2, 1]]);
+    expect(calls.onstrokestart.mock.calls[0][1]).toBeInstanceOf(PointerEvent);
+    expect(calls.onstroke).not.toHaveBeenCalled();
+    expect(calls.onstrokeend).toHaveBeenCalledOnce();
+    expect(calls.oncell).not.toHaveBeenCalled();
+  });
+
+  it("reports each cell the pointer enters once", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle([0, 1]));
+    await fireEvent.pointerMove(grid(), { ...middle([0, 1]), buttons: 1 });
+    await fireEvent.pointerMove(grid(), { ...middle([1, 1]), buttons: 1 });
+    await fireEvent.pointerMove(grid(), {
+      clientX: 1 * CELL + 2,
+      clientY: 1 * CELL + 3,
+      buttons: 1,
+    });
+    await fireEvent.pointerMove(grid(), { ...middle([2, 1]), buttons: 1 });
+    await fireEvent.pointerUp(grid(), middle([2, 1]));
+    expect(cellsOf(calls.onstroke)).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+    expect(calls.onstroke.mock.calls[0][1]).toBeInstanceOf(PointerEvent);
+  });
+
+  it("leaves no gap when the pointer jumps", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle([0, 0]));
+    await fireEvent.pointerMove(grid(), { ...middle([3, 0]), buttons: 1 });
+    await fireEvent.pointerUp(grid(), middle([3, 0]));
+    expect(cellsOf(calls.onstrokestart)).toEqual([[0, 0]]);
+    expect(cellsOf(calls.onstroke)).toEqual([
+      [1, 0],
+      [2, 0],
+      [3, 0],
+    ]);
+    expect(calls.onstrokeend).toHaveBeenCalledOnce();
+  });
+
+  it("paints the cells up to the release even with no move in between", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle([0, 0]));
+    await fireEvent.pointerUp(grid(), middle([2, 0]));
+    expect(cellsOf(calls.onstroke)).toEqual([
+      [1, 0],
+      [2, 0],
+    ]);
+  });
+
+  it("goes on from the last cell after the pointer was outside the board", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle([0, 0]));
+    await fireEvent.pointerMove(grid(), {
+      clientX: 500,
+      clientY: 500,
+      buttons: 1,
+    });
+    expect(calls.onstroke).not.toHaveBeenCalled();
+    await fireEvent.pointerMove(grid(), { ...middle([1, 0]), buttons: 1 });
+    expect(cellsOf(calls.onstroke)).toEqual([[1, 0]]);
+  });
+
+  it("ends the stroke when the pointer is released outside the board", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle([0, 0]));
+    await fireEvent.pointerUp(grid(), { clientX: 500, clientY: 500 });
+    expect(calls.onstrokeend).toHaveBeenCalledOnce();
+    expect(calls.onstroke).not.toHaveBeenCalled();
+  });
+
+  it("ends the stroke when it is cancelled or the button is let go elsewhere", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle([0, 0]));
+    await fireEvent.pointerCancel(grid());
+    expect(calls.onstrokeend).toHaveBeenCalledOnce();
+    await fireEvent.pointerDown(grid(), middle([0, 0]));
+    await fireEvent.pointerMove(grid(), { ...middle([1, 0]), buttons: 0 });
+    expect(calls.onstrokeend).toHaveBeenCalledTimes(2);
+    expect(calls.onstroke).not.toHaveBeenCalled();
+  });
+
+  it("strokes over a token instead of dragging it", async () => {
+    const calls = strokes();
+    render(Board, { ...base, paint: true, ...calls });
+    await fireEvent.pointerDown(grid(), middle(knight.cell));
+    await fireEvent.pointerMove(grid(), { ...middle([2, 2]), buttons: 1 });
+    await fireEvent.pointerUp(grid(), middle([2, 2]));
+    expect(calls.ondragstart).not.toHaveBeenCalled();
+    expect(cellsOf(calls.onstrokestart)).toEqual([knight.cell]);
+    expect(cellsOf(calls.onstroke)).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+  });
+
+  it("is a click and a drag when not painting", async () => {
+    const calls = strokes();
+    render(Board, { ...base, ...calls });
+    await fireEvent.pointerDown(grid(), middle([2, 1]));
+    await fireEvent.pointerUp(grid(), middle([2, 1]));
+    expect(calls.onstrokestart).not.toHaveBeenCalled();
+    expect(calls.oncell).toHaveBeenCalledOnce();
   });
 });

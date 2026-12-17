@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   cellAt,
   cellKey,
+  cellsBetween,
   cellRect,
   elevationTint,
   groupByCell,
+  inside,
   layoutFor,
   neighbour,
   type Cell,
@@ -121,5 +123,53 @@ describe("groupByCell", () => {
     ]);
     expect(groups.get(cellKey([0, 0]))?.map((item) => item.id)).toEqual(["b"]);
     expect(groups.get(cellKey([2, 1]))).toBeUndefined();
+  });
+});
+
+describe("inside", () => {
+  it("tells the cells of the board from the others", () => {
+    expect(inside([0, 0], 4, 3)).toBe(true);
+    expect(inside([3, 2], 4, 3)).toBe(true);
+    expect(inside([4, 2], 4, 3)).toBe(false);
+    expect(inside([3, 3], 4, 3)).toBe(false);
+    expect(inside([-1, 0], 4, 3)).toBe(false);
+    expect(inside([0, -1], 4, 3)).toBe(false);
+  });
+});
+
+describe("cellsBetween", () => {
+  it("is empty from a cell to itself", () => {
+    expect(cellsBetween([2, 2], [2, 2])).toEqual([]);
+  });
+
+  it("gives the end for a neighbour", () => {
+    expect(cellsBetween([2, 2], [3, 2])).toEqual([[3, 2]]);
+    expect(cellsBetween([2, 2], [1, 1])).toEqual([[1, 1]]);
+  });
+
+  it("leaves no gap on a straight line, either way", () => {
+    expect(cellsBetween([0, 1], [4, 1])).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, 1],
+      [4, 1],
+    ]);
+    expect(cellsBetween([3, 3], [3, 0])).toEqual([
+      [3, 2],
+      [3, 1],
+      [3, 0],
+    ]);
+  });
+
+  it("follows a slanting line cell by cell", () => {
+    const path = cellsBetween([0, 0], [5, 2]);
+    expect(path.at(-1)).toEqual([5, 2]);
+    let previous: Cell = [0, 0];
+    for (const cell of path) {
+      expect(Math.abs(cell[0] - previous[0])).toBeLessThanOrEqual(1);
+      expect(Math.abs(cell[1] - previous[1])).toBeLessThanOrEqual(1);
+      previous = cell;
+    }
+    expect(path).toHaveLength(5);
   });
 });
