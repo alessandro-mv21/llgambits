@@ -70,6 +70,8 @@ definition:
 ```text
 my-project/
   project.json
+  presentation.json     (how things look; made when you first set a look)
+  assets/               (the project's images; made with the first one)
   content/
     elements/  resources/  statuses/  passives/
     skills/    zones/      units/     scenarios/
@@ -85,7 +87,9 @@ The first screen, the project picker, offers:
   named after the project (`My project` becomes `my-project`; a name with no
   ASCII letter or digit, such as `日本`, gives `project`, and a taken folder
   name gets `-2`, `-3`, ...). The project keeps its real name in `project.json`,
-  which accepts only the keys `format`, `name` and `seed` (a whole number).
+  which accepts only the keys `format`, `name`, `seed` (a whole number) and
+  `team_colours` (the colours of the two teams on the board, which the
+  [project settings](presentation.md#project-settings) change).
 - **Copy the example**: copies `examples/sampler/` into the projects folder
   under the name you give, and opens the copy. The example is a finished
   project with an element, resources, statuses, passives, skills and four

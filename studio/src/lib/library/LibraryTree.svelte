@@ -441,6 +441,8 @@
     border-left: 2px solid transparent;
     cursor: pointer;
     font-size: var(--text-sm);
+    /* A double click opens a definition: it must not select its name too. */
+    user-select: none;
   }
   .row:hover {
     background: var(--sunken);

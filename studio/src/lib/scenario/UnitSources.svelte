@@ -127,7 +127,6 @@
             <th scope="col">Field</th>
             <th scope="col">Value</th>
             <th scope="col">Source</th>
-            <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -135,17 +134,19 @@
             <tr>
               <th scope="row">{row.label}</th>
               <td>{row.value}</td>
-              <td class="quiet">{row.source}</td>
               <td>
-                {#if row.goesBack}
-                  <Button
-                    variant="quiet"
-                    aria-label="Use the model's {row.label}"
-                    onclick={() => goBack(row.path)}
-                  >
-                    Use the model's
-                  </Button>
-                {/if}
+                <div class="source">
+                  <span class="quiet">{row.source}</span>
+                  {#if row.goesBack}
+                    <Button
+                      variant="quiet"
+                      aria-label="Use the model's {row.label}"
+                      onclick={() => goBack(row.path)}
+                    >
+                      Use the model's
+                    </Button>
+                  {/if}
+                </div>
               </td>
             </tr>
           {/each}
@@ -195,6 +196,13 @@
   th[scope="row"] {
     font-weight: 400;
     text-align: left;
+  }
+  /* The source and its button stack, so that the narrow panel keeps "from the model" on one line. */
+  .source {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    white-space: nowrap;
   }
   th,
   td {

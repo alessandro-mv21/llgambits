@@ -1,6 +1,7 @@
 # The workspace
 
-Opening a project shows the workspace. The **top bar** has the project name,
+Opening a project shows the workspace. The **top bar** has the project name
+(a button: it opens the [project settings](presentation.md#project-settings)),
 the Design / Play switch (Play is disabled until a later version), the
 command palette button, the theme (system, light, dark), the accent colour
 and Close project, which goes back to the picker. The server keeps the project
@@ -8,9 +9,12 @@ open; closing only leaves the page.
 
 Below it, four areas:
 
-- **Library**, on the left: every definition of the project.
+- **Library**, on the left: every definition of the project. While a scenario
+  is the active tab, its outline is under the library
+  ([Editing a scenario](scenario-editor.md#the-tab-from-top-to-bottom)).
 - **Centre**: the open definitions, one tab each, each an editor (see
-  [Editing content](editors.md)).
+  [Editing content](editors.md)), and the **Presentation** tab, which edits
+  how things look ([Presentation](presentation.md)).
 - **Properties**, on the right: the form of what is selected in the active
   editor, or, for a definition picked in the library, what it uses and what
   uses it.
@@ -23,7 +27,7 @@ lives (a reload keeps them).
 ## The library
 
 The library lists the eight kinds of content in the engine's order: Elements,
-Resources, Statuses, Passives, Skills, Zones, Units, Scenarios. Each kind shows
+Resources, Statuses, Passives, Skills, Zones, Unit models, Scenarios. Each kind shows
 how many definitions it has. A definition is shown by its `name` and its id in
 monospace (by the id alone when the file has no name), sorted by name.
 
@@ -67,7 +71,9 @@ is, and the studio loads it again when it changes on disk.
 
 The panel follows the active tab. While the tab's definition is selected, it is
 the form of what is selected in the editor (see
-[Editing content](editors.md#properties)). When you pick another definition in
+[Editing content](editors.md#properties)); for a unit of a scenario it starts
+with the table of its values and where each comes from
+([Editing a scenario](scenario-editor.md#where-a-units-values-come-from)). When you pick another definition in
 the library without opening it, it describes that one instead: **Uses**, the
 definitions it names, and **Used by**, those that name it. They are links that
 open the other definition. A name the project does not have is shown as "not in
@@ -154,5 +160,17 @@ accent applies, so the accent works the same in every theme mode.
 | Left, Right, Up, Down | On a focused divider, resize by 16 pixels |
 | Enter, double click | On a divider, collapse or restore the area |
 | Left, Right, Up, Down | On a focused accent square, choose the previous or next accent |
+
+On the board of a scenario ([Editing a scenario](scenario-editor.md)), where
+Ctrl+Z and Ctrl+Y work as in every editor:
+
+| Keys | Does |
+|---|---|
+| Arrow keys | Move the cursor from cell to cell; the first one puts it on 0, 0 |
+| 0 to 9 | Choose the elevation to paint, and the Elevation tool. Ignored while typing in a field |
+| Enter, Space | On the cursor's cell: with the Select tool, pick up the unit there, or drop the one carried; with a painting tool, paint the cell. Held down while moving with the arrows, paint a stroke |
+| Shift+Left, Right, Up, Down | Turn the selected unit that way |
+| T | Switch the selected unit's team |
+| Esc | Put down a unit that is picked up; otherwise go back to the Select tool. It also gives up a drag or a stroke in progress |
 
 Ctrl+W is not used: the browser keeps it.

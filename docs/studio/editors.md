@@ -11,7 +11,9 @@ From top to bottom, the tab shows:
 
 - **Header**: the name (click it to select the whole definition), the save
   status, the kind, the id and the file, and **Rename**. Below, the
-  description if it has one, the **summary** (one sentence on what the
+  description if it has one; for a unit model, a status, an element or a zone,
+  its look as the board draws it, with **Edit look**
+  ([Presentation](presentation.md)); the **summary** (one sentence on what the
   definition is and does; when it is incomplete, it says so), the reason a
   scenario is unplayable, and **Used by**, the definitions that name this one,
   as links.
@@ -24,7 +26,7 @@ From top to bottom, the tab shows:
   | Skills | effects, costs |
   | Zones | reactions |
   | Scenarios | units, reserve, objectives, direction (reactions) |
-  | Units | none: skills, passives and resources are shown as chips |
+  | Unit models | none: skills, passives and resources are shown as chips |
   | Elements, resources | none: the form holds everything |
 
 - **Chips**: for a unit, its skills, passives and resources; for a scenario,
@@ -40,6 +42,9 @@ Each list has an **Add** button (when an entry can be of several types, a menu
 asks which), and each entry has **Duplicate** and **Delete**. To reorder, drag
 an entry, or focus it and press Alt+Up or Alt+Down (Option on macOS), which
 keeps the focus on the entry.
+
+A scenario's tab adds a board with its tools, the units with the values they
+inherit, and an outline: see [Editing a scenario](scenario-editor.md).
 
 ## Properties
 
