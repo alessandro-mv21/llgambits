@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { EditorSet } from "../editor/editor.svelte";
 import { project } from "../state/project.svelte";
+import { tabKey, TabsState, type TabRef } from "../state/tabs.svelte";
 import {
   createContent,
   deleteContent,
   duplicateContent,
   idProblem,
+  LibraryOperations,
   listTrash,
   renameContent,
   restoreEntry,
@@ -160,5 +163,123 @@ describe("the calls", () => {
       "No project is open.",
     );
     expect(calls.POST).not.toHaveBeenCalled();
+  });
+});
+
+/** What `LibraryOperations` asks of an editor. */
+function fakeEditor(ref: TabRef, state: "saved" | "error" = "saved") {
+  const editor = {
+    ref,
+    key: tabKey(ref),
+    saved: state === "saved",
+    saveError: state === "error" ? "the disk is full" : null,
+    flush: vi.fn(async () => {}),
+    expectRewrite: vi.fn(),
+    cancelRewrite: vi.fn(),
+  };
+  return editor;
+}
+
+describe("the operations of the workspace", () => {
+  const fireball = { kind: "skills", id: "fireball" };
+  const attack = { kind: "skills", id: "attack" };
+  const goblin = { kind: "units", id: "goblin" };
+  const file = (ref: TabRef) => ({ ...ref, path: `content/${ref.id}.json` });
+  let open: ReturnType<typeof fakeEditor>[];
+  let ops: LibraryOperations;
+
+  beforeEach(() => {
+    for (const call of Object.values(calls)) call.mockReset();
+    project.close();
+    project.summary = {
+      name: "P",
+      path: "/p",
+      revision: 1,
+      counts: {},
+      problems: 0,
+    };
+    project.library = [
+      { ...file(fireball), name: "Fireball" },
+      { ...file(attack), name: null },
+    ] as typeof project.library;
+    calls.GET.mockImplementation(async () => ok([]));
+    open = [];
+    const editors = {
+      get: (ref: TabRef) => open.find((editor) => editor.key === tabKey(ref)),
+    } as unknown as EditorSet;
+    ops = new LibraryOperations(new TabsState(null, "/p"), editors);
+  });
+
+  it("saves the editors of the definition and of the files it rewrites first, then renames", async () => {
+    open = [fakeEditor(fireball), fakeEditor(attack), fakeEditor(goblin)];
+    const order: string[] = [];
+    for (const editor of open) {
+      editor.flush.mockImplementation(async () => {
+        order.push(`flush ${editor.ref.id}`);
+      });
+    }
+    calls.POST.mockImplementation(async () => {
+      order.push("rename");
+      return ok({ files: [file(attack)], unreadable: [], revision: 2 });
+    });
+    await ops.applyRename(fireball, "bolt", [attack]);
+    expect(order.slice(0, 2).sort()).toEqual([
+      "flush attack",
+      "flush fireball",
+    ]);
+    expect(order[2]).toBe("rename");
+    // The editor of a file that is not rewritten is left alone.
+    expect(open[2].flush).not.toHaveBeenCalled();
+    expect(open[1].expectRewrite).toHaveBeenCalledOnce();
+    expect(open[1].cancelRewrite).not.toHaveBeenCalled();
+    expect(ops.message?.text).toBe("Renamed Fireball to bolt.");
+  });
+
+  it("refuses, naming the editors, when one stays unsaved", async () => {
+    open = [fakeEditor(fireball), fakeEditor(attack, "error")];
+    await expect(ops.applyRename(fireball, "bolt", [attack])).rejects.toThrow(
+      "The open editor of attack (the disk is full) has changes that are not saved. Settle that first.",
+    );
+    expect(calls.POST).not.toHaveBeenCalled();
+    expect(open[1].expectRewrite).not.toHaveBeenCalled();
+    open[0].saved = false;
+    open[0].saveError = "the file changed on disk";
+    await expect(ops.applyRename(fireball, "bolt", [attack])).rejects.toThrow(
+      "The open editors of Fireball (the file changed on disk), attack (the disk is full) have changes that are not saved. Settle that first.",
+    );
+  });
+
+  it("ends a restored name with one period, or none after a mark", async () => {
+    for (const [name, text] of [
+      ["Spark Bolt!", "Restored skill Spark Bolt!"],
+      ["Fireball", "Restored skill Fireball."],
+    ]) {
+      calls.POST.mockResolvedValue(
+        ok({ kind: "skills", id: "a", revision: 2 }),
+      );
+      await ops.restore("a--1.json", name);
+      expect(ops.message?.text).toBe(text);
+    }
+  });
+
+  it("does not expect a rewrite after a rename that failed, or of a file it did not touch", async () => {
+    open = [fakeEditor(attack), fakeEditor(goblin)];
+    calls.POST.mockResolvedValue({
+      error: { error: { message: "A skill named bolt exists" } },
+      response: new Response(null, { status: 409 }),
+    });
+    await expect(
+      ops.applyRename(fireball, "bolt", [attack, goblin]),
+    ).rejects.toThrow("A skill named bolt exists");
+    expect(open[0].cancelRewrite).toHaveBeenCalledOnce();
+    expect(open[1].cancelRewrite).toHaveBeenCalledOnce();
+
+    open = [fakeEditor(attack), fakeEditor(goblin)];
+    calls.POST.mockResolvedValue(
+      ok({ files: [file(attack)], unreadable: [], revision: 2 }),
+    );
+    await ops.applyRename(fireball, "bolt", [attack, goblin]);
+    expect(open[0].cancelRewrite).not.toHaveBeenCalled();
+    expect(open[1].cancelRewrite).toHaveBeenCalledOnce();
   });
 });

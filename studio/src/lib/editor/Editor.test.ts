@@ -293,6 +293,21 @@ describe("the editor", () => {
     expect(screen.getByRole("heading", { name: "Definition" })).toBeTruthy();
   });
 
+  it("says in place that the JSON of a definition must be an object, and changes nothing", async () => {
+    const editor = await open();
+    await fireEvent.click(screen.getByRole("button", { name: "JSON" }));
+    const json = screen.getByLabelText("JSON") as HTMLTextAreaElement;
+    await fireEvent.input(json, { target: { value: "[]" } });
+    expect(screen.getByRole("alert").textContent).toContain(
+      "A definition must be a JSON object",
+    );
+    expect(editor.data).toEqual(doc);
+    expect(editor.saveState).toBe("saved");
+    await fireEvent.input(json, { target: { value: '{"id": "fireball"}' } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(editor.data).toEqual({ id: "fireball" });
+  });
+
   it("adds, duplicates and deletes entries, and shows a new one as incomplete", async () => {
     const editor = await open();
     await fireEvent.click(screen.getByRole("button", { name: "Add effect" }));
@@ -468,6 +483,34 @@ describe("conflicts", () => {
     // The reload is a step of the history.
     await fireEvent.keyDown(nameInput(), { key: "z", ctrlKey: true });
     await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+  });
+
+  it("starts a new history when a rename rewrote the file, but only once", async () => {
+    const editor = await open();
+    editor.expectRewrite();
+    server.view = viewOf({ ...doc, name: "Rewritten" }, "h5");
+    await editor.onRevision(2);
+    await waitFor(() => expect(nameInput().value).toBe("Rewritten"));
+    // Undoing the rewrite would write the old references back.
+    expect(editor.canUndo).toBe(false);
+    await fireEvent.keyDown(nameInput(), { key: "z", ctrlKey: true });
+    expect(nameInput().value).toBe("Rewritten");
+    // The next change on disk is an ordinary one.
+    server.view = viewOf({ ...doc, name: "Elsewhere" }, "h6");
+    await editor.onRevision(3);
+    await waitFor(() => expect(nameInput().value).toBe("Elsewhere"));
+    await fireEvent.keyDown(nameInput(), { key: "z", ctrlKey: true });
+    await waitFor(() => expect(nameInput().value).toBe("Rewritten"));
+  });
+
+  it("goes back to adding a step when the rewrite it expected is cancelled", async () => {
+    const editor = await open();
+    editor.expectRewrite();
+    editor.cancelRewrite();
+    server.view = viewOf({ ...doc, name: "Elsewhere" }, "h5");
+    await editor.onRevision(2);
+    await waitFor(() => expect(nameInput().value).toBe("Elsewhere"));
+    expect(editor.canUndo).toBe(true);
   });
 
   it("does not overwrite pending edits with a change on disk: it asks", async () => {

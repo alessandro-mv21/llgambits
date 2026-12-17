@@ -47,7 +47,7 @@ test("a designer creates, renames, deletes and restores a definition", async ({
   await expect(page.getByRole("tab", { name: /Spark Bolt!/ })).toHaveCount(0);
   await expect(page.getByText(/to the trash\./)).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByText("Restored skill Spark Bolt!.")).toBeVisible();
+  await expect(page.getByText("Restored skill Spark Bolt!")).toBeVisible();
   await expect(
     page.getByRole("treeitem", { name: "Spark Bolt!" }),
   ).toBeVisible();

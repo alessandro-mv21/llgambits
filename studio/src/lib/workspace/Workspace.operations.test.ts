@@ -162,7 +162,9 @@ function serve() {
           delete server.skills[id];
           // Another file refers to the old id, and is rewritten.
           for (const other of Object.values(server.skills)) {
-            if (other.doc.id !== to) other.version += 1;
+            if (other.doc.id === to) continue;
+            other.doc = { ...other.doc, max_distance: 9 };
+            other.version += 1;
           }
           server.revision += 1;
         }
@@ -310,7 +312,7 @@ describe("renaming from the workspace", () => {
     expect(calls.PUT).toHaveBeenCalledOnce();
   });
 
-  it("reloads the other open editors that the rename rewrote", async () => {
+  it("reloads the other open editors that the rename rewrote, with a new history", async () => {
     openWorkspace(["fireball", "attack"], "fireball");
     await screen.findByRole("complementary", { name: "Properties" });
     treeItem("fireball").focus();
@@ -321,6 +323,42 @@ describe("renaming from the workspace", () => {
     expect(
       await screen.findByText("The file changed on disk and was reloaded."),
     ).toBeTruthy();
+    const properties = screen.getByRole("complementary", {
+      name: "Properties",
+    });
+    const max = within(properties).getByLabelText(
+      "Max distance",
+    ) as HTMLInputElement;
+    await waitFor(() => expect(max.value).toBe("9"));
+    // The rewrite is not an edit: undoing it would write the old id back.
+    await fireEvent.keyDown(max, { key: "z", ctrlKey: true });
+    expect(max.value).toBe("9");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(calls.PUT).not.toHaveBeenCalled();
+  });
+
+  it("refuses to rename while an editor of a file it rewrites cannot save", async () => {
+    openWorkspace(["fireball", "attack"], "attack");
+    const properties = await screen.findByRole("complementary", {
+      name: "Properties",
+    });
+    const max = (await within(properties).findByLabelText(
+      "Max distance",
+    )) as HTMLInputElement;
+    calls.PUT.mockResolvedValue(refused(500, "The disk is full"));
+    await fireEvent.input(max, { target: { value: "7" } });
+    await screen.findByText(/disk is full/i);
+    treeItem("fireball").focus();
+    await fireEvent.keyDown(treeItem("fireball"), { key: "F2" });
+    await renameTo("bolt");
+    const alert = await within(dialog(/^Rename/)).findByRole("alert");
+    expect(alert.textContent).toContain("The open editor of attack");
+    expect(alert.textContent).toContain("disk is full");
+    // Only the check was made: nothing was renamed.
+    expect(
+      calls.POST.mock.calls.filter(([, init]) => init.body.apply),
+    ).toHaveLength(0);
+    expect(tab(/fireball/)).toBeTruthy();
   });
 });
 

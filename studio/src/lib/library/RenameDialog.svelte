@@ -17,17 +17,22 @@
     /** The definition to rename. */
     ref: TabRef;
     /**
-     * Saves what an open editor of the definition has pending; it throws,
-     * with the reason in words, when something stays unsaved.
+     * Saves what the open editor of the definition has pending, so that the
+     * check sees the file as the designer sees it; it throws, with the reason
+     * in words, when something stays unsaved.
      */
     flush: () => Promise<void>;
-    /** The definition was renamed to this id. */
-    onrenamed: (ref: TabRef, newId: string) => void;
+    /**
+     * Renames the definition and updates the files the check listed, which
+     * includes saving the open editors of all of them first; it throws, with
+     * the reason in words, when it cannot.
+     */
+    rename: (newId: string, files: TabRef[]) => Promise<void>;
     /** The dialog was closed. */
     onclose: () => void;
   }
 
-  let { ref, flush, onrenamed, onclose }: Props = $props();
+  let { ref, flush, rename, onclose }: Props = $props();
 
   const uid = $props.id();
   // svelte-ignore state_referenced_locally
@@ -64,12 +69,9 @@
   }
 
   async function apply() {
-    if (!checked || busy) return;
-    await run(async () => {
-      await flush();
-      await renameContent(ref, newId, true);
-      onrenamed(ref, newId);
-    });
+    if (!checked || busy || plan === null) return;
+    const files = plan.files.map(({ kind, id }) => ({ kind, id }));
+    await run(() => rename(newId, files));
   }
 
   async function run(work: () => Promise<void>) {

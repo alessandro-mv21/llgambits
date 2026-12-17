@@ -34,6 +34,7 @@
   import Kbd from "../ui/Kbd.svelte";
   import Panel from "../ui/Panel.svelte";
   import BottomPanel from "./BottomPanel.svelte";
+  import CloseTabDialog from "./CloseTabDialog.svelte";
   import CommandPalette, { type PaletteItem } from "./CommandPalette.svelte";
   import SplitPane from "./SplitPane.svelte";
   import TabBar from "./TabBar.svelte";
@@ -66,6 +67,15 @@
   // every editor, which looks at its file.
   $effect(() => editors.onRevision(summary.revision));
   onDestroy(() => void editors.disposeAll());
+
+  // Edits that no save is going to write (a failing save, a file that changed
+  // under them) are lost when the page is left: the browser asks first.
+  $effect(() => {
+    if (!editors.hasStuck) return;
+    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  });
 
   const ops = new LibraryOperations(tabs, editors);
   let libraryTree: LibraryTree | undefined = $state();
@@ -189,9 +199,28 @@
     else libraryTree?.focus();
   }
 
+  // The tab whose close waits for the user: its editor has edits that cannot
+  // be saved.
+  let closing: TabRef | null = $state(null);
+  const closingEditor = $derived(closing ? editors.get(closing) : undefined);
+
+  // Closing a tab saves what is pending first. If that does not work, the
+  // user decides: the edits would be lost with the tab.
+  async function closeTab(tab: TabRef) {
+    const editor = editors.get(tab);
+    if (editor && !editor.saved) {
+      await editor.flush();
+      if (!editor.saved) {
+        closing = { kind: tab.kind, id: tab.id };
+        return;
+      }
+    }
+    tabs.close(tab);
+    await refocus();
+  }
+
   function closeActiveTab() {
-    tabs.closeActive();
-    void refocus();
+    if (tabs.active) void closeTab(tabs.active);
   }
 
   // Inputs that are not for typing text; Alt+W is fine on them.
@@ -283,7 +312,7 @@
             tabs.focus(tab);
             selection.set(tab);
           }}
-          onclose={(tab) => tabs.close(tab)}
+          onclose={(tab) => void closeTab(tab)}
           onempty={() => centreArea?.focus()}
         />
         {#if tabs.active}
@@ -354,6 +383,19 @@
     {/snippet}
   </SplitPane>
 
+  {#if closing && closingEditor}
+    <CloseTabDialog
+      name={tabLabel(closing)}
+      reason={closingEditor.saveError ?? "it is still saving"}
+      onkeep={() => (closing = null)}
+      ondiscard={() => {
+        if (closing) tabs.close(closing);
+        closing = null;
+        void refocus();
+      }}
+    />
+  {/if}
+
   <OperationNotice message={ops.message} ondismiss={() => ops.dismiss()} />
 
   {#if ops.dialog}
@@ -370,9 +412,9 @@
     {:else if dialog.type === "rename"}
       <RenameDialog
         ref={dialog.ref}
-        flush={() => ops.flush(dialog.ref)}
-        onrenamed={(ref, newId) => {
-          ops.renamed(ref, newId);
+        flush={() => ops.flush([dialog.ref])}
+        rename={async (newId, files) => {
+          await ops.applyRename(dialog.ref, newId, files);
           void keepFocus();
         }}
         onclose={() => ops.closeDialog()}
@@ -380,7 +422,7 @@
     {:else}
       <DeleteDialog
         ref={dialog.ref}
-        flush={() => ops.flush(dialog.ref)}
+        flush={() => ops.flush([dialog.ref])}
         ondeleted={(ref, entry) => {
           ops.deleted(ref, entry);
           void keepFocus();

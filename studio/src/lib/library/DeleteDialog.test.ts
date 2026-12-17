@@ -50,7 +50,10 @@ function view(usedBy: { kind: string; id: string }[]) {
 }
 
 function setup(usedBy: { kind: string; id: string }[] = []) {
-  calls.GET.mockResolvedValue(ok(view(usedBy)));
+  // A delete takes in its revision, which loads the library and the problems.
+  calls.GET.mockImplementation(async (url: string) =>
+    ok(url === "/api/library" || url === "/api/problems" ? [] : view(usedBy)),
+  );
   const props = {
     ref,
     flush: vi.fn(async () => {}),

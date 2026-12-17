@@ -4,11 +4,16 @@
   interface Props {
     /** The part being edited. */
     value: unknown;
-    /** Called with what the text parses to, whenever it parses. */
+    /** Called with what the text parses to, whenever it parses and is accepted. */
     onchange: (value: unknown) => void;
+    /**
+     * Why a value that parses cannot be used, in words, or null when it can;
+     * a refused value is not passed on, and the reason is shown in place.
+     */
+    refuse?: (value: unknown) => string | null;
   }
 
-  let { value, onchange }: Props = $props();
+  let { value, onchange, refuse }: Props = $props();
 
   const format = (data: unknown): string => JSON.stringify(data, null, 2) ?? "";
 
@@ -36,13 +41,16 @@
 
   function type(event: Event & { currentTarget: HTMLTextAreaElement }): void {
     text = event.currentTarget.value;
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(text);
-      error = null;
-      onchange(parsed);
+      parsed = JSON.parse(text);
     } catch (problem) {
-      error = problem instanceof Error ? problem.message : String(problem);
+      const why = problem instanceof Error ? problem.message : String(problem);
+      error = `Not valid JSON, so nothing was changed: ${why}`;
+      return;
     }
+    error = refuse?.(parsed) ?? null;
+    if (error === null) onchange(parsed);
   }
 </script>
 
@@ -59,9 +67,7 @@
       if (error === null) text = format(value);
     }}></textarea>
   {#if error}
-    <p id="json-error" class="error" role="alert">
-      Not valid JSON, so nothing was changed: {error}
-    </p>
+    <p id="json-error" class="error" role="alert">{error}</p>
   {/if}
 </div>
 

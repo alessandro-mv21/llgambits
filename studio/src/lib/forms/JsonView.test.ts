@@ -31,6 +31,21 @@ describe("JsonView", () => {
     expect(area.getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("does not pass on a value that is refused, and says why in place", async () => {
+    const onchange = vi.fn();
+    const refuse = (value: unknown) =>
+      Array.isArray(value) ? "Not a list here." : null;
+    render(JsonView, { value: { a: 1 }, onchange, refuse });
+    const area = screen.getByLabelText("JSON") as HTMLTextAreaElement;
+    await fireEvent.input(area, { target: { value: "[1]" } });
+    expect(onchange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("Not a list here.");
+    expect(area.getAttribute("aria-invalid")).toBe("true");
+    await fireEvent.input(area, { target: { value: '{"a": 3}' } });
+    expect(onchange).toHaveBeenCalledWith({ a: 3 });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("takes the text of a value that changed from outside", async () => {
     const { rerender } = render(JsonView, {
       value: { a: 1 },

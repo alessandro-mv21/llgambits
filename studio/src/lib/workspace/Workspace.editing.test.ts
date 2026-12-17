@@ -177,6 +177,87 @@ describe("the editor in the workspace", () => {
     expect(put.mock.calls[0][1].body.data.name).toBe("Closing");
   });
 
+  describe("when a save keeps failing", () => {
+    const failing = () => ({
+      error: { error: { message: "The disk is full" } },
+      response: new Response(null, { status: 500 }),
+    });
+    const closeButton = () =>
+      screen.getByRole("button", { name: /Close Fireball/ });
+
+    async function editUntilItFails() {
+      openWorkspace(["fireball", "attack"], "fireball");
+      await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+      const saved = put.getMockImplementation();
+      put.mockImplementation(async () => failing());
+      await fireEvent.input(nameInput(), { target: { value: "Lost" } });
+      await waitFor(() => expect(put).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(screen.getAllByText(/disk is full/i).length).toBeGreaterThan(0),
+      );
+      return saved;
+    }
+
+    it("asks before closing its tab, and keeps the tab if told to", async () => {
+      await editUntilItFails();
+      await fireEvent.click(closeButton());
+      const dialog = await screen.findByRole("dialog", {
+        name: "Close Fireball without saving?",
+      });
+      expect(dialog.textContent).toContain("The disk is full");
+      const keep = within(dialog).getByRole("button", {
+        name: "Keep the tab open",
+      });
+      expect(document.activeElement).toBe(keep);
+      await fireEvent.click(keep);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("tab", { name: /Fireball/ })).toBeTruthy();
+    });
+
+    it("closes the tab and loses the changes when told to", async () => {
+      await editUntilItFails();
+      await fireEvent.click(closeButton());
+      await fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Close and lose the changes",
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole("tab", { name: /Fireball/ })).toBeNull(),
+      );
+      expect(screen.getByRole("tab", { name: /Attack/ })).toBeTruthy();
+    });
+
+    it("closes without asking once the save works again", async () => {
+      const works = await editUntilItFails();
+      put.mockImplementation(works!);
+      await fireEvent.click(closeButton());
+      await waitFor(() =>
+        expect(screen.queryByRole("tab", { name: /Fireball/ })).toBeNull(),
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(put.mock.calls.at(-1)?.[1].body.data.name).toBe("Lost");
+    });
+
+    it("asks the browser before the page is left, and stops when the save works", async () => {
+      const leave = () => {
+        const event = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      openWorkspace(["fireball"], "fireball");
+      await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+      expect(leave()).toBe(false);
+      const works = put.getMockImplementation();
+      put.mockImplementation(async () => failing());
+      await fireEvent.input(nameInput(), { target: { value: "Lost" } });
+      await waitFor(() => expect(leave()).toBe(true));
+      put.mockImplementation(works!);
+      await fireEvent.input(nameInput(), { target: { value: "Kept" } });
+      await waitFor(() => expect(leave()).toBe(false));
+    });
+  });
+
   it("opens the definition of a clicked problem, selects its entry and focuses the field", async () => {
     problems = [
       {

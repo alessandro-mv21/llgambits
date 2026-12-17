@@ -31,9 +31,10 @@ From top to bottom, the tab shows:
   its variables. They are edited in the form of the definition.
 
 An entry is one line: its number, then its sentence ("Deals Fire damage at 250%
-of attack to an enemy.", for Fireball's one effect). An entry that cannot be read as a sentence
-yet reads "Incomplete effect" in grey; one with a problem also carries a red
-mark. Click an entry to select it: Properties then shows its form.
+of attack to an enemy.", for Fireball's one effect). An entry that cannot be
+read as a sentence yet reads "Incomplete effect" in grey; one with a problem
+also carries a red mark. Click an entry to select it: Properties then shows its
+form.
 
 Each list has an **Add** button (when an entry can be of several types, a menu
 asks which), and each entry has **Duplicate** and **Delete**. To reorder, drag
@@ -117,6 +118,14 @@ If a save fails (the disk is full, the file is read-only), the status says
 Like every request, a save is accepted only for the host names the server
 answers to (see [Getting started](getting-started.md#run-the-studio)).
 
+Edits that no save is going to write (a save that keeps failing, or a file
+that changed on disk and waits for your choice, see [When the file changes on disk](#when-the-file-changes-on-disk)) would be
+lost with the tab, so closing it asks first: **Keep the tab open** (the
+default) or **Close and lose the changes**. Closing the tab first tries to save
+once more, and closes at once if that works. For the same reason the browser
+asks for confirmation before the page is reloaded or closed while an editor is
+in one of those states.
+
 ## Undo and redo
 
 Each editor has its own history, kept while its tab is open (switching tabs
@@ -164,9 +173,15 @@ the [command palette](workspace.md#keyboard). The editor's header has
 - **Rename** (F2): changes the id, and the file with it. **Check** shows, before
   anything is written, the files that refer to the old id and will be
   updated; **Rename** then does it, all of it or none of it. Files that are not
-  valid content cannot be updated and are listed as keeping the old id. Names
-  and sentences do not change: only the id and the places that name it. The
-  tab follows the new id.
+  valid content cannot be updated; those that name the old id are listed as
+  keeping it. Names and sentences do not change: only the id and the places
+  that name it. The tab follows the new id.
+
+  The open editors of the definition and of the files to update are saved
+  first, and the rename is refused, naming them, if one cannot be saved (a
+  save written after the rename would put the old id back). The editors of the
+  updated files then load them again with a new history: like the rename of
+  the definition itself, the rewrite is not a step to undo.
 - **Delete** (Delete): a definition that other definitions use cannot be
   deleted; the dialog lists them, as links, to change first. Otherwise the file
   moves to the project's trash, the tab closes, and a notice offers **Undo**.

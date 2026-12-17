@@ -5,7 +5,7 @@
   import ToggleButton from "../forms/widgets/ToggleButton.svelte";
   import { humanize } from "../forms/schema";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
-  import type { EditorState } from "./editor.svelte";
+  import { isDoc, type EditorState } from "./editor.svelte";
   import { focusField } from "./focus";
   import { entryOfField, hiddenInHeader } from "./layouts";
 
@@ -70,6 +70,12 @@
       {#if editor.showJson}
         <JsonView
           {value}
+          refuse={entry === null
+            ? (next) =>
+                isDoc(next)
+                  ? null
+                  : "A definition must be a JSON object, so nothing was changed."
+            : undefined}
           onchange={(next) =>
             entry === null
               ? editor.edit(next)

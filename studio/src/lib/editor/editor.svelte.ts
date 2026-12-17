@@ -37,7 +37,8 @@ export interface EditorOptions {
   delay?: number;
 }
 
-function isDoc(value: unknown): value is Doc {
+/** Whether a value is a JSON object, which is what a definition is. */
+export function isDoc(value: unknown): value is Doc {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -143,6 +144,7 @@ export class EditorState {
 
   #history: History<Doc> | null = null;
   #baseHash = "";
+  #rewriteExpected = false;
   #knownRevision: number;
   #loadCall = 0;
   readonly #autosave: Autosave<Doc>;
@@ -165,6 +167,20 @@ export class EditorState {
       },
     });
     void this.reload();
+  }
+
+  /** Whether everything the designer did is in the file. */
+  get saved(): boolean {
+    return this.saveState === "saved";
+  }
+
+  /**
+   * Whether edits are waiting that nothing will save by itself: the last
+   * save failed, or the file changed under them. Closing the editor or the
+   * page loses them.
+   */
+  get stuck(): boolean {
+    return this.saveState === "error" || this.saveState === "conflict";
   }
 
   /** `tabKey` of the definition. */
@@ -269,16 +285,39 @@ export class EditorState {
       if (call !== this.#loadCall) return;
     }
     const settled = this.#autosave.state === "saved";
+    const rewritten = this.#rewriteExpected;
+    this.#rewriteExpected = false;
     if (view.hash === this.#baseHash) {
       // Others' changes can alter the sentences and the problems.
       if (settled) this.#derive(view);
     } else if (settled) {
       this.#adopt(view);
-      if (this.data !== null) this.#pushLoaded(this.data);
+      if (this.data !== null) {
+        // A rename's rewrite is not the designer's to undo: it would put the
+        // old id back in a file the rest of the library has moved on from.
+        if (rewritten) this.#startHistory(this.data);
+        else this.#pushLoaded(this.data);
+      }
       this.note = RELOADED;
     } else {
       this.#autosave.conflict();
     }
+  }
+
+  /**
+   * Announces that a library operation is about to rewrite the file (a rename
+   * changes the references in it). The next time the editor loads a changed
+   * file, it starts a new history from it instead of adding a step, since the
+   * operation is not the designer's edit. Call `cancelRewrite` if the
+   * operation fails.
+   */
+  expectRewrite(): void {
+    this.#rewriteExpected = true;
+  }
+
+  /** The operation announced by `expectRewrite` did not happen. */
+  cancelRewrite(): void {
+    this.#rewriteExpected = false;
   }
 
   #pushLoaded(value: Doc): void {
@@ -698,6 +737,11 @@ export class EditorSet {
       }
     }
     for (const tab of tabs) this.ensure(tab);
+  }
+
+  /** Whether any editor has edits that nothing will save by itself; see `EditorState.stuck`. */
+  get hasStuck(): boolean {
+    return [...this.#editors.values()].some((editor) => editor.stuck);
   }
 
   /** Tells every editor the revision of the project. */

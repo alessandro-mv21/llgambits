@@ -39,10 +39,10 @@ const rename = () => screen.getByRole("button", { name: "Rename" });
 const ref = { kind: "skills", id: "fireball" };
 
 function setup(flush = vi.fn(async () => {})) {
-  const onrenamed = vi.fn();
+  const rename = vi.fn(async () => {});
   const onclose = vi.fn();
-  render(RenameDialog, { ref, flush, onrenamed, onclose });
-  return { flush, onrenamed, onclose };
+  render(RenameDialog, { ref, flush, rename, onclose });
+  return { flush, rename, onclose };
 }
 
 beforeEach(() => {
@@ -126,7 +126,7 @@ describe("RenameDialog", () => {
   });
 
   it("renames only after a check of the id that is in the field", async () => {
-    const { onrenamed } = setup();
+    const { rename: renamed } = setup();
     expect(rename().getAttribute("aria-disabled")).toBe("true");
     calls.POST.mockResolvedValue(ok(plan));
     await fireEvent.input(field(), { target: { value: "bolt" } });
@@ -140,33 +140,27 @@ describe("RenameDialog", () => {
     await fireEvent.input(field(), { target: { value: "bolt" } });
     await fireEvent.click(check());
     await screen.findByText("content/units/goblin.json");
-    calls.POST.mockResolvedValue(ok({ ...plan, revision: 3 }));
     await fireEvent.click(rename());
-    await vi.waitFor(() => expect(onrenamed).toHaveBeenCalledOnce());
-    expect(calls.POST).toHaveBeenLastCalledWith(
-      "/api/content/{kind}/{content_id}/rename",
-      {
-        params: { path: { kind: "skills", content_id: "fireball" } },
-        body: { project: "/p", new_id: "bolt", apply: true },
-      },
-    );
-    expect(onrenamed).toHaveBeenCalledWith(ref, "bolt");
+    await vi.waitFor(() => expect(renamed).toHaveBeenCalledOnce());
+    // The files the check listed go along, so that their editors are saved.
+    expect(renamed).toHaveBeenCalledWith("bolt", [
+      { kind: "units", id: "goblin" },
+      { kind: "scenarios", id: "duel" },
+    ]);
   });
 
-  it("saves the open editor before it looks and before it renames", async () => {
+  it("saves the open editor before it looks", async () => {
     const order: string[] = [];
     const flush = vi.fn(async () => void order.push("flush"));
     setup(flush);
-    calls.POST.mockImplementation(async (_url, init) => {
-      order.push(init.body.apply ? "apply" : "check");
+    calls.POST.mockImplementation(async () => {
+      order.push("check");
       return ok(plan);
     });
     await fireEvent.input(field(), { target: { value: "bolt" } });
     await fireEvent.click(check());
     await screen.findByText("content/units/goblin.json");
-    await fireEvent.click(rename());
-    await vi.waitFor(() => expect(order).toHaveLength(4));
-    expect(order).toEqual(["flush", "check", "flush", "apply"]);
+    expect(order).toEqual(["flush", "check"]);
   });
 
   it("does nothing when the editor cannot save, and says why", async () => {
@@ -180,6 +174,21 @@ describe("RenameDialog", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("changes that are not saved");
     expect(calls.POST).not.toHaveBeenCalled();
+  });
+
+  it("says what a refused rename gives as the reason, and stays open", async () => {
+    const { rename: renamed } = setup();
+    renamed.mockRejectedValue(
+      new Error("The open editor of Goblin has changes that are not saved."),
+    );
+    calls.POST.mockResolvedValue(ok(plan));
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    await screen.findByText("content/units/goblin.json");
+    await fireEvent.click(rename());
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "open editor of Goblin",
+    );
   });
 
   it("checks the id as it is typed", async () => {
@@ -197,13 +206,13 @@ describe("RenameDialog", () => {
   });
 
   it("says in words what the server refused", async () => {
-    const { onrenamed } = setup();
+    const { rename: renamed } = setup();
     calls.POST.mockResolvedValue(refused(409, "A skill named bolt exists"));
     await fireEvent.input(field(), { target: { value: "bolt" } });
     await fireEvent.click(check());
     expect((await screen.findByRole("alert")).textContent).toContain(
       "A skill named bolt exists",
     );
-    expect(onrenamed).not.toHaveBeenCalled();
+    expect(renamed).not.toHaveBeenCalled();
   });
 });

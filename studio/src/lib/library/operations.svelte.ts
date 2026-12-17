@@ -179,6 +179,14 @@ export async function restoreEntry(entry: string): Promise<SavedContent> {
 
 // ---- Orchestration -------------------------------------------------------
 
+/**
+ * Ends a message with a period, unless it ends in punctuation already, as a
+ * name may (`Spark Bolt!`).
+ */
+function sentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
 /** The dialog the library operations have open. */
 export type OperationDialog =
   | { type: "new"; kind: Kind }
@@ -201,8 +209,9 @@ export interface OperationMessage {
  * The dialogs do the calls (they have errors to show); this does what comes
  * after. Library operations are not steps of an editor's undo history. A
  * renamed definition keeps its tab, but its editor starts again under the new
- * id, so its history is gone; a deleted one loses its tab, and restoring it
- * does not bring the tab back.
+ * id, so its history is gone; so is the history of the editors of the files
+ * whose references the rename rewrites, which load them again. A deleted
+ * definition loses its tab, and restoring it does not bring the tab back.
  */
 export class LibraryOperations {
   dialog: OperationDialog | null = $state(null);
@@ -237,22 +246,32 @@ export class LibraryOperations {
   }
 
   /**
-   * Saves what the editor of a definition has pending, so that the operation
-   * sees the file as the designer sees it (and a rename or a delete is not
-   * followed by a save to the old id).
+   * Saves what the open editors of some definitions have pending, so that an
+   * operation sees the files as the designer sees them (and a rename or a
+   * delete is not followed by a save to the old id or over the rewritten
+   * file).
+   *
+   * Args:
+   *   refs: The definitions; those with no open editor are skipped.
    *
    * Throws:
-   *   Error: If something stays unsaved; the message says what to do.
+   *   Error: If something stays unsaved; the message names the editors and
+   *     says what to do.
    */
-  async flush(ref: TabRef): Promise<void> {
-    const editor = this.#editors.get(ref);
-    if (editor === undefined) return;
-    await editor.flush();
-    if (editor.saveState !== "saved") {
-      throw new Error(
-        `The open editor has changes that are not saved (${editor.saveError ?? "it is still saving"}). Settle that first.`,
-      );
-    }
+  async flush(refs: TabRef[]): Promise<void> {
+    const open = refs.flatMap((ref) => this.#editors.get(ref) ?? []);
+    await Promise.all(open.map((editor) => editor.flush()));
+    const stuck = open.filter((editor) => !editor.saved);
+    if (stuck.length === 0) return;
+    const which = stuck.map(
+      (editor) =>
+        `${this.#name(editor.ref)} (${editor.saveError ?? "it is still saving"})`,
+    );
+    throw new Error(
+      `${
+        stuck.length === 1 ? "The open editor of" : "The open editors of"
+      } ${which.join(", ")} ${stuck.length === 1 ? "has" : "have"} changes that are not saved. Settle that first.`,
+    );
   }
 
   /** Opens the editor of a definition that was just made. */
@@ -265,7 +284,7 @@ export class LibraryOperations {
   /** Copies a definition and opens the copy. */
   async duplicate(ref: TabRef): Promise<void> {
     try {
-      await this.flush(ref);
+      await this.flush([ref]);
       const copy = await duplicateContent(ref);
       this.created({ kind: copy.kind, id: copy.id });
     } catch (error) {
@@ -273,8 +292,46 @@ export class LibraryOperations {
     }
   }
 
+  /**
+   * Renames a definition and updates the references to it, the way the check
+   * listed them. The open editors of the definition and of the files that
+   * change are saved first, and refuse the rename if they cannot be (a save
+   * after the rewrite would write the old id back). The editors of the files
+   * that change then load them again with a new history: the rewrite is not
+   * an edit to undo.
+   *
+   * Args:
+   *   ref: The definition.
+   *   newId: Its new id.
+   *   files: The files the check listed as referring to it.
+   *
+   * Throws:
+   *   Error: If an editor cannot be saved, or the server refuses.
+   */
+  async applyRename(
+    ref: TabRef,
+    newId: string,
+    files: TabRef[],
+  ): Promise<void> {
+    await this.flush([ref, ...files]);
+    const rewriting = files.flatMap((file) => this.#editors.get(file) ?? []);
+    for (const editor of rewriting) editor.expectRewrite();
+    let applied: RenamePlan;
+    try {
+      applied = await renameContent(ref, newId, true);
+    } catch (error) {
+      for (const editor of rewriting) editor.cancelRewrite();
+      throw error;
+    }
+    const rewritten = applied.files.map(tabKey);
+    for (const editor of rewriting) {
+      if (!rewritten.includes(editor.key)) editor.cancelRewrite();
+    }
+    this.#renamed(ref, newId);
+  }
+
   /** The tab of a renamed definition follows the new id. */
-  renamed(ref: TabRef, newId: string): void {
+  #renamed(ref: TabRef, newId: string): void {
     this.dialog = null;
     this.#tabs.rename(ref, newId);
     if (selection.current && tabKey(selection.current) === tabKey(ref)) {
@@ -307,7 +364,7 @@ export class LibraryOperations {
       const view = await restoreEntry(entry);
       this.message = {
         tone: "positive",
-        text: `Restored ${kindLabel(view.kind)} ${name}.`,
+        text: sentence(`Restored ${kindLabel(view.kind)} ${name}`),
       };
       return true;
     } catch (error) {
