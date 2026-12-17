@@ -42,7 +42,7 @@ describe("groupLibrary", () => {
       "Passives",
       "Skills",
       "Zones",
-      "Units",
+      "Unit models",
       "Scenarios",
     ]);
     expect(groups.every((g) => g.entries.length === 0)).toBe(true);

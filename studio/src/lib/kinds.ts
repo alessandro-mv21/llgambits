@@ -35,7 +35,7 @@ const PLURAL: Record<Kind, string> = {
   passives: "Passives",
   skills: "Skills",
   zones: "Zones",
-  units: "Units",
+  units: "Unit models",
   scenarios: "Scenarios",
 };
 
@@ -47,7 +47,7 @@ const SINGULAR: Record<Kind, string> = {
   passives: "passive",
   skills: "skill",
   zones: "zone",
-  units: "unit",
+  units: "unit model",
   scenarios: "scenario",
 };
 

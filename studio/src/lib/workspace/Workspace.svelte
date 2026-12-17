@@ -34,6 +34,7 @@
   import Kbd from "../ui/Kbd.svelte";
   import Panel from "../ui/Panel.svelte";
   import BottomPanel from "./BottomPanel.svelte";
+  import CloseProjectDialog from "./CloseProjectDialog.svelte";
   import CloseTabDialog from "./CloseTabDialog.svelte";
   import CommandPalette, { type PaletteItem } from "./CommandPalette.svelte";
   import SplitPane from "./SplitPane.svelte";
@@ -90,7 +91,12 @@
 
   const items: PaletteItem[] = $derived([
     { id: "action:theme", label: "Switch theme", run: () => theme.cycle() },
-    { id: "action:close", label: "Close project", run: () => project.close() },
+    { id: "action:close", label: "Close project", run: () => leaveProject() },
+    {
+      id: "action:switch",
+      label: "Open another project",
+      run: () => void leaveProject(),
+    },
     {
       id: "action:problems",
       label: "Show problems",
@@ -219,6 +225,22 @@
     await refocus();
   }
 
+  // The definitions whose edits would be lost with the project: set when
+  // leaving it is waiting for the user.
+  let leaving: string[] | null = $state(null);
+
+  // Leaving the project (closing it, or going to the picker to open another)
+  // saves every editor first. If some cannot be saved, the user decides: the
+  // edits would be lost with the workspace.
+  async function leaveProject() {
+    await editors.flushAll();
+    if (!editors.hasStuck) {
+      project.close();
+      return;
+    }
+    leaving = editors.stuck.map((editor) => tabLabel(editor.ref));
+  }
+
   function closeActiveTab() {
     if (tabs.active) void closeTab(tabs.active);
   }
@@ -280,7 +302,7 @@
   <TopBar
     projectName={summary.name}
     onpalette={() => (paletteOpen = true)}
-    onclose={() => project.close()}
+    onclose={() => void leaveProject()}
   />
 
   <SplitPane {layout}>
@@ -393,6 +415,14 @@
         closing = null;
         void refocus();
       }}
+    />
+  {/if}
+
+  {#if leaving}
+    <CloseProjectDialog
+      names={leaving}
+      onkeep={() => (leaving = null)}
+      ondiscard={() => project.close()}
     />
   {/if}
 

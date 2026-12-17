@@ -447,6 +447,34 @@ def test_restore_cannot_leave_the_trash(client: TestClient, entry: str) -> None:
     assert files_of(folder) == before
 
 
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "..\\x--20261217T101500Z.json",
+        ".--20261217T101500Z.json",
+        "..--20261217T101500Z.json",
+    ],
+)
+def test_a_backslash_or_dot_stem_cannot_leave_the_trash(
+    client: TestClient, entry: str
+) -> None:
+    folder = open_sampler(client)
+    (folder / ".trash/skills").mkdir(parents=True)
+    (folder / ".trash/skills" / entry).write_text("{}")
+    before = files_of(folder)
+    response = restore(client, entry)
+    assert response.status_code == 404
+    assert files_of(folder) == before
+
+
+def test_a_nul_stem_cannot_leave_the_trash(client: TestClient) -> None:
+    folder = open_sampler(client)
+    before = files_of(folder)
+    response = restore(client, "a%00b--20261217T101500Z.json")
+    assert response.status_code == 404
+    assert files_of(folder) == before
+
+
 def test_library_operations_for_another_project_are_refused(
     client: TestClient,
 ) -> None:

@@ -131,7 +131,10 @@ beforeEach(() => {
   );
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const properties = () =>
   screen.getByRole("complementary", { name: "Properties" });
@@ -239,6 +242,86 @@ describe("the editor in the workspace", () => {
       expect(put.mock.calls.at(-1)?.[1].body.data.name).toBe("Lost");
     });
 
+    describe("leaving the project", () => {
+      const closeProject = () =>
+        fireEvent.click(screen.getByRole("button", { name: "Close project" }));
+      const keepOpen = () =>
+        screen.getByRole("button", { name: "Keep the project open" });
+
+      async function paletteAction(label: string) {
+        await fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+        await fireEvent.click(
+          await screen.findByRole("option", { name: new RegExp(label) }),
+        );
+      }
+
+      it("asks before closing the project, naming what would be lost, and keeps it if told to", async () => {
+        const close = vi.spyOn(project, "close");
+        await editUntilItFails();
+        close.mockClear();
+        await closeProject();
+        const dialog = await screen.findByRole("dialog", {
+          name: "Close the project without saving?",
+        });
+        expect(dialog.textContent).toContain("Fireball");
+        expect(dialog.textContent).not.toContain("Attack");
+        expect(document.activeElement).toBe(keepOpen());
+        await fireEvent.click(keepOpen());
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(close).not.toHaveBeenCalled();
+        expect(screen.getByRole("tab", { name: /Fireball/ })).toBeTruthy();
+      });
+
+      it("closes the project and loses the changes when told to", async () => {
+        const close = vi.spyOn(project, "close");
+        await editUntilItFails();
+        close.mockClear();
+        await closeProject();
+        await fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Close and lose the changes",
+          }),
+        );
+        await waitFor(() => expect(close).toHaveBeenCalledOnce());
+      });
+
+      it("asks the same before another project is opened from the palette", async () => {
+        const close = vi.spyOn(project, "close");
+        await editUntilItFails();
+        close.mockClear();
+        await paletteAction("Open another project");
+        await screen.findByRole("dialog", {
+          name: "Close the project without saving?",
+        });
+        expect(close).not.toHaveBeenCalled();
+        await fireEvent.click(keepOpen());
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(close).not.toHaveBeenCalled();
+      });
+
+      it("asks before closing the project from the palette too", async () => {
+        const close = vi.spyOn(project, "close");
+        await editUntilItFails();
+        close.mockClear();
+        await paletteAction("Close project");
+        await screen.findByRole("dialog", {
+          name: "Close the project without saving?",
+        });
+        expect(close).not.toHaveBeenCalled();
+      });
+
+      it("saves what is pending and closes without asking once the save works again", async () => {
+        const close = vi.spyOn(project, "close");
+        const works = await editUntilItFails();
+        put.mockImplementation(works!);
+        close.mockClear();
+        await closeProject();
+        await waitFor(() => expect(close).toHaveBeenCalledOnce());
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(put.mock.calls.at(-1)?.[1].body.data.name).toBe("Lost");
+      });
+    });
+
     it("asks the browser before the page is left, and stops when the save works", async () => {
       const leave = () => {
         const event = new Event("beforeunload", { cancelable: true });
@@ -256,6 +339,20 @@ describe("the editor in the workspace", () => {
       await fireEvent.input(nameInput(), { target: { value: "Kept" } });
       await waitFor(() => expect(leave()).toBe(false));
     });
+  });
+
+  it("closes the project without asking when everything is saved", async () => {
+    const close = vi.spyOn(project, "close");
+    openWorkspace(["fireball"], "fireball");
+    await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+    await fireEvent.input(nameInput(), { target: { value: "Pending" } });
+    close.mockClear();
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Close project" }),
+    );
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(put.mock.calls.at(-1)?.[1].body.data.name).toBe("Pending");
   });
 
   it("opens the definition of a clicked problem, selects its entry and focuses the field", async () => {

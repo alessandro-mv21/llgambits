@@ -285,12 +285,15 @@ export class EditorState {
       if (call !== this.#loadCall) return;
     }
     const settled = this.#autosave.state === "saved";
+    if (view.hash === this.#baseHash) {
+      // Others' changes can alter the sentences and the problems. The file is
+      // not the rewrite that is expected, which is still to come.
+      if (settled) this.#derive(view);
+      return;
+    }
     const rewritten = this.#rewriteExpected;
     this.#rewriteExpected = false;
-    if (view.hash === this.#baseHash) {
-      // Others' changes can alter the sentences and the problems.
-      if (settled) this.#derive(view);
-    } else if (settled) {
+    if (settled) {
       this.#adopt(view);
       if (this.data !== null) {
         // A rename's rewrite is not the designer's to undo: it would put the
@@ -306,9 +309,10 @@ export class EditorState {
 
   /**
    * Announces that a library operation is about to rewrite the file (a rename
-   * changes the references in it). The next time the editor loads a changed
-   * file, it starts a new history from it instead of adding a step, since the
-   * operation is not the designer's edit. Call `cancelRewrite` if the
+   * changes the references in it). The next time the editor loads a file that
+   * differs from the one it has (a revision that leaves the file as it was does
+   * not count), it starts a new history from it instead of adding a step,
+   * since the operation is not the designer's edit. Call `cancelRewrite` if the
    * operation fails.
    */
   expectRewrite(): void {
@@ -741,7 +745,17 @@ export class EditorSet {
 
   /** Whether any editor has edits that nothing will save by itself; see `EditorState.stuck`. */
   get hasStuck(): boolean {
-    return [...this.#editors.values()].some((editor) => editor.stuck);
+    return this.stuck.length > 0;
+  }
+
+  /** The editors whose edits nothing will save by itself; see `EditorState.stuck`. */
+  get stuck(): EditorState[] {
+    return [...this.#editors.values()].filter((editor) => editor.stuck);
+  }
+
+  /** Saves what every editor has pending, trying again the saves that failed. */
+  async flushAll(): Promise<void> {
+    await Promise.all([...this.#editors.values()].map((e) => e.flush()));
   }
 
   /** Tells every editor the revision of the project. */

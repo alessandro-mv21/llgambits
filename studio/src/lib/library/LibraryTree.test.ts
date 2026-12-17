@@ -81,6 +81,11 @@ describe("LibraryTree", () => {
     expect(screen.getAllByRole("group")).toHaveLength(3);
   });
 
+  it("calls the units kind Unit models", () => {
+    setup();
+    expect(kindItem(/^Unit models, 0$/)).toBeTruthy();
+  });
+
   it("has a single tab stop, the first item", () => {
     setup();
     const stops = screen

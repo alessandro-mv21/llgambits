@@ -503,6 +503,17 @@ describe("conflicts", () => {
     await waitFor(() => expect(nameInput().value).toBe("Rewritten"));
   });
 
+  it("does not spend the expected rewrite on a revision that left the file as it was", async () => {
+    const editor = await open();
+    editor.expectRewrite();
+    // Someone else's change elsewhere: the file's hash is the same.
+    await editor.onRevision(2);
+    server.view = viewOf({ ...doc, name: "Rewritten" }, "h5");
+    await editor.onRevision(3);
+    await waitFor(() => expect(nameInput().value).toBe("Rewritten"));
+    expect(editor.canUndo).toBe(false);
+  });
+
   it("goes back to adding a step when the rewrite it expected is cancelled", async () => {
     const editor = await open();
     editor.expectRewrite();

@@ -42,10 +42,12 @@ _TRASH_TIME = "%Y%m%dT%H%M%SZ"
 """Time in the name of a trashed file: UTC, sortable, and with no character that a
 file name cannot have on some systems (`:`)."""
 
-_TRASH_NAME = re.compile(r"([^/]+)--(\d{8}T\d{6}Z)\.json")
+_TRASH_NAME = re.compile(r"([^/\\\x00]+)--(\d{8}T\d{6}Z)\.json")
 """Name of a trashed file: the id, `--` and the time of the deletion. The id is
 any file stem the library can hold, so not only a valid id (a file `Fire Bolt.json`
-can be deleted); the time has a fixed form, so the split is at the last `--`."""
+can be deleted), except one with a path separator (`/` or `\\`) or a NUL; the time
+has a fixed form, so the split is at the last `--`. A stem that is `.` or `..`
+is refused too, by `_parse_trash_name`."""
 
 
 def require_open(project: Project, requested: str, path: str) -> None:
@@ -543,7 +545,7 @@ def _parse_trash_name(name: str) -> tuple[str, datetime] | None:
         makes.
     """
     found = _TRASH_NAME.fullmatch(name)
-    if found is None:
+    if found is None or found[1] in (".", ".."):
         return None
     try:
         moment = datetime.strptime(found[2], _TRASH_TIME).replace(tzinfo=UTC)
