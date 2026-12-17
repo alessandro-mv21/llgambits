@@ -304,6 +304,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/content/scenarios/{scenario_id}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scenario Units
+         * @description Lists the units of a scenario, each with where its values come from.
+         *
+         *     Every unit, in `units` and in `reserve`, is read on its own from the file
+         *     as it is on disk and merged with its unit model; an entry that does not
+         *     validate comes with its problems and no values, and the others are not
+         *     affected. A file that is not an object has no units.
+         */
+        get: operations["get_scenario_units_api_content_scenarios__scenario_id__units_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -499,6 +524,12 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /**
+         * Facing
+         * @description Way a unit is turned on the grid.
+         * @enum {string}
+         */
+        Facing: "up" | "down" | "left" | "right";
         /**
          * NewProject
          * @description Body of the routes that create a project.
@@ -737,6 +768,29 @@ export interface components {
             revision: number;
         };
         /**
+         * ScenarioUnits
+         * @description The units of a scenario, as the file has them now.
+         *
+         *     Attributes:
+         *         units: The units on the field, in the order of the file.
+         *         reserve: The units of the reserve, in the order of the file.
+         *         revision: The revision of the project they were read from.
+         */
+        ScenarioUnits: {
+            /** Units */
+            units: components["schemas"]["UnitView"][];
+            /** Reserve */
+            reserve: components["schemas"]["UnitView"][];
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * Team
+         * @description Side a unit fights for.
+         * @enum {string}
+         */
+        Team: "player" | "opponent";
+        /**
          * TrashEntry
          * @description A deleted content in the trash.
          *
@@ -764,6 +818,56 @@ export interface components {
              * Format: date-time
              */
             deleted_at: string;
+        };
+        /**
+         * UnitView
+         * @description A unit of a scenario, as written and as it is once merged.
+         *
+         *     Attributes:
+         *         index: Position of the unit in its list (`units` or `reserve`).
+         *         id: Id of the unit in the scenario; empty when the entry has none.
+         *         name: Name shown to people: the resolved one, else what the entry
+         *             gives, else its id.
+         *         team: Side it fights for; None when the entry does not give a valid one.
+         *         model: Id of its unit model, None for a unit written in full.
+         *         position: Cell it starts on, None when it has none or it is not valid.
+         *         facing: Way it is turned at the start, None for the nearest enemy.
+         *         values: The value of every field of the merged unit, by path: `name`,
+         *             `stats.<stat>`, `stats.resistances.<element>`, `skills`,
+         *             `passives`, `resources.<id>.max|start|per_turn`, `hp` (the
+         *             starting hit points), `readiness`, `facing` and `boss`. Empty when
+         *             the unit cannot be merged.
+         *         sources: The layer each of the paths of `values` comes from.
+         *         problems: What is wrong with the entry, as `field: reason` (just the
+         *             reason when it is about the whole entry), the field relative to
+         *             the unit; empty when it is right.
+         */
+        UnitView: {
+            /** Index */
+            index: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            team: components["schemas"]["Team"] | null;
+            /** Model */
+            model: string | null;
+            /** Position */
+            position: [
+                number,
+                number
+            ] | null;
+            facing: components["schemas"]["Facing"] | null;
+            /** Values */
+            values: {
+                [key: string]: string | number | boolean | string[] | null;
+            };
+            /** Sources */
+            sources: {
+                [key: string]: "scenario" | "model" | "every_unit" | "default";
+            };
+            /** Problems */
+            problems: string[];
         };
     };
     responses: never;
@@ -1280,6 +1384,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedContent"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_scenario_units_api_content_scenarios__scenario_id__units_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioUnits"];
                 };
             };
             /** @description Default Response */

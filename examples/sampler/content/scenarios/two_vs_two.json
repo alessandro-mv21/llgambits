@@ -6,58 +6,34 @@
   "units": [
     {
       "id": "pippo",
+      "unit": "fighter",
       "name": "Pippo",
       "team": "player",
       "position": [1, 1],
-      "stats": {
-        "max_hp": 100,
-        "attack": 20,
-        "defence": 5,
-        "speed": 100,
-        "movement_range": 2
-      },
       "skills": ["attack", "poison_dart", "guard", "heal_half"]
     },
     {
       "id": "pluto",
+      "unit": "fighter",
       "name": "Pluto",
       "team": "player",
       "position": [1, 2],
-      "stats": {
-        "max_hp": 100,
-        "attack": 20,
-        "defence": 5,
-        "speed": 100,
-        "movement_range": 2
-      },
       "skills": ["attack", "fireball", "guard", "heal_half"]
     },
     {
       "id": "paperino",
+      "unit": "fighter",
       "name": "Paperino",
       "team": "opponent",
       "position": [2, 2],
-      "stats": {
-        "max_hp": 100,
-        "attack": 20,
-        "defence": 5,
-        "speed": 100,
-        "movement_range": 2
-      },
       "skills": ["attack", "mark", "focus", "heal_half"]
     },
     {
       "id": "paperina",
+      "unit": "fighter",
       "name": "Paperina",
       "team": "opponent",
       "position": [2, 1],
-      "stats": {
-        "max_hp": 100,
-        "attack": 20,
-        "defence": 5,
-        "speed": 100,
-        "movement_range": 2
-      },
       "skills": ["attack", "fireball", "mark", "heal_half"]
     }
   ]

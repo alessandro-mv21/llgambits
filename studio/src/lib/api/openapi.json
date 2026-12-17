@@ -735,6 +735,49 @@
         }
       }
     },
+    "/api/content/scenarios/{scenario_id}/units": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Get Scenario Units",
+        "description": "Lists the units of a scenario, each with where its values come from.\n\nEvery unit, in `units` and in `reserve`, is read on its own from the file\nas it is on disk and merged with its unit model; an entry that does not\nvalidate comes with its problems and no values, and the others are not\naffected. A file that is not an object has no units.",
+        "operationId": "get_scenario_units_api_content_scenarios__scenario_id__units_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioUnits"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -1125,6 +1168,17 @@
         ],
         "title": "ErrorResponse",
         "description": "The JSON body of every error response; declared in the OpenAPI description."
+      },
+      "Facing": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down",
+          "left",
+          "right"
+        ],
+        "title": "Facing",
+        "description": "Way a unit is turned on the grid."
       },
       "NewProject": {
         "properties": {
@@ -1527,6 +1581,45 @@
         "title": "SavedContent",
         "description": "A content after it was written: its view, from the file as written.\n\nAttributes:\n    revision: The project's revision after the write."
       },
+      "ScenarioUnits": {
+        "properties": {
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitView"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "reserve": {
+            "items": {
+              "$ref": "#/components/schemas/UnitView"
+            },
+            "type": "array",
+            "title": "Reserve"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "units",
+          "reserve",
+          "revision"
+        ],
+        "title": "ScenarioUnits",
+        "description": "The units of a scenario, as the file has them now.\n\nAttributes:\n    units: The units on the field, in the order of the file.\n    reserve: The units of the reserve, in the order of the file.\n    revision: The revision of the project they were read from."
+      },
+      "Team": {
+        "type": "string",
+        "enum": [
+          "player",
+          "opponent"
+        ],
+        "title": "Team",
+        "description": "Side a unit fights for."
+      },
       "TrashEntry": {
         "properties": {
           "entry": {
@@ -1578,6 +1671,135 @@
         ],
         "title": "TrashEntry",
         "description": "A deleted content in the trash.\n\nAttributes:\n    entry: Name of its file in the trash (`<id>--<time>.json`).\n    kind: Kind of content.\n    id: The id it had.\n    name: The name the file gives; None if it has none.\n    deleted_at: When it was deleted, in UTC."
+      },
+      "UnitView": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Team"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "facing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Facing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "scenario",
+                "model",
+                "every_unit",
+                "default"
+              ]
+            },
+            "type": "object",
+            "title": "Sources"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "id",
+          "name",
+          "team",
+          "model",
+          "position",
+          "facing",
+          "values",
+          "sources",
+          "problems"
+        ],
+        "title": "UnitView",
+        "description": "A unit of a scenario, as written and as it is once merged.\n\nAttributes:\n    index: Position of the unit in its list (`units` or `reserve`).\n    id: Id of the unit in the scenario; empty when the entry has none.\n    name: Name shown to people: the resolved one, else what the entry\n        gives, else its id.\n    team: Side it fights for; None when the entry does not give a valid one.\n    model: Id of its unit model, None for a unit written in full.\n    position: Cell it starts on, None when it has none or it is not valid.\n    facing: Way it is turned at the start, None for the nearest enemy.\n    values: The value of every field of the merged unit, by path: `name`,\n        `stats.<stat>`, `stats.resistances.<element>`, `skills`,\n        `passives`, `resources.<id>.max|start|per_turn`, `hp` (the\n        starting hit points), `readiness`, `facing` and `boss`. Empty when\n        the unit cannot be merged.\n    sources: The layer each of the paths of `values` comes from.\n    problems: What is wrong with the entry, as `field: reason` (just the\n        reason when it is about the whole entry), the field relative to\n        the unit; empty when it is right."
       }
     }
   }

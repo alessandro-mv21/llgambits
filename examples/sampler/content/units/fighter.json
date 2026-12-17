@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "id": "fighter",
+  "name": "Fighter",
+  "stats": {
+    "max_hp": 100,
+    "attack": 20,
+    "defence": 5,
+    "speed": 100,
+    "movement_range": 2
+  },
+  "skills": ["attack", "guard", "heal_half"]
+}
