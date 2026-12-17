@@ -323,9 +323,15 @@ def explain_unit(catalog: Catalog, unit: ScenarioUnit) -> UnitExplanation:
         (model.name if model else None) or None,
         unit.id,
     )
-    skills = _pick(sources, "skills", unit.skills, model.skills if model else None, [])
+    skills = _pick(
+        sources, "skills", unit.skills, (model.skills if model else None) or None, []
+    )
     passives = _pick(
-        sources, "passives", unit.passives, model.passives if model else None, []
+        sources,
+        "passives",
+        unit.passives,
+        (model.passives if model else None) or None,
+        [],
     )
     sources["hp"] = "default" if unit.hp is None else "scenario"
     sources["readiness"] = "default" if unit.readiness == 0 else "scenario"

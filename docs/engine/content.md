@@ -63,8 +63,10 @@ Rules, independent of the language:
   `fire` keeps the other elements of the model. Only elements some layer lists
   have a source; the others count as 0 and have none.
 - **Skills and passives** are lists taken whole: the scenario's list replaces
-  that of the model, it does not add to it. A unit with neither has an empty
-  list, from `default`.
+  that of the model, it does not add to it. A model whose list is empty gives
+  nothing (files do not write empty lists), so a unit whose model and scenario
+  give no skills has an empty list, from `default`; a scenario that writes `[]`
+  does give a list, and empties that of the model.
 - **Resources** are merged one by one and, for each, field by field (`max`,
   `start`, `per_turn`). A resource with `all_units` is there from the first
   layer, with the amounts it is defined with: those fields are `every_unit`

@@ -123,6 +123,19 @@ def test_skills_of_a_unit_without_any_are_a_default():
     assert sources["skills"] == sources["passives"] == "default"
 
 
+def test_a_model_with_no_skills_or_passives_gives_nothing():
+    catalog = make_catalog(
+        goblin_scenario(),
+        resources=[AP, RAGE],
+        elements=[FIRE],
+        units=[{**GOBLIN, "skills": [], "passives": []}],
+    )
+    explanation = explain_unit(catalog, catalog.scenarios["test"].units[0])
+    assert explanation.resolved is not None
+    assert explanation.resolved.skills == explanation.resolved.passives == ()
+    assert explanation.sources["skills"] == explanation.sources["passives"] == "default"
+
+
 def test_the_name_comes_from_the_scenario_the_model_or_the_unit_id():
     assert explained(name="Grunt").sources["name"] == "scenario"
     assert explained().sources["name"] == "model"
