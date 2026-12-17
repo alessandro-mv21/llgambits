@@ -91,9 +91,9 @@ class RenameResult(BaseModel):
     Attributes:
         files: The files whose references to the content change, besides the
             file of the content itself.
-        unreadable: The files that do not load as a valid content, so their
-            references cannot be followed and are not changed; they may name
-            the content.
+        unreadable: The files that do not load as a valid content and have
+            the content's id in their text, so their references cannot be
+            followed and are not changed; they probably name the content.
         revision: The project's revision after the rename (the current one for
             a rename that is not applied).
     """

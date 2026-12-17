@@ -367,7 +367,9 @@ def describe_condition(condition: Condition, name: Namer) -> str:
     """Writes a condition as a clause, to go after `if` or `while`.
 
     A condition inside `all` and `any` that is itself a group, or a negation, is
-    put in parentheses, so that `and` and `or` never mix.
+    put in parentheses, so that `and` and `or` never mix; so is a group or a
+    negation under a negation, so that `it is not true that (A and B)` is not
+    read as `(it is not true that A) and B`.
 
     Args:
         condition: The condition.
@@ -383,7 +385,10 @@ def describe_condition(condition: Condition, name: Namer) -> str:
         case AnyCond(any=parts):
             return _group(parts, "or", "never", name)
         case NotCond(not_=inner):
-            return f"it is not true that {describe_condition(inner, name)}"
+            text = describe_condition(inner, name)
+            if _needs_parentheses(inner):
+                text = f"({text})"
+            return f"it is not true that {text}"
         case CompareCond(compare=quantity, op=op, value=value):
             phrase, unit = _quantity(quantity, name)
             return f"{phrase} {_OPS[op]} {value}{unit}"

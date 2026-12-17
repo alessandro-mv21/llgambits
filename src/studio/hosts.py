@@ -1,11 +1,17 @@
 """The host check: the server answers only to the names it is given.
 
-A page on any website can make the browser send requests to a server on the
-visitor's machine, and a hostile DNS name can point at `127.0.0.1` (DNS
-rebinding) so that the page may even read the answers. Such requests carry the
-hostile name in their `Host` header, so the server refuses every request whose
-`Host` is not one it was told to answer to. The studio has no login: this is
-what keeps other websites out of the projects on disk.
+A hostile DNS name can point at `127.0.0.1` (DNS rebinding): the page of that
+name is then the same origin as the studio for the browser, so it may read the
+answers and send any request. Such requests carry the hostile name in their
+`Host` header, so the server refuses every request whose `Host` is not one it
+was told to answer to. The studio has no login: this is what keeps a rebound
+page out of the projects on disk.
+
+It is not what stops a page of another site from writing blindly (a form or a
+`fetch` with `mode: "no-cors"` to `http://localhost:8765` carries the right
+`Host`): there the writes are stopped by their bodies, which the routes accept
+only as `application/json`, a type that a cross-site page cannot send without a
+preflight that the server does not grant.
 """
 
 from starlette.datastructures import Headers

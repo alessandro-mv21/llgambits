@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
-from src.engine.catalog import KINDS
+from src.engine.catalog import KINDS, SINGULAR
 from src.engine.content.refs import rename_references
 from src.engine.content.writing import content_hash, format_document
 from src.engine.defs.base import ID_PATTERN
@@ -38,24 +38,14 @@ from src.studio.project import (
     ProjectState,
 )
 
-_SINGULAR = {
-    "elements": "element",
-    "resources": "resource",
-    "statuses": "status",
-    "passives": "passive",
-    "skills": "skill",
-    "zones": "zone",
-    "units": "unit",
-    "scenarios": "scenario",
-}
-"""Each kind in the singular, for messages."""
-
 _TRASH_TIME = "%Y%m%dT%H%M%SZ"
 """Time in the name of a trashed file: UTC, sortable, and with no character that a
 file name cannot have on some systems (`:`)."""
 
-_TRASH_NAME = re.compile(r"([a-z0-9_]+)--(\d{8}T\d{6}Z)\.json")
-"""Name of a trashed file: the id, `--` and the time of the deletion."""
+_TRASH_NAME = re.compile(r"([^/]+)--(\d{8}T\d{6}Z)\.json")
+"""Name of a trashed file: the id, `--` and the time of the deletion. The id is
+any file stem the library can hold, so not only a valid id (a file `Fire Bolt.json`
+can be deleted); the time has a fixed form, so the split is at the last `--`."""
 
 
 def require_open(project: Project, requested: str, path: str) -> None:
@@ -112,7 +102,7 @@ def taken_error(kind: str, content_id: str, advice: str = "") -> StudioError:
     Returns:
         A conflict (status 409) about the file the content would have.
     """
-    message = f"A {_SINGULAR[kind]} named {content_id} exists"
+    message = f"A {SINGULAR[kind]} named {content_id} exists"
     return StudioError(
         f"{message}: {advice}" if advice else message,
         status=409,
@@ -350,8 +340,10 @@ class RenamePlan:
         rewrites: The other files whose references change, ordered as the
             library lists them.
         unreadable: The files that cannot be followed because they do not
-            load as a definition (not valid JSON, or not a valid content): they
-            may name the content, and a rename leaves them as they are.
+            load as a definition (not valid JSON, or not a valid content) and
+            whose text has the old id as a string (`"burn"`, or a key), or
+            cannot be read: they may name the content, and a rename leaves them
+            as they are.
     """
 
     moved: Rewrite
@@ -410,13 +402,15 @@ def _plan_rename(
     for other in state.entries:
         if (other.kind, other.id) == (entry.kind, entry.id):
             continue
+        text = None
         try:
             text, data = read_content_file(project.root / other.path)
             if data is None:
                 raise ValueError("not valid JSON")
             renamed = rename_references(other.kind, data, entry.kind, entry.id, new_id)
         except OSError, ValueError:
-            unreadable.append(other)
+            if text is None or json.dumps(entry.id, ensure_ascii=False) in text:
+                unreadable.append(other)
             continue
         if renamed is not None:
             rewrites.append(Rewrite(other, text, format_document(other.kind, renamed)))

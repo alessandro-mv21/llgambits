@@ -29,7 +29,7 @@ them looks at them as it does use them, once for each of the two ways.
 
 from dataclasses import dataclass, field
 
-from src.engine.catalog import KINDS, Catalog
+from src.engine.catalog import KINDS, SINGULAR, Catalog
 from src.engine.content.errors import ContentError
 from src.engine.content.refs import (
     Context,
@@ -60,16 +60,6 @@ from src.engine.defs.effects import (
 )
 from src.engine.defs.reactions import TriggerDef
 from src.engine.defs.scenario import ScenarioDef
-
-_SINGULAR = {
-    "elements": "element",
-    "resources": "resource",
-    "statuses": "status",
-    "passives": "passive",
-    "skills": "skill",
-    "zones": "zone",
-    "units": "unit model",
-}
 
 
 def _needs_grid(skill: SkillDef) -> bool:
@@ -158,7 +148,7 @@ class _Pass:
         """
         if ref.kind in KINDS:
             if ref.id not in getattr(self.catalog, ref.kind):
-                self.error(ref.field, f'unknown {_SINGULAR[ref.kind]} "{ref.id}"')
+                self.error(ref.field, f'unknown {SINGULAR[ref.kind]} "{ref.id}"')
         elif ref.kind == "who":
             self._who(ref, ctx)
         elif self.scenario is not None:

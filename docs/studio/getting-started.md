@@ -39,11 +39,17 @@ with Ctrl+C. Options:
 
 The server answers only to requests addressed to `localhost`, `127.0.0.1`,
 `::1` and the address given with `--host` (unless it is `0.0.0.0` or `::`,
-which name no one address). Any other `Host` gets a 400 saying so. This keeps
-other websites from reaching your projects through your browser: a page can
-point its own name at `127.0.0.1` and then talk to the server as if it were
-local, and the studio has no login. To reach the studio by another name, such
-as a machine name on your network, say so with `--allow-host`.
+which name no one address). Any other `Host` gets a 400 saying so. This stops
+DNS rebinding: a page can point its own name at `127.0.0.1` and then talk to
+the server, and read its answers, as if it were local, and the studio has no
+login. To reach the studio by another name, such as a machine name on your
+network, say so with `--allow-host`.
+
+The check does not decide whether a page of another site can write blindly: a
+form or a `no-cors` request to `localhost:8765` carries the right `Host`. Those
+are stopped by the bodies of the writes, which the server reads only as
+`application/json`; a page of another site cannot send that type without a
+preflight request, and the server does not answer preflights.
 
 The server runs one open project at a time. A second browser tab on the same
 server shows the same project.

@@ -165,12 +165,15 @@ def test_duplicate_of_a_file_that_is_not_json_is_refused(client: TestClient) -> 
     assert not (folder / "content/skills/fireball_copy.json").exists()
 
 
-def test_rename_dry_run_lists_files_and_unreadable_ones_without_writing(
+def test_rename_dry_run_lists_files_and_the_unreadable_ones_that_name_it(
     client: TestClient,
 ) -> None:
     folder = open_sampler(client)
     broken = folder / "content/passives/burning_mark.json"
     broken.write_text(json.dumps(json.loads(broken.read_text()) | {"oops": 1}))
+    other = folder / "content/skills/fireball.json"
+    other.write_text(json.dumps(json.loads(other.read_text()) | {"oops": 1}))
+    (folder / "content/skills/spark.json").write_text("{")
     before = files_of(folder)
     revision = client.get("/api/project/revision").json()["revision"]
 
@@ -477,3 +480,24 @@ def test_library_operations_for_another_project_are_refused(
         assert response.json()["error"]["message"] == "Another project is open: Copy"
     assert files_of(folder) == before
     assert client.get("/api/project/revision").json()["revision"] == revision
+
+
+def test_a_file_whose_name_is_not_an_id_can_be_deleted_and_restored(
+    client: TestClient,
+) -> None:
+    folder = open_sampler(client)
+    path = folder / "content/skills/Fire Bolt.json"
+    path.write_text(json.dumps({"format": 2, "id": "Fire Bolt", "name": "Fire Bolt"}))
+    assert client.get("/api/content/skills/Fire Bolt").status_code == 200
+
+    entry = delete(client, "skills", "Fire Bolt").json()["entry"]
+    assert re.fullmatch(r"Fire Bolt--\d{8}T\d{6}Z\.json", entry)
+    assert not path.exists()
+    listing = client.get("/api/trash").json()
+    assert [(i["entry"], i["id"], i["name"]) for i in listing] == [
+        (entry, "Fire Bolt", "Fire Bolt")
+    ]
+
+    assert restore(client, entry).status_code == 200
+    assert path.exists()
+    assert client.get("/api/trash").json() == []

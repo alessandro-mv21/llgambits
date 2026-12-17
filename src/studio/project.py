@@ -59,8 +59,8 @@ The API models use it so that the OpenAPI description lists the kinds.
 _Key = tuple[str, str]
 """A content: its kind and its id."""
 
-_Snapshot = frozenset[tuple[str, int, int]]
-"""The files of a project: relative path, modification time in ns and size."""
+_Snapshot = frozenset[tuple[str, int, int, int]]
+"""The files of a project: relative path, modification time in ns, size and inode."""
 
 
 class ProjectFile(BaseModel):
@@ -321,7 +321,9 @@ class Project:
 
         A change is `project.json` or a `*.json` file in the folder of a kind
         under `content/` (the files the loader reads) that was added, deleted
-        or modified (a different modification time or size). Other files do not
+        or modified (a different modification time, size or inode: an atomic save
+        puts a new file in place, which has a new inode even when the size and
+        the timestamp tick are the same). Other files do not
         count, and an unchanged project is not read again. If the load fails,
         nothing changes and the next call tries again.
 
@@ -356,7 +358,7 @@ class Project:
             except OSError:
                 continue
             relative = path.relative_to(self.root).as_posix()
-            snapshot.add((relative, info.st_mtime_ns, info.st_size))
+            snapshot.add((relative, info.st_mtime_ns, info.st_size, info.st_ino))
         return frozenset(snapshot)
 
     def _load(

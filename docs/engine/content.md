@@ -382,10 +382,10 @@ not fit is broken in turn, `"effect"` on a line of its own.
 Edge cases: a comma can decide. A list that is 88 characters with its
 indentation and key is on one line if it is the last item of its object and
 broken if something follows, since its line is then 89. Defaults are compared by
-value, so `"percent": false` and `"turns": null` disappear when they are the
-default and stay when they are not. A document with an unknown key, a wrong type
-or a missing field is invalid whole: the layout rule applies to it all the
-same, but nothing is reordered or dropped.
+value, so `"percent": false` and `"chance": null` disappear when they are the
+default and stay when they are not (`"percent": true` is written). A document
+with an unknown key, a wrong type or a missing field is invalid whole: the
+layout rule applies to it all the same, but nothing is reordered or dropped.
 
 #### Renaming what is named
 

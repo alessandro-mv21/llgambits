@@ -1,6 +1,7 @@
 """Tests of the tolerant loading of the open project and the routes that read it."""
 
 import json
+import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -393,3 +394,26 @@ def test_a_symlinked_kind_folder_is_followed_like_the_loader_does(
         json.dumps({"format": 2, "id": "ice", "name": "Frost"})
     )
     assert client.get("/api/project/revision").json()["revision"] == 3
+
+
+def test_a_save_in_the_same_tick_and_size_is_still_a_change(
+    tmp_path: Path,
+) -> None:
+    folder = tmp_path / "project"
+    shutil.copytree(Settings().example_dir, folder)
+    project = Project(folder, ProjectFile.read(folder))
+    path = folder / "content/skills/fireball.json"
+    before = path.stat()
+
+    text = path.read_text()
+    assert "Fireball" in text
+    replacement = path.with_suffix(".tmp")
+    replacement.write_text(text.replace("Fireball", "Fireboll"))
+    os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+    os.replace(replacement, path)
+    after = path.stat()
+    assert (after.st_mtime_ns, after.st_size) == (before.st_mtime_ns, before.st_size)
+    assert after.st_ino != before.st_ino
+
+    assert project.refresh() is True
+    assert {e.id: e.name for e in project.state().entries}["fireball"] == "Fireboll"

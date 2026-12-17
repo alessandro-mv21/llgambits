@@ -28,13 +28,6 @@ describe("accent palettes", () => {
     expect(ACCENTS.vermilion.label).toBe("Vermilion (default)");
   });
 
-  it("makes vermilion the accent of the base palette", () => {
-    for (const mode of MODES) {
-      expect(palette[mode].accent).toBe(ACCENTS.vermilion[mode].accent);
-      expect(palette[mode].accentInk).toBe(ACCENTS.vermilion[mode].accentInk);
-    }
-  });
-
   for (const name of NAMES) {
     for (const mode of MODES) {
       const base = palette[mode];

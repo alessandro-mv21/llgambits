@@ -29,6 +29,19 @@ KINDS: dict[str, type[ContentDef]] = {
 }
 """Kinds of content: the name of the folder, and the model of its files."""
 
+SINGULAR: dict[str, str] = {
+    "elements": "element",
+    "resources": "resource",
+    "statuses": "status",
+    "passives": "passive",
+    "skills": "skill",
+    "zones": "zone",
+    "units": "unit model",
+    "scenarios": "scenario",
+}
+"""Each kind in the singular, as messages name it. A unit is a model that
+scenarios place, hence `unit model`."""
+
 
 def parse_content(kind: str, data: object) -> ContentDef:
     """Validates the data of a file as a content of a kind.

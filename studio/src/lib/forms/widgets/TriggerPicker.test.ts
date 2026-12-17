@@ -45,7 +45,7 @@ function lastTrigger(onchange: ReturnType<typeof vi.fn>) {
 }
 
 describe("TriggerPicker", () => {
-  it("groups the events as the engine docs do", () => {
+  it("groups the events by what they are about, with Any event first", () => {
     mount({ event: "damage" });
     const select = screen.getByLabelText("Event") as HTMLSelectElement;
     expect(

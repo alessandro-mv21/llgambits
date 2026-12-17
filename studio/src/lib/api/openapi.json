@@ -1366,7 +1366,7 @@
           "revision"
         ],
         "title": "RenameResult",
-        "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The files whose references to the content change, besides the\n        file of the content itself.\n    unreadable: The files that do not load as a valid content, so their\n        references cannot be followed and are not changed; they may name\n        the content.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
+        "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The files whose references to the content change, besides the\n        file of the content itself.\n    unreadable: The files that do not load as a valid content and have\n        the content's id in their text, so their references cannot be\n        followed and are not changed; they probably name the content.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
       },
       "RevisionView": {
         "properties": {

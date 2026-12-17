@@ -468,6 +468,21 @@ def test_a_skill_entry_says_who_it_reaches(entry, sentence):
         ),
         (
             {
+                "not": {
+                    "all": [
+                        {"has_status": "burn", "of": "bearer"},
+                        {"has_status": "mark", "of": "bearer"},
+                    ]
+                }
+            },
+            "it is not true that (the bearer has Burn and the bearer has Mark)",
+        ),
+        (
+            {"not": {"all": [{"has_status": "burn", "of": "bearer"}]}},
+            "it is not true that the bearer has Burn",
+        ),
+        (
+            {
                 "compare": {"quantity": "resource", "resource": "ap", "of": "bearer"},
                 "op": ">=",
                 "value": 2,

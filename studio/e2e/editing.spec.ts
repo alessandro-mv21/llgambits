@@ -93,6 +93,13 @@ test("rename a status and its users follow", async ({ page }) => {
   expect(mark).toContain('"status":"scorch"');
   expect(mark).not.toContain('"burn"');
   await expect(reactions).toContainText("Burn");
+
+  // The other user of Burn follows too: its sentence names Burn by its name
+  // (a dangling id would read "scorch" or be a problem).
+  await openDefinition(page, "Healing Fire");
+  await expect(page.getByRole("region", { name: "Reactions" })).toContainText(
+    "Burn",
+  );
   await expect(page.getByRole("tab", { name: "Problems (0)" })).toBeVisible();
 });
 
@@ -110,6 +117,8 @@ test("a new skill from the library", async ({ page }) => {
   // The summary sentence reads, and nothing is wrong.
   await expect(page.locator(".summary")).not.toHaveClass(/quiet/);
   await expect(page.locator(".summary")).not.toContainText("incomplete");
+  // The library has the new file before the count of problems means anything.
+  await expect(page.getByRole("treeitem", { name: "Spark" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Problems (0)" })).toBeVisible();
   expect(onDisk(directory, "content/skills/spark.json").name).toBe("Spark");
 });
@@ -120,7 +129,10 @@ test("a change on disk while editing is not overwritten", async ({ page }) => {
   const properties = page.getByRole("complementary", { name: "Properties" });
   await expect(properties.getByLabel("Max distance")).toHaveValue("10");
 
-  // Another program writes the file; then the designer edits.
+  // Another program writes the file; then the designer edits. The change
+  // watcher polls every 2 s, and if it saw the file before the edit the editor
+  // would reload it quietly instead of raising the banner: the window is the
+  // few milliseconds between the next two statements, which is negligible.
   const other = { ...onDisk(directory, FIREBALL), max_distance: 4 };
   writeFileSync(join(directory, FIREBALL), JSON.stringify(other, null, 2));
   await properties.getByLabel("Name").fill("Comet");

@@ -9,6 +9,8 @@ import re
 import unicodedata
 from collections.abc import Collection
 
+from src.engine.constants import FORMAT_VERSION
+
 DEFAULT_ID = "content"
 """Id of a content whose name has nothing an id can keep."""
 
@@ -72,7 +74,7 @@ def template(
     Raises:
         KeyError: If `kind` is not a key of `KINDS`.
     """
-    head: dict[str, object] = {"format": 2, "id": content_id, "name": name}
+    head: dict[str, object] = {"format": FORMAT_VERSION, "id": content_id, "name": name}
     match kind:
         case "elements" | "statuses" | "passives" | "zones":
             return head

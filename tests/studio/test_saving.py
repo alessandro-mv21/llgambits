@@ -265,3 +265,31 @@ def test_a_file_that_is_not_json_has_no_summary_and_no_sentences(
     assert view["data"] is None
     assert view["summary"] is None and view["sentences"] == {}
     assert view["hash"] == content_hash("{")
+
+
+@pytest.mark.parametrize(
+    ("method", "url"),
+    [
+        ("PUT", SKILL),
+        ("POST", f"{SKILL}/rename"),
+        ("POST", f"{SKILL}/duplicate"),
+        ("POST", "/api/content/skills"),
+        ("DELETE", SKILL),
+        ("POST", "/api/trash/temp--20261217T101500Z.json/restore"),
+    ],
+)
+def test_a_write_that_is_not_json_is_refused(
+    client: TestClient, method: str, url: str
+) -> None:
+    """A page of another site can send a form or `text/plain` without asking the
+    browser's leave; only a JSON body, which needs a preflight, is accepted."""
+    folder = open_sampler(client)
+    project = json.dumps({"project": str(folder), "name": "X", "new_id": "x"})
+    before = (folder / FILE).read_bytes()
+    for content_type in ("text/plain", "application/x-www-form-urlencoded"):
+        response = client.request(
+            method, url, content=project, headers={"Content-Type": content_type}
+        )
+        assert response.status_code == 422, (content_type, response.text)
+    assert (folder / FILE).read_bytes() == before
+    assert not list((folder / "content/skills").glob("x*.json"))
