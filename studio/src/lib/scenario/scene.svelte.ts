@@ -1,4 +1,5 @@
 import { api, unwrap } from "../api/client";
+import type { components } from "../api/schema";
 import type { Cell } from "../board/geometry";
 import type { Facing, Team } from "../content/types";
 import { isDoc, type Doc, type EditorState } from "../editor/editor.svelte";
@@ -7,17 +8,16 @@ import type { ResolvedToken } from "../presentation/look";
 import { displayName, project } from "../state/project.svelte";
 import { isCell, type UnitList } from "./edit";
 
-/** What the studio takes from the server's view of a unit: how the unit reads, not what it is. */
-interface UnitName {
-  id: string;
-  name: string;
-  model: string | null;
-}
+/**
+ * A unit of a scenario as the server merged it with its unit model. Where it
+ * stands is left out: the entry of the scenario says it, edit by edit.
+ */
+export type UnitView = Omit<components["schemas"]["UnitView"], "position">;
 
 /** The units of a scenario as the server merged them. */
-interface UnitNames {
-  units: UnitName[];
-  reserve: UnitName[];
+interface UnitViews {
+  units: UnitView[];
+  reserve: UnitView[];
 }
 
 /** A unit of the scenario as the board and the cards draw it. */
@@ -39,6 +39,12 @@ export interface SceneUnit {
   look: ResolvedToken;
   /** What a screen reader says of it: "Iron Knight, player". */
   label: string;
+  /**
+   * What the server last said of this very unit, with the value of each
+   * field and where it comes from; null before it has, and for a unit that
+   * was added or renamed since.
+   */
+  view: UnitView | null;
 }
 
 const FACINGS: readonly string[] = ["up", "down", "left", "right"];
@@ -59,7 +65,7 @@ const FACINGS: readonly string[] = ["up", "down", "left", "right"];
  */
 export function sceneUnits(
   data: Doc | null,
-  views: UnitNames | null,
+  views: UnitViews | null,
   lookOf: (unit: {
     id: string;
     model: string | null;
@@ -93,6 +99,7 @@ export function sceneUnits(
             : null,
           look: lookOf({ id, model, name }),
           label: `${name}, ${team}`,
+          view: known ?? null,
         },
       ];
     });
@@ -100,11 +107,65 @@ export function sceneUnits(
 }
 
 /**
+ * What the server says of the units of one scenario, fetched once for
+ * everything that shows them.
+ */
+class UnitFeed {
+  /** The last answer; null before there is one. */
+  views = $state.raw<UnitViews | null>(null);
+
+  #call = 0;
+  #asked: { revision: number | undefined } | null = null;
+
+  /**
+   * Asks the server for the units, unless it was asked at this revision
+   * already. An answer that a later request overtook is dropped.
+   *
+   * Args:
+   *   scenario: Id of the scenario.
+   *   revision: The project's revision.
+   */
+  load(scenario: string, revision: number | undefined): void {
+    if (this.#asked?.revision === revision) return;
+    const asked = { revision };
+    this.#asked = asked;
+    const mine = ++this.#call;
+    unwrap(
+      api.GET("/api/content/scenarios/{scenario_id}/units", {
+        params: { path: { scenario_id: scenario } },
+      }),
+    ).then(
+      (answer) => {
+        if (mine === this.#call) this.views = answer;
+      },
+      () => {
+        // The entries still say who the units are; the next component to
+        // ask tries again.
+        if (this.#asked === asked) this.#asked = null;
+      },
+    );
+  }
+}
+
+const feeds = new WeakMap<EditorState, UnitFeed>();
+
+/** The feed of the units of the scenario an editor holds, made on first use. */
+function feedOf(editor: EditorState): UnitFeed {
+  let feed = feeds.get(editor);
+  if (feed === undefined) {
+    feed = new UnitFeed();
+    feeds.set(editor, feed);
+  }
+  return feed;
+}
+
+/**
  * The units of the scenario an editor holds, ready to draw. Call it while a
  * component is initialised: it asks the server for the units when the
  * component starts and again every time the project's revision changes (a
- * save, or a change of a model on disk), and drops answers that a later
- * request overtook. While there is no answer, or after a failed one, the
+ * save, or a change of a model on disk). Everything that shows the units of
+ * one scenario (the board, the cards, the outline, the table of sources)
+ * shares one request. While there is no answer, or after a failed one, the
  * entries speak for themselves. It also gives the colour of each team's ring.
  *
  * Args:
@@ -114,23 +175,11 @@ export function useScene(editor: () => EditorState): {
   readonly units: SceneUnit[];
   readonly teamColours: Record<Team, string>;
 } {
-  let views = $state.raw<UnitNames | null>(null);
-  let call = 0;
-
+  // The feed has a derived of its own: a state made while a reaction runs
+  // is not tracked by that same run, so the units could not follow its views.
+  const feed = $derived(feedOf(editor()));
   $effect(() => {
-    void project.summary?.revision;
-    const mine = ++call;
-    unwrap(
-      api.GET("/api/content/scenarios/{scenario_id}/units", {
-        params: { path: { scenario_id: editor().ref.id } },
-      }),
-    ).then(
-      (answer) => {
-        if (mine === call) views = answer;
-      },
-      // The entries still say who the units are.
-      () => undefined,
-    );
+    feed.load(editor().ref.id, project.summary?.revision);
   });
 
   const models = $derived(
@@ -139,7 +188,7 @@ export function useScene(editor: () => EditorState): {
       .map((entry) => ({ id: entry.id, name: displayName(entry) })),
   );
   const units = $derived(
-    sceneUnits(editor().data, views, (unit) =>
+    sceneUnits(editor().data, feed.views, (unit) =>
       presentation.tokenFor(editor().ref.id, unit, models),
     ),
   );

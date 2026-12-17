@@ -85,6 +85,8 @@ export class EditorState {
   path = $state("");
   /** What the definition is and does; null when it is incomplete. */
   summary: string | null = $state(null);
+  /** The contents this one names. */
+  uses: readonly TabRef[] = $state.raw([]);
   /** The contents that name this one. */
   usedBy: readonly TabRef[] = $state.raw([]);
   /** A sentence for each entry by its path (`effects[0]`); null when it is incomplete. */
@@ -227,7 +229,10 @@ export class EditorState {
 
   /** Takes in what the server says besides the document: sentences, problems... */
   #derive(
-    view: Pick<ContentView, "summary" | "sentences" | "problems" | "used_by">,
+    view: Pick<
+      ContentView,
+      "summary" | "sentences" | "problems" | "uses" | "used_by"
+    >,
   ): void {
     this.summary = view.summary;
     this.sentences = view.sentences;
@@ -235,6 +240,7 @@ export class EditorState {
       field,
       message,
     }));
+    this.uses = view.uses.map(({ kind, id }) => ({ kind, id }));
     this.usedBy = view.used_by.map(({ kind, id }) => ({ kind, id }));
   }
 

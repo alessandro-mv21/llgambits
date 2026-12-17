@@ -5,9 +5,16 @@ import { sceneUnits } from "./scene.svelte";
 const look = (unit: { id: string; name: string }) =>
   defaultToken({ id: unit.id, name: unit.name }, 0);
 const named = (id: string, name: string, model: string | null = null) => ({
+  index: 0,
   id,
   name,
+  team: null,
   model,
+  position: null,
+  facing: null,
+  values: {},
+  sources: {},
+  problems: [],
 });
 const views = {
   units: [

@@ -3,6 +3,8 @@
   import JsonView from "../forms/JsonView.svelte";
   import { get, parsePath } from "../forms/paths";
   import ToggleButton from "../forms/widgets/ToggleButton.svelte";
+  import UnitSources from "../scenario/UnitSources.svelte";
+  import type { SceneUnit } from "../scenario/scene.svelte";
   import { humanize } from "../forms/schema";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
   import { isDoc, type EditorState } from "./editor.svelte";
@@ -11,9 +13,11 @@
 
   interface Props {
     editor: EditorState;
+    /** Opens the look of a unit for editing; see `UnitSources`. */
+    oneditlook?: (unit: SceneUnit) => void;
   }
 
-  let { editor }: Props = $props();
+  let { editor, oneditlook }: Props = $props();
 
   let formRoot: HTMLElement | undefined = $state();
 
@@ -66,6 +70,9 @@
         JSON
       </ToggleButton>
     </div>
+    {#if entry?.list === "units" || entry?.list === "reserve"}
+      <UnitSources {editor} {oneditlook} />
+    {/if}
     {#key editor.selected}
       {#if editor.showJson}
         <JsonView

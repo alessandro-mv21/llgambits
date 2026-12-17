@@ -15,6 +15,7 @@
   import TrashPanel from "../library/TrashPanel.svelte";
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
+  import ScenarioOutline from "../scenario/ScenarioOutline.svelte";
   import CreditsDialog from "../presentation/CreditsDialog.svelte";
   import { presentation } from "../presentation/presentation.svelte";
   import { browserSessionStorage } from "../storage";
@@ -329,6 +330,9 @@
         onrename={(ref) => ops.rename(ref)}
         ondelete={(ref) => ops.remove(ref)}
       />
+      {#if activeEditor?.ref.kind === "scenarios"}
+        <ScenarioOutline editor={activeEditor} {entries} onopen={open} />
+      {/if}
     {/snippet}
 
     {#snippet centre()}
