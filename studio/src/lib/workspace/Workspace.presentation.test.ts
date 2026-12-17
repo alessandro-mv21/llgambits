@@ -73,6 +73,14 @@ const server = {
   presentation: { data: {} as Doc, hash: "p1" },
   /** Presentation saves fail while this is set. */
   failing: false,
+  /** What the server says is wrong with presentation.json. */
+  problems: [] as {
+    path: string;
+    kind: null;
+    id: null;
+    field: string;
+    message: string;
+  }[],
   /** What happened to the presentation, in order. */
   log: [] as string[],
 };
@@ -94,6 +102,7 @@ function reset() {
   };
   server.presentation = { data: { format: 1 }, hash: "p1" };
   server.failing = false;
+  server.problems = [];
   server.log = [];
 }
 
@@ -115,7 +124,7 @@ const contentView = (kind: string, id: string) => ({
 const presentationView = () => ({
   data: server.presentation.data,
   hash: server.presentation.hash,
-  problems: [],
+  problems: server.problems,
   revision: server.revision,
 });
 
@@ -131,7 +140,7 @@ function serve() {
       if (url === "/api/presentation") return ok(presentationView());
       if (url === "/api/assets") return ok([]);
       if (url === "/api/library") return ok(server.library);
-      if (url === "/api/problems") return ok([]);
+      if (url === "/api/problems") return ok(server.problems);
       if (url === "/api/content/scenarios/{scenario_id}/units") {
         return ok({
           units: [
@@ -461,7 +470,9 @@ describe("renaming a definition whose look is in the presentation", () => {
 describe("the project settings", () => {
   it("open from the project's name in the top bar and from the palette, and change the name there", async () => {
     openWorkspace();
-    await fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Project settings, Test" }),
+    );
     const dialog = await screen.findByRole("dialog", {
       name: "Project settings",
     });
@@ -477,5 +488,46 @@ describe("the project settings", () => {
     expect(
       await screen.findByRole("dialog", { name: "Project settings" }),
     ).toBeTruthy();
+  });
+});
+
+describe("a presentation file that has problems", () => {
+  const problem = {
+    path: "presentation.json",
+    kind: null,
+    id: null,
+    field: "statuses.burn.colour",
+    message: "String should match pattern",
+  };
+
+  it("opens its tab from the Problems panel", async () => {
+    server.problems = [problem];
+    openWorkspace();
+    await project.refreshProblems();
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "presentation.json" }),
+    );
+    expect(
+      (await screen.findByRole("tab", { name: "Presentation" })).getAttribute(
+        "aria-selected",
+      ),
+    ).toBe("true");
+    expect(
+      await screen.findByRole("button", { name: "Edit anyway" }),
+    ).toBeTruthy();
+  });
+
+  it("is not written by a rename's check, which saves what the designer left pending", async () => {
+    server.problems = [problem];
+    openWorkspace({ kind: "presentation" });
+    await screen.findByRole("button", { name: "Edit anyway" });
+    await palette("Rename unit model Goblin");
+    await fireEvent.input(await screen.findByLabelText("New id"), {
+      target: { value: "orc" },
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await screen.findByText(/These files refer to it/);
+    expect(server.log).toEqual([]);
+    expect(calls.PUT).not.toHaveBeenCalled();
   });
 });

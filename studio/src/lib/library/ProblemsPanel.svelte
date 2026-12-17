@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ApiError } from "../api/client";
   import type { Problem } from "../state/project.svelte";
+  import { PRESENTATION_FILE } from "../state/tabs.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
 
   interface Props {
@@ -14,10 +15,11 @@
 
   let { problems, error, onretry, onopen }: Props = $props();
 
-  // A problem in a file that is not a definition (`project.json`) has nowhere
-  // to go.
+  // A problem in a definition opens it, and one in the presentation opens its
+  // tab; one in another file (`project.json`) has nowhere to go.
   const openable = (problem: Problem) =>
-    problem.kind !== null && problem.id !== null;
+    (problem.kind !== null && problem.id !== null) ||
+    problem.path === PRESENTATION_FILE;
 </script>
 
 {#if error}

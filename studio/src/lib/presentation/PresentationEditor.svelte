@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy, tick } from "svelte";
   import { asApiError, type ApiError } from "../api/client";
   import SaveNotices from "../editor/SaveNotices.svelte";
   import SaveStatus from "../editor/SaveStatus.svelte";
@@ -84,33 +85,82 @@
       name: displayName(entry),
     }));
 
-  async function saveTeams(team_colours: { player: string; opponent: string }) {
-    const known = project.summary;
-    if (known === null) return;
+  type Colours = { player: string; opponent: string };
+
+  // A second change made before the first is saved builds on it, so the
+  // colours asked for are what the fields show until every save has ended;
+  // the saves go one after the other, each with the name and the seed the
+  // project has then. A save that fails leaves the project's colours, which
+  // the fields go back to.
+  let requested: Colours | null = $state(null);
+  let queue: Promise<void> = Promise.resolve();
+  let waiting = 0;
+
+  function changeTeams(colours: Colours) {
+    requested = colours;
+    waiting += 1;
     teamError = null;
-    try {
-      await project.saveSettings({
-        name: known.name,
-        seed: known.seed,
-        team_colours,
-      });
-    } catch (error) {
-      teamError = asApiError(error);
-    }
+    queue = queue.then(async () => {
+      try {
+        const known = project.summary;
+        if (known !== null) {
+          await project.saveSettings({
+            name: known.name,
+            seed: known.seed,
+            team_colours: colours,
+          });
+        }
+      } catch (error) {
+        teamError = asApiError(error);
+      } finally {
+        waiting -= 1;
+        if (waiting === 0) requested = null;
+      }
+    });
   }
 
+  /** Takes a look out of the file, and moves the focus to where the row was. */
+  async function removeLook(address: LookAddress) {
+    const index = unused.findIndex((at) => lookKey(at) === lookKey(address));
+    editor.remove(address);
+    await tick();
+    const next = root?.querySelectorAll<HTMLElement>("[data-remove]")[index];
+    (
+      next ??
+      root?.querySelector<HTMLElement>("#presentation-unused") ??
+      root?.querySelector<HTMLElement>("h2")
+    )?.focus();
+  }
+
+  onDestroy(() => (editor.focusRequest = null));
+
   // "Edit look" asks for a row: it is brought forward and its first control
-  // takes the focus, once the row is in the page (the units of a scenario
-  // arrive after the tab does).
+  // takes the focus, once the row is in the page (the file and the units of a
+  // scenario arrive after the tab does). The request is dropped when the row
+  // certainly is not coming, so that it cannot take the focus later.
   $effect(() => {
     const request = editor.focusRequest;
     void editor.scenarioUnits;
-    void project.library;
     if (request === null || root === undefined) return;
+    if (editor.phase === "failed") {
+      editor.focusRequest = null;
+      return;
+    }
+    if (editor.phase !== "ready") return;
     const row = root.querySelector<HTMLElement>(
       `[data-row="${lookKey(request)}"]`,
     );
-    if (row === null) return;
+    if (row === null) {
+      const scenario = request.section === "scenario_units" && request.scenario;
+      const known =
+        project.libraryLoaded &&
+        !project.libraryBehind &&
+        (!scenario ||
+          !scenarios.some((entry) => entry.id === scenario) ||
+          editor.scenarioUnits[scenario] !== undefined);
+      if (known) editor.focusRequest = null;
+      return;
+    }
     row.scrollIntoView?.({ block: "start" });
     row
       .querySelector<HTMLElement>(
@@ -138,18 +188,35 @@
   {:else}
     <SaveNotices {editor} path="presentation.json" />
     <header class="head">
-      <h2>Presentation</h2>
+      <h2 tabindex="-1">Presentation</h2>
       <SaveStatus {editor} />
     </header>
     <p class="quiet">
       How things look on the board. A field you leave alone takes the default.
     </p>
-    {#if editor.problems.length > 0}
+    {#if editor.readOnly}
       <Notice tone="danger">
         <p>
           Some of presentation.json could not be read. What could not is not
-          shown here, and saving the file leaves it out.
+          shown here, so this tab does not edit until you say so. Editing anyway
+          works on what is shown, and the next save leaves out what could not be
+          read.
         </p>
+        <ul>
+          {#each editor.problems as problem, i (i)}
+            <li>
+              {#if problem.field}<code>{problem.field}</code>:{/if}
+              {problem.message}
+            </li>
+          {/each}
+        </ul>
+        <p class="buttons">
+          <Button onclick={() => editor.editAnyway()}>Edit anyway</Button>
+        </p>
+      </Notice>
+    {:else if editor.problems.length > 0}
+      <Notice tone="danger">
+        <p>presentation.json has problems:</p>
         <ul>
           {#each editor.problems as problem, i (i)}
             <li>
@@ -168,79 +235,81 @@
       </p>
       {#if project.summary}
         <TeamColours
-          colours={project.summary.team_colours}
-          onchange={(colours) => void saveTeams(colours)}
+          colours={requested ?? project.summary.team_colours}
+          onchange={changeTeams}
         />
       {/if}
       {#if teamError}<ErrorNotice error={teamError} />{/if}
     </section>
 
-    {#each SECTIONS as { section, title, none } (section)}
-      {@const rows = entriesOf(section)}
-      <section aria-labelledby="presentation-{section}">
-        <h3 id="presentation-{section}">{title}</h3>
-        {#if rows.length === 0}
-          <p class="quiet">{none}</p>
-        {/if}
-        {#each rows as { address, name } (address.id)}
-          {@render row(address, name, null)}
-        {/each}
-      </section>
-      {#if section === "units"}
-        <section aria-labelledby="presentation-scenario-units">
-          <h3 id="presentation-scenario-units">Scenario units</h3>
-          <p class="quiet">
-            A unit's look over its model's. A field left alone takes the
-            model's.
-          </p>
-          {#if scenarios.length === 0}
-            <p class="quiet">No scenarios.</p>
+    <fieldset class="looks" disabled={editor.readOnly}>
+      {#each SECTIONS as { section, title, none } (section)}
+        {@const rows = entriesOf(section)}
+        <section aria-labelledby="presentation-{section}">
+          <h3 id="presentation-{section}">{title}</h3>
+          {#if rows.length === 0}
+            <p class="quiet">{none}</p>
           {/if}
-          {#each scenarios as scenario (scenario.id)}
-            {@const units = editor.scenarioUnits[scenario.id]}
-            <div
-              class="scenario"
-              role="group"
-              aria-label={displayName(scenario)}
-            >
-              <h4>{displayName(scenario)}</h4>
-              {#if units === undefined}
-                <p class="quiet">Loading its units…</p>
-              {:else if units === null}
-                <p class="quiet">Its units could not be read.</p>
-              {:else if units.length === 0}
-                <p class="quiet">No units.</p>
-              {:else}
-                {#each units as unit (unit.id)}
-                  {@render row(
-                    {
-                      section: "scenario_units",
-                      scenario: scenario.id,
-                      id: unit.id,
-                    },
-                    unit.name,
-                    unit.model,
-                  )}
-                {/each}
-              {/if}
-            </div>
+          {#each rows as { address, name } (address.id)}
+            {@render row(address, name, null)}
+          {/each}
+        </section>
+        {#if section === "units"}
+          <section aria-labelledby="presentation-scenario-units">
+            <h3 id="presentation-scenario-units">Scenario units</h3>
+            <p class="quiet">
+              A unit's look over its model's. A field left alone takes the
+              model's.
+            </p>
+            {#if scenarios.length === 0}
+              <p class="quiet">No scenarios.</p>
+            {/if}
+            {#each scenarios as scenario (scenario.id)}
+              {@const units = editor.scenarioUnits[scenario.id]}
+              <div
+                class="scenario"
+                role="group"
+                aria-label={displayName(scenario)}
+              >
+                <h4>{displayName(scenario)}</h4>
+                {#if units === undefined}
+                  <p class="quiet">Loading its units…</p>
+                {:else if units === null}
+                  <p class="quiet">Its units could not be read.</p>
+                {:else if units.length === 0}
+                  <p class="quiet">No units.</p>
+                {:else}
+                  {#each units as unit (unit.id)}
+                    {@render row(
+                      {
+                        section: "scenario_units",
+                        scenario: scenario.id,
+                        id: unit.id,
+                      },
+                      unit.name,
+                      unit.model,
+                    )}
+                  {/each}
+                {/if}
+              </div>
+            {/each}
+          </section>
+        {/if}
+      {/each}
+
+      {#if unused.length > 0}
+        <section aria-labelledby="presentation-unused">
+          <h3 id="presentation-unused" tabindex="-1">Not used</h3>
+          <p class="quiet">
+            Looks of contents that are not in the project. They come back if the
+            content does.
+          </p>
+          {#each unused as address (lookKey(address))}
+            {@render row(address, address.id, null, true)}
           {/each}
         </section>
       {/if}
-    {/each}
-
-    {#if unused.length > 0}
-      <section aria-labelledby="presentation-unused">
-        <h3 id="presentation-unused">Not used</h3>
-        <p class="quiet">
-          Looks of contents that are not in the project. They come back if the
-          content does.
-        </p>
-        {#each unused as address (lookKey(address))}
-          {@render row(address, address.id, null, true)}
-        {/each}
-      </section>
-    {/if}
+    </fieldset>
   {/if}
 </div>
 
@@ -275,7 +344,8 @@
           <Button
             variant="quiet"
             aria-label="Remove the look of {address.id}"
-            onclick={() => editor.remove(address)}
+            data-remove
+            onclick={() => void removeLook(address)}
           >
             Remove
           </Button>
@@ -297,6 +367,18 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+  .looks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .buttons {
+    margin-top: var(--space-2);
   }
   .head {
     display: flex;

@@ -48,6 +48,7 @@
 </script>
 
 <script lang="ts">
+  import { tick } from "svelte";
   import Button from "../ui/Button.svelte";
   import ColourField from "./ColourField.svelte";
   import Icon from "./Icon.svelte";
@@ -78,17 +79,38 @@
     return typeof value === "string" ? value : undefined;
   };
 
+  let root: HTMLElement | undefined = $state();
+
+  /** Puts the focus on a control of a field, once the page shows what changed. */
+  async function focusIn(field: Field, selectors: string[]) {
+    await tick();
+    const within = selectors.map((s) => `[data-field="${field.name}"] ${s}`);
+    root?.querySelector<HTMLElement>(within.join(", "))?.focus();
+  }
+
+  /** Closes the picker of a field; the focus goes back to the button that opened it. */
+  function close(field: Field) {
+    choosing = null;
+    void focusIn(field, ["[data-chooser]"]);
+  }
+
   function pick(field: Field, value: string) {
     onchange(field.name, value);
-    choosing = null;
+    close(field);
+  }
+
+  /** Sends a field back to the default; the focus goes to the field's first control, which stays. */
+  function useDefault(field: Field) {
+    onchange(field.name, undefined);
+    void focusIn(field, ["select", "input", "[data-chooser]"]);
   }
 </script>
 
-<div class="controls">
+<div class="controls" bind:this={root}>
   {#each FIELDS[kind] as field (field.name)}
     {@const value = own(field)}
     {@const id = `${uid}-${field.name}`}
-    <div class="field">
+    <div class="field" data-field={field.name}>
       {#if field.control === "colour"}
         <ColourField
           label={field.label}
@@ -139,6 +161,7 @@
               <span class="unknown">Unknown image: {value}</span>
             {/if}
             <Button
+              data-chooser
               aria-expanded={choosing === field.name}
               aria-controls="{id}-picker"
               onclick={() =>
@@ -148,7 +171,16 @@
             </Button>
           </div>
           {#if choosing === field.name}
-            <div id="{id}-picker">
+            <!-- Escape closes the picker from anywhere inside it. -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              id="{id}-picker"
+              onkeydown={(event) => {
+                if (event.key !== "Escape") return;
+                event.stopPropagation();
+                close(field);
+              }}
+            >
               {#if field.control === "icon"}
                 <IconPicker
                   label={field.label}
@@ -171,7 +203,7 @@
         <Button
           variant="quiet"
           aria-label="Use the default {field.label.toLowerCase()}"
-          onclick={() => onchange(field.name, undefined)}
+          onclick={() => useDefault(field)}
         >
           Use the default
         </Button>

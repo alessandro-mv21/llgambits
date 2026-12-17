@@ -148,4 +148,19 @@ describe("the project settings", () => {
     await waitFor(() => expect(onclose).toHaveBeenCalled());
     expect(put).not.toHaveBeenCalled();
   });
+
+  it("does not save the colour as it was when Enter is pressed in a hex field that holds none", async () => {
+    const onclose = vi.fn();
+    render(ProjectSettings, { onclose });
+    const field = hex("Player");
+    await fireEvent.input(field, { target: { value: "#12" } });
+    const submitted = await fireEvent.keyDown(field, { key: "Enter" });
+    // The form around the field never sees the Enter.
+    expect(submitted).toBe(false);
+    expect(
+      screen.getByText("Use six hex digits, such as #2f7fd0."),
+    ).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+    expect(onclose).not.toHaveBeenCalled();
+  });
 });

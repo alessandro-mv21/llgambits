@@ -12,6 +12,9 @@ export interface PresentationTab {
 /** What a tab can hold. */
 export type Tab = TabRef | PresentationTab;
 
+/** The presentation's file, relative to the project; the `path` of its problems. */
+export const PRESENTATION_FILE = "presentation.json";
+
 /** The one tab of the presentation. */
 export const PRESENTATION: PresentationTab = { kind: "presentation" };
 

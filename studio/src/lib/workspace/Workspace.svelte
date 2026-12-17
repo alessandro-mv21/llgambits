@@ -32,6 +32,7 @@
   import {
     isDefinition,
     PRESENTATION,
+    PRESENTATION_FILE,
     TabsState,
     tabDomId,
     tabKey,
@@ -228,6 +229,11 @@
   }
 
   function openProblem(problem: Problem) {
+    if (problem.path === PRESENTATION_FILE) {
+      tabs.open(PRESENTATION);
+      selection.set(null);
+      return;
+    }
     if (problem.kind === null || problem.id === null) return;
     const ref = { kind: problem.kind, id: problem.id };
     tabs.open(ref);

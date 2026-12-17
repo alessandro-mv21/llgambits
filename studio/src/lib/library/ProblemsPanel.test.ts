@@ -46,6 +46,27 @@ describe("ProblemsPanel", () => {
     expect(onopen).not.toHaveBeenCalled();
   });
 
+  it("opens a problem of the presentation, which has a tab though it is no definition", async () => {
+    const onopen = vi.fn();
+    const mine = {
+      path: "presentation.json",
+      kind: null,
+      id: null,
+      field: "statuses.burn.colour",
+      message: "bad",
+    };
+    render(ProblemsPanel, {
+      problems: [mine],
+      error: null,
+      onretry: vi.fn(),
+      onopen,
+    });
+    await fireEvent.click(
+      screen.getByRole("row", { name: /presentation\.json/ }),
+    );
+    expect(onopen).toHaveBeenCalledWith(mine);
+  });
+
   it("says when there are none", () => {
     render(ProblemsPanel, {
       problems: [],

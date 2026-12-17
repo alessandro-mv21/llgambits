@@ -61,6 +61,13 @@
       autocomplete="off"
       bind:value={draft}
       onchange={() => commit(draft)}
+      onkeydown={(event) => {
+        // Enter settles the colour here and does not submit a form around the
+        // field, which would go on with the colour as it was.
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        commit(draft);
+      }}
     />
   </div>
   <p id="{uid}-note" class="note" class:error={invalid}>

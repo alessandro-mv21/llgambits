@@ -44,6 +44,7 @@
     <button
       type="button"
       class="name"
+      aria-label="Project settings, {projectName}"
       title="Project settings"
       onclick={onsettings}
     >

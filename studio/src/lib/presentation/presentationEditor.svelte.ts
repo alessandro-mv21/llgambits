@@ -43,6 +43,14 @@ export class PresentationEditor extends SavedDocument<PresentationView> {
    */
   scenarioUnits: Readonly<Record<string, readonly ScenarioUnit[] | null>> =
     $state.raw({});
+  /**
+   * Whether the tab refuses edits: the file as it was loaded has problems, so
+   * what the server could not read is missing from the document, and the next
+   * save would leave it out for good. `editAnyway` lifts it. The file read
+   * again (from disk, or by "Load the file") sets it afresh; the problems a
+   * save of the designer's own makes do not.
+   */
+  readOnly = $state(false);
   /** The look whose row the tab is to show; the tab takes it. */
   focusRequest: LookAddress | null = $state(null);
 
@@ -87,7 +95,27 @@ export class PresentationEditor extends SavedDocument<PresentationView> {
 
   protected adopt(view: PresentationView): void {
     this.data = view.data;
+    this.readOnly = view.problems.length > 0;
     this.derive(view);
+  }
+
+  protected commit(next: Doc, group?: string, window?: number): void {
+    if (this.readOnly) return;
+    super.commit(next, group, window);
+  }
+
+  // A history from before the file was read again must not write over it either.
+  undo(): void {
+    if (!this.readOnly) super.undo();
+  }
+
+  redo(): void {
+    if (!this.readOnly) super.redo();
+  }
+
+  /** The designer chose to edit what could be read, and to lose the rest at the next save. */
+  editAnyway(): void {
+    this.readOnly = false;
   }
 
   protected derive(view: PresentationView): void {

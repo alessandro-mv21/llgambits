@@ -132,6 +132,8 @@ describe("the name of an image", () => {
     ["photo", "image/jpeg", "photo.jpg"],
     ["scan.tiff", "image/png", "scan.png"],
     ["notes.txt", "text/plain", "notes.txt"],
+    ["photo.", "image/png", "photo.png"],
+    ["photo.", "", "photo"],
     [`${"a".repeat(80)}.png`, "image/png", `${"a".repeat(64)}.png`],
   ])("%s (%s) is %s", (name, type, expected) => {
     expect(imageName({ name, type })).toBe(expected);

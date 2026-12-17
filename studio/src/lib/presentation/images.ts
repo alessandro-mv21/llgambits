@@ -14,7 +14,8 @@ const TYPES: Record<string, string> = {
  * digits, `_` and `-` one `-`, at most 64 characters before the extension,
  * `image` when nothing is left. The extension is kept (`jpeg` too) when the
  * server takes it, and otherwise comes from the file's type; an extension
- * the server does not take is left for it to refuse.
+ * the server does not take is left for it to refuse; a file with none has
+ * none (no trailing dot).
  *
  * Args:
  *   file: The file chosen.
@@ -34,7 +35,7 @@ export function imageName(file: Pick<File, "name" | "type">): string {
       .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 64) || "image";
-  return `${name}.${extension}`;
+  return extension === "" ? name : `${name}.${extension}`;
 }
 
 /**

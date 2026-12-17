@@ -82,7 +82,9 @@ describe("TopBar accent group", () => {
 
 describe("TopBar project name", () => {
   it("is the button that opens the project settings", async () => {
-    await fireEvent.click(screen.getByRole("button", { name: "demo" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Project settings, demo" }),
+    );
     expect(onsettings).toHaveBeenCalledOnce();
   });
 });
