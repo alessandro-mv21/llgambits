@@ -164,7 +164,7 @@ describe("closing tabs from the keyboard", () => {
 });
 
 describe("the credits", () => {
-  it("open from the command palette and close with the focus kept", async () => {
+  it("open from the command palette and close", async () => {
     openWorkspace();
     await fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     await fireEvent.input(await screen.findByRole("combobox"), {

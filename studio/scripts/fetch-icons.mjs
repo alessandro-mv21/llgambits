@@ -4,9 +4,11 @@
 // `npm run fetch:icons`; the output is committed.
 //
 // A downloaded SVG is untrusted text: it is parsed with regular expressions,
-// never evaluated, and only its `d` attributes are kept, and only when they are
-// path data (commands, numbers, separators and signs). Anything else fails the
-// run; nothing is skipped silently.
+// never evaluated, and only the `d` of its paths is kept, and only when it is
+// path data (commands, numbers, separators and signs). A `<path>` with any
+// attribute but `d` and `fill`, or a `transform` on the root, would move the
+// icon and fails the run. Anything else unexpected fails it too; nothing is
+// skipped silently.
 import { readFileSync, writeFileSync } from "node:fs";
 
 /** The commit of https://github.com/game-icons/icons the icons come from. */
@@ -41,8 +43,18 @@ function iconPath(svg, source) {
   if (!/viewBox="0 0 512 512"/.test(svg)) {
     throw new Error(`${source}: the viewBox is not 0 0 512 512`);
   }
+  // A transform would move the icon out of its box; only `d` is kept.
+  const root = svg.match(/<svg\b[^>]*>/)?.[0] ?? "";
+  if (/\stransform=/.test(root)) {
+    throw new Error(`${source}: the <svg> has a transform`);
+  }
   const paths = [];
   for (const [element] of svg.matchAll(/<path\b[^>]*>/g)) {
+    for (const [, attribute] of element.matchAll(/\s([\w:-]+)=/g)) {
+      if (attribute !== "d" && attribute !== "fill") {
+        throw new Error(`${source}: a <path> has the attribute ${attribute}`);
+      }
+    }
     const d = element.match(/\sd="([^"]*)"/)?.[1];
     if (d === undefined) throw new Error(`${source}: a <path> without d`);
     if (d.trim() === BACKGROUND) continue;
