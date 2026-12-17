@@ -91,10 +91,9 @@
 
   const items: PaletteItem[] = $derived([
     { id: "action:theme", label: "Switch theme", run: () => theme.cycle() },
-    { id: "action:close", label: "Close project", run: () => leaveProject() },
     {
-      id: "action:switch",
-      label: "Open another project",
+      id: "action:close",
+      label: "Close project",
       run: () => void leaveProject(),
     },
     {
@@ -229,8 +228,7 @@
   // leaving it is waiting for the user.
   let leaving: string[] | null = $state(null);
 
-  // Leaving the project (closing it, or going to the picker to open another)
-  // saves every editor first. If some cannot be saved, the user decides: the
+  // Closing the project (which leads to the picker) saves every editor first. If some cannot be saved, the user decides: the
   // edits would be lost with the workspace.
   async function leaveProject() {
     await editors.flushAll();

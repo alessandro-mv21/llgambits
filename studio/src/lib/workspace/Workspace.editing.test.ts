@@ -285,20 +285,6 @@ describe("the editor in the workspace", () => {
         await waitFor(() => expect(close).toHaveBeenCalledOnce());
       });
 
-      it("asks the same before another project is opened from the palette", async () => {
-        const close = vi.spyOn(project, "close");
-        await editUntilItFails();
-        close.mockClear();
-        await paletteAction("Open another project");
-        await screen.findByRole("dialog", {
-          name: "Close the project without saving?",
-        });
-        expect(close).not.toHaveBeenCalled();
-        await fireEvent.click(keepOpen());
-        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(close).not.toHaveBeenCalled();
-      });
-
       it("asks before closing the project from the palette too", async () => {
         const close = vi.spyOn(project, "close");
         await editUntilItFails();
