@@ -11,7 +11,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "gen:api": "cd .. && uv run python -m src.studio.openapi > studio/src/lib/api/openapi.json && cd studio && openapi-typescript src/lib/api/openapi.json -o src/lib/api/schema.d.ts",
-    "check": "node scripts/check-schema.mjs && svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && eslint . && prettier --check .",
+    "gen:content": "cd .. && uv run python -m src.studio.schemas > studio/src/lib/content/schemas.json && cd studio && node scripts/content-types.mjs",
+    "check": "node scripts/check-schema.mjs && node scripts/check-content-types.mjs && svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
     "e2e": "npm run build && playwright test"
@@ -27,6 +28,7 @@
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "json-schema-to-typescript": "^16.0.0",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",

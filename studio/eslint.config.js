@@ -11,6 +11,7 @@ export default ts.config(
       "test-results/",
       "playwright-report/",
       "src/lib/api/schema.d.ts",
+      "src/lib/content/types.d.ts",
     ],
   },
   js.configs.recommended,

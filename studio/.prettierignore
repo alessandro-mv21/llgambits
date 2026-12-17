@@ -5,3 +5,5 @@ playwright-report
 package-lock.json
 src/lib/api/openapi.json
 src/lib/api/schema.d.ts
+src/lib/content/schemas.json
+src/lib/content/types.d.ts
