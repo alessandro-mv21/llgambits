@@ -143,6 +143,26 @@ def format_document(kind: str, data: object) -> str:
         value = _type_first(
             content.model_dump(mode="json", by_alias=True, exclude_defaults=True)
         )
+    return format_json(value)
+
+
+def format_json(value: object) -> str:
+    """Writes any JSON value in the layout of the files.
+
+    This is the layout of `format_document` (see the module) without any rule
+    about keys or defaults: the value is written as given. It is the layout of
+    the studio's own files, which are not contents.
+
+    Args:
+        value: Any JSON value, as `json.loads` gives it.
+
+    Returns:
+        The text, ending with a newline.
+
+    Raises:
+        ValueError: If a number in the value is `NaN` or infinite, which is not
+            JSON (`not JSON: ...`).
+    """
     return _layout(value, 0, "", False, True) + "\n"
 
 

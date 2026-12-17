@@ -11406,6 +11406,250 @@
       "type": "object"
     }
   },
+  "presentation": {
+    "$defs": {
+      "BadgeLook": {
+        "additionalProperties": false,
+        "description": "How a status or an element is drawn.\n\nAttributes:\n    colour: Colour of the badge; None for the default.\n    label: One to four characters written on the badge.\n    icon: Name of an icon of the studio's set (see `TokenLook.icon`).",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-f]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Colour"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 4,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          }
+        },
+        "title": "BadgeLook",
+        "type": "object"
+      },
+      "TokenLook": {
+        "additionalProperties": false,
+        "description": "How a unit is drawn on the board.\n\nAttributes:\n    shape: Outline of the token; None for the default.\n    colour: Fill of the token; None for the default.\n    icon: Name of an icon of the studio's set. Only checked to be a\n        string: a name the browser does not know is shown as unknown.\n    initials: One to three characters written on the token.\n    sprite: An image of the project's `assets/` folder.",
+        "properties": {
+          "shape": {
+            "anyOf": [
+              {
+                "enum": [
+                  "circle",
+                  "square",
+                  "diamond",
+                  "hexagon",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shape"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-f]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Colour"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "initials": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Initials"
+          },
+          "sprite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sprite"
+          }
+        },
+        "title": "TokenLook",
+        "type": "object"
+      },
+      "ZoneLook": {
+        "additionalProperties": false,
+        "description": "How a zone is drawn over the cells it covers.\n\nAttributes:\n    colour: Colour of the overlay; None for the default.\n    pattern: How the overlay is filled; None for the default.\n    icon: Name of an icon of the studio's set (see `TokenLook.icon`).",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-f]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Colour"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plain",
+                  "hatch",
+                  "dots",
+                  "grid"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pattern"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          }
+        },
+        "title": "ZoneLook",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "The contents of `presentation.json`.\n\nAttributes:\n    format: Version of the file format; always 1.\n    units: Looks of the unit models, by unit model id.\n    scenario_units: Looks of the units of each scenario, by scenario id and\n        then scenario unit id; they take the place of the model's look.\n    statuses: Looks of the statuses, by status id.\n    elements: Looks of the elements, by element id.\n    zones: Looks of the zones, by zone id.",
+    "properties": {
+      "format": {
+        "const": 1,
+        "title": "Format",
+        "type": "integer"
+      },
+      "units": {
+        "patternProperties": {
+          "^[a-z0-9_]+$": {
+            "$ref": "#/$defs/TokenLook"
+          }
+        },
+        "title": "Units",
+        "type": "object"
+      },
+      "scenario_units": {
+        "patternProperties": {
+          "^[a-z0-9_]+$": {
+            "patternProperties": {
+              "^[a-z0-9_]+$": {
+                "$ref": "#/$defs/TokenLook"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "title": "Scenario Units",
+        "type": "object"
+      },
+      "statuses": {
+        "patternProperties": {
+          "^[a-z0-9_]+$": {
+            "$ref": "#/$defs/BadgeLook"
+          }
+        },
+        "title": "Statuses",
+        "type": "object"
+      },
+      "elements": {
+        "patternProperties": {
+          "^[a-z0-9_]+$": {
+            "$ref": "#/$defs/BadgeLook"
+          }
+        },
+        "title": "Elements",
+        "type": "object"
+      },
+      "zones": {
+        "patternProperties": {
+          "^[a-z0-9_]+$": {
+            "$ref": "#/$defs/ZoneLook"
+          }
+        },
+        "title": "Zones",
+        "type": "object"
+      }
+    },
+    "required": [
+      "format"
+    ],
+    "title": "PresentationFile",
+    "type": "object"
+  },
   "event_filters": {
     "battle_started": [],
     "turn_started": [

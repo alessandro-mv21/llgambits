@@ -13,9 +13,9 @@ from src.engine.defs.base import Cell, Facing, Team
 from src.engine.defs.scenario import ScenarioUnit
 from src.engine.defs.stats import BASE_STATS
 from src.studio.errors import StudioError
+from src.studio.files import read_json_file
 from src.studio.routes.content import find_entry
 from src.studio.routes.deps import CurrentProject
-from src.studio.writes import read_content_file
 
 router = APIRouter(tags=["scenarios"])
 
@@ -180,7 +180,7 @@ def get_scenario_units(scenario_id: str, project: CurrentProject) -> ScenarioUni
     state = project.state()
     entry = find_entry(state, "scenarios", scenario_id)
     try:
-        _, data = read_content_file(project.root / entry.path)
+        _, data = read_json_file(project.root / entry.path)
     except OSError as error:
         raise StudioError(
             f"{entry.path} cannot be read: {error.strerror or error}",

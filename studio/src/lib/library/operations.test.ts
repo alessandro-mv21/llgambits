@@ -3,6 +3,7 @@ import type { EditorSet } from "../editor/editor.svelte";
 import { project } from "../state/project.svelte";
 import { tabKey, TabsState, type TabRef } from "../state/tabs.svelte";
 import {
+  contentRefs,
   createContent,
   deleteContent,
   duplicateContent,
@@ -66,6 +67,17 @@ describe("usersOf", () => {
       { kind: "units", id: "goblin" },
     ]);
     expect(usersOf(new ApiError(409, { message: "x" }))).toEqual([]);
+  });
+});
+
+describe("contentRefs", () => {
+  it("leaves out the files that are not definitions", () => {
+    expect(
+      contentRefs([
+        { path: "content/skills/a.json", kind: "skills", id: "a" },
+        { path: "presentation.json", kind: null, id: null },
+      ]),
+    ).toEqual([{ kind: "skills", id: "a" }]);
   });
 });
 

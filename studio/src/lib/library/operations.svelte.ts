@@ -118,6 +118,16 @@ export async function duplicateContent(ref: TabRef): Promise<SavedContent> {
 }
 
 /**
+ * The definitions among the files a rename changes: `presentation.json` is
+ * one of the files but not a definition, so it has no kind and no id.
+ */
+export function contentRefs(files: RenamePlan["files"]): TabRef[] {
+  return files.flatMap(({ kind, id }) =>
+    kind !== null && id !== null ? [{ kind, id }] : [],
+  );
+}
+
+/**
  * Lists (`apply` false) or does (`apply` true) the rename of a definition and
  * of the references to it.
  */
@@ -323,7 +333,7 @@ export class LibraryOperations {
       for (const editor of rewriting) editor.cancelRewrite();
       throw error;
     }
-    const rewritten = applied.files.map(tabKey);
+    const rewritten = contentRefs(applied.files).map(tabKey);
     for (const editor of rewriting) {
       if (!rewritten.includes(editor.key)) editor.cancelRewrite();
     }

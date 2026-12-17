@@ -778,6 +778,78 @@
         }
       }
     },
+    "/api/presentation": {
+      "get": {
+        "tags": [
+          "presentation"
+        ],
+        "summary": "Get Presentation",
+        "description": "Gives the presentation as the project last loaded it.",
+        "operationId": "get_presentation_api_presentation_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "presentation"
+        ],
+        "summary": "Put Presentation",
+        "description": "Saves the presentation over its file and answers with the file as written.\n\nThe file is written in the stable form of the content files, also when the\ndata has problems: they are reported in the answer, not refused. The answer\nis the view that a GET would give now, with the new revision. A save is\nrefused (409) when it is for another project than the open one (checked\nfirst), or when the file is no longer the version `base_hash` names (unless\n`force`). A file that does not exist yet is the version whose hash is that\nof an empty text, which a GET gives.",
+        "operationId": "put_presentation_api_presentation_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePresentation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -821,21 +893,35 @@
             "title": "Path"
           },
           "kind": {
-            "type": "string",
-            "enum": [
-              "elements",
-              "resources",
-              "statuses",
-              "passives",
-              "skills",
-              "zones",
-              "units",
-              "scenarios"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "elements",
+                  "resources",
+                  "statuses",
+                  "passives",
+                  "skills",
+                  "zones",
+                  "units",
+                  "scenarios"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Kind"
           },
           "id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Id"
           }
         },
@@ -846,7 +932,7 @@
           "id"
         ],
         "title": "ContentFile",
-        "description": "A content file, as the answer of a rename lists it.\n\nAttributes:\n    path: The file, relative to the project folder.\n    kind: Kind of content.\n    id: Its id."
+        "description": "A file of the project, as the answer of a rename lists it.\n\nAttributes:\n    path: The file, relative to the project folder.\n    kind: Kind of content; None for a file that is not a content\n        (`presentation.json`).\n    id: Its id; None as `kind` is."
       },
       "ContentRef": {
         "properties": {
@@ -1224,6 +1310,39 @@
         "title": "OpenProject",
         "description": "Body of the route that opens a project.\n\nAttributes:\n    path: Folder of the project; `~` is expanded."
       },
+      "PresentationView": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "hash": {
+            "type": "string",
+            "title": "Hash"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "hash",
+          "problems",
+          "revision"
+        ],
+        "title": "PresentationView",
+        "description": "The presentation of the project with what the studio knows about it.\n\nAttributes:\n    data: What could be read of the file, shaped as `PresentationFile`\n        (its schema is in the schemas file): the entries that validate (see\n        `read_presentation`), an empty presentation when there is no file.\n        A value that is not set is left out.\n    hash: Names this version of the file's text: a save says which hash it\n        started from, so that it can tell whether the file changed since.\n    problems: The problems of the file, each with the path of its entry in\n        `field`; also listed among the project's problems.\n    revision: The project's revision this view comes from."
+      },
       "Problem": {
         "properties": {
           "path": {
@@ -1420,7 +1539,7 @@
           "revision"
         ],
         "title": "RenameResult",
-        "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The files whose references to the content change, besides the\n        file of the content itself.\n    unreadable: The files that do not load as a valid content and have\n        the content's id in their text, so their references cannot be\n        followed and are not changed; they probably name the content.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
+        "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The files whose references to the content change, besides the\n        file of the content itself; `presentation.json` is among them when\n        it has a look for the content, which moves to the new id.\n    unreadable: The files that do not load as a valid content and have\n        the content's id in their text, so their references cannot be\n        followed and are not changed; they probably name the content.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
       },
       "RevisionView": {
         "properties": {
@@ -1470,6 +1589,36 @@
         ],
         "title": "SaveContent",
         "description": "Body of the route that saves a content.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open.\n    base_hash: `hash` of the view the edit started from.\n    data: The whole document. Its `id`, if present, must be the content's.\n    force: Whether to overwrite a file that is no longer the version\n        `base_hash` names."
+      },
+      "SavePresentation": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "base_hash": {
+            "type": "string",
+            "title": "Base Hash"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "base_hash",
+          "data"
+        ],
+        "title": "SavePresentation",
+        "description": "Body of the route that saves the presentation.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open.\n    base_hash: `hash` of the view the edit started from.\n    data: The whole document.\n    force: Whether to overwrite a file that is no longer the version\n        `base_hash` names."
       },
       "SavedContent": {
         "properties": {

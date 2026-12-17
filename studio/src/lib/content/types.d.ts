@@ -1511,3 +1511,100 @@ export interface ObjectiveDef {
    */
   active?: boolean;
 }
+/**
+ * The contents of `presentation.json`.
+ *
+ * Attributes:
+ *     format: Version of the file format; always 1.
+ *     units: Looks of the unit models, by unit model id.
+ *     scenario_units: Looks of the units of each scenario, by scenario id and
+ *         then scenario unit id; they take the place of the model's look.
+ *     statuses: Looks of the statuses, by status id.
+ *     elements: Looks of the elements, by element id.
+ *     zones: Looks of the zones, by zone id.
+ */
+export interface PresentationFile {
+  format: 1;
+  units?: {
+    [k: string]: TokenLook | undefined;
+  };
+  scenario_units?: {
+    /**
+     * This interface was referenced by `undefined`'s JSON-Schema definition
+     * via the `patternProperty` "^[a-z0-9_]+$".
+     */
+    [k: string]:
+      | {
+          [k: string]: TokenLook | undefined;
+        }
+      | undefined;
+  };
+  statuses?: {
+    [k: string]: BadgeLook | undefined;
+  };
+  elements?: {
+    [k: string]: BadgeLook | undefined;
+  };
+  zones?: {
+    [k: string]: ZoneLook | undefined;
+  };
+}
+/**
+ * How a unit is drawn on the board.
+ *
+ * Attributes:
+ *     shape: Outline of the token; None for the default.
+ *     colour: Fill of the token; None for the default.
+ *     icon: Name of an icon of the studio's set. Only checked to be a
+ *         string: a name the browser does not know is shown as unknown.
+ *     initials: One to three characters written on the token.
+ *     sprite: An image of the project's `assets/` folder.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^[a-z0-9_]+$".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^[a-z0-9_]+$".
+ */
+export interface TokenLook {
+  shape?: ("circle" | "square" | "diamond" | "hexagon" | "triangle") | null;
+  colour?: string | null;
+  icon?: string | null;
+  initials?: string | null;
+  sprite?: string | null;
+}
+/**
+ * How a status or an element is drawn.
+ *
+ * Attributes:
+ *     colour: Colour of the badge; None for the default.
+ *     label: One to four characters written on the badge.
+ *     icon: Name of an icon of the studio's set (see `TokenLook.icon`).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^[a-z0-9_]+$".
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^[a-z0-9_]+$".
+ */
+export interface BadgeLook {
+  colour?: string | null;
+  label?: string | null;
+  icon?: string | null;
+}
+/**
+ * How a zone is drawn over the cells it covers.
+ *
+ * Attributes:
+ *     colour: Colour of the overlay; None for the default.
+ *     pattern: How the overlay is filled; None for the default.
+ *     icon: Name of an icon of the studio's set (see `TokenLook.icon`).
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^[a-z0-9_]+$".
+ */
+export interface ZoneLook {
+  colour?: string | null;
+  pattern?: ("plain" | "hatch" | "dots" | "grid") | null;
+  icon?: string | null;
+}

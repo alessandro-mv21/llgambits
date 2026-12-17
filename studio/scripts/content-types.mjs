@@ -35,7 +35,7 @@ function tidy(node, title) {
 
 /** Generates the text of types.d.ts from schemas.json. */
 export async function contentTypes() {
-  const { kinds } = JSON.parse(readFileSync(schemasFile, "utf8"));
+  const { kinds, presentation } = JSON.parse(readFileSync(schemasFile, "utf8"));
   // The kinds share most of their definitions, which are the same in each
   // schema: move them into one place and describe the library as an object
   // with one property per kind.
@@ -51,7 +51,8 @@ export async function contentTypes() {
     }
     properties[kind] = tidy(schema, schema.title);
   }
-  return compile(
+  const { $defs: looks = {}, ...file } = presentation;
+  const contents = await compile(
     {
       title: "Contents",
       description: "A definition of each kind of content, by kind.",
@@ -64,6 +65,17 @@ export async function contentTypes() {
     "Contents",
     { additionalProperties: false, strictIndexSignatures: true },
   );
+  // presentation.json is not a content: its type follows the contents' types.
+  const presentationFile = await compile(
+    { ...tidy(file, file.title), $defs: tidy(looks) },
+    file.title,
+    {
+      additionalProperties: false,
+      strictIndexSignatures: true,
+      bannerComment: "",
+    },
+  );
+  return contents + presentationFile;
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {

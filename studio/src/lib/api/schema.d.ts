@@ -329,6 +329,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/presentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Presentation
+         * @description Gives the presentation as the project last loaded it.
+         */
+        get: operations["get_presentation_api_presentation_get"];
+        /**
+         * Put Presentation
+         * @description Saves the presentation over its file and answers with the file as written.
+         *
+         *     The file is written in the stable form of the content files, also when the
+         *     data has problems: they are reported in the answer, not refused. The answer
+         *     is the view that a GET would give now, with the new revision. A save is
+         *     refused (409) when it is for another project than the open one (checked
+         *     first), or when the file is no longer the version `base_hash` names (unless
+         *     `force`). A file that does not exist yet is the version whose hash is that
+         *     of an empty text, which a GET gives.
+         */
+        put: operations["put_presentation_api_presentation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -355,23 +387,21 @@ export interface components {
     schemas: {
         /**
          * ContentFile
-         * @description A content file, as the answer of a rename lists it.
+         * @description A file of the project, as the answer of a rename lists it.
          *
          *     Attributes:
          *         path: The file, relative to the project folder.
-         *         kind: Kind of content.
-         *         id: Its id.
+         *         kind: Kind of content; None for a file that is not a content
+         *             (`presentation.json`).
+         *         id: Its id; None as `kind` is.
          */
         ContentFile: {
             /** Path */
             path: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
+            /** Kind */
+            kind: ("elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios") | null;
             /** Id */
-            id: string;
+            id: string | null;
         };
         /**
          * ContentRef
@@ -564,6 +594,33 @@ export interface components {
             path: string;
         };
         /**
+         * PresentationView
+         * @description The presentation of the project with what the studio knows about it.
+         *
+         *     Attributes:
+         *         data: What could be read of the file, shaped as `PresentationFile`
+         *             (its schema is in the schemas file): the entries that validate (see
+         *             `read_presentation`), an empty presentation when there is no file.
+         *             A value that is not set is left out.
+         *         hash: Names this version of the file's text: a save says which hash it
+         *             started from, so that it can tell whether the file changed since.
+         *         problems: The problems of the file, each with the path of its entry in
+         *             `field`; also listed among the project's problems.
+         *         revision: The project's revision this view comes from.
+         */
+        PresentationView: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Hash */
+            hash: string;
+            /** Problems */
+            problems: components["schemas"]["Problem"][];
+            /** Revision */
+            revision: number;
+        };
+        /**
          * Problem
          * @description Something wrong in a file of the project.
          *
@@ -669,7 +726,8 @@ export interface components {
          *
          *     Attributes:
          *         files: The files whose references to the content change, besides the
-         *             file of the content itself.
+         *             file of the content itself; `presentation.json` is among them when
+         *             it has a look for the content, which moves to the new id.
          *         unreadable: The files that do not load as a valid content and have
          *             the content's id in their text, so their references cannot be
          *             followed and are not changed; they probably name the content.
@@ -715,6 +773,33 @@ export interface components {
          *             `base_hash` names.
          */
         SaveContent: {
+            /** Project */
+            project: string;
+            /** Base Hash */
+            base_hash: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
+        /**
+         * SavePresentation
+         * @description Body of the route that saves the presentation.
+         *
+         *     Attributes:
+         *         project: Absolute path of the project the client has open; the save is
+         *             refused if the server has another one open.
+         *         base_hash: `hash` of the view the edit started from.
+         *         data: The whole document.
+         *         force: Whether to overwrite a file that is no longer the version
+         *             `base_hash` names.
+         */
+        SavePresentation: {
             /** Project */
             project: string;
             /** Base Hash */
@@ -1415,6 +1500,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioUnits"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_presentation_api_presentation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_presentation_api_presentation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePresentation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationView"];
                 };
             };
             /** @description Default Response */

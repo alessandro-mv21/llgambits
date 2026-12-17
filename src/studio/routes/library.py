@@ -14,6 +14,8 @@ from pydantic import BaseModel
 from src.engine.catalog import KINDS
 from src.engine.content.writing import format_document
 from src.studio.errors import StudioError
+from src.studio.files import read_json_file
+from src.studio.presentation import PRESENTATION_FILE
 from src.studio.project import CONTENT_DIR, TRASH_DIR, Entry, Kind
 from src.studio.routes.content import (
     SavedContent,
@@ -28,7 +30,6 @@ from src.studio.writes import (
     create_content,
     list_trash,
     move_to_trash,
-    read_content_file,
     rename_content,
     require_open,
     restore_from_trash,
@@ -72,17 +73,18 @@ class RenameContent(OnProject):
 
 
 class ContentFile(BaseModel):
-    """A content file, as the answer of a rename lists it.
+    """A file of the project, as the answer of a rename lists it.
 
     Attributes:
         path: The file, relative to the project folder.
-        kind: Kind of content.
-        id: Its id.
+        kind: Kind of content; None for a file that is not a content
+            (`presentation.json`).
+        id: Its id; None as `kind` is.
     """
 
     path: str
-    kind: Kind
-    id: str
+    kind: Kind | None
+    id: str | None
 
 
 class RenameResult(BaseModel):
@@ -90,7 +92,8 @@ class RenameResult(BaseModel):
 
     Attributes:
         files: The files whose references to the content change, besides the
-            file of the content itself.
+            file of the content itself; `presentation.json` is among them when
+            it has a look for the content, which moves to the new id.
         unreadable: The files that do not load as a valid content and have
             the content's id in their text, so their references cannot be
             followed and are not changed; they probably name the content.
@@ -181,7 +184,7 @@ def post_duplicate(
     state = project.state()
     entry = find_entry(state, kind, content_id)
     try:
-        _, data = read_content_file(project.root / entry.path)
+        _, data = read_json_file(project.root / entry.path)
     except OSError as error:
         raise StudioError(
             f"{entry.path} cannot be read: {error.strerror or error}",
@@ -221,7 +224,12 @@ def post_rename(
     if body.apply:
         project.refresh()
     return RenameResult(
-        files=_files([rewrite.entry for rewrite in plan.rewrites]),
+        files=_files([rewrite.entry for rewrite in plan.rewrites])
+        + (
+            [ContentFile(path=PRESENTATION_FILE, kind=None, id=None)]
+            if plan.presentation
+            else []
+        ),
         unreadable=_files(plan.unreadable),
         revision=project.state().revision,
     )

@@ -9,9 +9,10 @@ from src.engine.catalog import KINDS
 from src.engine.content.sentences import catalog_namer, describe_entries, summarize
 from src.engine.content.writing import content_hash
 from src.studio.errors import StudioError
+from src.studio.files import read_json_file
 from src.studio.project import Entry, Kind, Problem, Project, ProjectState
 from src.studio.routes.deps import CurrentProject
-from src.studio.writes import read_content_file, require_open, save_content
+from src.studio.writes import require_open, save_content
 
 router = APIRouter(tags=["content"])
 
@@ -113,7 +114,7 @@ def find_entry(state: ProjectState, kind: str, content_id: str) -> Entry:
 def content_view(project: Project, state: ProjectState, entry: Entry) -> ContentView:
     """Reads the file of an entry and describes it, all from one `state`."""
     try:
-        text, data = read_content_file(project.root / entry.path)
+        text, data = read_json_file(project.root / entry.path)
     except OSError as error:
         raise StudioError(
             f"{entry.path} cannot be read: {error.strerror or error}",

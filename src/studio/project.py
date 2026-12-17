@@ -33,6 +33,11 @@ from src.engine.content.refs import (
     walk_scenario,
 )
 from src.studio.errors import StudioError
+from src.studio.presentation import (
+    PRESENTATION_FILE,
+    PresentationFile,
+    load_presentation,
+)
 
 PROJECT_FILE = "project.json"
 CONTENT_DIR = "content"
@@ -197,8 +202,15 @@ class ProjectState:
             reload.
         file: The `project.json` as last read; if it becomes invalid, the last
             valid one is kept and the file is reported as a problem.
-        problems: Every problem of every file, ordered by path then field; for
-            one field, in the order the engine found them.
+        presentation: What could be read of `presentation.json`: an empty
+            presentation when there is no file, and only the entries that
+            validate when it has problems.
+        presentation_hash: Names the file's text as it was read (`content_hash`;
+            that of an empty text when there is no file), for a save to say
+            which version it started from.
+        problems: Every problem of every file, `project.json` and
+            `presentation.json` included, ordered by path then field; for one
+            field, in the order the engine found them.
         entries: One entry per content file found under `content/<kind>/`,
             ordered by kind (the order of `KINDS`) and then id.
         catalog: What loads from the files, each content as the engine
@@ -211,6 +223,8 @@ class ProjectState:
     snapshot: _Snapshot
     revision: int
     file: ProjectFile
+    presentation: PresentationFile
+    presentation_hash: str
     problems: list[Problem]
     entries: list[Entry]
     catalog: Catalog
@@ -319,13 +333,13 @@ class Project:
     def refresh(self) -> bool:
         """Reloads the project if its files changed since the last load.
 
-        A change is `project.json` or a `*.json` file in the folder of a kind
-        under `content/` (the files the loader reads) that was added, deleted
-        or modified (a different modification time, size or inode: an atomic save
-        puts a new file in place, which has a new inode even when the size and
-        the timestamp tick are the same). Other files do not
-        count, and an unchanged project is not read again. If the load fails,
-        nothing changes and the next call tries again.
+        A change is `project.json`, `presentation.json` or a `*.json` file in
+        the folder of a kind under `content/` (the files the loader reads) that
+        was added, deleted or modified (a different modification time, size or
+        inode: an atomic save puts a new file in place, which has a new inode
+        even when the size and the timestamp tick are the same). Other files do
+        not count, and an unchanged project is not read again. If the load
+        fails, nothing changes and the next call tries again.
 
         Returns:
             Whether the files changed; if so, `revision` grew by one.
@@ -341,12 +355,12 @@ class Project:
     def _take_snapshot(self) -> _Snapshot:
         """Records the files the loader reads and their state.
 
-        These are `project.json` and the `*.json` files of the folder of each
-        kind under `content/`, found as `read_documents` finds them. A file
-        that cannot be examined, because it vanished while the folders were
-        being scanned, is left out: it counts as deleted.
+        These are `project.json`, `presentation.json` and the `*.json` files of
+        the folder of each kind under `content/`, found as `read_documents`
+        finds them. A file that cannot be examined, because it vanished while
+        the folders were being scanned, is left out: it counts as deleted.
         """
-        files = [self.root / PROJECT_FILE]
+        files = [self.root / PROJECT_FILE, self.root / PRESENTATION_FILE]
         for kind in KINDS:
             folder = self.root / CONTENT_DIR / kind
             if folder.is_dir():
@@ -377,6 +391,11 @@ class Project:
         except StudioError as error:
             file = previous
             found.append(Problem(PROJECT_FILE, None, None, "", error.message))
+        presentation_hash, presentation, wrong = load_presentation(self.root)
+        found.extend(
+            Problem(PRESENTATION_FILE, None, None, field, message)
+            for field, message in wrong
+        )
         documents, read_errors = read_documents([self.root / CONTENT_DIR])
         catalog, check_errors = check_documents(documents)
         found.extend(self._problem(e) for e in (*read_errors, *check_errors))
@@ -387,6 +406,8 @@ class Project:
             snapshot,
             revision,
             file,
+            presentation,
+            presentation_hash,
             sorted(found, key=lambda p: (p.path, p.field)),
             entries,
             catalog,

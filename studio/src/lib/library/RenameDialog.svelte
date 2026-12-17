@@ -8,6 +8,7 @@
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
   import {
     idProblem,
+    contentRefs,
     idsOf,
     renameContent,
     type RenamePlan,
@@ -70,7 +71,7 @@
 
   async function apply() {
     if (!checked || busy || plan === null) return;
-    const files = plan.files.map(({ kind, id }) => ({ kind, id }));
+    const files = contentRefs(plan.files);
     await run(() => rename(newId, files));
   }
 

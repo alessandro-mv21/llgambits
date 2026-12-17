@@ -29,6 +29,12 @@ from src.engine.content.refs import rename_references
 from src.engine.content.writing import content_hash, format_document
 from src.engine.defs.base import ID_PATTERN
 from src.studio.errors import StudioError
+from src.studio.files import read_json_file
+from src.studio.presentation import (
+    PRESENTATION_FILE,
+    format_presentation,
+    rename_look,
+)
 from src.studio.project import (
     CONTENT_DIR,
     TRASH_DIR,
@@ -140,36 +146,6 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(microsecond=0)
 
 
-def _reject_constant(name: str) -> Any:
-    raise ValueError(f"{name} is not valid JSON")
-
-
-def read_content_file(path: Path) -> tuple[str, Any | None]:
-    """Reads a content file.
-
-    Args:
-        path: Absolute path of the file.
-
-    Returns:
-        Its text, decoded as UTF-8 (bytes that are not valid appear as
-        replacement characters), and the data it parses to; None for the data
-        when the file is not valid UTF-8 or not valid JSON (`NaN` and the
-        infinities included, which are not JSON).
-
-    Raises:
-        OSError: If the file cannot be read.
-    """
-    raw = path.read_bytes()
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("utf-8", errors="replace"), None
-    try:
-        return text, json.loads(text, parse_constant=_reject_constant)
-    except ValueError, RecursionError:
-        return text, None
-
-
 def _stage(path: Path, text: str, like: Path | None) -> Path:
     """Writes a text to a new temporary file next to a file.
 
@@ -271,7 +247,7 @@ def save_content(
     path = project.root / entry.path
     with project.write_lock:
         try:
-            current, _ = read_content_file(path)
+            current, _ = read_json_file(path)
         except FileNotFoundError:
             raise StudioError(
                 f"{entry.path} no longer exists", status=404, path=entry.path
@@ -286,6 +262,53 @@ def save_content(
             write_atomically(path, text)
         except OSError as error:
             raise _io_error(entry.path, "written", error) from error
+
+
+def save_presentation(
+    project: Project, data: dict[str, Any], base_hash: str, force: bool
+) -> None:
+    """Writes the presentation over its file, creating the file if need be.
+
+    Like `save_content`, the check of `base_hash` and the write happen under
+    the project's write lock, and the hash is that of the text on disk now. A
+    file that does not exist counts as an empty text.
+
+    Args:
+        project: The open project.
+        data: The new document, as the client holds it; written as the stable
+            form of `format_presentation` whether or not it is valid.
+        base_hash: Hash (`content_hash`) of the text the client's edit started
+            from.
+        force: Whether to write even though the file is not that version.
+
+    Raises:
+        StudioError: If the data has a number that is not JSON (status 400),
+            the file is not the version `base_hash` names and `force` is false
+            (status 409), or the file cannot be read or written (status 500).
+    """
+    try:
+        text = format_presentation(data)
+    except ValueError as error:
+        raise StudioError(f"The data cannot be saved: {error}", field="data") from None
+    path = project.root / PRESENTATION_FILE
+    with project.write_lock:
+        try:
+            current, _ = read_json_file(path)
+        except FileNotFoundError:
+            current = ""
+        except OSError as error:
+            raise _io_error(PRESENTATION_FILE, "read", error) from error
+        if not force and content_hash(current) != base_hash:
+            raise StudioError(
+                f"{PRESENTATION_FILE} changed on disk",
+                status=409,
+                path=PRESENTATION_FILE,
+            )
+        try:
+            like = path if path.exists() else None
+            _replace(_stage(path, text, like=like), path)
+        except OSError as error:
+            raise _io_error(PRESENTATION_FILE, "written", error) from error
 
 
 def create_content(project: Project, kind: str, content_id: str, text: str) -> None:
@@ -332,6 +355,19 @@ class Rewrite:
 
 
 @dataclass(frozen=True)
+class PresentationRewrite:
+    """The presentation file and the text it is to be written with.
+
+    Attributes:
+        original: Its text as it is on disk now.
+        text: What it is to hold.
+    """
+
+    original: str
+    text: str
+
+
+@dataclass(frozen=True)
 class RenamePlan:
     """What renaming a content changes in the project.
 
@@ -346,11 +382,14 @@ class RenamePlan:
             whose text has the old id as a string (`"burn"`, or a key), or
             cannot be read: they may name the content, and a rename leaves them
             as they are.
+        presentation: The presentation file with the look of the content moved
+            to its new id; None when the file has no look for the content.
     """
 
     moved: Rewrite
     rewrites: list[Rewrite]
     unreadable: list[Entry]
+    presentation: PresentationRewrite | None
 
 
 def rename_content(
@@ -359,8 +398,9 @@ def rename_content(
     """Plans, and optionally does, the rename of a content.
 
     The rename moves the file to its new name with the new `id` inside and
-    rewrites every reference to the old id in the other files. Applying it is
-    all or nothing: every new text is first written to a temporary file next
+    rewrites every reference to the old id in the other files; the look of the
+    content in `presentation.json`, if it has one, moves to the new id. Applying
+    it is all or nothing: every new text is first written to a temporary file next
     to its target, then the files are replaced one after the other, the renamed
     file last and the old name removed after it; if anything fails, the files
     already replaced are written back as they were, the new name is removed and
@@ -406,7 +446,7 @@ def _plan_rename(
             continue
         text = None
         try:
-            text, data = read_content_file(project.root / other.path)
+            text, data = read_json_file(project.root / other.path)
             if data is None:
                 raise ValueError("not valid JSON")
             renamed = rename_references(other.kind, data, entry.kind, entry.id, new_id)
@@ -417,7 +457,7 @@ def _plan_rename(
         if renamed is not None:
             rewrites.append(Rewrite(other, text, format_document(other.kind, renamed)))
     try:
-        text, data = read_content_file(project.root / entry.path)
+        text, data = read_json_file(project.root / entry.path)
     except OSError as error:
         raise _io_error(entry.path, "read", error) from error
     if not isinstance(data, dict):
@@ -434,15 +474,49 @@ def _plan_rename(
     if "id" in data:
         data = data | {"id": new_id}
     moved = Rewrite(entry, text, format_document(entry.kind, data))
-    return RenamePlan(moved, rewrites, unreadable)
+    return RenamePlan(
+        moved, rewrites, unreadable, _plan_presentation(project, entry, new_id)
+    )
+
+
+def _plan_presentation(
+    project: Project, entry: Entry, new_id: str
+) -> PresentationRewrite | None:
+    """Finds how a rename changes the presentation; see `rename_content`.
+
+    A presentation that is missing, is not valid JSON or has no look for the
+    content is left as it is.
+    """
+    try:
+        text, data = read_json_file(project.root / PRESENTATION_FILE)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise _io_error(PRESENTATION_FILE, "read", error) from error
+    renamed = rename_look(data, entry.kind, entry.id, new_id)
+    if renamed is None:
+        return None
+    return PresentationRewrite(text, format_presentation(renamed))
 
 
 def _apply_rename(project: Project, plan: RenamePlan, new_path: Path) -> None:
     """Writes a rename, all or nothing; see `rename_content`."""
     root = project.root
     old_path = root / plan.moved.entry.path
-    targets = [root / rewrite.entry.path for rewrite in plan.rewrites] + [new_path]
-    texts = [rewrite.text for rewrite in plan.rewrites] + [plan.moved.text]
+    others = [
+        (root / rewrite.entry.path, rewrite.text, rewrite.original)
+        for rewrite in plan.rewrites
+    ]
+    if plan.presentation is not None:
+        others.append(
+            (
+                root / PRESENTATION_FILE,
+                plan.presentation.text,
+                plan.presentation.original,
+            )
+        )
+    targets = [target for target, _, _ in others] + [new_path]
+    texts = [text for _, text, _ in others] + [plan.moved.text]
     staged: list[Path] = []
     replaced = 0
     failed = old_path
@@ -463,11 +537,11 @@ def _apply_rename(project: Project, plan: RenamePlan, new_path: Path) -> None:
         if replaced == len(targets):
             new_path.unlink(missing_ok=True)
         stuck = []
-        for rewrite in plan.rewrites[:replaced]:
+        for target, _, original in others[:replaced]:
             try:
-                write_atomically(root / rewrite.entry.path, rewrite.original)
+                write_atomically(target, original)
             except OSError:
-                stuck.append(rewrite.entry.path)
+                stuck.append(target.relative_to(root).as_posix())
         if not isinstance(error, OSError):
             raise
         raised = _io_error(failed.relative_to(root).as_posix(), "changed", error)
@@ -576,7 +650,7 @@ def list_trash(project: Project) -> list[TrashItem]:
             if parsed is None or not path.is_file():
                 continue
             try:
-                _, data = read_content_file(path)
+                _, data = read_json_file(path)
             except OSError:
                 data = None
             name = data.get("name") if isinstance(data, dict) else None
