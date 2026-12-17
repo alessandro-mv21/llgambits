@@ -42,6 +42,75 @@ Serve alla fase 2: lo stesso gruppo di E33 passa dal Lampmaster al
 combattimento avanzato, e cambiare una statistica di Ramza la cambia in
 tutti gli scenari.
 
+### Where a unit's values come from
+
+A unit of a scenario gets each value from a stack of layers; the topmost layer
+that gives the value wins. From the bottom: the resources every unit has
+(`all_units`), the unit model, the scenario unit. `explain_unit` returns the
+merged unit together with the layer of each value, from one single walk over
+the layers: the values and their sources cannot disagree, and the merge that a
+battle uses (`merge_unit`, `resolve_unit`) is that same walk.
+
+Rules, independent of the language:
+
+- **Statistics** are merged one by one. A statistic the model writes comes
+  from `model`; one the scenario writes replaces it and comes from `scenario`.
+  A statistic that neither writes takes the default of `Stats` and is
+  `default` (`jump` 2, `crit_chance` 10, `movement_range` none, which a grid
+  then refuses). `max_hp`, `attack`, `defence` and `speed` have no default: a
+  unit without a model has to write them.
+- **Resistances** are merged element by element, so a scenario that lists
+  `fire` keeps the other elements of the model. Only elements some layer lists
+  have a source; the others count as 0 and have none.
+- **Skills and passives** are lists taken whole: the scenario's list replaces
+  that of the model, it does not add to it. A unit with neither has an empty
+  list, from `default`.
+- **Resources** are merged one by one and, for each, field by field (`max`,
+  `start`, `per_turn`). A resource with `all_units` is there from the first
+  layer, with the amounts it is defined with: those fields are `every_unit`
+  until the model or the scenario replaces them. A resource that only the model
+  or the scenario lists has the amounts it is defined with for the fields
+  nobody replaces: those are `default`.
+- **Name**: the scenario's, else the model's, else the id of the unit
+  (`default`).
+- **`hp`, `facing`**: `scenario` if it writes them, else `default` (the unit
+  starts unhurt; it faces the nearest enemy). **`readiness`, `boss`**: they
+  always have a value, so they are `scenario` only when it differs from the
+  default (0, false), else `default`.
+- An unknown unit model, or statistics that cannot be built, give no unit and
+  no sources, only the problems. Other problems (`hp` above `max_hp`, a
+  resource whose `start` is above its `max`) leave the unit and its sources in
+  place, next to the problem.
+
+Example: the model `goblin` has `max_hp` 60, `attack` 12, `defence` 3,
+`speed` 90, `movement_range` 4, resistance `fire` -20, the skill `hit` and the
+resource `rage` (`max` 8, defined with `start` 1 and `per_turn` 2); the
+resource `ap` (`max` 10, `start` 3, `per_turn` 1) is on every unit. The scenario
+unit `goblin_2` uses the model and writes `max_hp` 80, resistance `ice` 30 and
+`rage.start` 4. The unit has:
+
+| Value | Result | Source |
+|---|---|---|
+| `stats.max_hp` | 80 | `scenario`: it replaces the 60 of the model |
+| `stats.attack` | 12 | `model` |
+| `stats.jump` | 2 | `default`: no layer writes it |
+| `stats.resistances.fire` | -20 | `model` |
+| `stats.resistances.ice` | 30 | `scenario` |
+| `skills` | `["hit"]` | `model`: the scenario gives no list |
+| `resources.ap.max` | 10 | `every_unit`: nobody replaces it |
+| `resources.rage.start` | 4 | `scenario` |
+| `resources.rage.max` | 8 | `model` |
+| `resources.rage.per_turn` | 2 | `default`: the amount `rage` is defined with |
+| `name` | Goblin | `model` |
+| `hp` | unhurt, 80 | `default` |
+| `readiness`, `boss` | 0, false | `default` |
+| `facing` | toward the nearest enemy | `default` |
+
+The sources are the keys `name`, `stats.<stat>`, `stats.resistances.<element>`,
+`skills`, `passives`, `resources.<id>.max`, `.start` and `.per_turn`, `hp`,
+`readiness`, `facing` and `boss`; their values are `scenario`, `model`,
+`every_unit` and `default`. Pinned: `content/test_units.py`.
+
 ## File e cataloghi
 
 - Un file JSON per elemento, con il nome uguale all'id; gli id usano lettere

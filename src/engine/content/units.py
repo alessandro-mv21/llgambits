@@ -12,10 +12,15 @@ its fields. `merge_unit` and `resolve_unit` apply those replacements:
 
 Example: the model `goblin` has `max_hp` 60 and `attack` 12, and the scenario
 unit gives `max_hp` 80: the unit has `max_hp` 80 and `attack` 12.
+
+`explain_unit` also says which layer each value comes from. Values and sources
+are produced by one walk over the layers, which `merge_unit` and `resolve_unit`
+share, so they cannot disagree.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import ValidationError
 
@@ -24,6 +29,15 @@ from src.engine.content.errors import validation_problems
 from src.engine.defs.content import ResourceDef, ResourcePatch, UnitDef
 from src.engine.defs.scenario import ScenarioUnit
 from src.engine.defs.stats import BASE_STATS, Stats
+
+Source = Literal["scenario", "model", "every_unit", "default"]
+"""Layer a value of a unit comes from.
+
+`scenario`: the unit as the scenario writes it. `model`: its unit model.
+`every_unit`: a resource that every unit has, whose amount nobody replaces.
+`default`: nobody gives it, so it is what the rules say (a statistic's default,
+the amount a resource is defined with, a unit that starts unhurt...).
+"""
 
 _REQUIRED_STATS = ("max_hp", "attack", "defence", "speed")
 """Statistics a unit written in full has to give: they have no default."""
@@ -85,34 +99,70 @@ class UnitProblem(ValueError):
         self.field = field
 
 
+@dataclass(frozen=True)
+class UnitExplanation:
+    """A resolved scenario unit and the layer each of its values comes from.
+
+    Attributes:
+        resolved: The unit, as `merge_unit` gives it: None when its unit model
+            does not exist or its statistics cannot be built.
+        sources: The layer of every value, empty when `resolved` is None. Keys:
+            `name`; `stats.<stat>` for each of the statistics;
+            `stats.resistances.<element>` for each resistance the unit has;
+            `skills`; `passives`; `resources.<id>.max`, `.start` and
+            `.per_turn` for each resource; `hp`; `readiness`; `facing`;
+            `boss`.
+        problems: Everything wrong with the unit, in the order of
+            `merge_unit`.
+    """
+
+    resolved: ResolvedUnit | None
+    sources: dict[str, Source]
+    problems: tuple[UnitProblem, ...]
+
+
 def _merged_stats(
-    unit: ScenarioUnit, model: UnitDef | None, problems: list[UnitProblem]
+    unit: ScenarioUnit,
+    model: UnitDef | None,
+    problems: list[UnitProblem],
+    sources: dict[str, Source],
 ) -> Stats | None:
     """Merges the statistics of a unit onto those of its model.
 
     Every patch is applied before the result is checked against the limits of
-    the statistics.
+    the statistics. A statistic the model leaves out counts as not given by it,
+    even though `Stats` fills in its default.
 
     Args:
         unit: The scenario unit.
         model: Its unit model, if it has one.
         problems: Where to add the statistics that are missing.
+        sources: Where to record the layer of every statistic and resistance.
 
     Returns:
         The statistics, or None if some are missing or out of their limits.
     """
     values: dict[str, object] = {}
     resistances: dict[str, int] = {}
-    if model is not None:
-        values = {name: getattr(model.stats, name) for name in BASE_STATS}
-        resistances = dict(model.stats.resistances)
     patch = unit.stats
+    for name in BASE_STATS:
+        source: Source = "default"
+        if model is not None and name in model.stats.model_fields_set:
+            values[name] = getattr(model.stats, name)
+            source = "model"
+        if patch is not None and getattr(patch, name) is not None:
+            values[name] = getattr(patch, name)
+            source = "scenario"
+        sources[f"stats.{name}"] = source
+    layers: list[tuple[Source, Mapping[str, int]]] = []
+    if model is not None:
+        layers.append(("model", model.stats.resistances))
     if patch is not None:
-        for name in BASE_STATS:
-            value = getattr(patch, name)
-            if value is not None:
-                values[name] = value
-        resistances |= patch.resistances or {}
+        layers.append(("scenario", patch.resistances or {}))
+    for source, layer in layers:
+        for element, value in layer.items():
+            resistances[element] = value
+            sources[f"stats.resistances.{element}"] = source
     if model is None:
         missing = [name for name in _REQUIRED_STATS if name not in values]
         for name in missing:
@@ -134,6 +184,7 @@ def _merged_resources(
     unit: ScenarioUnit,
     model: UnitDef | None,
     problems: list[UnitProblem],
+    sources: dict[str, Source],
 ) -> dict[str, ResourceSpec]:
     """Merges the resources of a unit with those of its model and of everyone.
 
@@ -145,26 +196,32 @@ def _merged_resources(
         unit: The scenario unit.
         model: Its unit model, if it has one.
         problems: Where to add the resources whose `start` is above `max`.
+        sources: Where to record the layer of every amount.
 
     Returns:
         The resources by id, in the order described by `ResolvedUnit`.
     """
     amounts: dict[str, dict[str, int]] = {}
+    origins: dict[str, dict[str, Source]] = {}
     for resource in catalog.resources.values():
         if resource.all_units:
             amounts[resource.id] = _amounts(resource)
-    layers: list[Mapping[str, ResourcePatch]] = []
+            origins[resource.id] = dict.fromkeys(amounts[resource.id], "every_unit")
+    layers: list[tuple[Source, Mapping[str, ResourcePatch]]] = []
     if model is not None:
-        layers.append(model.resources)
-    layers.append(unit.resources)
-    for layer in layers:
+        layers.append(("model", model.resources))
+    layers.append(("scenario", unit.resources))
+    for source, layer in layers:
         for resource_id, patch in layer.items():
             resource = catalog.resources.get(resource_id)
             if resource is None:
                 continue
-            current = amounts.setdefault(resource_id, _amounts(resource))
+            if resource_id not in amounts:
+                amounts[resource_id] = _amounts(resource)
+                origins[resource_id] = dict.fromkeys(amounts[resource_id], "default")
             for name, value in patch.model_dump(exclude_none=True).items():
-                current[name] = value
+                amounts[resource_id][name] = value
+                origins[resource_id][name] = source
     specs: dict[str, ResourceSpec] = {}
     for resource_id, current in amounts.items():
         if current["start"] > current["max"]:
@@ -179,6 +236,8 @@ def _merged_resources(
             reason = f"start {current['start']} is above max {current['max']}"
             problems.append(UnitProblem(field, reason))
         specs[resource_id] = ResourceSpec(**current)
+        for name, source in origins[resource_id].items():
+            sources[f"resources.{resource_id}.{name}"] = source
     return specs
 
 
@@ -194,6 +253,88 @@ def _amounts(resource: ResourceDef) -> dict[str, int]:
     return {"max": resource.max, "start": resource.start, "per_turn": resource.per_turn}
 
 
+def _pick[T](
+    sources: dict[str, Source],
+    key: str,
+    own: T | None,
+    inherited: T | None,
+    default: T,
+) -> T:
+    """Takes a value from the scenario, else from the model, else the default.
+
+    Args:
+        sources: Where to record the layer the value comes from, under `key`.
+        key: Key of the value in `sources`.
+        own: What the scenario unit gives, if anything.
+        inherited: What the unit model gives, if anything.
+        default: What the unit has when neither gives anything.
+
+    Returns:
+        The value of the topmost layer that gives one.
+    """
+    if own is not None:
+        sources[key] = "scenario"
+        return own
+    if inherited is not None:
+        sources[key] = "model"
+        return inherited
+    sources[key] = "default"
+    return default
+
+
+def explain_unit(catalog: Catalog, unit: ScenarioUnit) -> UnitExplanation:
+    """Merges a scenario unit with its unit model and says where each value is from.
+
+    The layers are, from the bottom: the resources every unit has, the unit
+    model, the scenario unit. A value comes from the topmost layer that gives
+    it; `default` stands for a value no layer gives. `readiness` and `boss` are
+    given by the scenario only when they differ from their default, 0 and false.
+
+    Args:
+        catalog: Where the unit model and the resources are defined.
+        unit: The scenario unit.
+
+    Returns:
+        The resolved unit, the layer of each of its values and every problem
+        found, in the order of the fields: the model, the statistics, `hp`,
+        the resources. The unit is None, and the sources are empty, when the
+        unit model does not exist or the statistics cannot be built.
+    """
+    problems: list[UnitProblem] = []
+    model = None
+    if unit.unit is not None:
+        model = catalog.units.get(unit.unit)
+        if model is None:
+            problems.append(UnitProblem("unit", f'unknown unit model "{unit.unit}"'))
+            return UnitExplanation(None, {}, tuple(problems))
+    sources: dict[str, Source] = {}
+    stats = _merged_stats(unit, model, problems, sources)
+    if stats is not None and unit.hp is not None and unit.hp > stats.max_hp:
+        problems.append(
+            UnitProblem("hp", f"hp {unit.hp} is above max_hp {stats.max_hp}")
+        )
+    resources = _merged_resources(catalog, unit, model, problems, sources)
+    if stats is None:
+        return UnitExplanation(None, {}, tuple(problems))
+    name = _pick(
+        sources,
+        "name",
+        unit.name or None,
+        (model.name if model else None) or None,
+        unit.id,
+    )
+    skills = _pick(sources, "skills", unit.skills, model.skills if model else None, [])
+    passives = _pick(
+        sources, "passives", unit.passives, model.passives if model else None, []
+    )
+    sources["hp"] = "default" if unit.hp is None else "scenario"
+    sources["readiness"] = "default" if unit.readiness == 0 else "scenario"
+    sources["facing"] = "default" if unit.facing is None else "scenario"
+    sources["boss"] = "scenario" if unit.boss else "default"
+    resolved = ResolvedUnit(name, stats, tuple(skills), tuple(passives), resources)
+    return UnitExplanation(resolved, sources, tuple(problems))
+
+
 def merge_unit(
     catalog: Catalog, unit: ScenarioUnit
 ) -> tuple[ResolvedUnit | None, list[UnitProblem]]:
@@ -204,34 +345,12 @@ def merge_unit(
         unit: The scenario unit.
 
     Returns:
-        The resolved unit, None when the unit model does not exist or the
-        statistics cannot be built, and every problem found, in the order of
-        the fields: the model, the statistics, `hp`, the resources.
+        What `explain_unit` finds, without the sources: the resolved unit,
+        None when the unit model does not exist or the statistics cannot be
+        built, and every problem found.
     """
-    problems: list[UnitProblem] = []
-    model = None
-    if unit.unit is not None:
-        model = catalog.units.get(unit.unit)
-        if model is None:
-            problems.append(UnitProblem("unit", f'unknown unit model "{unit.unit}"'))
-            return None, problems
-    stats = _merged_stats(unit, model, problems)
-    if stats is not None and unit.hp is not None and unit.hp > stats.max_hp:
-        problems.append(
-            UnitProblem("hp", f"hp {unit.hp} is above max_hp {stats.max_hp}")
-        )
-    resources = _merged_resources(catalog, unit, model, problems)
-    if stats is None:
-        return None, problems
-    skills = unit.skills if unit.skills is not None else (model.skills if model else [])
-    passives = (
-        unit.passives
-        if unit.passives is not None
-        else (model.passives if model else [])
-    )
-    name = unit.name or (model.name if model else None) or unit.id
-    resolved = ResolvedUnit(name, stats, tuple(skills), tuple(passives), resources)
-    return resolved, problems
+    explanation = explain_unit(catalog, unit)
+    return explanation.resolved, list(explanation.problems)
 
 
 def resolve_unit(catalog: Catalog, unit: ScenarioUnit) -> ResolvedUnit:
