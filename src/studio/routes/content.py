@@ -167,17 +167,18 @@ def put_content(
     The file is written in the stable form of the engine, also when the data
     has problems: they are reported in the answer, not refused. The answer is
     the view of the content that a GET would give now, with the new revision.
-    A save is refused (409) when it is for another project than the open one,
-    or when the file is no longer the version `base_hash` names (unless
+    A save is refused (409) when it is for another project than the open one
+    (checked first, before the content is looked up), or when the file is no longer the version `base_hash` names (unless
     `force`); the id of a content never changes here (400).
     """
-    entry = _entry(project.state(), kind, content_id)
+    state = project.state()
     if body.project != str(project.root):
         raise StudioError(
-            f"This save is for {body.project}, but the open project is {project.root}",
+            f"Another project is open: {state.file.name}",
             status=409,
-            path=entry.path,
+            path=_file_of(kind, content_id),
         )
+    entry = _entry(state, kind, content_id)
     save_content(project, entry, body.data, body.base_hash, body.force)
     project.refresh()
     state = project.state()

@@ -134,6 +134,7 @@ def test_a_stale_base_hash_is_a_conflict_unless_forced(client: TestClient) -> No
     assert refused.status_code == 409
     error = refused.json()["error"]
     assert error["field"] is None and error["path"] == FILE
+    assert error["message"] == f"{FILE} changed on disk"
     assert json.loads((folder / FILE).read_text())["name"] == "Elsewhere"
 
     forced = save(client, mine, base_hash=stale, force=True)
@@ -168,8 +169,25 @@ def test_a_save_for_another_project_is_refused(client: TestClient) -> None:
         },
     )
     assert response.status_code == 409
-    assert response.json()["error"]["path"] == FILE
+    error = response.json()["error"]
+    assert error["path"] == FILE and error["field"] is None
+    assert error["message"] == "Another project is open: Copy"
     assert (folder / FILE).read_text() == before
+
+
+def test_another_project_is_refused_before_the_content_is_looked_up(
+    client: TestClient,
+) -> None:
+    folder = open_sampler(client)
+    response = client.put(
+        "/api/content/skills/comet",
+        json={"project": str(folder.parent / "elsewhere"), "base_hash": "0" * 16}
+        | {"data": {"id": "comet"}},
+    )
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["message"] == "Another project is open: Copy"
+    assert error["path"] == "content/skills/comet.json"
 
 
 def test_the_id_cannot_change_through_a_save(client: TestClient) -> None:

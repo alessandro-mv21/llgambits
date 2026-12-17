@@ -168,8 +168,8 @@ export interface paths {
          *     The file is written in the stable form of the engine, also when the data
          *     has problems: they are reported in the answer, not refused. The answer is
          *     the view of the content that a GET would give now, with the new revision.
-         *     A save is refused (409) when it is for another project than the open one,
-         *     or when the file is no longer the version `base_hash` names (unless
+         *     A save is refused (409) when it is for another project than the open one
+         *     (checked first, before the content is looked up), or when the file is no longer the version `base_hash` names (unless
          *     `force`); the id of a content never changes here (400).
          */
         put: operations["put_content_api_content__kind___content_id__put"];

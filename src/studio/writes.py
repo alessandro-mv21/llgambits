@@ -134,7 +134,7 @@ def save_content(
             ) from error
         if not force and content_hash(current) != base_hash:
             raise StudioError(
-                f"{entry.path} changed since it was read", status=409, path=entry.path
+                f"{entry.path} changed on disk", status=409, path=entry.path
             )
         try:
             write_atomically(path, text)
