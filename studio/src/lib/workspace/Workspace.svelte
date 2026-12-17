@@ -15,6 +15,7 @@
   import TrashPanel from "../library/TrashPanel.svelte";
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
+  import CreditsDialog from "../presentation/CreditsDialog.svelte";
   import { browserSessionStorage } from "../storage";
   import { LayoutState } from "../state/layout.svelte";
   import {
@@ -59,6 +60,7 @@
   let tabBar: TabBar | undefined = $state();
   let centreArea: HTMLElement | undefined = $state();
   let paletteOpen = $state(false);
+  let creditsOpen = $state(false);
   let bottomTab = $state("problems");
   // One editor per open tab: switching tabs keeps its undo history, and
   // closing the tab saves what it has pending.
@@ -111,6 +113,11 @@
         layout.open("bottom");
         bottomTab = "trash";
       },
+    },
+    {
+      id: "action:credits",
+      label: "Credits",
+      run: () => (creditsOpen = true),
     },
     ...KINDS.map((kind) => ({
       id: `new:${kind}`,
@@ -470,6 +477,10 @@
       if (hadFocus) void refocus();
     }}
   />
+
+  {#if creditsOpen}
+    <CreditsDialog onclose={() => (creditsOpen = false)} />
+  {/if}
 
   <CommandPalette bind:open={paletteOpen} {items} />
 </div>

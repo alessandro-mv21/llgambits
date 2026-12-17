@@ -1,0 +1,91 @@
+# Icons of game-icons.net used by the studio, one "author/name" per line.
+# Blank lines and lines starting with "#" are ignored. Names must be unique
+# without the author. Run `npm --prefix studio run fetch:icons` after a change.
+
+# Weapons and unit roles
+lorc/broadsword
+lorc/crossed-swords
+lorc/battle-axe
+lorc/spears
+lorc/plain-dagger
+delapouite/warhammer
+delapouite/bow-arrow
+carl-olsen/crossbow
+lorc/wizard-staff
+delapouite/wizard-face
+delapouite/archer
+lorc/rogue
+delapouite/barbarian
+delapouite/cavalry
+
+# Armour
+willdabeast/round-shield
+lorc/breastplate
+delapouite/gauntlet
+delapouite/spartan-helmet
+lorc/boots
+lorc/robe
+
+# Creatures
+lorc/wolf-head
+lorc/dragon-head
+delapouite/goblin-head
+delapouite/orc-head
+skoll/skeleton
+delapouite/shambling-zombie
+lorc/ghost
+carl-olsen/spider-face
+delapouite/slime
+lorc/raven
+delapouite/bear-head
+delapouite/rock-golem
+
+# Elements and magic
+carl-olsen/flame
+lorc/snowflake-1
+lorc/lightning-arc
+sbed/water-drop
+lorc/whirlwind
+lorc/rock
+delapouite/oak-leaf
+lorc/moon
+lorc/holy-symbol
+lorc/magic-swirl
+lorc/skull-crossed-bones
+
+# Statuses
+sbed/poison
+lorc/sleepy
+lorc/bleeding-wound
+lorc/sprint
+lorc/snail
+lorc/frozen-block
+delapouite/silenced
+delapouite/healing
+sbed/regeneration
+delapouite/armor-upgrade
+delapouite/armor-downgrade
+lorc/muscle-up
+lorc/cursed-star
+lorc/terror
+lorc/thorny-vine
+lorc/shield-reflect
+
+# Terrain and zones
+delapouite/forest
+lorc/mountains
+delapouite/swamp
+sbed/lava
+delapouite/desert
+delapouite/river
+delapouite/stone-wall
+lorc/campfire
+delapouite/spiky-pit
+lorc/wolf-trap
+delapouite/fog
+lorc/quicksand
+lorc/tombstone
+delapouite/cave-entrance
+lorc/portal
+lorc/poison-gas
+lorc/aura

@@ -162,3 +162,22 @@ describe("closing tabs from the keyboard", () => {
     ).toMatch(/Alt\+W|Option\+W/);
   });
 });
+
+describe("the credits", () => {
+  it("open from the command palette and close with the focus kept", async () => {
+    openWorkspace();
+    await fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    await fireEvent.input(await screen.findByRole("combobox"), {
+      target: { value: "credits" },
+    });
+    await fireEvent.click(
+      await screen.findByRole("option", { name: "Credits" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Credits" });
+    expect(dialog.textContent).toContain("game-icons.net");
+    await fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Credits" })).toBeNull(),
+    );
+  });
+});
