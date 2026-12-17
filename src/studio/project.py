@@ -179,11 +179,29 @@ class Entry:
 
 
 @dataclass(frozen=True)
-class _Loaded:
+class ProjectState:
     """Everything a load of the project produced, replaced as a whole.
 
-    Readers take the reference once and see one consistent load, even while
-    another thread refreshes the project.
+    A reader takes the state once (`Project.state`) and sees one consistent
+    load, even while another thread refreshes the project. The lists and
+    mappings belong to the state and must not be modified.
+
+    Attributes:
+        snapshot: The state of the files when the load began.
+        revision: Starts at 1 and grows by one each time `Project.refresh`
+            finds that the files changed. Clients compare it to know when to
+            reload.
+        file: The `project.json` as last read; if it becomes invalid, the last
+            valid one is kept and the file is reported as a problem.
+        problems: Every problem of every file, ordered by path then field; for
+            one field, in the order the engine found them.
+        entries: One entry per content file found under `content/<kind>/`,
+            ordered by kind (the order of `KINDS`) and then id.
+        catalog: What loads from the files, each content as the engine
+            validated it.
+        by_key: The entries by kind and id.
+        uses: What each loaded content names (see `uses_of`).
+        used_by: Who names each content (see `used_by_of`).
     """
 
     snapshot: _Snapshot
@@ -191,77 +209,10 @@ class _Loaded:
     file: ProjectFile
     problems: list[Problem]
     entries: list[Entry]
+    catalog: Catalog
     by_key: dict[_Key, Entry]
     uses: dict[_Key, list[_Key]]
     used_by: dict[_Key, list[_Key]]
-
-
-class Project:
-    """The project folder that is open, loaded and kept up to date.
-
-    The loaded state (`file`, `revision`, `problems`, `entries`, the uses) is
-    replaced as one unit by `refresh`, so a request that reads it while another
-    thread refreshes sees either the old state or the new one, never a mix.
-    The lists it returns belong to that state and must not be modified.
-
-    Attributes:
-        root: Absolute path of the project folder.
-    """
-
-    def __init__(self, root: Path, file: ProjectFile) -> None:
-        """Opens a project and loads its contents.
-
-        Args:
-            root: Absolute path of the project folder.
-            file: Its `project.json`, already read.
-        """
-        self.root = root
-        self._lock = threading.Lock()
-        self._loaded = self._load(self._take_snapshot(), 1, file)
-
-    @property
-    def file(self) -> ProjectFile:
-        """The `project.json` as last read; if it becomes invalid, the last
-        valid one is kept and the file is reported as a problem."""
-        return self._loaded.file
-
-    @property
-    def revision(self) -> int:
-        """Starts at 1 and grows by one each time `refresh` finds that the files
-        changed. Clients compare it to know when to reload."""
-        return self._loaded.revision
-
-    @property
-    def problems(self) -> list[Problem]:
-        """Every problem of every file, ordered by path then field; for one
-        field, in the order the engine found them."""
-        return self._loaded.problems
-
-    @property
-    def entries(self) -> list[Entry]:
-        """One entry per content file found under `content/<kind>/`, ordered by
-        kind (the order of `KINDS`) and then id."""
-        return self._loaded.entries
-
-    def refresh(self) -> bool:
-        """Reloads the project if its files changed since the last load.
-
-        A change is `project.json` or a `*.json` file in the folder of a kind
-        under `content/` (the files the loader reads) that was added, deleted
-        or modified (a different modification time or size). Other files do not
-        count, and an unchanged project is not read again. If the load fails,
-        nothing changes and the next call tries again.
-
-        Returns:
-            Whether the files changed; if so, `revision` grew by one.
-        """
-        with self._lock:
-            current = self._loaded
-            snapshot = self._take_snapshot()
-            if snapshot == current.snapshot:
-                return False
-            self._loaded = self._load(snapshot, current.revision + 1, current.file)
-            return True
 
     def counts(self) -> dict[str, int]:
         """Counts the entries of each kind.
@@ -283,7 +234,7 @@ class Project:
         Returns:
             The entry, None if the project has no such file.
         """
-        return self._loaded.by_key.get((kind, content_id))
+        return self.by_key.get((kind, content_id))
 
     def problems_of(self, path: str) -> list[Problem]:
         """Lists the problems of one file.
@@ -296,7 +247,7 @@ class Project:
         """
         return [problem for problem in self.problems if problem.path == path]
 
-    def uses(self, kind: str, content_id: str) -> list[_Key]:
+    def uses_of(self, kind: str, content_id: str) -> list[_Key]:
         """Lists the contents that a content names.
 
         Only contents with a file in the project are listed (also those whose
@@ -313,9 +264,9 @@ class Project:
             empty if the content did not load (its file is a problem and its
             definition is not known).
         """
-        return list(self._loaded.uses.get((kind, content_id), []))
+        return list(self.uses.get((kind, content_id), []))
 
-    def used_by(self, kind: str, content_id: str) -> list[_Key]:
+    def used_by_of(self, kind: str, content_id: str) -> list[_Key]:
         """Lists the contents that name a content.
 
         Args:
@@ -323,11 +274,63 @@ class Project:
             content_id: Its id.
 
         Returns:
-            Their kinds and ids, ordered as in `uses`; also for a content that
-            did not load, so that the effect of fixing it can be seen. Contents
-            that did not load name nothing.
+            Their kinds and ids, ordered as in `uses_of`; also for a content
+            that did not load, so that the effect of fixing it can be seen.
+            Contents that did not load name nothing.
         """
-        return list(self._loaded.used_by.get((kind, content_id), []))
+        return list(self.used_by.get((kind, content_id), []))
+
+
+class Project:
+    """The project folder that is open, loaded and kept up to date.
+
+    The loaded state is one `ProjectState` that `refresh` replaces as a whole,
+    so a request that reads it while another thread refreshes sees either the
+    old state or the new one, never a mix: it takes `state()` once and reads
+    everything from it.
+
+    Attributes:
+        root: Absolute path of the project folder.
+        write_lock: Held by whoever reads a content file in order to write it
+            back, so that two saves do not both pass the check on the same
+            version.
+    """
+
+    def __init__(self, root: Path, file: ProjectFile) -> None:
+        """Opens a project and loads its contents.
+
+        Args:
+            root: Absolute path of the project folder.
+            file: Its `project.json`, already read.
+        """
+        self.root = root
+        self.write_lock = threading.Lock()
+        self._lock = threading.Lock()
+        self._state = self._load(self._take_snapshot(), 1, file)
+
+    def state(self) -> ProjectState:
+        """Gives the state of the last load."""
+        return self._state
+
+    def refresh(self) -> bool:
+        """Reloads the project if its files changed since the last load.
+
+        A change is `project.json` or a `*.json` file in the folder of a kind
+        under `content/` (the files the loader reads) that was added, deleted
+        or modified (a different modification time or size). Other files do not
+        count, and an unchanged project is not read again. If the load fails,
+        nothing changes and the next call tries again.
+
+        Returns:
+            Whether the files changed; if so, `revision` grew by one.
+        """
+        with self._lock:
+            current = self._state
+            snapshot = self._take_snapshot()
+            if snapshot == current.snapshot:
+                return False
+            self._state = self._load(snapshot, current.revision + 1, current.file)
+            return True
 
     def _take_snapshot(self) -> _Snapshot:
         """Records the files the loader reads and their state.
@@ -354,7 +357,7 @@ class Project:
 
     def _load(
         self, snapshot: _Snapshot, revision: int, previous: ProjectFile
-    ) -> _Loaded:
+    ) -> ProjectState:
         """Reads the files and builds the state of a load.
 
         Args:
@@ -374,12 +377,13 @@ class Project:
         entries = self._entries(documents, read_errors, catalog, found)
         by_key = {(entry.kind, entry.id): entry for entry in entries}
         uses, used_by = self._references(catalog, by_key.keys())
-        return _Loaded(
+        return ProjectState(
             snapshot,
             revision,
             file,
             sorted(found, key=lambda p: (p.path, p.field)),
             entries,
+            catalog,
             by_key,
             uses,
             used_by,

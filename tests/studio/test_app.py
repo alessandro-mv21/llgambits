@@ -12,6 +12,7 @@ from src.studio.__main__ import parse_args
 from src.studio.app import create_app
 from src.studio.config import Settings
 from src.studio.errors import StudioError
+from tests.studio.helpers import local_client
 
 
 def test_health(client: TestClient) -> None:
@@ -27,7 +28,7 @@ def test_a_studio_error_has_the_error_shape(settings: Settings) -> None:
         raise StudioError("Not a project", status=404, path="/p", field="path")
 
     app.add_api_route("/api/test-studio-error", fail)
-    response = TestClient(app).get("/api/test-studio-error")
+    response = local_client(app).get("/api/test-studio-error")
     assert response.status_code == 404
     assert response.json() == {
         "error": {
@@ -46,7 +47,7 @@ def test_an_unexpected_error_hides_the_traceback(settings: Settings) -> None:
         raise RuntimeError("the disk is on fire")
 
     app.add_api_route("/api/test-unexpected-error", fail)
-    response = TestClient(app, raise_server_exceptions=False).get(
+    response = local_client(app, raise_server_exceptions=False).get(
         "/api/test-unexpected-error"
     )
     assert response.status_code == 500
@@ -63,7 +64,7 @@ def test_invalid_requests_use_the_error_shape(settings: Settings) -> None:
         return count
 
     app.add_api_route("/api/test-echo", echo)
-    response = TestClient(app).get("/api/test-echo?count=many")
+    response = local_client(app).get("/api/test-echo?count=many")
     assert response.status_code == 422
     assert response.json() == {
         "error": {
@@ -98,7 +99,7 @@ def test_with_a_build_the_root_and_unknown_paths_serve_the_app(
     (dist / "index.html").write_text("<html>the app</html>")
     (dist / "assets" / "app.js").write_text("console.log('app')")
     (settings.frontend_dir.parent / "secret.txt").write_text("secret")
-    client = TestClient(create_app(settings))
+    client = local_client(create_app(settings))
 
     assert client.get("/").text == "<html>the app</html>"
     assert client.get("/projects/some/page").text == "<html>the app</html>"
@@ -116,7 +117,7 @@ def test_the_app_page_is_never_cached(settings: Settings) -> None:
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<html>the app</html>")
     (dist / "assets" / "app.js").write_text("console.log('app')")
-    client = TestClient(create_app(settings))
+    client = local_client(create_app(settings))
 
     for path in ("/", "/index.html", "/projects/some/page"):
         assert client.get(path).headers["cache-control"] == "no-cache"
@@ -131,7 +132,7 @@ def test_a_missing_file_is_a_404_in_the_error_shape_not_the_app(
     dist = settings.frontend_dir
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<html>the app</html>")
-    client = TestClient(create_app(settings))
+    client = local_client(create_app(settings))
 
     for path in ("/assets/old-1a2b.js", "/assets/nested/x", "/favicon.ico", "/a/b.css"):
         response = client.get(path)
@@ -151,7 +152,7 @@ def test_framework_pages_do_not_shadow_the_app(settings: Settings) -> None:
     dist = settings.frontend_dir
     dist.mkdir(parents=True)
     (dist / "index.html").write_text("<html>the app</html>")
-    client = TestClient(create_app(settings))
+    client = local_client(create_app(settings))
 
     for path in ("/docs", "/redoc"):
         assert client.get(path).text == "<html>the app</html>"
@@ -164,7 +165,7 @@ def test_a_null_byte_in_the_path_serves_the_app(settings: Settings) -> None:
     dist = settings.frontend_dir
     dist.mkdir(parents=True)
     (dist / "index.html").write_text("<html>the app</html>")
-    client = TestClient(create_app(settings))
+    client = local_client(create_app(settings))
 
     for path in ("/%00", "/a%00b"):
         response = client.get(path)

@@ -12,6 +12,7 @@ from src.engine.catalog import KINDS
 from src.studio.app import create_app
 from src.studio.config import Settings
 from src.studio.project import Kind, ProjectFile
+from tests.studio.helpers import local_client
 
 
 def _make_project(folder: Path, name: str = "Existing") -> Path:
@@ -224,7 +225,7 @@ def test_a_missing_example_is_reported_and_leaves_no_folder(
 ) -> None:
     missing = tmp_path / "no-example"
     app_settings = replace(settings, example_dir=missing)
-    client = TestClient(create_app(app_settings))
+    client = local_client(create_app(app_settings))
     response = client.post("/api/projects/example", json={"name": "Copy"})
     assert response.status_code == 500
     error = response.json()["error"]
@@ -236,7 +237,7 @@ def test_a_failed_copy_removes_its_folder(settings: Settings, tmp_path: Path) ->
     broken = tmp_path / "broken-example"
     broken.mkdir()
     (broken / "project.json").write_text("{}")
-    client = TestClient(create_app(replace(settings, example_dir=broken)))
+    client = local_client(create_app(replace(settings, example_dir=broken)))
     response = client.post("/api/projects/example", json={"name": "Copy"})
     assert response.status_code == 400
     assert not (settings.projects_dir / "copy").exists()

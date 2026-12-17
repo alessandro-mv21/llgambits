@@ -161,7 +161,18 @@ export interface paths {
          * @description Gives a content file, its problems and its references.
          */
         get: operations["get_content_api_content__kind___content_id__get"];
-        put?: never;
+        /**
+         * Put Content
+         * @description Saves a content over its file and answers with the file as written.
+         *
+         *     The file is written in the stable form of the engine, also when the data
+         *     has problems: they are reported in the answer, not refused. The answer is
+         *     the view of the content that a GET would give now, with the new revision.
+         *     A save is refused (409) when it is for another project than the open one,
+         *     or when the file is no longer the version `base_hash` names (unless
+         *     `force`); the id of a content never changes here (400).
+         */
+        put: operations["put_content_api_content__kind___content_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -216,8 +227,15 @@ export interface components {
          *         path: The file, relative to the project folder.
          *         text: The file as it is, decoded as UTF-8; bytes that are not valid
          *             UTF-8 appear as replacement characters.
+         *         hash: Names this version of the file: a save says which hash it
+         *             started from, so that it can tell whether the file changed since.
          *         data: The file parsed, None if it is not valid JSON or not valid
          *             UTF-8.
+         *         summary: What the content is and does, in a sentence or two; None when
+         *             the file does not load as a valid definition.
+         *         sentences: A sentence for each entry of the content's lists, by the
+         *             path of the entry (`effects[0]`); None for an entry that is
+         *             incomplete or invalid. Empty when `data` is not an object.
          *         problems: The problems of the file.
          *         uses: The contents it names.
          *         used_by: The contents that name it.
@@ -234,8 +252,16 @@ export interface components {
             path: string;
             /** Text */
             text: string;
+            /** Hash */
+            hash: string;
             /** Data */
             data: unknown | null;
+            /** Summary */
+            summary: string | null;
+            /** Sentences */
+            sentences: {
+                [key: string]: string | null;
+            };
             /** Problems */
             problems: components["schemas"]["Problem"][];
             /** Uses */
@@ -422,6 +448,71 @@ export interface components {
             revision: number;
             /** Path */
             path: string;
+        };
+        /**
+         * SaveContent
+         * @description Body of the route that saves a content.
+         *
+         *     Attributes:
+         *         project: Absolute path of the project the client has open; the save is
+         *             refused if the server has another one open.
+         *         base_hash: `hash` of the view the edit started from.
+         *         data: The whole document. Its `id`, if present, must be the content's.
+         *         force: Whether to overwrite a file that is no longer the version
+         *             `base_hash` names.
+         */
+        SaveContent: {
+            /** Project */
+            project: string;
+            /** Base Hash */
+            base_hash: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
+        /**
+         * SavedContent
+         * @description A content after a save: its view, from the file as written.
+         *
+         *     Attributes:
+         *         revision: The project's revision after the save.
+         */
+        SavedContent: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
+            /** Id */
+            id: string;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
+            /** Hash */
+            hash: string;
+            /** Data */
+            data: unknown | null;
+            /** Summary */
+            summary: string | null;
+            /** Sentences */
+            sentences: {
+                [key: string]: string | null;
+            };
+            /** Problems */
+            problems: components["schemas"]["Problem"][];
+            /** Uses */
+            uses: components["schemas"]["ContentRef"][];
+            /** Used By */
+            used_by: components["schemas"]["ContentRef"][];
+            /** Revision */
+            revision: number;
         };
     };
     responses: never;
@@ -695,6 +786,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContentView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_content_api_content__kind___content_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedContent"];
                 };
             };
             /** @description Default Response */

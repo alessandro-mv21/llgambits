@@ -346,13 +346,13 @@ def test_a_failed_load_changes_nothing_and_the_next_refresh_retries(
     monkeypatch.setattr(project_module, "read_documents", fail)
     with pytest.raises(RuntimeError):
         project.refresh()
-    assert project.revision == 1
-    assert {e.id: e.name for e in project.entries}["fireball"] == "Fireball"
+    assert project.state().revision == 1
+    assert {e.id: e.name for e in project.state().entries}["fireball"] == "Fireball"
 
     monkeypatch.setattr(project_module, "read_documents", real)
     assert project.refresh() is True
-    assert project.revision == 2
-    assert {e.id: e.name for e in project.entries}["fireball"] == "Big Fireball"
+    assert project.state().revision == 2
+    assert {e.id: e.name for e in project.state().entries}["fireball"] == "Big Fireball"
     assert project.refresh() is False
 
 

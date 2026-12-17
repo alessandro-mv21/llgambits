@@ -347,6 +347,66 @@
             "description": "Default Response"
           }
         }
+      },
+      "put": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Put Content",
+        "description": "Saves a content over its file and answers with the file as written.\n\nThe file is written in the stable form of the engine, also when the data\nhas problems: they are reported in the answer, not refused. The answer is\nthe view of the content that a GET would give now, with the new revision.\nA save is refused (409) when it is for another project than the open one,\nor when the file is no longer the version `base_hash` names (unless\n`force`); the id of a content never changes here (400).",
+        "operationId": "put_content_api_content__kind___content_id__put",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveContent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedContent"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
       }
     },
     "/api/health": {
@@ -442,6 +502,10 @@
             "type": "string",
             "title": "Text"
           },
+          "hash": {
+            "type": "string",
+            "title": "Hash"
+          },
           "data": {
             "anyOf": [
               {},
@@ -450,6 +514,31 @@
               }
             ],
             "title": "Data"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "sentences": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Sentences"
           },
           "problems": {
             "items": {
@@ -479,13 +568,16 @@
           "id",
           "path",
           "text",
+          "hash",
           "data",
+          "summary",
+          "sentences",
           "problems",
           "uses",
           "used_by"
         ],
         "title": "ContentView",
-        "description": "A content file with what the studio knows about it.\n\nAttributes:\n    kind: Kind of content.\n    id: Id of the content, the name of its file without `.json`.\n    path: The file, relative to the project folder.\n    text: The file as it is, decoded as UTF-8; bytes that are not valid\n        UTF-8 appear as replacement characters.\n    data: The file parsed, None if it is not valid JSON or not valid\n        UTF-8.\n    problems: The problems of the file.\n    uses: The contents it names.\n    used_by: The contents that name it."
+        "description": "A content file with what the studio knows about it.\n\nAttributes:\n    kind: Kind of content.\n    id: Id of the content, the name of its file without `.json`.\n    path: The file, relative to the project folder.\n    text: The file as it is, decoded as UTF-8; bytes that are not valid\n        UTF-8 appear as replacement characters.\n    hash: Names this version of the file: a save says which hash it\n        started from, so that it can tell whether the file changed since.\n    data: The file parsed, None if it is not valid JSON or not valid\n        UTF-8.\n    summary: What the content is and does, in a sentence or two; None when\n        the file does not load as a valid definition.\n    sentences: A sentence for each entry of the content's lists, by the\n        path of the entry (`effects[0]`); None for an entry that is\n        incomplete or invalid. Empty when `data` is not an object.\n    problems: The problems of the file.\n    uses: The contents it names.\n    used_by: The contents that name it."
       },
       "Entry": {
         "properties": {
@@ -817,6 +909,146 @@
         ],
         "title": "RevisionView",
         "description": "What a client polls to know whether to reload.\n\nThe revision is a counter of the open project that starts at 1 for every\nproject opened, so two projects can share a value: the path tells them\napart.\n\nAttributes:\n    revision: The project's revision (see `ProjectSummary`).\n    path: Absolute path of the open project's folder."
+      },
+      "SaveContent": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "base_hash": {
+            "type": "string",
+            "title": "Base Hash"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "base_hash",
+          "data"
+        ],
+        "title": "SaveContent",
+        "description": "Body of the route that saves a content.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open.\n    base_hash: `hash` of the view the edit started from.\n    data: The whole document. Its `id`, if present, must be the content's.\n    force: Whether to overwrite a file that is no longer the version\n        `base_hash` names."
+      },
+      "SavedContent": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "elements",
+              "resources",
+              "statuses",
+              "passives",
+              "skills",
+              "zones",
+              "units",
+              "scenarios"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "hash": {
+            "type": "string",
+            "title": "Hash"
+          },
+          "data": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "sentences": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Sentences"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/ContentRef"
+            },
+            "type": "array",
+            "title": "Uses"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/ContentRef"
+            },
+            "type": "array",
+            "title": "Used By"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "path",
+          "text",
+          "hash",
+          "data",
+          "summary",
+          "sentences",
+          "problems",
+          "uses",
+          "used_by",
+          "revision"
+        ],
+        "title": "SavedContent",
+        "description": "A content after a save: its view, from the file as written.\n\nAttributes:\n    revision: The project's revision after the save."
       }
     }
   }

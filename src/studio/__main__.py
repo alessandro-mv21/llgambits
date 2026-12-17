@@ -35,6 +35,14 @@ def parse_args(argv: Sequence[str] | None = None) -> Settings:
         help="folder that holds the projects (created if missing); `~` and relative paths are resolved",
     )
     parser.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="also answer to this host name (repeatable); the local names and "
+        "--host are always answered to",
+    )
+    parser.add_argument(
         "--no-browser", action="store_true", help="do not open the browser"
     )
     args = parser.parse_args(argv)
@@ -44,6 +52,7 @@ def parse_args(argv: Sequence[str] | None = None) -> Settings:
         projects_dir=args.projects_dir.expanduser().resolve(),
         frontend_dir=defaults.frontend_dir,
         open_browser=not args.no_browser,
+        allowed_hosts=tuple(args.allow_host),
     )
 
 

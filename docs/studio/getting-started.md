@@ -34,7 +34,16 @@ with Ctrl+C. Options:
 | `--host HOST` | `127.0.0.1` | Address to listen on. The studio has no login: keep it on the local machine |
 | `--port PORT` | `8765` | Port |
 | `--projects-dir DIR` | `~/llgambits-projects` | The folder that holds your projects; created when missing. `~` and relative paths are resolved |
+| `--allow-host NAME` | none | Also answer to this host name; repeat it for more. See below |
 | `--no-browser` | off | Do not open the browser |
+
+The server answers only to requests addressed to `localhost`, `127.0.0.1`,
+`::1` and the address given with `--host` (unless it is `0.0.0.0` or `::`,
+which name no one address). Any other `Host` gets a 400 saying so. This keeps
+other websites from reaching your projects through your browser: a page can
+point its own name at `127.0.0.1` and then talk to the server as if it were
+local, and the studio has no login. To reach the studio by another name, such
+as a machine name on your network, say so with `--allow-host`.
 
 The server runs one open project at a time. A second browser tab on the same
 server shows the same project.
@@ -85,7 +94,9 @@ projects (`.studio.json`).
 
 `npm --prefix studio run dev` (or `scripts/studio-frontend.sh`) serves the
 interface with hot reload on <http://localhost:5173> and forwards `/api` to the
-server at `http://127.0.0.1:8765` (`STUDIO_API` changes that); keep
+server at `http://127.0.0.1:8765` (`STUDIO_API` changes that); the proxy passes
+on the `Host` of the page, so open the page as `localhost` or `127.0.0.1` (any
+other name needs `--allow-host` on the server too); keep
 `scripts/studio-backend.sh --no-browser` running beside it. The checks are
 `npm --prefix studio run check`, `npm --prefix studio test` and
 `npm --prefix studio run e2e` (which builds first and starts its own server

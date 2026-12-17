@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from src.studio.app import create_app
 from src.studio.config import Settings
+from tests.studio.helpers import local_client
 
 
 @pytest.fixture
@@ -25,4 +26,4 @@ def settings(tmp_path: Path) -> Settings:
 @pytest.fixture
 def client(settings: Settings) -> TestClient:
     """A client of the app built from ``settings``."""
-    return TestClient(create_app(settings))
+    return local_client(create_app(settings))

@@ -26,6 +26,8 @@ class Settings:
             server is up.
         example_dir: Folder of the example project that "copy the example"
             duplicates into the projects directory.
+        allowed_hosts: Names, besides the local ones and `host`, that the
+            server answers to (`Host` header without port); see `src.studio.hosts`.
     """
 
     host: str = "127.0.0.1"
@@ -34,3 +36,4 @@ class Settings:
     frontend_dir: Path = REPO_ROOT / "studio" / "dist"
     open_browser: bool = True
     example_dir: Path = REPO_ROOT / "examples" / "sampler"
+    allowed_hosts: tuple[str, ...] = ()

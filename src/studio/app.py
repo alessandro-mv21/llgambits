@@ -8,6 +8,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.studio.config import Settings
 from src.studio.errors import ErrorResponse, error_response, register_error_handlers
+from src.studio.hosts import HostCheck, allowed_hosts
 from src.studio.projects import Workspace
 from src.studio.routes import content, projects
 
@@ -27,14 +28,16 @@ NOT_BUILT_PAGE = """<!doctype html>
 def create_app(settings: Settings) -> FastAPI:
     """Builds the studio application.
 
-    The API, its interactive documentation (`/api/docs`) and its OpenAPI
-    description (`/api/openapi.json`) live under `/api`; routers are added here with
-    `app.include_router`. Any other GET or HEAD path that matches no route is
-    answered by the single-page fallback: a file of `settings.frontend_dir`
-    when there is one, else its `index.html` (never cached by the browser, so
-    a new build is picked up), else a page saying that the interface is not
-    built. An unknown `/api` path, and an unknown file (under `/assets/` or
-    with a file extension), is a 404 in the error shape rather than a page.
+    Requests whose `Host` is not one the server answers to are refused (see
+    `src.studio.hosts`). The API, its interactive documentation (`/api/docs`)
+    and its OpenAPI description (`/api/openapi.json`) live under `/api`;
+    routers are added here with `app.include_router`. Any other GET or HEAD
+    path that matches no route is answered by the single-page fallback: a file
+    of `settings.frontend_dir` when there is one, else its `index.html` (never
+    cached by the browser, so a new build is picked up), else a page saying
+    that the interface is not built. An unknown `/api` path, and an unknown
+    file (under `/assets/` or with a file extension), is a 404 in the error
+    shape rather than a page.
 
     Args:
         settings: Host, folders and options of the server.
@@ -54,6 +57,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.settings = settings
     app.state.workspace = Workspace(settings)
     register_error_handlers(app)
+    app.add_middleware(HostCheck, allowed=allowed_hosts(settings))
 
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(content.router, prefix=API_PREFIX)
