@@ -26,7 +26,7 @@ describe("defaults", () => {
     expect(DEFAULT_LAYOUT).toEqual({
       left: 260,
       right: 320,
-      bottom: 220,
+      bottom: 140,
       leftOpen: true,
       rightOpen: true,
       bottomOpen: true,

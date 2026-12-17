@@ -66,17 +66,22 @@ function knownIcon(name: string | null | undefined): string | null {
 }
 
 /**
- * The first letter of each of the first two words of a text, upper case, with
- * words split at spaces, underscores and hyphens; the id stands in for a
- * name that has no word.
+ * The initials a name gives, upper case: the first letter of each of the
+ * first two words, or the first two letters of a name of one word. Words are
+ * split at spaces, underscores and hyphens; the id stands in for a name that
+ * has no word.
  */
 function initialsOf(name: string, id: string): string {
   const words = (text: string) => text.split(/[\s_-]+/).filter(Boolean);
   const source = words(name).length > 0 ? words(name) : words(id);
-  return source
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join("");
+  const letters =
+    source.length === 1
+      ? source[0].slice(0, 2)
+      : source
+          .slice(0, 2)
+          .map((word) => word[0])
+          .join("");
+  return letters.toUpperCase();
 }
 
 /**
@@ -100,7 +105,9 @@ export function defaultToken(model: TokenModel, index: number): ResolvedToken {
 /**
  * The look of a unit on the board: its entry in the scenario's units over
  * its model's entry over the default, field by field. A field the entry
- * leaves out, or sets to null, comes from the next layer.
+ * leaves out, or sets to null, comes from the next layer. The default shape
+ * and colour are the model's; the default initials are those of the unit's
+ * own name, so that two units of one model are told apart.
  *
  * A sprite that is not among the project's images is dropped, and an icon
  * that is not in the studio's set is dropped too, so what is left is what can
@@ -109,7 +116,8 @@ export function defaultToken(model: TokenModel, index: number): ResolvedToken {
  * Args:
  *   file: The presentation.
  *   scenario: Id of the scenario on the board; null outside one.
- *   unit: The unit; one without a model looks like a model of its own name.
+ *   unit: The unit, with the name people read (its own, else its model's);
+ *     one without a model looks like a model of its own name.
  *   models: Every unit model in library order; a model's position is the
  *     index of its default.
  *   images: Names of the project's images.
@@ -135,7 +143,7 @@ export function tokenFor(
     shape: pick("shape") ?? base.shape,
     colour: pick("colour") ?? base.colour,
     icon: knownIcon(pick("icon")),
-    initials: pick("initials") ?? base.initials,
+    initials: pick("initials") ?? initialsOf(unit.name, unit.id),
     sprite: sprite !== null && images.includes(sprite) ? sprite : null,
   };
 }

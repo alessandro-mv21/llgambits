@@ -117,9 +117,18 @@
 </div>
 
 <style>
+  /* The bar stays at the top of the centre while its content scrolls under it;
+     the centre keeps `scroll-padding-top` as high as the bar, so that what is
+     scrolled to is not left under it. */
   .bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    min-height: var(--tabbar-height);
     display: flex;
     overflow-x: auto;
+    background: var(--paper);
     border-bottom: var(--rule-width) solid var(--rule);
   }
   .tab {

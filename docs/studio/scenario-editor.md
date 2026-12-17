@@ -50,8 +50,8 @@ What each thing means in the battle is in the engine's rules for
 [space](../engine/space.md): a unit crosses at most as many levels in one step
 as its *jump*, an obstacle can never be entered, a zone acts on the cell it
 covers, and a zone placed for a number of turns disappears after them. An
-elevation of 0 is the ground and is not written in the file; a board where
-everything is flat has no elevation at all.
+elevation of 0 is the ground. The file holds the height of every cell, row by
+row, and a board where every cell is at 0 has no elevation in it at all.
 
 ### Strokes
 
@@ -109,9 +109,13 @@ not forbid it, and the engine reports it as a problem, which shows in
 Problems and in the unit's entry.
 
 The units that have no position wait in **Not on the board**, one button each.
-Click one, then click a cell (or press Enter on it) to place it. Units of the
+Click one, then click a cell to place it; or, with the focus on the board, move
+the cursor to a cell and press Enter. Units of the
 **Reserve** have no cell either, because they enter the battle later; they are
-edited in the Reserve list.
+edited in the Reserve list. A scenario that has a reserve **must write its
+objectives**: the default ones would end the battle before the reinforcements
+come in, so the scenario does not load without them (the problem reads
+"reserve needs objectives").
 
 ### Example: high ground on Close quarters
 
@@ -126,8 +130,9 @@ from and the opponents a wall at their back:
    face him towards the fight.
 
 The ridge is two levels up: a unit whose *jump* is 2, as the fighter's is, can
-climb it in one step, and one with less cannot. Each of the three is a step to
-undo, and the file holds all of it.
+climb it in one step, and one with less cannot. The three make four steps to
+undo (the wall, the ridge, the drag and the turn), and the file holds all of
+them.
 
 ## Where a unit's values come from
 
@@ -195,10 +200,14 @@ is explained in [the engine's direction](../engine/direction.md).
 - **Turn limit**: the number of turns after which the battle ends in a draw;
   1000 when left alone.
 - **Reserve**: units that start outside the battle and enter it through an
-  *enter* effect, such as reinforcements.
+  *enter* effect, such as reinforcements. A scenario with a reserve must write
+  its objectives (see [above](#units-on-the-board)).
 - **Objectives**: what counts as victory, defeat or a draw, each with the
   text the player reads. A scenario with none has two: victory when the
-  opponents are out, defeat when the players are.
+  opponents are out, defeat when the players are. A team is **out** when it
+  has no boss on the field; a team with no boss at all is out when it has no
+  unit on the field. So a boss that is knocked out ends the battle even if its
+  team has other units standing.
 - **Direction**: reactions of the scenario itself, which have the same trigger,
   condition and effects as a skill's or a status's. The effects include
   **dialogue**, whose lines say who speaks and what.
@@ -210,3 +219,21 @@ will regret this!" and applies Fury to boss permanently, at most once per
 battle." The second is a boss phase with a line of dialogue, written as one
 sentence; a click on it selects it, and the form shows its trigger, its
 condition and each of its effects, including the lines of the dialogue.
+
+### Example: extending Incendiario
+
+*Incendiario* has no variables, no reserve and no turn limit of its own, so
+each is a small addition to try:
+
+- **Turn limit**: set it to 12 in the scenario's form. If neither side has won
+  by the end of turn 12 the battle is a draw, which makes "burn the boss before
+  turn 12" a goal worth designing for.
+- **Variables**: add `phase`, starting at 0. A second reaction, "when the boss's
+  HP falls below 50%, set `phase` to 1", lets later reactions ask "if `phase`
+  is 1" instead of repeating the HP test.
+- **Reserve**: widen the board to 3 by 1, so that there is a free cell, and add
+  a unit "Guard" of the player's team to the Reserve list. The Problems panel
+  then says "reserve needs objectives": add a victory objective ("the boss is
+  not on the field") and a defeat one ("Incendiario is not on the field"), and it
+  goes. Then add a reaction "when the battle starts, Guard enters on cell 2, 0":
+  Guard waits off the board until then.

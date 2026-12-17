@@ -470,14 +470,17 @@
           height={tokenSize}
           opacity={token === dragged ? 0.35 : 1}
         >
-          <Token
-            look={token.look}
-            team={token.team}
-            {teamColours}
-            facing={token.facing}
-            size={tokenSize}
-            label={token.label}
-          />
+          <!-- The tooltip names the unit; the grid cell already names it for a screen reader. -->
+          <div class="hover" title={token.label}>
+            <Token
+              look={token.look}
+              team={token.team}
+              {teamColours}
+              facing={token.facing}
+              size={tokenSize}
+              label={token.label}
+            />
+          </div>
         </foreignObject>
       {/each}
     </g>
@@ -590,6 +593,9 @@
     display: block;
     user-select: none;
     touch-action: none;
+  }
+  .hover {
+    line-height: 0;
   }
   svg:focus-visible {
     outline: 2px solid var(--accent);

@@ -130,8 +130,8 @@ describe("the board of a scenario", () => {
   it("a_unit_without_a_model_is_drawn", async () => {
     await open();
     expect(cell("5, 0, unit Rogue, opponent")).toBeTruthy();
-    // Its look is made of its own name: the initials of "Rogue".
-    expect(screen.getAllByText("R")).toHaveLength(1);
+    // Its look is made of its own name: the initials of "Rogue", two letters.
+    expect(screen.getAllByText("RO")).toHaveLength(1);
     expect(
       screen.getByRole("img", { name: "Rogue, opponent", hidden: true }),
     ).toBeTruthy();

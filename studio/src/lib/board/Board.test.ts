@@ -249,6 +249,17 @@ describe("Board zones", () => {
 });
 
 describe("Board tokens and highlights", () => {
+  it("names a unit in a tooltip when the pointer rests on it", () => {
+    render(Board, base);
+    const token = screen.getByRole("img", {
+      name: "Iron Knight, player",
+      hidden: true,
+    });
+    expect(token.closest("[title]")?.getAttribute("title")).toBe(
+      "Iron Knight, player",
+    );
+  });
+
   it("draws a token centred on its cell, with its facing", () => {
     const { container } = render(Board, base);
     const token = screen.getByRole("img", {

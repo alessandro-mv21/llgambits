@@ -31,7 +31,8 @@ What shows in the middle is the first of image, icon and initials that is set.
 The ring is the unit's **team**, shown two ways so that colour is never the only
 sign: a **solid** ring for the player's team and a **dashed** one for the
 opponent's. A small notch on the ring points the way the unit faces; a unit
-with no facing has no notch.
+with no facing has no notch. Resting the pointer on a token on the board shows
+the unit's name and team.
 
 The look of a unit model applies to every unit based on it. A single unit of a
 scenario can **override** it, field by field: in *Close quarters*, Pippo and
@@ -97,13 +98,16 @@ each time, so a board does not change colours between sessions:
 |---|---|
 | Token shape | Goes through the five shapes in the order of the library's unit models, so that neighbours differ |
 | Token and badge colour | One of the studio's palette, picked from the id |
-| Initials | The first letter of each of the first two words of the name, in capitals: *Iron Knight* is `IK` |
+| Initials | From the name of the unit (a scenario unit's own name, else its model's): the first letter of each of the first two words, in capitals, or the first two letters of a name of one word. *Iron Knight* is `IK`, *Pippo* is `PI`, *Pluto* is `PL` |
 | Badge label | The first three letters of the name, in capitals |
 | Zone | A plain overlay in a colour picked from the id |
 | Icon, image | None |
 
-A unit that is not based on a model is a circle, with the colour and the
-initials that its own id and name give.
+The shape and the colour come from the unit model, so Pippo and Pluto, both
+fighters, look alike except for their initials, which come from their own
+names. A unit that is not based on a model is a circle, with the colour that
+its id gives. Whatever you set in the Presentation tab, for the unit or for its
+model, wins over the default.
 
 ## The Presentation tab
 

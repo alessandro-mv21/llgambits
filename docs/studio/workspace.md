@@ -161,8 +161,11 @@ accent applies, so the accent works the same in every theme mode.
 | Enter, double click | On a divider, collapse or restore the area |
 | Left, Right, Up, Down | On a focused accent square, choose the previous or next accent |
 
-On the board of a scenario ([Editing a scenario](scenario-editor.md)), where
-Ctrl+Z and Ctrl+Y work as in every editor:
+On the board of a scenario ([Editing a scenario](scenario-editor.md)). Ctrl+Z
+and Ctrl+Y work as in every editor, which means that the focus must be inside
+the editor (on the board, a field or a button of the tab): after a click on
+the library or the empty page they do nothing.
+
 
 | Keys | Does |
 |---|---|

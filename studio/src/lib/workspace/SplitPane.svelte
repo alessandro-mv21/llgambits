@@ -109,6 +109,8 @@
   }
   .centre {
     grid-area: centre;
+    /* The tab bar is sticky: what is scrolled to stays clear of it. */
+    scroll-padding-top: var(--tabbar-height);
   }
   .dh {
     grid-area: dh;

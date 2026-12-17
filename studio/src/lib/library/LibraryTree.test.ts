@@ -156,6 +156,22 @@ describe("LibraryTree", () => {
     );
   });
 
+  it("does not select the name with a double click, but lets a drag select it", () => {
+    setup();
+    const item = screen.getByRole("treeitem", { name: "Burn" });
+    const press = (detail: number) =>
+      item.dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          cancelable: true,
+          detail,
+        }),
+      );
+    // dispatchEvent is false when the default action was prevented.
+    expect(press(1)).toBe(true);
+    expect(press(2)).toBe(false);
+  });
+
   it("describes problems and unplayable scenarios", () => {
     setup();
     const fireball = screen.getByRole("treeitem", { name: "Fireball" });

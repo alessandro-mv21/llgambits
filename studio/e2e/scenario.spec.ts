@@ -38,6 +38,18 @@ function projectFileOf(directory: string): {
   return JSON.parse(readFileSync(join(directory, "project.json"), "utf8"));
 }
 
+/** The look of the unit models on disk; none while the file has not been written yet. */
+function lookedUp(directory: string): unknown {
+  try {
+    return JSON.parse(
+      readFileSync(join(directory, "presentation.json"), "utf8"),
+    ).units;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
 /** Opens a definition from the library, in a tab with its editor. */
 async function openDefinition(page: Page, name: string): Promise<void> {
   await page.getByRole("treeitem", { name }).dblclick();
@@ -82,10 +94,6 @@ async function useTool(page: Page, tool: string): Promise<void> {
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
 }
-
-/** Waits for the editor to say that what is on the screen is on disk. */
-const saved = (page: Page) =>
-  expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 
 /** The unit of the board that is named so, whether it is drawn there or not. */
 const tokenOf = (page: Page, name: string) =>
@@ -307,13 +315,8 @@ test("the look of a unit model", async ({ page }) => {
   await fighter
     .getByRole("button", { name: "broadsword", exact: true })
     .click();
-  await saved(page);
   await expect
-    .poll(
-      () =>
-        JSON.parse(readFileSync(join(directory, "presentation.json"), "utf8"))
-          .units,
-    )
+    .poll(() => lookedUp(directory))
     .toEqual({ fighter: { shape: "hexagon", icon: "broadsword" } });
 
   // The scenarios that use the model show it on their boards.

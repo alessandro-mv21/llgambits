@@ -73,11 +73,12 @@ describe("defaultToken", () => {
     expect(colours.size).toBe(TOKEN_COLOURS.length);
   });
 
-  it("writes the first letters of the first two words as initials", () => {
+  it("writes the first letters of two words, or two letters of one word", () => {
     expect(defaultToken({ id: "a", name: "iron knight" }, 0).initials).toBe(
       "IK",
     );
-    expect(defaultToken({ id: "a", name: "Mage" }, 0).initials).toBe("M");
+    expect(defaultToken({ id: "a", name: "Mage" }, 0).initials).toBe("MA");
+    expect(defaultToken({ id: "a", name: "x" }, 0).initials).toBe("X");
     expect(defaultToken({ id: "a", name: "Old Iron Knight" }, 0).initials).toBe(
       "OI",
     );
@@ -97,14 +98,31 @@ describe("defaultToken", () => {
 describe("tokenFor", () => {
   const unit = { id: "k1", model: "knight", name: "Sir Kay" };
 
-  it("is the model's default when the file says nothing", () => {
-    expect(tokenFor(file(), null, unit, models, [])).toEqual(
-      defaultToken(models[0], 0),
-    );
+  it("is the model's default, with the initials of the unit's name", () => {
+    expect(tokenFor(file(), null, unit, models, [])).toEqual({
+      ...defaultToken(models[0], 0),
+      initials: "SK",
+    });
     // The index is the model's position among the models.
     expect(
       tokenFor(file(), null, { ...unit, model: "mage" }, models, []),
-    ).toEqual(defaultToken(models[1], 1));
+    ).toEqual({ ...defaultToken(models[1], 1), initials: "SK" });
+  });
+
+  it("tells two units of one model apart by their names", () => {
+    const initials = ["Pippo", "Pluto", "Paper Ino"].map(
+      (name) =>
+        tokenFor(file(), null, { id: name, model: "knight", name }, models, [])
+          .initials,
+    );
+    expect(initials).toEqual(["PI", "PL", "PI"]);
+  });
+
+  it("is the model's own default on the model's row", () => {
+    const row = { id: "knight", model: "knight", name: "Iron Knight" };
+    expect(tokenFor(file(), null, row, models, [])).toEqual(
+      defaultToken(models[0], 0),
+    );
   });
 
   it("puts the scenario unit over the model over the default, field by field", () => {
@@ -172,7 +190,7 @@ describe("tokenFor", () => {
     );
     expect(bare.sprite).toBeNull();
     expect(bare.icon).toBeNull();
-    expect(bare.initials).toBe("IK");
+    expect(bare.initials).toBe("SK");
   });
 
   it("treats an icon that is not in the set as no icon", () => {

@@ -25,6 +25,9 @@
   --space-6: 32px;
   --space-7: 48px;
 
+  /* Height of the tab bar, which stays at the top of the centre. */
+  --tabbar-height: 2.5rem;
+
   /* Radii: only these two. */
   --radius-sm: 2px;
   --radius-md: 4px;

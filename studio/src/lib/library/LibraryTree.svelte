@@ -130,6 +130,11 @@
     else toggle(node.kind);
   }
 
+  /** A double click opens a definition: it must not select the name too. */
+  function onmousedown(event: MouseEvent) {
+    if (event.detail > 1) event.preventDefault();
+  }
+
   function ondblclick(event: MouseEvent) {
     if (inButton(event)) return;
     const node = nodeOf(event);
@@ -281,6 +286,7 @@
     bind:this={tree}
     {onclick}
     {ondblclick}
+    {onmousedown}
     {onkeydown}
     {oncontextmenu}
   >
@@ -441,8 +447,6 @@
     border-left: 2px solid transparent;
     cursor: pointer;
     font-size: var(--text-sm);
-    /* A double click opens a definition: it must not select its name too. */
-    user-select: none;
   }
   .row:hover {
     background: var(--sunken);
