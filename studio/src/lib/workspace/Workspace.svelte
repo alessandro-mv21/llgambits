@@ -189,6 +189,14 @@
       : undefined,
   );
 
+  // Selecting an entry anywhere in the active editor (the board, the outline,
+  // the lists) brings its form to Properties, even after a definition was
+  // picked in the library.
+  $effect(() => {
+    void activeEditor?.selections;
+    untrack(() => selection.set(tabs.active));
+  });
+
   function openProblem(problem: Problem) {
     if (problem.kind === null || problem.id === null) return;
     const ref = { kind: problem.kind, id: problem.id };

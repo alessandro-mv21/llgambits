@@ -1,4 +1,3 @@
-import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import type { Cell } from "../board/geometry";
 import type { Facing, Team } from "../content/types";
@@ -15,7 +14,7 @@ import { isCell, type UnitList } from "./edit";
 export type UnitView = Omit<components["schemas"]["UnitView"], "position">;
 
 /** The units of a scenario as the server merged them. */
-interface UnitViews {
+export interface UnitViews {
   units: UnitView[];
   reserve: UnitView[];
 }
@@ -107,66 +106,14 @@ export function sceneUnits(
 }
 
 /**
- * What the server says of the units of one scenario, fetched once for
- * everything that shows them.
- */
-class UnitFeed {
-  /** The last answer; null before there is one. */
-  views = $state.raw<UnitViews | null>(null);
-
-  #call = 0;
-  #asked: { revision: number | undefined } | null = null;
-
-  /**
-   * Asks the server for the units, unless it was asked at this revision
-   * already. An answer that a later request overtook is dropped.
-   *
-   * Args:
-   *   scenario: Id of the scenario.
-   *   revision: The project's revision.
-   */
-  load(scenario: string, revision: number | undefined): void {
-    if (this.#asked?.revision === revision) return;
-    const asked = { revision };
-    this.#asked = asked;
-    const mine = ++this.#call;
-    unwrap(
-      api.GET("/api/content/scenarios/{scenario_id}/units", {
-        params: { path: { scenario_id: scenario } },
-      }),
-    ).then(
-      (answer) => {
-        if (mine === this.#call) this.views = answer;
-      },
-      () => {
-        // The entries still say who the units are; the next component to
-        // ask tries again.
-        if (this.#asked === asked) this.#asked = null;
-      },
-    );
-  }
-}
-
-const feeds = new WeakMap<EditorState, UnitFeed>();
-
-/** The feed of the units of the scenario an editor holds, made on first use. */
-function feedOf(editor: EditorState): UnitFeed {
-  let feed = feeds.get(editor);
-  if (feed === undefined) {
-    feed = new UnitFeed();
-    feeds.set(editor, feed);
-  }
-  return feed;
-}
-
-/**
  * The units of the scenario an editor holds, ready to draw. Call it while a
- * component is initialised: it asks the server for the units when the
- * component starts and again every time the project's revision changes (a
- * save, or a change of a model on disk). Everything that shows the units of
- * one scenario (the board, the cards, the outline, the table of sources)
- * shares one request. While there is no answer, or after a failed one, the
- * entries speak for themselves. It also gives the colour of each team's ring.
+ * component is initialised: it has the editor ask the server for the units
+ * (`EditorState.loadUnits`) when the component starts and again every time
+ * the project's revision changes (a save, or a change of a model on disk).
+ * Everything that shows the units of one scenario (the board, the cards, the
+ * outline, the table of sources) shares that one request. While there is no
+ * answer, or after a failed one, the entries speak for themselves. It also
+ * gives the colour of each team's ring.
  *
  * Args:
  *   editor: Gives the editor of a scenario.
@@ -175,11 +122,8 @@ export function useScene(editor: () => EditorState): {
   readonly units: SceneUnit[];
   readonly teamColours: Record<Team, string>;
 } {
-  // The feed has a derived of its own: a state made while a reaction runs
-  // is not tracked by that same run, so the units could not follow its views.
-  const feed = $derived(feedOf(editor()));
   $effect(() => {
-    feed.load(editor().ref.id, project.summary?.revision);
+    editor().loadUnits(project.summary?.revision);
   });
 
   const models = $derived(
@@ -188,7 +132,7 @@ export function useScene(editor: () => EditorState): {
       .map((entry) => ({ id: entry.id, name: displayName(entry) })),
   );
   const units = $derived(
-    sceneUnits(editor().data, feed.views, (unit) =>
+    sceneUnits(editor().data, editor().unitViews, (unit) =>
       presentation.tokenFor(editor().ref.id, unit, models),
     ),
   );

@@ -152,7 +152,9 @@
         </tbody>
       </table>
     {:else if view === null}
-      <p class="quiet">Values show here once the unit is saved.</p>
+      <p class="quiet">
+        Values appear once the server has read the unit as it is now.
+      </p>
     {/if}
   </section>
 {/if}

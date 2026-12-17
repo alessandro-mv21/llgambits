@@ -11,6 +11,7 @@ import {
   type JsonSchema,
 } from "../forms/schema";
 import { isKind, type Kind } from "../kinds";
+import type { UnitViews } from "../scenario/scene.svelte";
 import { project, type Problem } from "../state/project.svelte";
 import { tabKey, type TabRef } from "../state/tabs.svelte";
 import {
@@ -94,8 +95,17 @@ export class EditorState {
   /** The problems of the file, as the server last said, kept in step with the entries. */
   problems: readonly FieldProblem[] = $state.raw([]);
 
+  /**
+   * What the server says of the units of a scenario, merged with their unit
+   * models; null before it has, and for a definition that is not a scenario.
+   * `loadUnits` asks for it.
+   */
+  unitViews: UnitViews | null = $state.raw(null);
+
   /** What is selected: the empty string for the definition itself, or the path of an entry. */
   selected = $state("");
+  /** How many times `select` was called; it changes even when the same entry is selected again. */
+  selections = $state(0);
   /** Whether Properties shows the JSON of what is selected instead of its form. */
   showJson = $state(false);
   /** A field to focus, as a path inside what is selected; Properties takes it. */
@@ -150,6 +160,8 @@ export class EditorState {
   #gestures = 0;
   #knownRevision: number;
   #loadCall = 0;
+  #unitsCall = 0;
+  #unitsAsked: { revision: number | undefined } | null = null;
   readonly #autosave: Autosave<Doc>;
 
   constructor(ref: { kind: Kind; id: string }, options: EditorOptions = {}) {
@@ -556,9 +568,48 @@ export class EditorState {
       : null;
   }
 
-  /** Selects the definition itself (the empty string) or an entry by its path. */
+  /**
+   * Selects the definition itself (the empty string) or an entry by its
+   * path, and counts it in `selections`, so that whoever shows the selection
+   * can bring it forward.
+   */
   select(path: string): void {
     this.selected = path;
+    this.selections += 1;
+  }
+
+  /**
+   * Asks the server for the units of a scenario, unless that was done at
+   * this revision already, so that everything that shows the units can call
+   * it and the server is asked once. Nothing is asked for another kind of
+   * definition or before the scenario has loaded; the calls that come
+   * after a failed request ask again. An answer that a later request
+   * overtook is dropped.
+   *
+   * Args:
+   *   revision: The project's revision.
+   */
+  loadUnits(revision: number | undefined): void {
+    if (this.ref.kind !== "scenarios" || this.phase !== "ready") return;
+    if (this.#unitsAsked !== null && this.#unitsAsked.revision === revision) {
+      return;
+    }
+    const asked = { revision };
+    this.#unitsAsked = asked;
+    const mine = ++this.#unitsCall;
+    unwrap(
+      api.GET("/api/content/scenarios/{scenario_id}/units", {
+        params: { path: { scenario_id: this.ref.id } },
+      }),
+    ).then(
+      (answer) => {
+        if (mine === this.#unitsCall) this.unitViews = answer;
+      },
+      () => {
+        // The entries still say who the units are.
+        if (this.#unitsAsked === asked) this.#unitsAsked = null;
+      },
+    );
   }
 
   #clampSelected(): void {

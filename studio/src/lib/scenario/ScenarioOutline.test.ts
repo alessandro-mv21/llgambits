@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorState, type Doc } from "../editor/editor.svelte";
 import { project, type LibraryEntry } from "../state/project.svelte";
 import { tabKey } from "../state/tabs.svelte";
-import { serve } from "./scenario.fixture";
+import { serve, viewOf } from "./scenario.fixture";
 import ScenarioOutline from "./ScenarioOutline.svelte";
 import UnitCards from "./UnitCards.svelte";
 
@@ -172,5 +172,65 @@ describe("ScenarioOutline", () => {
     expect(asked()).toBe(1);
     project.summary = { ...project.summary!, revision: 2 };
     await waitFor(() => expect(asked()).toBe(2));
+  });
+
+  describe("while the scenario is not ready", () => {
+    /** Opens an outline whose scenario answers `answer`, instead of the file. */
+    function openWhen(answer: () => unknown) {
+      serve(get, put, incendiario);
+      const served = get.getMockImplementation()!;
+      get.mockImplementation(async (url: string, init?: unknown) =>
+        url.endsWith("/units") || url.startsWith("/api/library")
+          ? served(url, init)
+          : answer(),
+      );
+      const editor = new EditorState({ kind: "scenarios", id: "incendiario" });
+      editors.push(editor);
+      render(ScenarioOutline, { editor, entries, onopen: vi.fn() });
+      return editor;
+    }
+    const asked = () =>
+      get.mock.calls.filter(([url]) => url.endsWith("/units")).length;
+    const none = () => screen.queryByRole("region");
+
+    it("says it is loading, and does not ask for the units yet", async () => {
+      openWhen(() => new Promise(() => undefined));
+      expect(screen.getByText("Loading the scenario…")).toBeTruthy();
+      expect(none()).toBeNull();
+      expect(screen.queryByText(/No units/)).toBeNull();
+      expect(asked()).toBe(0);
+    });
+
+    it("says the scenario could not be loaded", async () => {
+      const editor = openWhen(() => ({
+        error: { error: { message: "The disk is gone" } },
+        response: new Response(null, { status: 500 }),
+      }));
+      await waitFor(() => expect(editor.phase).toBe("failed"));
+      expect(
+        screen.getByText("The scenario could not be loaded."),
+      ).toBeTruthy();
+      expect(none()).toBeNull();
+      expect(asked()).toBe(0);
+    });
+
+    it("says the file is not readable", async () => {
+      const editor = openWhen(() => ({
+        data: { ...viewOf({}, "h"), data: "[1, 2", text: "[1, 2" },
+        response: new Response(null),
+      }));
+      await waitFor(() => expect(editor.phase).toBe("unreadable"));
+      expect(screen.getByText(/not a JSON object/)).toBeTruthy();
+      expect(none()).toBeNull();
+      expect(asked()).toBe(0);
+    });
+  });
+
+  it("asks for the units even when the project has no revision to tell", async () => {
+    project.summary = null;
+    await open();
+    expect(
+      get.mock.calls.filter(([url]) => url.endsWith("/units")),
+    ).toHaveLength(1);
   });
 });

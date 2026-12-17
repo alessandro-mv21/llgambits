@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorState } from "../editor/editor.svelte";
+import { EditorState, type Doc } from "../editor/editor.svelte";
 import { project } from "../state/project.svelte";
 import {
   fighter,
@@ -31,11 +31,10 @@ let editors: EditorState[] = [];
 async function open(
   selected: string,
   props: { oneditlook?: (unit: { id: string }) => void } = {},
+  scenario: Doc = quarters,
+  units: (data: Doc) => unknown = quartersViews,
 ) {
-  serve(get, put, quarters, {
-    units: quartersViews,
-    models: { fighter },
-  });
+  serve(get, put, scenario, { units, models: { fighter } });
   const editor = new EditorState({ kind: "scenarios", id: "two_vs_two" });
   editors.push(editor);
   await waitFor(() => expect(editor.phase).toBe("ready"));
@@ -129,11 +128,40 @@ describe("UnitSources", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
+  it("matches a unit that has no id with what the server says of it", async () => {
+    const entry = { team: "player", unit: "lost_model" };
+    await open("units[0]", {}, { ...quarters, units: [entry] }, () => ({
+      units: [
+        {
+          index: 0,
+          id: "",
+          name: "",
+          team: "player",
+          model: "lost_model",
+          position: null,
+          facing: null,
+          values: {},
+          sources: {},
+          problems: ["id: Field required"],
+        },
+      ],
+      reserve: [],
+      revision: 1,
+    }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain(
+        "id: Field required",
+      ),
+    );
+  });
+
   it("waits for the server when the unit is not in its answer yet", async () => {
     const editor = await open("units[0]");
     editor.addEntry("units");
     await waitFor(() =>
-      expect(screen.getByText(/once the unit is saved/i)).toBeTruthy(),
+      expect(
+        screen.getByText(/once the server has read the unit/i),
+      ).toBeTruthy(),
     );
     expect(screen.queryByRole("table")).toBeNull();
   });

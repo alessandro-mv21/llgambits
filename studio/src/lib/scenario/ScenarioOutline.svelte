@@ -1,6 +1,5 @@
 <script lang="ts">
-  import type { EditorState } from "../editor/editor.svelte";
-  import { isDoc } from "../editor/editor.svelte";
+  import { isDoc, type EditorState, type Phase } from "../editor/editor.svelte";
   import UsesList from "../library/UsesList.svelte";
   import type { LibraryEntry } from "../state/project.svelte";
   import type { TabRef } from "../state/tabs.svelte";
@@ -18,6 +17,13 @@
   let { editor, entries, onopen }: Props = $props();
 
   const scene = useScene(() => editor);
+
+  /** What to say instead of the outline while the scenario is not ready. */
+  const NOT_READY: Record<Exclude<Phase, "ready">, string> = {
+    loading: "Loading the scenario…",
+    failed: "The scenario could not be loaded.",
+    unreadable: "The file is not a JSON object, so it has no outline.",
+  };
 
   const text = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -60,37 +66,41 @@
 </script>
 
 <nav class="outline" aria-label="Scenario outline">
-  {#each parts as part (part.title)}
-    <section aria-label={part.title}>
-      <h3>{part.title}</h3>
-      {#if part.lines.length === 0}
-        <p class="quiet">{part.none}</p>
-      {:else}
-        <ul>
-          {#each part.lines as item (item.path)}
-            <li>
-              <button
-                type="button"
-                class="line"
-                aria-pressed={editor.selected === item.path}
-                onclick={() => editor.select(item.path)}
-              >
-                <span>{item.label}</span>
-                {#if item.note}<span class="note">{item.note}</span>{/if}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </section>
-  {/each}
-  <UsesList
-    title="Content it uses"
-    refs={editor.uses}
-    none="It uses nothing."
-    {entries}
-    {onopen}
-  />
+  {#if editor.phase !== "ready"}
+    <p class="quiet">{NOT_READY[editor.phase]}</p>
+  {:else}
+    {#each parts as part (part.title)}
+      <section aria-label={part.title}>
+        <h3>{part.title}</h3>
+        {#if part.lines.length === 0}
+          <p class="quiet">{part.none}</p>
+        {:else}
+          <ul>
+            {#each part.lines as item (item.path)}
+              <li>
+                <button
+                  type="button"
+                  class="line"
+                  aria-pressed={editor.selected === item.path}
+                  onclick={() => editor.select(item.path)}
+                >
+                  <span>{item.label}</span>
+                  {#if item.note}<span class="note">{item.note}</span>{/if}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/each}
+    <UsesList
+      title="Content it uses"
+      refs={editor.uses}
+      none="It uses nothing."
+      {entries}
+      {onopen}
+    />
+  {/if}
 </nav>
 
 <style>
