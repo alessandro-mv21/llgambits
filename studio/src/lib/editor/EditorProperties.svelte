@@ -55,11 +55,7 @@
 
 <!-- The history keys work anywhere in the properties, text fields included. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div
-  class="properties"
-  data-history
-  onkeydown={(event) => editor.handleKey(event)}
->
+<div class="properties" onkeydown={(event) => editor.handleKey(event)}>
   {#if editor.phase === "ready" && value !== undefined}
     <div class="head">
       <h3>{title}</h3>

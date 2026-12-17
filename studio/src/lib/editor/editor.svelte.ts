@@ -152,7 +152,7 @@ export class EditorState {
     this.projectPath = project.summary?.path ?? null;
     this.#knownRevision = project.summary?.revision ?? 0;
     this.#autosave = createAutosave<Doc>({
-      save: (value, saveOptions) => this.#save(value, saveOptions),
+      save: (value, saveOptions) => this.#trackedSave(value, saveOptions),
       delay: options.delay,
       onstate: (state) => {
         this.saveState = state;
@@ -244,19 +244,30 @@ export class EditorState {
    * Tells the editor the project's revision changed. When the file is not
    * what the editor last saw, it is loaded again if nothing is waiting to be
    * saved, and otherwise the edits are in conflict with it.
+   *
+   * What the file says is only trusted if no save of this editor overlapped
+   * the request: a save in flight makes the answer older or newer than the
+   * file the editor believes in. The request is made again once the save
+   * has settled.
    */
   async onRevision(revision: number): Promise<void> {
     if (revision <= this.#knownRevision || this.phase === "loading") return;
     this.#knownRevision = revision;
     const call = ++this.#loadCall;
     let view: ContentView;
-    try {
-      view = await this.#fetch();
-    } catch {
-      // The file may be gone; the library says so, and closes the tab.
-      return;
+    for (;;) {
+      const epoch = this.#saveEpoch;
+      try {
+        view = await this.#fetch();
+      } catch {
+        // The file may be gone; the library says so, and closes the tab.
+        return;
+      }
+      if (call !== this.#loadCall) return;
+      if (this.#saving === null && epoch === this.#saveEpoch) break;
+      await this.#saving;
+      if (call !== this.#loadCall) return;
     }
-    if (call !== this.#loadCall) return;
     const settled = this.#autosave.state === "saved";
     if (view.hash === this.#baseHash) {
       // Others' changes can alter the sentences and the problems.
@@ -277,6 +288,29 @@ export class EditorState {
   }
 
   // ---- Saving ----------------------------------------------------------
+
+  /** The save in flight, as a promise that never fails; null when none is. */
+  #saving: Promise<void> | null = null;
+  /** Grows when a save starts and when it ends, to tell a save overlapped a request. */
+  #saveEpoch = 0;
+
+  async #trackedSave(
+    value: Doc,
+    options: { force: boolean; keepalive: boolean },
+  ): Promise<void> {
+    const run = this.#save(value, options);
+    this.#saving = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#saveEpoch += 1;
+    try {
+      await run;
+    } finally {
+      this.#saveEpoch += 1;
+      this.#saving = null;
+    }
+  }
 
   async #save(
     value: Doc,
@@ -301,7 +335,9 @@ export class EditorState {
       );
     } catch (error) {
       const failure = asApiError(error);
-      // The other 409, "Another project is open", is not about the file.
+      // The other 409, "Another project is open", is not about the file. The
+      // two are told apart by the message of `src/studio/writes.py`, which a
+      // server test pins; keep them in step.
       if (
         failure.status === 409 &&
         failure.message.endsWith("changed on disk")

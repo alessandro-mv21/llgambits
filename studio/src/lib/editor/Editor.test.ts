@@ -495,6 +495,57 @@ describe("conflicts", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it("does not take a file written by its own save in flight for a change on disk", async () => {
+    const editor = await open();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    // The file is written, but the answer is held back.
+    put.mockImplementationOnce(
+      async (_url: string, init: { body: { data: Doc } }) => {
+        server.saves += 1;
+        server.revision += 1;
+        server.view = viewOf(init.body.data, `h${server.saves + 1}`);
+        await gate;
+        return ok({ ...server.view, revision: server.revision });
+      },
+    );
+    await fireEvent.input(nameInput(), { target: { value: "Mine" } });
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+    const check = editor.onRevision(5);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(screen.queryByRole("alert")).toBeNull();
+    release();
+    await check;
+    await waitFor(saved);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(editor.saveState).toBe("saved");
+    expect(nameInput().value).toBe("Mine");
+  });
+
+  it("does not go back to an older file when a check started before its save ends after it", async () => {
+    const editor = await open();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    // Served before the save lands, delivered after it has finished.
+    const older = server.view;
+    get.mockImplementationOnce(async () => {
+      await gate;
+      return ok(older);
+    });
+    const check = editor.onRevision(2);
+    await fireEvent.input(nameInput(), { target: { value: "Mine" } });
+    await waitFor(saved);
+    release();
+    await check;
+    expect(nameInput().value).toBe("Mine");
+    expect(screen.queryByText(/reloaded/)).toBeNull();
+    // The next save starts from the hash of the one that was made.
+    await fireEvent.input(nameInput(), { target: { value: "Mine 2" } });
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+    expect(put.mock.calls[1][1].body.base_hash).toBe("h2");
+    await waitFor(saved);
+  });
+
   it("does not look again at the revision of its own save", async () => {
     await open();
     await fireEvent.input(nameInput(), { target: { value: "Mine" } });

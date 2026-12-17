@@ -56,7 +56,7 @@
 
 <!-- The history keys work anywhere in the editor, text fields included. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="editor" data-history onkeydown={(event) => editor.handleKey(event)}>
+<div class="editor" onkeydown={(event) => editor.handleKey(event)}>
   {#if editor.phase === "loading"}
     <p class="quiet">Loading…</p>
   {:else if editor.phase === "failed" && editor.loadError}
