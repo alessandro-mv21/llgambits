@@ -5,6 +5,7 @@ import {
   moveUnit,
   nextFacing,
   paintElevation,
+  readBoard,
   placeZone,
   removeBoard,
   resizeBoard,
@@ -297,6 +298,62 @@ describe("removeBoard and addBoard", () => {
     expect(addBoard(removeBoard(scenario), 5, 4).board).toEqual({
       width: 5,
       height: 4,
+    });
+  });
+});
+
+describe("readBoard", () => {
+  it("reads the board as the editor draws it", () => {
+    expect(readBoard(scenario)).toEqual(board(scenario));
+  });
+
+  it("is null without a board, or without a size", () => {
+    expect(readBoard(null)).toBeNull();
+    expect(readBoard({ id: "x" })).toBeNull();
+    expect(readBoard({ board: { height: 3 } })).toBeNull();
+    expect(readBoard({ board: { width: "4", height: 3 } })).toBeNull();
+    expect(readBoard({ board: { width: 0, height: 3 } })).toBeNull();
+    expect(readBoard({ board: { width: 2.5, height: 3 } })).toBeNull();
+  });
+
+  it("leaves out what is not a cell, and what is not a zone on one", () => {
+    const messy: Doc = {
+      board: {
+        width: 3,
+        height: 2,
+        obstacles: [[1, 0], "x", null, [2], [0.5, 1], [1, 1]],
+        zones: [{ zone: "fire" }, 7, { zone: "fire", cell: [1, 1], turns: 2 }],
+        elevation: [["a", 2], 5],
+      },
+    };
+    expect(readBoard(messy)).toEqual({
+      width: 3,
+      height: 2,
+      obstacles: [
+        [1, 0],
+        [1, 1],
+      ],
+      elevation: [
+        [0, 2, 0],
+        [0, 0, 0],
+      ],
+      zones: [{ zone: "fire", cell: [1, 1], turns: 2 }],
+    });
+  });
+
+  it("lets the edits go on with the entries that are right", () => {
+    const messy: Doc = {
+      board: { width: 3, height: 2, obstacles: [[1, 0], "x"], zones: [null] },
+    };
+    expect(hasObstacle(messy, [1, 0])).toBe(true);
+    expect(board(toggleObstacle(messy, [2, 1])).obstacles).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+    expect(zoneAt(messy, [0, 0])).toBeNull();
+    expect(resizeBoard(messy, 1, 1).dropped).toEqual({
+      obstacles: 1,
+      zones: 0,
     });
   });
 });

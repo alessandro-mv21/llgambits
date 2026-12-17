@@ -12,7 +12,7 @@
  * `facing`, a board's `elevation`) are left out of the data instead of being
  * written as null, so the file stays as small as it can be.
  */
-import type { Facing, Team } from "../content/types";
+import type { BoardDef, Facing, Team } from "../content/types";
 import { isDoc, type Doc } from "../editor/editor.svelte";
 import { remove, set } from "../forms/paths";
 import type { Cell } from "../board/geometry";
@@ -42,16 +42,58 @@ const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 const within = ([x, y]: Cell, width: number, height: number) =>
   x >= 0 && x < width && y >= 0 && y < height;
 
-/** The obstacles of the board, in the order of the file. */
+/** Whether a value is a cell: a pair of whole numbers. */
+export const isCell = (value: unknown): value is Cell =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  value.every((part) => Number.isInteger(part));
+
+/** A zone placed on the board. */
+type Placed = { zone: string; cell: Cell; turns: number | null };
+
+/** The obstacles of the board, in the order of the file; what is not a cell is skipped. */
 function obstaclesOf(data: Doc): Cell[] {
-  return list(board(data)?.obstacles) as Cell[];
+  return list(board(data)?.obstacles).filter(isCell);
 }
 
-/** The zones of the board, in the order of the file. */
-function zonesOf(
-  data: Doc,
-): { zone: string; cell: Cell; turns: number | null }[] {
-  return list(board(data)?.zones) as ReturnType<typeof zonesOf>;
+/** The zones of the board, in the order of the file; what is not a zone on a cell is skipped. */
+function zonesOf(data: Doc): Placed[] {
+  return list(board(data)?.zones).filter(
+    (entry): entry is Placed =>
+      isDoc(entry) && typeof entry.zone === "string" && isCell(entry.cell),
+  );
+}
+
+const isSize = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1;
+
+/**
+ * The board of a scenario as the editor draws it.
+ *
+ * The data is whatever the file holds (the JSON view can write anything), so
+ * what is not a cell is left out and an elevation that is not a number counts
+ * as 0.
+ *
+ * Args:
+ *   data: The scenario.
+ *
+ * Returns:
+ *   The board; null if the scenario has none, or its width or height is not a
+ *   whole number of at least 1.
+ */
+export function readBoard(data: Doc | null): BoardDef | null {
+  const raw = data === null ? null : board(data);
+  if (data === null || raw === null) return null;
+  const { width, height } = raw;
+  if (!isSize(width) || !isSize(height)) return null;
+  return {
+    width,
+    height,
+    obstacles: obstaclesOf(data),
+    elevation:
+      raw.elevation == null ? null : reshape(raw.elevation, width, height),
+    zones: zonesOf(data),
+  };
 }
 
 /** The elevation of every cell of a size, from a grid that may be of another. */
@@ -59,7 +101,10 @@ function reshape(grid: unknown, width: number, height: number): number[][] {
   const rows = list(grid);
   return Array.from({ length: height }, (_, y) => {
     const row = list(rows[y]);
-    return Array.from({ length: width }, (_, x) => Number(row[x] ?? 0));
+    return Array.from({ length: width }, (_, x) => {
+      const value = Number(row[x] ?? 0);
+      return Number.isFinite(value) ? value : 0;
+    });
   });
 }
 

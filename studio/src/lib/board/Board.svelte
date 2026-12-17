@@ -16,6 +16,15 @@
     label: string;
   }
 
+  /** The handle that turns a unit, drawn at the corner of its cell. */
+  export interface FacingHandle {
+    cell: Cell;
+    /** The way the unit is turned; none draws a dot instead of an arrow. */
+    facing: Facing | null;
+    /** What the handle does, as a tooltip. */
+    label: string;
+  }
+
   /** What a highlight says about its cells. */
   export type HighlightKind = "reach" | "area" | "selection" | "problem";
 
@@ -66,6 +75,15 @@
      */
     paint?: boolean;
     /**
+     * A handle to turn a unit, drawn over the board. A press on it is neither
+     * a click on a cell, nor a drag, nor a stroke: it only calls `onhandle`.
+     * It is not drawn while painting, and it is hidden from screen readers (the
+     * grid is one tab stop; whoever uses the handle offers a button as well).
+     */
+    handle?: FacingHandle | null;
+    /** A click on the handle. */
+    onhandle?: () => void;
+    /**
      * A click on a cell (a press and a release on it, even with a token
      * dragged a little), or Enter or Space on the cursor cell, with the event
      * that caused it. Not called while painting.
@@ -107,6 +125,8 @@
     highlights = [],
     cursor = null,
     paint = false,
+    handle = null,
+    onhandle,
     oncell,
     ondragstart,
     ondrop,
@@ -123,6 +143,14 @@
   const DRAG_DISTANCE = 4;
   /** How much of its cell a token fills. */
   const TOKEN_SHARE = 0.8;
+
+  /** Rotation of the handle's arrow, which is drawn pointing up. */
+  const TURN: Record<Facing, number> = {
+    up: 0,
+    right: 90,
+    down: 180,
+    left: 270,
+  };
 
   const DIRECTIONS: Record<string, Facing> = {
     ArrowUp: "up",
@@ -490,6 +518,35 @@
       {/each}
     </g>
 
+    {#if handle && !paint}
+      {@const rect = cellRect(handle.cell, layout)}
+      {@const radius = Math.max(6, layout.size * 0.16)}
+      <!-- A press here must not reach the board, which would start a click or a drag. -->
+      <g
+        data-part="handle"
+        class="handle"
+        aria-hidden="true"
+        transform="translate({rect.x + rect.width - radius - 1} {rect.y +
+          radius +
+          1})"
+        onpointerdown={(event) => event.stopPropagation()}
+        onclick={() => onhandle?.()}
+      >
+        <title>{handle.label}</title>
+        <circle r={radius} />
+        {#if handle.facing}
+          <path
+            d="M0 {-radius * 0.55} L{radius * 0.5} {radius * 0.15} H{radius *
+              0.18} V{radius * 0.55} H{-radius * 0.18} V{radius *
+              0.15} H{-radius * 0.5} Z"
+            transform="rotate({TURN[handle.facing]})"
+          />
+        {:else}
+          <circle r={radius * 0.25} class="dot" />
+        {/if}
+      </g>
+    {/if}
+
     {#if live}
       {@const rect = cellRect(live, layout)}
       <rect
@@ -592,6 +649,19 @@
     fill-opacity: 0.2;
     stroke: var(--danger);
     stroke-width: 2;
+  }
+  .handle {
+    cursor: pointer;
+  }
+  .handle circle {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+  .handle path,
+  .handle .dot {
+    fill: var(--ink);
+    stroke: none;
   }
   .cursor {
     fill: none;

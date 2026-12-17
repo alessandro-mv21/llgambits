@@ -5,7 +5,7 @@ import { isDoc, type Doc, type EditorState } from "../editor/editor.svelte";
 import { presentation } from "../presentation/presentation.svelte";
 import type { ResolvedToken } from "../presentation/look";
 import { displayName, project } from "../state/project.svelte";
-import type { UnitList } from "./edit";
+import { isCell, type UnitList } from "./edit";
 
 /** What the studio takes from the server's view of a unit: how the unit reads, not what it is. */
 interface UnitName {
@@ -42,11 +42,6 @@ export interface SceneUnit {
 }
 
 const FACINGS: readonly string[] = ["up", "down", "left", "right"];
-
-const isCell = (value: unknown): value is Cell =>
-  Array.isArray(value) &&
-  value.length === 2 &&
-  value.every((part) => Number.isInteger(part));
 
 /**
  * The units of a scenario with their names and looks.

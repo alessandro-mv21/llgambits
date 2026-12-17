@@ -766,3 +766,54 @@ describe("Board strokes", () => {
     expect(calls.oncell).toHaveBeenCalledOnce();
   });
 });
+
+describe("Board handle", () => {
+  const handle = {
+    cell: [2, 1] as Cell,
+    facing: "left" as const,
+    label: "Turn",
+  };
+  const handleOf = (container: HTMLElement) =>
+    container.querySelector<SVGElement>("[data-part='handle']");
+
+  it("is drawn in the corner of its cell, hidden from screen readers", () => {
+    const { container } = render(Board, { ...base, handle });
+    const drawn = handleOf(container);
+    expect(drawn?.getAttribute("aria-hidden")).toBe("true");
+    const [x, y] = (drawn?.getAttribute("transform") ?? "")
+      .match(/-?[\d.]+/g)!
+      .map(Number);
+    expect(x).toBeGreaterThan(2 * CELL + CELL / 2);
+    expect(x).toBeLessThan(3 * CELL);
+    expect(y).toBeGreaterThan(CELL);
+    expect(y).toBeLessThan(CELL + CELL / 2);
+    expect(drawn?.querySelector("title")?.textContent).toBe("Turn");
+  });
+
+  it("is not drawn without one, nor while painting", () => {
+    const none = render(Board, base);
+    expect(handleOf(none.container)).toBeNull();
+    none.unmount();
+    const painting = render(Board, { ...base, handle, paint: true });
+    expect(handleOf(painting.container)).toBeNull();
+  });
+
+  it("is only a click on the handle: not a click on the cell, a drag or a stroke", async () => {
+    const calls = {
+      onhandle: vi.fn(),
+      oncell: vi.fn(),
+      ondragstart: vi.fn(),
+      onstrokestart: vi.fn(),
+    };
+    const { container } = render(Board, { ...base, handle, ...calls });
+    const drawn = handleOf(container)!;
+    await fireEvent.pointerDown(drawn, { ...middle([2, 1]) });
+    await fireEvent.pointerMove(grid(), { ...middle([4, 1]), buttons: 1 });
+    await fireEvent.pointerUp(grid(), middle([2, 1]));
+    await fireEvent.click(drawn);
+    expect(calls.onhandle).toHaveBeenCalledOnce();
+    expect(calls.oncell).not.toHaveBeenCalled();
+    expect(calls.ondragstart).not.toHaveBeenCalled();
+    expect(calls.onstrokestart).not.toHaveBeenCalled();
+  });
+});

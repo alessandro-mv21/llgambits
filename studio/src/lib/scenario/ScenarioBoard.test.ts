@@ -47,7 +47,7 @@ const middle = ([x, y]: Cell) => ({
 let server: ReturnType<typeof serve>;
 let editors: EditorState[] = [];
 
-async function open(data: Doc = skirmish) {
+async function open(data: Doc = skirmish, named = true) {
   server = serve(get, put, data);
   const editor = new EditorState(
     { kind: "scenarios", id: "skirmish" },
@@ -58,7 +58,11 @@ async function open(data: Doc = skirmish) {
   render(Editor, { editor, onopen: vi.fn() });
   render(EditorProperties, { editor });
   // The names come from the server's view of the units.
-  await waitFor(() => expect(document.body.innerHTML).toContain("Iron Knight"));
+  if (named) {
+    await waitFor(() =>
+      expect(document.body.innerHTML).toContain("Iron Knight"),
+    );
+  }
   return editor;
 }
 
@@ -128,6 +132,9 @@ describe("the board of a scenario", () => {
     expect(cell("5, 0, unit Rogue, opponent")).toBeTruthy();
     // Its look is made of its own name: the initials of "Rogue".
     expect(screen.getAllByText("R")).toHaveLength(1);
+    expect(
+      screen.getByRole("img", { name: "Rogue, opponent", hidden: true }),
+    ).toBeTruthy();
   });
 
   it("highlights the unit whose entry is selected in the list", async () => {
@@ -249,6 +256,44 @@ describe("painting", () => {
     ]);
   });
 
+  it("keeps the strokes of a board that was shown again as steps of their own", async () => {
+    const editor = await open();
+    await fireEvent.click(tool("Obstacle"));
+    await drag([[3, 3]]);
+    cleanup();
+    render(Editor, { editor, onopen: vi.fn() });
+    await fireEvent.click(tool("Obstacle"));
+    await drag([[4, 3]]);
+    expect(boardOf(editor).obstacles).toContainEqual([4, 3]);
+    editor.undo();
+    expect(boardOf(editor).obstacles).toContainEqual([3, 3]);
+    editor.undo();
+    expect(boardOf(editor).obstacles).not.toContainEqual([3, 3]);
+  });
+
+  it("keeps its keys for the fields: typing in one does not use them", async () => {
+    const editor = await open();
+    editor.select("units[0]");
+    await fireEvent.click(tool("Obstacle"));
+    const width = screen.getByLabelText("Width");
+    await fireEvent.keyDown(width, { key: "Escape" });
+    await fireEvent.keyDown(width, { key: "t" });
+    await fireEvent.keyDown(width, { key: "5" });
+    expect(tool("Obstacle").getAttribute("aria-pressed")).toBe("true");
+    expect(unitOf(editor, 0).team).toBe("player");
+  });
+
+  it("ends a stroke made with the keyboard when focus leaves the board", async () => {
+    const editor = await open();
+    await fireEvent.click(tool("Obstacle"));
+    await goTo([0, 3]);
+    await key("Enter");
+    await fireEvent.focusOut(grid());
+    await key("ArrowRight");
+    expect(boardOf(editor).obstacles).toContainEqual([0, 3]);
+    expect(boardOf(editor).obstacles).not.toContainEqual([1, 3]);
+  });
+
   it("goes back to Select with Escape", async () => {
     await open();
     await fireEvent.click(tool("Obstacle"));
@@ -310,17 +355,95 @@ describe("units", () => {
     await key("ArrowLeft", { shiftKey: true });
     expect(unitOf(editor, 0).facing).toBe("left");
     await fireEvent.click(
-      screen.getByRole("button", { name: /^Facing left: turn a quarter/ }),
+      screen.getByRole("button", { name: /^Facing left, turn a quarter/ }),
     );
     expect(unitOf(editor, 0).facing).toBe("up");
     await fireEvent.click(
-      screen.getByRole("button", { name: /^Facing up: turn a quarter/ }),
+      screen.getByRole("button", { name: /^Facing up, turn a quarter/ }),
     );
     expect(unitOf(editor, 0).facing).toBe("right");
     await fireEvent.click(
       screen.getByRole("button", { name: /nearest enemy/ }),
     );
     expect(unitOf(editor, 0)).not.toHaveProperty("facing");
+  });
+
+  it("turns the selected unit with the handle on the board", async () => {
+    const editor = await open();
+    editor.select("units[0]");
+    const handle = () =>
+      document.querySelector<SVGElement>("[data-part='handle']");
+    await waitFor(() => expect(handle()).not.toBeNull());
+    await fireEvent.click(handle()!);
+    expect(unitOf(editor, 0).facing).toBe("up");
+    await fireEvent.click(handle()!);
+    expect(unitOf(editor, 0).facing).toBe("right");
+    // It is for the Select tool: painting does not draw it.
+    await fireEvent.click(tool("Obstacle"));
+    expect(handle()).toBeNull();
+  });
+
+  it("names the handle button as it reads, whatever the unit faces", async () => {
+    const editor = await open();
+    editor.select("units[0]");
+    const button = await screen.findByRole("button", { name: /^Facing auto/ });
+    expect(button.textContent).toContain("Facing auto");
+  });
+
+  it("makes every move, turn and team change a step of its own", async () => {
+    const editor = await open();
+    editor.select("units[0]");
+    await key("t");
+    await key("t");
+    await key("ArrowLeft", { shiftKey: true });
+    await key("ArrowUp", { shiftKey: true });
+    expect(unitOf(editor, 0).team).toBe("player");
+    editor.undo();
+    expect(unitOf(editor, 0).facing).toBe("left");
+    editor.undo();
+    expect(unitOf(editor, 0)).not.toHaveProperty("facing");
+    editor.undo();
+    expect(unitOf(editor, 0).team).toBe("opponent");
+    editor.undo();
+    expect(unitOf(editor, 0).team).toBe("player");
+  });
+
+  it("does not switch the team again while T is held", async () => {
+    const editor = await open();
+    editor.select("units[0]");
+    await key("t");
+    await key("t", { repeat: true });
+    expect(unitOf(editor, 0).team).toBe("opponent");
+  });
+
+  it("puts a picked-up unit down where Enter is pressed, on another unit too", async () => {
+    const editor = await open();
+    await fireEvent.click(
+      within(tray()).getByRole("button", { name: "Ash Archer" }),
+    );
+    await goTo([0, 1]);
+    await key("Enter", { repeat: true });
+    expect(unitOf(editor, 1)).not.toHaveProperty("position");
+    await key("Enter");
+    expect(unitOf(editor, 1).position).toEqual([0, 1]);
+    expect(unitOf(editor, 0).position).toEqual([0, 1]);
+  });
+
+  it("forgets a pick-up when the unit is no longer at its entry", async () => {
+    const editor = await open();
+    await fireEvent.click(
+      within(tray()).getByRole("button", { name: "Ash Archer" }),
+    );
+    expect(screen.queryByText(/^Placing Ash Archer/)).not.toBeNull();
+    editor.moveEntry("units", 1, 0);
+    await waitFor(() =>
+      expect(screen.queryByText(/^Placing Ash Archer/)).toBeNull(),
+    );
+  });
+
+  it("says where the units of the reserve are", async () => {
+    await open();
+    expect(within(tray()).getByText(/Reserve list below/)).toBeTruthy();
   });
 
   it("switches the team of the selected unit with T", async () => {
@@ -369,6 +492,34 @@ describe("the size", () => {
     await fireEvent.change(width, { target: { value: "0" } });
     expect(width.value).toBe("6");
     expect(boardOf(editor).width).toBe(6);
+  });
+});
+
+describe("data the JSON view can make wrong", () => {
+  it("skips what is not a cell, and draws the rest", async () => {
+    await open({
+      ...skirmish,
+      board: {
+        width: 6,
+        height: 4,
+        obstacles: [[1, 0], "x", null, [2], [9.5, 1]],
+        zones: [{ zone: "fire" }, { zone: "fire", cell: [4, 3], turns: null }],
+        elevation: [["a", 2]],
+      },
+    });
+    expect(cell(/^1, 0, .*obstacle$/)).toBeTruthy();
+    expect(cell("4, 3, zone fire")).toBeTruthy();
+    expect(screen.getAllByRole("gridcell", { name: /obstacle/ })).toHaveLength(
+      1,
+    );
+  });
+
+  it("says so, instead of drawing the board, when it has no size", async () => {
+    await open({ ...skirmish, board: { height: 4 } }, false);
+    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.getByText(/not a whole number of at least 1/)).toBeTruthy();
+    // The switch is still there to take the board away.
+    expect(screen.getByRole("switch", { name: "Board" })).toBeTruthy();
   });
 });
 

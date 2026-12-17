@@ -145,6 +145,7 @@ export class EditorState {
   #history: History<Doc> | null = null;
   #baseHash = "";
   #rewriteExpected = false;
+  #gestures = 0;
   #knownRevision: number;
   #loadCall = 0;
   readonly #autosave: Autosave<Doc>;
@@ -460,6 +461,17 @@ export class EditorState {
       // Prefixed, so that a gesture never joins the typing in a field.
       this.#commit(next, `gesture:${group}`, Infinity);
     }
+  }
+
+  /**
+   * A group id for `edit` that no other gesture of this editor has used, so
+   * that a gesture starts a step of its own even when an earlier one ended with
+   * the same id by coincidence (a component shown again has no memory of the
+   * ids it gave). Give it to every edit of one gesture, and a new one to each
+   * gesture.
+   */
+  gesture(): string {
+    return String(++this.#gestures);
   }
 
   /** Puts a value at a path of the document. */
