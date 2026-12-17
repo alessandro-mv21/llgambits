@@ -14,6 +14,11 @@ export interface Palette {
   surface: string;
   /** Recessed areas: code, table stripes, key caps. */
   sunken: string;
+  /**
+   * The surface of the board. Token fills, team rings and zone overlays are
+   * drawn on it and reach 3:1 against it (`accent.test.ts`).
+   */
+  board: string;
   /** Main text. */
   ink: string;
   /** Secondary text and small labels. */
@@ -93,6 +98,7 @@ export const palette: Record<"light" | "dark", Palette> = {
     paper: "#f6f2ea",
     surface: "#fbf8f2",
     sunken: "#ece5d8",
+    board: "#e8dfca",
     ink: "#24211d",
     inkMuted: "#6b6150",
     rule: "#ddd5c7",
@@ -106,6 +112,7 @@ export const palette: Record<"light" | "dark", Palette> = {
     paper: "#1b1814",
     surface: "#24201b",
     sunken: "#14110e",
+    board: "#0f0d0a",
     ink: "#ece6da",
     inkMuted: "#a89f8f",
     rule: "#343029",
@@ -116,6 +123,29 @@ export const palette: Record<"light" | "dark", Palette> = {
     positive: "#7fbf9a",
   },
 };
+
+/**
+ * The fills of tokens, badges and zones that have no colour of their own, in
+ * the order of the hash that picks them. Each one reaches 3:1 against the
+ * `board` of both themes, and 4.5:1 against `LIGHT_INK`, the text written on
+ * it; `accent.test.ts` checks both.
+ */
+export const TOKEN_COLOURS: readonly string[] = [
+  "#b8321c",
+  "#2a6fb8",
+  "#3d7a1f",
+  "#8a5ab0",
+  "#a2630f",
+  "#b03a74",
+  "#1c7f8f",
+  "#5f6b8f",
+];
+
+/** Text on a dark fill. */
+export const LIGHT_INK = "#ffffff";
+
+/** Text on a light fill. */
+export const DARK_INK = "#1b1814";
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((i) => {

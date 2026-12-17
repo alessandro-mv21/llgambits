@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ACCENTS, contrastRatio, palette, type AccentName } from "./palette";
+import {
+  ACCENTS,
+  contrastRatio,
+  palette,
+  TOKEN_COLOURS,
+  type AccentName,
+} from "./palette";
 import { applyAccent, applyTheme, loadAccent, saveAccent } from "./theme";
 import tokensCss from "./styles/tokens.css?raw";
 
@@ -139,4 +145,30 @@ describe("applyAccent", () => {
       );
     },
   );
+});
+
+describe("the board", () => {
+  // The defaults of `default_team_colours()` in `src/studio/project.py`.
+  const TEAM_COLOURS = ["#2f7fd0", "#d4552f"];
+  const MODES_BOARDS = MODES.map((mode) => palette[mode].board);
+
+  it("is not the paper", () => {
+    for (const mode of MODES) {
+      expect(palette[mode].board).not.toBe(palette[mode].paper);
+    }
+  });
+
+  // WCAG 1.4.11: a graphic that must be seen reaches 3:1.
+  it.each([...TOKEN_COLOURS, ...TEAM_COLOURS])(
+    "shows %s at 3:1 in both themes",
+    (colour) => {
+      for (const board of MODES_BOARDS) {
+        expect(contrastRatio(colour, board)).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
+
+  it("has eight token colours, all different", () => {
+    expect(new Set(TOKEN_COLOURS).size).toBe(8);
+  });
 });

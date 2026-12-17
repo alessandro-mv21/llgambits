@@ -16,6 +16,7 @@
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
   import CreditsDialog from "../presentation/CreditsDialog.svelte";
+  import { presentation } from "../presentation/presentation.svelte";
   import { browserSessionStorage } from "../storage";
   import { LayoutState } from "../state/layout.svelte";
   import {
@@ -70,6 +71,9 @@
   // every editor, which looks at its file.
   $effect(() => editors.onRevision(summary.revision));
   onDestroy(() => void editors.disposeAll());
+  // The looks of the board follow the project's files, the studio's own saves
+  // and the disk's changes alike.
+  $effect(() => void presentation.follow(summary.path, summary.revision));
 
   // Edits that no save is going to write (a failing save, a file that changed
   // under them) are lost when the page is left: the browser asks first.
