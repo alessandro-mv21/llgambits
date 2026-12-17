@@ -10,11 +10,6 @@
       "value": 50,
       "if": {"hit": {"from": ["side"]}}
     },
-    {
-      "stat": "dodge_chance",
-      "op": "mul",
-      "value": 0,
-      "if": {"hit": {"from": ["back"]}}
-    }
+    {"stat": "dodge_chance", "op": "mul", "value": 0, "if": {"hit": {"from": ["back"]}}}
   ]
 }

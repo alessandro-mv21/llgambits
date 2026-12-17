@@ -8,7 +8,7 @@
     {
       "trigger": {"event": "hit_taken"},
       "effects": [
-        {"to": "bearer", "effect": {"type": "remove_status", "status": "mark"}}
+        {"effect": {"type": "remove_status", "status": "mark"}, "to": "bearer"}
       ]
     }
   ]

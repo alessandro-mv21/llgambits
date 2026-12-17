@@ -4,6 +4,6 @@
   "name": "Fireball",
   "max_distance": 10,
   "effects": [
-    {"sides": ["enemy"], "effect": {"type": "damage", "power": 250, "element": "fire"}}
+    {"effect": {"type": "damage", "power": 250, "element": "fire"}, "sides": ["enemy"]}
   ]
 }

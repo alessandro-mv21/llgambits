@@ -7,7 +7,10 @@
     {
       "trigger": {"event": "battle_started"},
       "effects": [
-        {"to": "bearer", "effect": {"type": "apply_status", "status": "immaculate", "turns": null}}
+        {
+          "effect": {"type": "apply_status", "status": "immaculate", "turns": null},
+          "to": "bearer"
+        }
       ]
     }
   ]

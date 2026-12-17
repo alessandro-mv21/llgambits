@@ -7,18 +7,23 @@
     {
       "trigger": {"event": "resource_changed", "role": "subject", "resource": "break"},
       "condition": {
-        "compare": {"quantity": "resource", "resource": "break", "of": "bearer", "percent": true},
+        "compare": {
+          "quantity": "resource",
+          "resource": "break",
+          "of": "bearer",
+          "percent": true
+        },
         "op": ">=",
         "value": 100
       },
       "effects": [
         {
-          "to": "bearer",
-          "effect": {"type": "apply_status", "status": "stunned", "turns": 1}
+          "effect": {"type": "apply_status", "status": "stunned", "turns": 1},
+          "to": "bearer"
         },
         {
-          "to": "bearer",
-          "effect": {"type": "set_resource", "resource": "break", "value": 0}
+          "effect": {"type": "set_resource", "resource": "break", "value": 0},
+          "to": "bearer"
         }
       ]
     }

@@ -323,6 +323,89 @@ put in parentheses so `and` and `or` never mix. The reach of a skill (`within 10
 cells`) ends its first sentence; costs, charging and the shape of the area come
 in a second one (`It costs 2 AP.`). A skill with `max_distance` 0 says no reach.
 
+### Writing files
+
+`content/writing.py` is how a content goes back to a file. Every save goes
+through `format_document(kind, data)`, so the same data always gives the same
+text and a file changes only where its content does, whatever wrote it. A port
+needs it only if it has an editor. `content_hash(text)` is the first 16 hex
+digits of the SHA-256 of the UTF-8 text: the version of a file, which an editor
+sends back with its changes so the server can tell that the file moved on
+meanwhile.
+
+- **Valid data** is written from its definition, not as it came: the keys are
+  those of the files (`if`, `not`, `from`), in the order of the fields of the
+  model, which is the order of its schema (`format`, `id`, `name`, then the
+  rest; the `effect` of an entry before its `sides` or `to`; a field of a base
+  model before those of the model that extends it, so `type` of an effect that
+  inherits `resource` and `amount` comes after them); a field equal to its
+  default is left out. `format`, `id`, `name` and every field without a default
+  are always there, and so is whatever a union needs to tell its member: `type`
+  of an effect, `quantity` of a quantity and the key of a condition (`all`,
+  `has_status`, `hit`...) have no default, so leaving out defaults can never
+  make a document ambiguous. A port that writes files has to keep that: a field
+  that picks the member of a union is never defaulted.
+- **Invalid data** is written as it is, keys in the order given, so half-edited
+  work can be saved. `format_document` never fails for anything JSON can hold.
+- **Layout.** Two spaces per level, characters that are not ASCII as they are,
+  a final newline. The document is always broken, one key per line. Any other
+  object or list is written on one line (`{"a": 1}`, `[1, 2]`: `, ` between
+  items, `: ` after a key) if the whole line is at most 88 characters: its
+  indentation, its key and colon, its text and the comma that follows it unless
+  it is the last item of its parent. If it does not fit, it is broken: its
+  items go one per line, one level deeper, and each decides again. Empty
+  containers are `{}` and `[]`; a string is never split, however long.
+
+Example, a skill with a long first entry:
+
+```json
+{
+  "format": 2,
+  "id": "fireball",
+  "name": "Fireball",
+  "max_distance": 10,
+  "effects": [
+    {"effect": {"type": "damage", "power": 250, "element": "fire"}, "sides": ["enemy"]}
+  ]
+}
+```
+
+The entry is 87 characters with its indentation, so it stays on one line; the
+list that holds it would be 98 with its key, so it is broken. An entry that does
+not fit is broken in turn, `"effect"` on a line of its own.
+
+Edge cases: a comma can decide. A list that is 88 characters with its
+indentation and key is on one line if it is the last item of its object and
+broken if something follows, since its line is then 89. Defaults are compared by
+value, so `"percent": false` and `"turns": null` disappear when they are the
+default and stay when they are not. A document with an unknown key, a wrong type
+or a missing field is invalid whole: the layout rule applies to it all the
+same, but nothing is reordered or dropped.
+
+#### Renaming what is named
+
+`rename_references(kind, data, renamed_kind, old, new)` in `content/refs.py`
+rewrites a document so that what named the content `renamed_kind`/`old` names
+`new`. It needs the document to validate (`ValueError("cannot read <kind>")`
+otherwise): the references are found with the same walk as validation
+(`walk_content`, `walk_scenario`, `node_refs`), whose `Ref.field` paths say
+where each id sits. The raw data is then edited at those paths, on a copy, so
+key order and layout stay as the document had them; `format_document` is what
+puts it in the stable form afterwards. It gives None if nothing changes.
+
+An id can sit in four ways: as a string value (`"status": "burn"`), as an item
+of a list (`"skills": ["attack", "burn_touch"]`), as a key of a map (the
+resources of a unit, its resistances: the key is renamed and keeps its place),
+and inside `resistance.<id>`, the statistic of a modifier. The `physical`
+element is not a content and never renamed. The units a scenario defines, and
+the roles `bearer`, `other`, `cause`, `subject`, are not contents: renaming a
+content never touches them. The rewrite does not check that `new` is free: that
+is the job of whoever renames.
+
+Example: renaming the status `burn` to `scorch` changes `burning_mark`
+(an `apply_status` effect) and `healing_fire` (a `has_status` condition) among
+the documents of the example project, and nothing else.
+
 ## Per il porting
 
 - **Divisione.** Le divisioni intere arrotondano **per difetto**, anche con

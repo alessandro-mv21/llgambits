@@ -9,7 +9,13 @@
       "name": "Hero",
       "team": "player",
       "position": [0, 0],
-      "stats": {"max_hp": 100, "attack": 10, "defence": 0, "speed": 100, "movement_range": 3},
+      "stats": {
+        "max_hp": 100,
+        "attack": 10,
+        "defence": 0,
+        "speed": 100,
+        "movement_range": 3
+      },
       "skills": ["heavy_blow"]
     },
     {
@@ -17,7 +23,13 @@
       "name": "Boss",
       "team": "opponent",
       "position": [1, 0],
-      "stats": {"max_hp": 100, "attack": 10, "defence": 0, "speed": 90, "movement_range": 3},
+      "stats": {
+        "max_hp": 100,
+        "attack": 10,
+        "defence": 0,
+        "speed": 90,
+        "movement_range": 3
+      },
       "passives": ["rottura"],
       "resources": {"break": {"start": 8}}
     }

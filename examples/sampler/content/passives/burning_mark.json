@@ -9,8 +9,8 @@
       "condition": {"has_status": "mark", "of": "other"},
       "effects": [
         {
-          "to": "other",
-          "effect": {"type": "apply_status", "status": "burn", "turns": 3}
+          "effect": {"type": "apply_status", "status": "burn", "turns": 3},
+          "to": "other"
         }
       ]
     }

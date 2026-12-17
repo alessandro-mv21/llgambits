@@ -8,7 +8,11 @@
       "stat": "outgoing_damage",
       "op": "mul",
       "value": 150,
-      "if": {"compare": {"quantity": "hp", "of": "bearer", "percent": true}, "op": "<", "value": 10}
+      "if": {
+        "compare": {"quantity": "hp", "of": "bearer", "percent": true},
+        "op": "<",
+        "value": 10
+      }
     }
   ]
 }

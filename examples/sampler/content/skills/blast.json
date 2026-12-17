@@ -6,6 +6,6 @@
   "max_distance": 4,
   "area": {"shape": "ball", "radius": 1},
   "effects": [
-    {"sides": ["self", "ally", "enemy"], "effect": {"type": "damage", "power": 150}}
+    {"effect": {"type": "damage", "power": 150}, "sides": ["self", "ally", "enemy"]}
   ]
 }

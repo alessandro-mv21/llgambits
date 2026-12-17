@@ -4,6 +4,9 @@
   "name": "Mark",
   "max_distance": 4,
   "effects": [
-    {"sides": ["enemy"], "effect": {"type": "apply_status", "status": "mark", "turns": 2}}
+    {
+      "effect": {"type": "apply_status", "status": "mark", "turns": 2},
+      "sides": ["enemy"]
+    }
   ]
 }

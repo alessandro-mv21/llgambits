@@ -6,7 +6,10 @@
   "costs": [{"resource": "ap", "amount": 2}],
   "max_distance": 1,
   "effects": [
-    {"sides": ["enemy"], "effect": {"type": "damage", "power": 100}},
-    {"sides": ["enemy"], "effect": {"type": "gain_resource", "resource": "break", "amount": 3}}
+    {"effect": {"type": "damage", "power": 100}, "sides": ["enemy"]},
+    {
+      "effect": {"resource": "break", "amount": 3, "type": "gain_resource"},
+      "sides": ["enemy"]
+    }
   ]
 }

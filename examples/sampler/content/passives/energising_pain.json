@@ -7,7 +7,10 @@
     {
       "trigger": {"event": "hit_taken"},
       "effects": [
-        {"to": "bearer", "effect": {"type": "gain_resource", "resource": "ap", "amount": 1}}
+        {
+          "effect": {"resource": "ap", "amount": 1, "type": "gain_resource"},
+          "to": "bearer"
+        }
       ]
     }
   ]

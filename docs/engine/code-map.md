@@ -121,7 +121,7 @@ rewrite the engine in. Paths are under `src/engine/`.
 | 14 | `commands.py` | legality, legal commands, command to effects |
 | 15 | `battle.py`, `controller.py` | the loop; the minimal controller |
 | 16 | `replay.py` | recording and checking |
-| 17 | `content/schema.py`, `content/sentences.py` | JSON Schemas; content as sentences |
+| 17 | `content/schema.py`, `content/sentences.py`, `content/writing.py` | JSON Schemas; content as sentences; content written back to files |
 | 18 | `cli.py` | the command line |
 
 One exception: `conditions.py` and `stats.py` need each other (a condition on
@@ -238,6 +238,7 @@ Tests are under `tests/engine/`.
 | 64-bit checks | `numbers.py`: `note_overflow`, `percent_of` | `test_numbers.py`, `test_simulate.py` |
 | Schemas and command line | `content/schema.py`: `schema_for`, `all_schemas`, `REFERS_TO`, `FREE_IDS` (descriptions, `x-refers-to`, `x-unit`); `defs/reactions.py`: `EVENT_FILTERS`; `cli.py`: `main` | `content/test_schema.py`, `test_cli.py` |
 | Content as sentences | `content/sentences.py`: `summarize`, `describe_entries`, `describe_reaction`, `describe_modifier`, `describe_condition`, `describe_effect_entry`, `catalog_namer`, `with_units` | `content/test_sentences.py`, `test_cli.py` |
+| Writing files, renaming references | `content/writing.py`: `format_document`, `content_hash`; `content/refs.py`: `rename_references`; `catalog.py`: `parse_content` | `content/test_writing.py`, `content/test_refs.py` |
 
 ### Data model
 

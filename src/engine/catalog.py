@@ -1,5 +1,6 @@
 """Catalog: every content of a loaded set of files, by kind and id."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Self
@@ -27,6 +28,28 @@ KINDS: dict[str, type[ContentDef]] = {
     "scenarios": ScenarioDef,
 }
 """Kinds of content: the name of the folder, and the model of its files."""
+
+
+def parse_content(kind: str, data: object) -> ContentDef:
+    """Validates the data of a file as a content of a kind.
+
+    The validation is strict, as loading is: a number is not a string, nor a
+    boolean, nor a float with a fraction (`"80"`, `true` and `100.0` are not
+    integers).
+
+    Args:
+        kind: A kind of content, a key of `KINDS`.
+        data: What the file holds once parsed; any JSON value.
+
+    Returns:
+        The definition.
+
+    Raises:
+        pydantic.ValidationError: If the data is not a valid content of the
+            kind, whatever it is made of.
+        KeyError: If `kind` is not a key of `KINDS`.
+    """
+    return KINDS[kind].model_validate_json(json.dumps(data), strict=True)
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,13 @@
       "team": "player",
       "position": [3, 4],
       "facing": "up",
-      "stats": {"max_hp": 100, "attack": 10, "defence": 0, "speed": 100, "movement_range": 4},
+      "stats": {
+        "max_hp": 100,
+        "attack": 10,
+        "defence": 0,
+        "speed": 100,
+        "movement_range": 4
+      },
       "skills": ["attack"]
     },
     {
@@ -19,7 +25,14 @@
       "team": "opponent",
       "position": [2, 2],
       "facing": "down",
-      "stats": {"max_hp": 100, "attack": 10, "defence": 0, "speed": 100, "movement_range": 3, "dodge_chance": 20},
+      "stats": {
+        "max_hp": 100,
+        "attack": 10,
+        "defence": 0,
+        "speed": 100,
+        "movement_range": 3,
+        "dodge_chance": 20
+      },
       "skills": ["attack"],
       "passives": ["exposed_flanks"]
     }

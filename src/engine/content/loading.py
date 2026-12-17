@@ -20,7 +20,7 @@ from typing import Any, cast
 
 from pydantic import ValidationError
 
-from src.engine.catalog import KINDS, Catalog
+from src.engine.catalog import KINDS, Catalog, parse_content
 from src.engine.constants import FORMAT_VERSION
 from src.engine.content.errors import (
     ContentError,
@@ -157,9 +157,7 @@ def check_documents(
             errors.append(ContentError(document.path, "format", problem))
             continue
         try:
-            content = KINDS[document.kind].model_validate_json(
-                json.dumps(fields), strict=True
-            )
+            content = parse_content(document.kind, fields)
         except ValidationError as error:
             errors.extend(
                 ContentError(document.path, field, reason)

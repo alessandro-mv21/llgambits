@@ -18,10 +18,15 @@ the first effect of a skill is the node `effects[0].if`, in the context of a
 skill, and it names the status `mark` and the unit `other`.
 """
 
+import copy
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from typing import Any
 
-from src.engine.catalog import KINDS, Catalog
+from pydantic import ValidationError
+
+from src.engine.catalog import KINDS, Catalog, parse_content
 from src.engine.content.units import merge_unit
 from src.engine.defs.conditions import (
     AllCond,
@@ -601,3 +606,90 @@ def referenced_content(catalog: Catalog, scenario_id: str) -> dict[str, list[str
         kind: [i for i in getattr(catalog, kind) if (kind, i) in found]
         for kind in KINDS
     }
+
+
+def _step(token: str) -> int | str:
+    """Reads one step of a path: `[2]` is an index and anything else a key."""
+    return int(token[1:-1]) if token.startswith("[") else token
+
+
+def _rename_at(data: object, field: str, old: str, new: str) -> None:
+    """Replaces an id at the path of a field, in the raw data of a document.
+
+    The field holds the id as its value, which for the modifier of an element
+    is `resistance.<id>`, or has it as its key, as the amounts of the resources
+    of a unit and its resistances do: then the key is renamed and stays where it
+    was among the others.
+
+    Args:
+        data: The document, edited in place.
+        field: Path of the field, as `Ref.field` writes it.
+        old: Id to replace.
+        new: Id that takes its place.
+    """
+    *parents, last = (_step(t) for t in re.findall(r"\[\d+\]|[^.\[\]]+", field))
+    holder: Any = data
+    for step in parents:
+        holder = holder[step]
+    value = holder[last]
+    if value == old:
+        holder[last] = new
+    elif value == f"resistance.{old}":
+        holder[last] = f"resistance.{new}"
+    else:
+        pairs = [(new if key == old else key, item) for key, item in holder.items()]
+        holder.clear()
+        holder.update(pairs)
+
+
+def rename_references(
+    kind: str, data: object, renamed_kind: str, old: str, new: str
+) -> object | None:
+    """Rewrites a document so that what named a content by `old` names `new`.
+
+    The references are found with the walk of this module, on the definition
+    the data validates as, and the data is edited at the paths it gives: the
+    layout of the document, its key order and any key the definition does not
+    carry stay as they are. A reference is an id in a list or as a value, or a
+    key (the resources of a unit, its resistances), or, for an element, the
+    end of `resistance.<id>` as the statistic of a modifier. The id of the
+    content that is renamed is not a reference and is left as it is; neither
+    are the units of a scenario that a trigger or a condition names, which are
+    not contents. `new` must not be the id of another content.
+
+    Args:
+        kind: Kind of the document.
+        data: The document; any JSON value, which has to validate as `kind`.
+        renamed_kind: Kind of the content that changes id, a key of `KINDS`.
+        old: Its id so far.
+        new: Its new id.
+
+    Returns:
+        A copy of the document with the references replaced, or None if
+        nothing in it changes.
+
+    Raises:
+        ValueError: If `data` does not validate as `kind`, so there is no
+            definition to walk (`cannot read <kind>`), or if `renamed_kind`
+            is not a kind of content.
+    """
+    if renamed_kind not in KINDS:
+        raise ValueError(f"cannot rename {renamed_kind}")
+    try:
+        definition = parse_content(kind, data)
+    except ValidationError, RecursionError:
+        raise ValueError(f"cannot read {kind}") from None
+    if isinstance(definition, ScenarioDef):
+        nodes = walk_scenario(definition)
+    else:
+        nodes = walk_content(definition)
+    fields = [
+        ref.field
+        for node in nodes
+        for ref in node_refs(node)
+        if ref.kind == renamed_kind and ref.id == old
+    ]
+    renamed = copy.deepcopy(data)
+    for field in fields:
+        _rename_at(renamed, field, old, new)
+    return None if renamed == data else renamed
