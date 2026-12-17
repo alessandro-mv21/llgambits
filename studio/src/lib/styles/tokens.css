@@ -32,6 +32,9 @@
   /* Rules (hairlines). */
   --rule-width: 1px;
 
+  /* What dims the page behind a dialog; dark enough in both themes. */
+  --scrim: rgb(20 17 14 / 0.5);
+
   color-scheme: light;
 }
 

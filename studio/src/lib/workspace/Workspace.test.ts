@@ -47,7 +47,7 @@ const tabNames = () =>
   screen
     .getAllByRole("tab")
     .map((t) => t.textContent?.trim())
-    .filter((t) => !t?.startsWith("Problems"));
+    .filter((t) => !t?.startsWith("Problems") && t !== "Trash");
 
 beforeEach(() => {
   sessionStorage.clear();

@@ -1,12 +1,18 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { kindLabel } from "../kinds";
+  import { KINDS, kindLabel } from "../kinds";
   import Editor from "../editor/Editor.svelte";
   import { EditorSet } from "../editor/editor.svelte";
   import EditorProperties from "../editor/EditorProperties.svelte";
   import ChangeWatcher from "../library/ChangeWatcher.svelte";
+  import DeleteDialog from "../library/DeleteDialog.svelte";
   import LibraryTree from "../library/LibraryTree.svelte";
+  import NewDialog from "../library/NewDialog.svelte";
+  import { LibraryOperations } from "../library/operations.svelte";
+  import OperationNotice from "../library/OperationNotice.svelte";
   import ProblemsPanel from "../library/ProblemsPanel.svelte";
+  import RenameDialog from "../library/RenameDialog.svelte";
+  import TrashPanel from "../library/TrashPanel.svelte";
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
   import { browserSessionStorage } from "../storage";
@@ -61,6 +67,9 @@
   $effect(() => editors.onRevision(summary.revision));
   onDestroy(() => void editors.disposeAll());
 
+  const ops = new LibraryOperations(tabs, editors);
+  let libraryTree: LibraryTree | undefined = $state();
+
   const entries = $derived(
     new Map(project.library.map((e) => [tabKey(e), e] as const)),
   );
@@ -80,12 +89,50 @@
         bottomTab = "problems";
       },
     },
-    ...project.library.map((entry) => ({
-      id: `open:${tabKey(entry)}`,
-      label: `Open ${kindLabel(entry.kind)} ${displayName(entry)}`,
-      detail: entry.id,
-      run: () => tabs.open({ kind: entry.kind, id: entry.id }),
+    {
+      id: "action:trash",
+      label: "Show trash",
+      run: () => {
+        layout.open("bottom");
+        bottomTab = "trash";
+      },
+    },
+    ...KINDS.map((kind) => ({
+      id: `new:${kind}`,
+      label: `New ${kindLabel(kind)}`,
+      run: () => ops.newContent(kind),
     })),
+    ...project.library.flatMap((entry) => {
+      const ref = { kind: entry.kind, id: entry.id };
+      const subject = `${kindLabel(entry.kind)} ${displayName(entry)}`;
+      const key = tabKey(entry);
+      return [
+        {
+          id: `open:${key}`,
+          label: `Open ${subject}`,
+          detail: entry.id,
+          run: () => tabs.open(ref),
+        },
+        {
+          id: `duplicate:${key}`,
+          label: `Duplicate ${subject}`,
+          detail: entry.id,
+          run: () => void ops.duplicate(ref),
+        },
+        {
+          id: `rename:${key}`,
+          label: `Rename ${subject}`,
+          detail: entry.id,
+          run: () => ops.rename(ref),
+        },
+        {
+          id: `delete:${key}`,
+          label: `Delete ${subject}`,
+          detail: entry.id,
+          run: () => ops.remove(ref),
+        },
+      ];
+    }),
   ]);
 
   // The Properties panel follows the active tab; picking in the library
@@ -129,6 +176,17 @@
   async function refocus() {
     await tick();
     if (!tabBar?.focusActive()) centreArea?.focus();
+  }
+
+  // An operation that ends a dialog or takes the thing the focus was on
+  // leaves it nowhere; it goes to the tabs, or to the library when there are
+  // none.
+  async function keepFocus() {
+    await tick();
+    const at = document.activeElement;
+    if (at && at !== document.body && at.isConnected) return;
+    if (tabs.active) await refocus();
+    else libraryTree?.focus();
   }
 
   function closeActiveTab() {
@@ -199,12 +257,17 @@
   <SplitPane {layout}>
     {#snippet left()}
       <LibraryTree
+        bind:this={libraryTree}
         entries={project.library}
         error={project.libraryError}
         onretry={() => void project.refreshLibrary()}
         selected={selection.current}
         onselect={(ref) => selection.set(ref)}
         onopen={open}
+        onnew={(kind) => ops.newContent(kind)}
+        onduplicate={(ref) => void ops.duplicate(ref).then(keepFocus)}
+        onrename={(ref) => ops.rename(ref)}
+        ondelete={(ref) => ops.remove(ref)}
       />
     {/snippet}
 
@@ -235,7 +298,11 @@
             {#key tabKey(tab)}
               {@const editor = editors.get(tab)}
               {#if editor}
-                <Editor {editor} onopen={open} />
+                <Editor
+                  {editor}
+                  onopen={open}
+                  onrename={() => ops.rename(tab)}
+                />
               {/if}
             {/key}
           </div>
@@ -267,15 +334,65 @@
 
     {#snippet bottom()}
       <BottomPanel problems={project.problems.length} bind:selected={bottomTab}>
-        <ProblemsPanel
-          problems={project.problems}
-          error={project.problemsError}
-          onretry={() => void project.refreshProblems()}
-          onopen={openProblem}
-        />
+        {#snippet children(id)}
+          {#if id === "trash"}
+            <TrashPanel
+              revision={summary.revision}
+              onrestore={(item) =>
+                void ops.restore(item.entry, item.name ?? item.id)}
+            />
+          {:else}
+            <ProblemsPanel
+              problems={project.problems}
+              error={project.problemsError}
+              onretry={() => void project.refreshProblems()}
+              onopen={openProblem}
+            />
+          {/if}
+        {/snippet}
       </BottomPanel>
     {/snippet}
   </SplitPane>
+
+  <OperationNotice message={ops.message} ondismiss={() => ops.dismiss()} />
+
+  {#if ops.dialog}
+    {@const dialog = ops.dialog}
+    {#if dialog.type === "new"}
+      <NewDialog
+        kind={dialog.kind}
+        oncreated={(ref) => {
+          ops.created(ref);
+          void keepFocus();
+        }}
+        onclose={() => ops.closeDialog()}
+      />
+    {:else if dialog.type === "rename"}
+      <RenameDialog
+        ref={dialog.ref}
+        flush={() => ops.flush(dialog.ref)}
+        onrenamed={(ref, newId) => {
+          ops.renamed(ref, newId);
+          void keepFocus();
+        }}
+        onclose={() => ops.closeDialog()}
+      />
+    {:else}
+      <DeleteDialog
+        ref={dialog.ref}
+        flush={() => ops.flush(dialog.ref)}
+        ondeleted={(ref, entry) => {
+          ops.deleted(ref, entry);
+          void keepFocus();
+        }}
+        onopen={(ref) => {
+          ops.closeDialog();
+          open(ref);
+        }}
+        onclose={() => ops.closeDialog()}
+      />
+    {/if}
+  {/if}
 
   <ChangeWatcher
     {tabs}

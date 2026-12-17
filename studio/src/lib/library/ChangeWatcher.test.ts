@@ -78,6 +78,18 @@ describe("ChangeWatcher", () => {
     expect(screen.getByRole("status").textContent).toContain("skill gone");
   });
 
+  it("closes nothing while the library is behind the revision", async () => {
+    get.mockRejectedValue(new Error("offline"));
+    openProject();
+    project.libraryBehind = true;
+    const tabs = tabsOf("gone");
+    render(ChangeWatcher, { tabs });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(tabs.list).toHaveLength(1);
+    project.libraryBehind = false;
+    await waitFor(() => expect(tabs.list).toHaveLength(0));
+  });
+
   it("closes nothing before the library has been loaded", async () => {
     get.mockRejectedValue(new Error("offline"));
     openProject();

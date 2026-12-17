@@ -353,8 +353,12 @@ export class EditorState {
     void project.sync(saved.revision);
   }
 
-  /** Tries the failed save again. */
-  retrySave(): Promise<void> {
+  /**
+   * Saves what is pending now, trying again after a failed save. Resolves
+   * when nothing is left to try; `saveState` says whether everything is in
+   * the file.
+   */
+  flush(): Promise<void> {
     return this.#autosave.flush();
   }
 

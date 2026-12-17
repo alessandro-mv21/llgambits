@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Kind } from "../kinds";
 import type { LibraryEntry } from "../state/project.svelte";
@@ -36,6 +42,10 @@ const entries = [
 function setup() {
   const onselect = vi.fn();
   const onopen = vi.fn();
+  const onnew = vi.fn();
+  const onduplicate = vi.fn();
+  const onrename = vi.fn();
+  const ondelete = vi.fn();
   render(LibraryTree, {
     entries,
     error: null,
@@ -43,10 +53,18 @@ function setup() {
     selected: null,
     onselect,
     onopen,
+    onnew,
+    onduplicate,
+    onrename,
+    ondelete,
   });
   return {
     onselect,
     onopen,
+    onnew,
+    onduplicate,
+    onrename,
+    ondelete,
     tree: screen.getByRole("tree", { name: "Library" }),
   };
 }
@@ -172,5 +190,113 @@ describe("LibraryTree", () => {
       target: { value: "zzz" },
     });
     expect(screen.getByText("Nothing matches.")).toBeTruthy();
+  });
+
+  describe("operations", () => {
+    const burn = () => screen.getByRole("treeitem", { name: "Burn" });
+    const item = (name: string | RegExp) =>
+      screen.getByRole("menuitem", { name });
+
+    it("has a New button for every kind, even an empty one", async () => {
+      const { onnew } = setup();
+      expect(screen.getAllByRole("button", { name: /^New / })).toHaveLength(8);
+      await fireEvent.click(
+        screen.getByRole("button", { name: "New element" }),
+      );
+      expect(onnew).toHaveBeenCalledWith("elements");
+      // The click on the button is not a click on the kind: it stays unfolded.
+      expect(kindItem(/^Skills, 2$/).getAttribute("aria-expanded")).toBe(
+        "true",
+      );
+    });
+
+    it("renames on F2 and deletes on Delete, for a definition only", async () => {
+      const { onrename, ondelete } = setup();
+      burn().focus();
+      await fireEvent.keyDown(burn(), { key: "F2" });
+      expect(onrename).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "statuses", id: "burn" }),
+      );
+      await fireEvent.keyDown(burn(), { key: "Delete" });
+      expect(ondelete).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "statuses", id: "burn" }),
+      );
+      const kind = kindItem(/^Statuses/);
+      await fireEvent.keyDown(kind, { key: "F2" });
+      await fireEvent.keyDown(kind, { key: "Delete" });
+      expect(onrename).toHaveBeenCalledOnce();
+      expect(ondelete).toHaveBeenCalledOnce();
+    });
+
+    it("opens a menu with Shift+F10, walks it with the arrows, and Escape gives the focus back", async () => {
+      const { onrename } = setup();
+      burn().focus();
+      await fireEvent.keyDown(burn(), { key: "F10", shiftKey: true });
+      const menu = screen.getByRole("menu", { name: "Burn" });
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((i) => i.textContent?.replace(/\s+/g, " ").trim()),
+      ).toEqual(["Open", "Duplicate", "Rename F2", "Delete Delete"]);
+      expect(document.activeElement).toBe(item("Open"));
+      await fireEvent.keyDown(menu, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(item("Duplicate"));
+      await fireEvent.keyDown(menu, { key: "ArrowUp" });
+      await fireEvent.keyDown(menu, { key: "ArrowUp" }); // wraps
+      expect(document.activeElement).toBe(item(/^Delete/));
+      await fireEvent.keyDown(menu, { key: "Escape" });
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(burn());
+
+      await fireEvent.keyDown(burn(), { key: "ContextMenu" });
+      await fireEvent.click(item(/^Rename/));
+      expect(onrename).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "burn" }),
+      );
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(burn());
+    });
+
+    it("opens the same menu from its button and from a right click", async () => {
+      const { onduplicate, onopen } = setup();
+      await fireEvent.click(
+        screen.getByRole("button", { name: "Actions for Burn" }),
+      );
+      await fireEvent.click(item("Duplicate"));
+      expect(onduplicate).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "burn" }),
+      );
+      await fireEvent.contextMenu(burn());
+      await fireEvent.click(item("Open"));
+      expect(onopen).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "burn" }),
+      );
+    });
+
+    it("closes the menu on a press elsewhere", async () => {
+      setup();
+      await fireEvent.contextMenu(burn());
+      expect(screen.getByRole("menu")).toBeTruthy();
+      await fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
+
+    it("offers New in the menu of a kind", async () => {
+      const { onnew } = setup();
+      const kind = kindItem(/^Statuses/);
+      kind.focus();
+      await fireEvent.keyDown(kind, { key: "ContextMenu" });
+      await fireEvent.click(item("New status"));
+      expect(onnew).toHaveBeenCalledWith("statuses");
+    });
+
+    it("leaves a key typed in one of its buttons to the button", async () => {
+      const { onselect, onopen } = setup();
+      const button = screen.getByRole("button", { name: "Actions for Burn" });
+      button.focus();
+      await fireEvent.keyDown(button, { key: "Enter" });
+      expect(onselect).not.toHaveBeenCalled();
+      expect(onopen).not.toHaveBeenCalled();
+    });
   });
 });

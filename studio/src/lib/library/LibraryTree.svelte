@@ -1,12 +1,17 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import Plus from "@lucide/svelte/icons/plus";
   import { tick } from "svelte";
   import type { ApiError } from "../api/client";
   import { groupLibrary } from "../library";
+  import { kindLabel, type Kind } from "../kinds";
   import { displayName, type LibraryEntry } from "../state/project.svelte";
   import { tabKey, type TabRef } from "../state/tabs.svelte";
   import Badge from "../ui/Badge.svelte";
+  import IconButton from "../ui/IconButton.svelte";
+  import Menu, { type MenuItem } from "../ui/Menu.svelte";
   import TextField from "../ui/TextField.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
 
@@ -21,9 +26,28 @@
     onselect: (ref: TabRef) => void;
     /** A definition was asked for: open it in a tab. */
     onopen: (ref: TabRef) => void;
+    /** A new definition of a kind was asked for. */
+    onnew: (kind: Kind) => void;
+    /** A copy of a definition was asked for. */
+    onduplicate: (ref: TabRef) => void;
+    /** A new id for a definition was asked for. */
+    onrename: (ref: TabRef) => void;
+    /** Deleting a definition was asked for. */
+    ondelete: (ref: TabRef) => void;
   }
 
-  let { entries, error, onretry, selected, onselect, onopen }: Props = $props();
+  let {
+    entries,
+    error,
+    onretry,
+    selected,
+    onselect,
+    onopen,
+    onnew,
+    onduplicate,
+    onrename,
+    ondelete,
+  }: Props = $props();
 
   const uid = $props.id();
   let query = $state("");
@@ -32,6 +56,8 @@
   let folded: string[] = $state([]);
   let focusedKey: string | null = $state(null);
   let tree: HTMLElement | undefined = $state();
+  /** The open menu: for which item, and where it opens. */
+  let menu: { node: Node; x: number; y: number } | null = $state(null);
 
   const groups = $derived(groupLibrary(entries, query, problemsOnly));
   const filtering = $derived(query.trim() !== "" || problemsOnly);
@@ -39,7 +65,7 @@
   interface Node {
     /** `kind:<kind>` for a kind, `entry:<kind>/<id>` for a definition. */
     key: string;
-    kind: string;
+    kind: Kind;
     entry?: LibraryEntry;
   }
 
@@ -75,6 +101,11 @@
       ?.focus();
   }
 
+  /** Moves the focus to the item that is the tree's tab stop. */
+  export function focus(): void {
+    if (stop !== null) void focusKey(stop);
+  }
+
   function toggle(kind: string) {
     folded = isOpen(kind)
       ? [...folded, kind]
@@ -86,7 +117,12 @@
     return visible.find((n) => n.key === item?.dataset.key);
   }
 
+  // The buttons inside an item do their own work.
+  const inButton = (event: Event) =>
+    (event.target as Element).closest("button") !== null;
+
   function onclick(event: MouseEvent) {
+    if (inButton(event)) return;
     const node = nodeOf(event);
     if (!node) return;
     focusedKey = node.key;
@@ -95,14 +131,69 @@
   }
 
   function ondblclick(event: MouseEvent) {
+    if (inButton(event)) return;
     const node = nodeOf(event);
     if (node?.entry) onopen(node.entry);
   }
 
-  function onkeydown(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+  /** Opens the menu of an item at a point of the window. */
+  function openMenu(node: Node, x: number, y: number) {
+    focusedKey = node.key;
+    menu = { node, x, y };
+  }
+
+  /** Opens the menu below an element. */
+  function openMenuAt(node: Node, anchor: Element) {
+    const box = anchor.getBoundingClientRect();
+    openMenu(node, box.left, box.bottom);
+  }
+
+  function oncontextmenu(event: MouseEvent) {
     const node = nodeOf(event);
     if (!node) return;
+    event.preventDefault();
+    openMenu(node, event.clientX, event.clientY);
+  }
+
+  const menuItems = (node: Node): MenuItem[] => {
+    const entry = node.entry;
+    if (!entry) {
+      return [
+        {
+          label: `New ${kindLabel(node.kind)}`,
+          run: () => onnew(node.kind),
+        },
+      ];
+    }
+    return [
+      {
+        label: "Open",
+        run: () => {
+          onselect(entry);
+          onopen(entry);
+        },
+      },
+      { label: "Duplicate", run: () => onduplicate(entry) },
+      { label: "Rename", shortcut: "F2", run: () => onrename(entry) },
+      { label: "Delete", shortcut: "Delete", run: () => ondelete(entry) },
+    ];
+  };
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || inButton(event)) {
+      return;
+    }
+    const node = nodeOf(event);
+    if (!node) return;
+    if (
+      event.key === "ContextMenu" ||
+      (event.key === "F10" && event.shiftKey)
+    ) {
+      event.preventDefault();
+      const row = (event.target as Element).querySelector(".row");
+      if (row) openMenuAt(node, row);
+      return;
+    }
     const index = visible.indexOf(node);
     const hasChildren =
       !node.entry &&
@@ -138,6 +229,12 @@
       case " ":
         if (node.entry) onselect(node.entry);
         else toggle(node.kind);
+        break;
+      case "F2":
+        if (node.entry) onrename(node.entry);
+        break;
+      case "Delete":
+        if (node.entry) ondelete(node.entry);
         break;
       default:
         handled = false;
@@ -185,6 +282,7 @@
     {onclick}
     {ondblclick}
     {onkeydown}
+    {oncontextmenu}
   >
     {#each groups as group, g (group.kind)}
       {@const hasChildren = group.entries.length > 0}
@@ -211,6 +309,14 @@
             aria-hidden="true"
           >
             {group.entries.length}
+          </span>
+          <span class="tools-row">
+            <IconButton
+              icon={Plus}
+              label="New {kindLabel(group.kind)}"
+              tabindex={stop === kindKey(group.kind) ? 0 : -1}
+              onclick={() => onnew(group.kind)}
+            />
           </span>
         </div>
         {#if hasChildren && isOpen(group.kind)}
@@ -251,6 +357,20 @@
                       </span>
                     {/if}
                   </span>
+                  <span class="tools-row">
+                    <IconButton
+                      icon={Ellipsis}
+                      label="Actions for {displayName(entry)}"
+                      aria-haspopup="menu"
+                      aria-expanded={menu?.node.key === entryKey(entry)}
+                      tabindex={stop === entryKey(entry) ? 0 : -1}
+                      onclick={(event) =>
+                        openMenuAt(
+                          { key: entryKey(entry), kind: group.kind, entry },
+                          event.currentTarget,
+                        )}
+                    />
+                  </span>
                 </div>
                 {#if note}<span hidden id="{uid}-{g}-{i}">{note}</span>{/if}
               </li>
@@ -260,6 +380,18 @@
       </li>
     {/each}
   </ul>
+
+  {#if menu}
+    <Menu
+      label={menu.node.entry
+        ? displayName(menu.node.entry)
+        : `New ${kindLabel(menu.node.kind)}`}
+      items={menuItems(menu.node)}
+      x={menu.x}
+      y={menu.y}
+      onclose={() => (menu = null)}
+    />
+  {/if}
 
   {#if entries.length > 0 && filtering && groups.every((g) => g.entries.length === 0)}
     <p class="none">Nothing matches.</p>
@@ -361,6 +493,27 @@
     display: flex;
     gap: var(--space-1);
     margin-left: auto;
+  }
+  /* A definition's menu button shows when its row is hovered, focused or
+     picked; the New button of a kind is always there. */
+  .tools-row {
+    display: flex;
+    margin-left: auto;
+    opacity: 0;
+  }
+  .marks + .tools-row {
+    margin-left: 0;
+  }
+  .kind .tools-row,
+  .row:hover .tools-row,
+  .row:focus-within .tools-row,
+  li:focus-visible > .row .tools-row,
+  .picked .tools-row {
+    opacity: 1;
+  }
+  .tools-row :global(.icon-button) {
+    width: 24px;
+    height: 24px;
   }
   .none {
     margin: 0;

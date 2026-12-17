@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { project } from "../state/project.svelte";
+import RenameDialog from "./RenameDialog.svelte";
+
+const calls = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
+vi.mock("../api/client", async (original) => ({
+  ...(await original<typeof import("../api/client")>()),
+  api: calls,
+}));
+
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
+
+const ok = (data: unknown) => ({ data, response: new Response(null) });
+const refused = (status: number, message: string) => ({
+  error: { error: { message } },
+  response: new Response(null, { status }),
+});
+const file = (kind: string, id: string) => ({
+  path: `content/${kind}/${id}.json`,
+  kind,
+  id,
+});
+
+const field = () => screen.getByLabelText("New id") as HTMLInputElement;
+/** What the field says is wrong with it. */
+const complaint = (input: HTMLInputElement) =>
+  document.getElementById(input.getAttribute("aria-describedby") ?? "")
+    ?.textContent;
+const check = () => screen.getByRole("button", { name: "Check" });
+const rename = () => screen.getByRole("button", { name: "Rename" });
+const ref = { kind: "skills", id: "fireball" };
+
+function setup(flush = vi.fn(async () => {})) {
+  const onrenamed = vi.fn();
+  const onclose = vi.fn();
+  render(RenameDialog, { ref, flush, onrenamed, onclose });
+  return { flush, onrenamed, onclose };
+}
+
+beforeEach(() => {
+  calls.GET.mockReset();
+  calls.POST.mockReset();
+  project.close();
+  project.summary = {
+    name: "P",
+    path: "/p",
+    revision: 1,
+    counts: {},
+    problems: 0,
+  };
+  project.library = [
+    {
+      kind: "skills",
+      id: "fireball",
+      path: "content/skills/fireball.json",
+      name: "Fireball",
+      problems: 0,
+      playable: null,
+      unplayable_reason: null,
+    },
+    {
+      kind: "skills",
+      id: "attack",
+      path: "content/skills/attack.json",
+      name: null,
+      problems: 0,
+      playable: null,
+      unplayable_reason: null,
+    },
+  ];
+  calls.GET.mockImplementation(async () => ok([]));
+});
+afterEach(cleanup);
+
+const plan = {
+  files: [file("units", "goblin"), file("scenarios", "duel")],
+  unreadable: [file("units", "broken")],
+  revision: 1,
+};
+
+describe("RenameDialog", () => {
+  it("starts on the current id, selected", () => {
+    setup();
+    expect(document.activeElement).toBe(field());
+    expect(field().value).toBe("fireball");
+  });
+
+  it("lists the files that change and the ones that cannot be read, from a dry run", async () => {
+    setup();
+    calls.POST.mockResolvedValue(ok(plan));
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    await screen.findByText("content/units/goblin.json");
+    expect(calls.POST).toHaveBeenCalledWith(
+      "/api/content/{kind}/{content_id}/rename",
+      {
+        params: { path: { kind: "skills", content_id: "fireball" } },
+        body: { project: "/p", new_id: "bolt", apply: false },
+      },
+    );
+    expect(screen.getByText("content/scenarios/duel.json")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "These files name nothing the studio can read, so they keep the old id:",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("content/units/broken.json")).toBeTruthy();
+  });
+
+  it("says when no other file refers to it", async () => {
+    setup();
+    calls.POST.mockResolvedValue(
+      ok({ files: [], unreadable: [], revision: 1 }),
+    );
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    expect(await screen.findByText("No other file refers to it.")).toBeTruthy();
+  });
+
+  it("renames only after a check of the id that is in the field", async () => {
+    const { onrenamed } = setup();
+    expect(rename().getAttribute("aria-disabled")).toBe("true");
+    calls.POST.mockResolvedValue(ok(plan));
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    await screen.findByText("content/units/goblin.json");
+    expect(rename().getAttribute("aria-disabled")).toBeNull();
+    // Another id has not been checked.
+    await fireEvent.input(field(), { target: { value: "bolt_2" } });
+    expect(rename().getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText("content/units/goblin.json")).toBeNull();
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    await screen.findByText("content/units/goblin.json");
+    calls.POST.mockResolvedValue(ok({ ...plan, revision: 3 }));
+    await fireEvent.click(rename());
+    await vi.waitFor(() => expect(onrenamed).toHaveBeenCalledOnce());
+    expect(calls.POST).toHaveBeenLastCalledWith(
+      "/api/content/{kind}/{content_id}/rename",
+      {
+        params: { path: { kind: "skills", content_id: "fireball" } },
+        body: { project: "/p", new_id: "bolt", apply: true },
+      },
+    );
+    expect(onrenamed).toHaveBeenCalledWith(ref, "bolt");
+  });
+
+  it("saves the open editor before it looks and before it renames", async () => {
+    const order: string[] = [];
+    const flush = vi.fn(async () => void order.push("flush"));
+    setup(flush);
+    calls.POST.mockImplementation(async (_url, init) => {
+      order.push(init.body.apply ? "apply" : "check");
+      return ok(plan);
+    });
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    await screen.findByText("content/units/goblin.json");
+    await fireEvent.click(rename());
+    await vi.waitFor(() => expect(order).toHaveLength(4));
+    expect(order).toEqual(["flush", "check", "flush", "apply"]);
+  });
+
+  it("does nothing when the editor cannot save, and says why", async () => {
+    setup(
+      vi.fn(async () => {
+        throw new Error("The open editor has changes that are not saved.");
+      }),
+    );
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("changes that are not saved");
+    expect(calls.POST).not.toHaveBeenCalled();
+  });
+
+  it("checks the id as it is typed", async () => {
+    setup();
+    expect(check().getAttribute("aria-disabled")).toBe("true");
+    await fireEvent.input(field(), { target: { value: "attack" } });
+    expect(complaint(field())).toBe("A skill with this id exists already.");
+    expect(check().getAttribute("aria-disabled")).toBe("true");
+    await fireEvent.input(field(), { target: { value: "Bolt!" } });
+    expect(complaint(field())).toBe(
+      "Use lowercase letters, digits and underscores.",
+    );
+    await fireEvent.click(check());
+    expect(calls.POST).not.toHaveBeenCalled();
+  });
+
+  it("says in words what the server refused", async () => {
+    const { onrenamed } = setup();
+    calls.POST.mockResolvedValue(refused(409, "A skill named bolt exists"));
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "A skill named bolt exists",
+    );
+    expect(onrenamed).not.toHaveBeenCalled();
+  });
+});

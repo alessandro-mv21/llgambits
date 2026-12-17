@@ -5,10 +5,10 @@
   interface Props {
     /** How many problems the project has; shown on the tab. */
     problems: number;
-    /** Id of the selected tab; only "problems" exists for now. */
+    /** Id of the selected tab: "problems" or "trash". */
     selected?: string;
-    /** Content of the Problems tab. */
-    children: Snippet;
+    /** Content of a tab, given its id. */
+    children: Snippet<[string]>;
   }
 
   let {
@@ -22,9 +22,12 @@
   <Tabs
     label="Bottom panel"
     bind:selected
-    tabs={[{ id: "problems", label: `Problems (${problems})` }]}
+    tabs={[
+      { id: "problems", label: `Problems (${problems})` },
+      { id: "trash", label: "Trash" },
+    ]}
   >
-    {#snippet panel()}{@render children()}{/snippet}
+    {#snippet panel(id)}{@render children(id)}{/snippet}
   </Tabs>
 </div>
 

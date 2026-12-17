@@ -29,6 +29,35 @@ describe("TabsState", () => {
     expect(tabs.active).toEqual(fireball);
   });
 
+  it("renames a tab in place, keeping its position and whether it is active", () => {
+    const tabs = new TabsState(null, "/p");
+    tabs.open(fireball);
+    tabs.open(attack);
+    tabs.open(goblin);
+    tabs.focus(attack);
+    tabs.rename(attack, "strike");
+    expect(tabs.list.map((tab) => tab.id)).toEqual([
+      "fireball",
+      "strike",
+      "goblin",
+    ]);
+    expect(tabs.active).toEqual({ kind: "skills", id: "strike" });
+    tabs.rename(fireball, "bolt");
+    expect(tabs.active).toEqual({ kind: "skills", id: "strike" });
+    tabs.rename({ kind: "skills", id: "nothing" }, "other");
+    expect(tabs.list).toHaveLength(3);
+  });
+
+  it("remembers a renamed tab across a reload", () => {
+    const storage = memoryStorage();
+    const tabs = new TabsState(storage, "/p");
+    tabs.open(fireball);
+    tabs.rename(fireball, "bolt");
+    expect(new TabsState(storage, "/p").list).toEqual([
+      { kind: "skills", id: "bolt" },
+    ]);
+  });
+
   it("focuses only tabs that are open", () => {
     const tabs = new TabsState(null, "/p");
     tabs.open(fireball);

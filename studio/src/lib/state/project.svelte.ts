@@ -24,6 +24,12 @@ class ProjectState {
   libraryError: ApiError | null = $state(null);
   /** Whether the library has been loaded since the project was entered. */
   libraryLoaded = $state(false);
+  /**
+   * Whether a revision is known that the library has not been loaded for
+   * yet: what it lists may be older than the files. Cleared when the library
+   * loads.
+   */
+  libraryBehind = $state(false);
   /** Every problem of every file of the open project. */
   problems: Problem[] = $state([]);
   /** Why the problems could not be loaded; null when they could. */
@@ -105,6 +111,7 @@ class ProjectState {
     this.library = [];
     this.libraryError = null;
     this.libraryLoaded = false;
+    this.libraryBehind = false;
     this.problems = [];
     this.problemsError = null;
   }
@@ -128,6 +135,7 @@ class ProjectState {
       if (!current()) return false;
       this.library = entries;
       this.libraryLoaded = true;
+      this.libraryBehind = false;
       this.libraryError = null;
       return true;
     } catch (error) {
@@ -159,7 +167,8 @@ class ProjectState {
    * Takes in a new revision of the open project, whether the watcher saw it
    * or the studio made it by saving: the library and the problems are loaded
    * again. The revision is recorded first, so that the watcher does not
-   * announce a change the studio knows about; it never goes back.
+   * announce a change the studio knows about; it never goes back. Until the
+   * library has been loaded for it, `libraryBehind` is true.
    *
    * Returns:
    *   Whether the library and the problems were both loaded and applied.
@@ -167,7 +176,10 @@ class ProjectState {
   async sync(revision: number): Promise<boolean> {
     const known = this.summary;
     if (known === null) return false;
-    if (revision > known.revision) this.summary = { ...known, revision };
+    if (revision > known.revision) {
+      this.summary = { ...known, revision };
+      this.libraryBehind = true;
+    }
     const [library, problems] = await Promise.all([
       this.refreshLibrary(),
       this.refreshProblems(),

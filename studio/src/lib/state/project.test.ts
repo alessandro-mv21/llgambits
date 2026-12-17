@@ -34,6 +34,30 @@ describe("project.sync", () => {
     expect(get).toHaveBeenCalledWith("/api/problems");
   });
 
+  it("says the library is behind from the new revision until it is loaded", async () => {
+    project.summary = summary(1);
+    project.libraryLoaded = true;
+    expect(project.libraryBehind).toBe(false);
+    const done = project.sync(2);
+    expect(project.libraryBehind).toBe(true);
+    await done;
+    expect(project.libraryBehind).toBe(false);
+    // A revision that is not new changes nothing.
+    const again = project.sync(2);
+    expect(project.libraryBehind).toBe(false);
+    await again;
+  });
+
+  it("keeps saying so when the library could not be loaded", async () => {
+    project.summary = summary(1);
+    get.mockRejectedValue(new Error("offline"));
+    await project.sync(2);
+    expect(project.libraryBehind).toBe(true);
+    get.mockImplementation(async () => ok([]));
+    await project.refreshLibrary();
+    expect(project.libraryBehind).toBe(false);
+  });
+
   it("never goes back to an older revision", async () => {
     project.summary = summary(5);
     await project.sync(3);

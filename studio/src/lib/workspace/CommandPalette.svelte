@@ -146,7 +146,7 @@
     border-radius: var(--radius-md);
   }
   dialog::backdrop {
-    background: rgb(20 17 14 / 0.5);
+    background: var(--scrim);
   }
   input {
     width: 100%;

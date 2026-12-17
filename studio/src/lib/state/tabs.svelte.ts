@@ -118,6 +118,19 @@ export class TabsState {
     this.#save();
   }
 
+  /**
+   * Gives an open tab another id, as when the definition was renamed: it
+   * keeps its place, and stays active if it was. Unknown tabs are ignored.
+   */
+  rename(ref: TabRef, id: string): void {
+    const key = tabKey(ref);
+    const tab = this.list.find((item) => tabKey(item) === key);
+    if (!tab) return;
+    tab.id = id;
+    if (this.activeKey === key) this.activeKey = tabKey(tab);
+    this.#save();
+  }
+
   /** Closes the active tab, if there is one. */
   closeActive(): void {
     const active = this.active;

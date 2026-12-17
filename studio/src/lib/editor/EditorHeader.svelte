@@ -73,7 +73,7 @@
       {status}
     </p>
     {#if editor.saveState === "error"}
-      <Button variant="quiet" onclick={() => void editor.retrySave()}>
+      <Button variant="quiet" onclick={() => void editor.flush()}>
         Try again
       </Button>
     {/if}

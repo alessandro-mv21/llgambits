@@ -62,9 +62,11 @@
 
   // A tab whose file is not in the library any more is closed. This also
   // catches a tab restored for a file deleted while the studio was closed.
-  // Nothing is closed before the library has been loaded once.
+  // Nothing is closed before the library has been loaded once, nor while it
+  // is behind the revision: a definition the studio just created or renamed
+  // is not listed yet.
   $effect(() => {
-    if (!project.libraryLoaded) return;
+    if (!project.libraryLoaded || project.libraryBehind) return;
     const known = new Set(project.library.map(tabKey));
     const gone = tabs.list.filter((tab) => !known.has(tabKey(tab)));
     if (gone.length === 0) return;
