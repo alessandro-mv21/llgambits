@@ -7,7 +7,7 @@
     {
       "trigger": {"event": "hit_dealt"},
       "condition": {"has_status": "burn", "of": "other"},
-      "effects": [{"effect": {"max_hp_percent": 25, "type": "heal"}, "to": "bearer"}],
+      "effects": [{"effect": {"type": "heal", "max_hp_percent": 25}, "to": "bearer"}],
       "limit": "once_per_turn"
     }
   ]

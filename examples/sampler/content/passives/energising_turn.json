@@ -8,7 +8,7 @@
       "trigger": {"event": "turn_started", "role": "subject"},
       "effects": [
         {
-          "effect": {"resource": "ap", "amount": 1, "type": "gain_resource"},
+          "effect": {"type": "gain_resource", "resource": "ap", "amount": 1},
           "to": "bearer"
         }
       ]

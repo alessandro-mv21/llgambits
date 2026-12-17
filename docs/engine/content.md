@@ -337,16 +337,21 @@ meanwhile.
   those of the files (`if`, `not`, `from`), in the order of the fields of the
   model, which is the order of its schema (`format`, `id`, `name`, then the
   rest; the `effect` of an entry before its `sides` or `to`; a field of a base
-  model before those of the model that extends it, so `type` of an effect that
-  inherits `resource` and `amount` comes after them); a field equal to its
-  default is left out. `format`, `id`, `name` and every field without a default
+  model before those of the model that extends it) with one exception: `type`
+  comes first in every object that has it, so an effect that inherits
+  `resource` and `amount` is `{"type": "gain_resource", "resource": "ap",
+  "amount": 1}`, not the order of the model; a field equal to its default is
+  left out. `format`, `id`, `name` and every field without a default
   are always there, and so is whatever a union needs to tell its member: `type`
   of an effect, `quantity` of a quantity and the key of a condition (`all`,
   `has_status`, `hit`...) have no default, so leaving out defaults can never
   make a document ambiguous. A port that writes files has to keep that: a field
   that picks the member of a union is never defaulted.
-- **Invalid data** is written as it is, keys in the order given, so half-edited
-  work can be saved. `format_document` never fails for anything JSON can hold.
+- **Invalid data** is written as it is, keys in the order given (`type` is not
+  moved), so half-edited work can be saved. It is never a reason to fail, with
+  one exception: `NaN` and `Infinity` are not JSON, but Python's `json.loads`
+  reads them, so a request can carry them; they raise `ValueError` (`not JSON:
+  ...`) rather than be written as non-standard JSON.
 - **Layout.** Two spaces per level, characters that are not ASCII as they are,
   a final newline. The document is always broken, one key per line. Any other
   object or list is written on one line (`{"a": 1}`, `[1, 2]`: `, ` between

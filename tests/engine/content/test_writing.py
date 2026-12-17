@@ -46,6 +46,33 @@ def test_defaults_are_left_out_and_keys_follow_the_schema():
     )
 
 
+def test_type_comes_first_whatever_the_order_of_the_fields():
+    text = format_document(
+        "passives",
+        {
+            "format": 2,
+            "id": "p",
+            "name": "P",
+            "reactions": [
+                {
+                    "trigger": {"event": "turn_started"},
+                    "effects": [
+                        {
+                            "to": "bearer",
+                            "effect": {
+                                "amount": 1,
+                                "resource": "ap",
+                                "type": "gain_resource",
+                            },
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert '{"type": "gain_resource", "resource": "ap", "amount": 1}' in text
+
+
 def test_what_a_union_needs_to_pick_its_member_is_kept():
     data = {
         "format": 2,
@@ -85,6 +112,13 @@ def test_invalid_data_is_written_as_given():
 def test_any_json_value_can_be_written_for_every_kind(data):
     for kind in KINDS:
         assert json.loads(format_document(kind, data)) == data
+
+
+@pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity"])
+def test_non_finite_numbers_are_refused(number):
+    data = json.loads(f'{{"id": "x", "list": [{number}]}}')
+    with pytest.raises(ValueError, match="not JSON"):
+        format_document("skills", data)
 
 
 def test_non_ascii_text_is_written_as_it_is():

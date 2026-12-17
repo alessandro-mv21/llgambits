@@ -6,7 +6,7 @@
   "reactions": [
     {
       "trigger": {"event": "turn_started", "role": "subject"},
-      "effects": [{"effect": {"max_hp_percent": 5, "type": "lose_hp"}, "to": "bearer"}]
+      "effects": [{"effect": {"type": "lose_hp", "max_hp_percent": 5}, "to": "bearer"}]
     }
   ]
 }

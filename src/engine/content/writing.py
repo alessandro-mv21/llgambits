@@ -10,7 +10,10 @@ The form of a file:
 - **Keys.** For a document that is valid, the keys are those of the model, in
   the order of its fields (the order of its schema, see `schema_for`): `format`,
   `id` and `name` first, an entry of effects with its `effect` before the rest.
-  The keys use the names of the files (`if`, `not`, `from`).
+  The keys use the names of the files (`if`, `not`, `from`). The one exception
+  is `type`, which comes first in every object that has it, so an effect reads
+  `{"type": "gain_resource", "resource": "ap", "amount": 1}` whatever the
+  fields it inherits.
 - **Defaults.** A field whose value is its default is left out, so a file says
   only what is not obvious. `format`, `id`, `name` and every other field
   without a default are always written, and with them whatever a union needs in
@@ -25,10 +28,13 @@ The form of a file:
   it unless it is the last item. Otherwise it is broken, one item per line one
   level deeper, and each item decides again. The document itself is always
   broken, and empty containers are `{}` and `[]`.
+- **Numbers.** Only finite ones: `NaN` and `Infinity` are not JSON, and Python's
+  `json.loads` reads them all the same, so they can arrive in a request.
 """
 
 import hashlib
 import json
+from typing import Any
 
 from pydantic import ValidationError
 
@@ -49,8 +55,32 @@ def _flat(value: object) -> str:
 
     Returns:
         Its JSON text, with `, ` between items and `: ` after keys.
+
+    Raises:
+        ValueError: If a number in it is not finite.
     """
-    return json.dumps(value, ensure_ascii=False)
+    try:
+        return json.dumps(value, ensure_ascii=False, allow_nan=False)
+    except ValueError as error:
+        raise ValueError(f"not JSON: {error}") from None
+
+
+def _type_first(value: Any) -> Any:
+    """Moves the key `type` to the front of every object that has one.
+
+    Args:
+        value: Any JSON value.
+
+    Returns:
+        The value with its objects rebuilt (the others as they are); the other
+        keys keep their order.
+    """
+    if isinstance(value, list):
+        return [_type_first(item) for item in value]
+    if isinstance(value, dict):
+        rest = {key: _type_first(item) for key, item in value.items()}
+        return {"type": rest.pop("type"), **rest} if "type" in rest else rest
+    return value
 
 
 def _layout(value: object, indent: int, lead: str, comma: bool, top: bool) -> str:
@@ -94,13 +124,15 @@ def format_document(kind: str, data: object) -> str:
 
     Args:
         kind: A kind of content, a key of `KINDS`.
-        data: The document; any JSON value.
+        data: The document; any JSON value, as `json.loads` gives it.
 
     Returns:
-        The text of the file, ending with a newline. It never raises for data
-        that came from JSON, however wrong.
+        The text of the file, ending with a newline. Invalid data is never a
+        reason to fail.
 
     Raises:
+        ValueError: If a number in the data is `NaN` or infinite, which is not
+            JSON (`not JSON: ...`); the only data it refuses.
         KeyError: If `kind` is not a key of `KINDS`.
     """
     try:
@@ -108,7 +140,9 @@ def format_document(kind: str, data: object) -> str:
     except ValidationError, RecursionError:
         value = data
     else:
-        value = content.model_dump(mode="json", by_alias=True, exclude_defaults=True)
+        value = _type_first(
+            content.model_dump(mode="json", by_alias=True, exclude_defaults=True)
+        )
     return _layout(value, 0, "", False, True) + "\n"
 
 
