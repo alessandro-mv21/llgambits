@@ -4,6 +4,7 @@ import {
   blank,
   describe as shapeOf,
   link,
+  definitionOf,
   resolve,
   variantOf,
   type JsonSchema,
@@ -72,6 +73,43 @@ describe("link, again", () => {
     const condition = shapeOf(at(linked, "effects", "if"));
     if (condition.kind !== "nullable") throw new Error("not nullable");
     expect(link(condition.inner)).toBe(condition.inner);
+  });
+});
+
+describe("definitionOf", () => {
+  const root: JsonSchema = {
+    $defs: { Thing: { type: "object", title: "Thing", properties: {} } },
+    type: "object",
+    properties: {
+      plain: { $ref: "#/$defs/Thing", description: "Said by the property." },
+      titled: { $ref: "#/$defs/Thing", title: "Mine" },
+      maybe: { anyOf: [{ $ref: "#/$defs/Thing" }, { type: "null" }] },
+      inline: { type: "object", title: "Thing", properties: {} },
+    },
+  };
+  const properties = link(root).properties as Record<string, JsonSchema>;
+
+  it("names the definition a node was linked from", () => {
+    expect(definitionOf(properties.plain)).toBe("Thing");
+    expect(definitionOf(properties.maybe.anyOf?.[0] as JsonSchema)).toBe(
+      "Thing",
+    );
+  });
+
+  it("survives a title the property writes over the definition's", () => {
+    expect(properties.titled.title).toBe("Mine");
+    expect(definitionOf(properties.titled)).toBe("Thing");
+  });
+
+  it("survives what describe does to a wrapped node", () => {
+    const shape = shapeOf({ ...properties.maybe, title: "Wrapper" });
+    if (shape.kind !== "nullable") throw new Error("not nullable");
+    expect(shape.inner.title).toBe("Wrapper");
+    expect(definitionOf(shape.inner)).toBe("Thing");
+  });
+
+  it("is undefined for a node that was never a definition", () => {
+    expect(definitionOf(properties.inline)).toBeUndefined();
   });
 });
 

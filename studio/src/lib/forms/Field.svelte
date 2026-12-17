@@ -7,6 +7,8 @@
     /** The id of the control; the help and the problems are `{id}-help` and `{id}-problems`. */
     id: string;
     label: string;
+    /** Where the field is in the definition, as the engine writes a path. */
+    path: string;
     /** Whether the label is of a single control, which has the `id`. */
     labelled: boolean;
     help?: string;
@@ -20,6 +22,7 @@
   let {
     id,
     label,
+    path,
     labelled,
     help,
     problems,
@@ -31,6 +34,7 @@
 
 <div
   class="field"
+  data-path={path}
   role={labelled ? undefined : "group"}
   aria-labelledby={labelled ? undefined : `${id}-label`}
 >

@@ -213,7 +213,9 @@ describe("Form", () => {
     const onchange = mount({ schema: condition.inner, value, hidden: [] });
     expect(screen.getByLabelText("If type")).toBeTruthy();
     expect(screen.getByLabelText("Has status")).toBeTruthy();
-    await fireEvent.click(screen.getByRole("button", { name: "Add to All" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Add condition to If" }),
+    );
     expect(lastChange<typeof value>(onchange).all).toHaveLength(2);
   });
 });

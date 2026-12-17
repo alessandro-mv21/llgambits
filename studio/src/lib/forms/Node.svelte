@@ -3,7 +3,7 @@
   import Control from "./Control.svelte";
   import { useForm } from "./context";
   import Field from "./Field.svelte";
-  import type { Path } from "./paths";
+  import { formatPath, type Path } from "./paths";
   import { describe, isScalar, type JsonSchema } from "./schema";
 
   interface Props {
@@ -43,6 +43,7 @@
 <Field
   {id}
   {label}
+  path={formatPath(path)}
   {labelled}
   {help}
   {problems}

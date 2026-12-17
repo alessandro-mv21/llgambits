@@ -91,7 +91,8 @@ export function resolve(root: JsonSchema, node: JsonSchema): JsonSchema {
  *
  * Every node it makes is marked as linked, and so is a copy of one (what
  * `describe` passes on to a wrapped node), so a node taken from a linked
- * schema can be given to `link` again and comes back as it is.
+ * schema can be given to `link` again and comes back as it is. The node made
+ * of a definition also remembers its name (see `definitionOf`).
  *
  * Args:
  *   root: The schema of a kind, with its `$defs`; or any node of a linked one.
@@ -110,6 +111,7 @@ export function link(root: JsonSchema): JsonSchema {
     let target = targets.get($ref);
     if (target === undefined) {
       target = mark({});
+      (target as Record<symbol, unknown>)[DEFINITION] = $ref.slice(DEFS.length);
       targets.set($ref, target);
       Object.assign(target, visitAll(resolve(root, { $ref })));
     }
@@ -145,6 +147,25 @@ const linked = new WeakMap<JsonSchema, JsonSchema>();
 
 /** Marks a node as made by `link`; a spread copy of it keeps the mark. */
 const LINKED = Symbol("linked");
+
+/** Holds the name of the definition a linked node was made of; copies keep it. */
+const DEFINITION = Symbol("definition");
+
+/**
+ * Tells which definition of the schema a linked node is: `TriggerDef`,
+ * `SkillEffectEntry`... The name outlives what the properties write over the
+ * node (a title, a description) and what `describe` copies onto a wrapped one,
+ * which its `title` does not.
+ *
+ * Args:
+ *   node: A node of a linked schema.
+ *
+ * Returns:
+ *   The name in `$defs`; undefined for a node that is written inline.
+ */
+export function definitionOf(node: JsonSchema): string | undefined {
+  return (node as Record<symbol, string | undefined>)[DEFINITION];
+}
 
 function mark(node: JsonSchema): JsonSchema {
   (node as Record<symbol, unknown>)[LINKED] = true;

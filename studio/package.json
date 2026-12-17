@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "gen:api": "cd .. && uv run python -m src.studio.openapi > studio/src/lib/api/openapi.json && cd studio && openapi-typescript src/lib/api/openapi.json -o src/lib/api/schema.d.ts",
     "gen:content": "cd .. && uv run python -m src.studio.schemas > studio/src/lib/content/schemas.json && cd studio && node scripts/content-types.mjs",
+    "gen:area": "cd .. && uv run python -m tests.studio.area_fixture > studio/src/lib/forms/area.fixture.json",
     "check": "node scripts/check-schema.mjs && node scripts/check-content-types.mjs && svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
