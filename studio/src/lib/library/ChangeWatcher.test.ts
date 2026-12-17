@@ -168,6 +168,18 @@ describe("ChangeWatcher", () => {
     expect(get).not.toHaveBeenCalledWith("/api/library");
   });
 
+  it("does not announce a revision the studio took in itself, as after a save", async () => {
+    openProject("/p", 1);
+    serve({ summary: summary("/p", 2), library: [entry("fireball")] });
+    await project.sync(2);
+    get.mockClear();
+    render(ChangeWatcher, { tabs: tabsOf(), interval: 10 });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(get).toHaveBeenCalledWith("/api/project/revision");
+    expect(get).not.toHaveBeenCalledWith("/api/library");
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
   it("goes back to the picker when the server has no project open", async () => {
     openProject("/p", 1);
     get.mockResolvedValue({

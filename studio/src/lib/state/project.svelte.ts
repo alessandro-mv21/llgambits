@@ -155,6 +155,26 @@ class ProjectState {
     }
   }
 
+  /**
+   * Takes in a new revision of the open project, whether the watcher saw it
+   * or the studio made it by saving: the library and the problems are loaded
+   * again. The revision is recorded first, so that the watcher does not
+   * announce a change the studio knows about; it never goes back.
+   *
+   * Returns:
+   *   Whether the library and the problems were both loaded and applied.
+   */
+  async sync(revision: number): Promise<boolean> {
+    const known = this.summary;
+    if (known === null) return false;
+    if (revision > known.revision) this.summary = { ...known, revision };
+    const [library, problems] = await Promise.all([
+      this.refreshLibrary(),
+      this.refreshProblems(),
+    ]);
+    return library && problems;
+  }
+
   #libraryCall = 0;
   #problemsCall = 0;
 }

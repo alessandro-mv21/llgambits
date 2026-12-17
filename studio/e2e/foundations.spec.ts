@@ -26,16 +26,17 @@ test("a designer opens the example and follows a problem", async ({ page }) => {
   await expect(tree).toContainText(/Statuses\s*8/);
 
   // Single click selects: the Properties panel shows what it uses.
+  const properties = page.getByRole("complementary", { name: "Properties" });
+  await page.getByRole("treeitem", { name: "Healing Fire" }).click();
+  await expect(properties.getByRole("button", { name: /burn/ })).toBeVisible();
+
+  // Double click opens the editor, and Properties shows its form.
   await page.getByRole("treeitem", { name: "Healing Fire" }).dblclick();
   await expect(page.getByRole("tab", { name: /Healing Fire/ })).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 2, name: "Healing Fire" }),
   ).toBeVisible();
-  await expect(page.getByRole("region", { name: "File text" })).toContainText(
-    '"healing_fire"',
-  );
-  const properties = page.getByRole("complementary", { name: "Properties" });
-  await expect(properties.getByRole("button", { name: /burn/ })).toBeVisible();
+  await expect(properties.getByLabel("Name")).toHaveValue("Healing Fire");
 
   // Break a file on disk, as another program would.
   breakFile("my-sampler/content/statuses/burn.json");

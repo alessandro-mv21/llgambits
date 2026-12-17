@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { project, type Problem } from "../state/project.svelte";
+import Workspace from "./Workspace.svelte";
+
+const get = vi.hoisted(() => vi.fn());
+const put = vi.hoisted(() => vi.fn());
+vi.mock("../api/client", async (original) => ({
+  ...(await original<typeof import("../api/client")>()),
+  api: { GET: get, PUT: put },
+}));
+
+// jsdom lacks what the layout and the palette use.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
+
+const summary = {
+  name: "Test",
+  path: "/test",
+  revision: 1,
+  counts: {},
+  problems: 0,
+};
+
+const skill = (id: string, name: string) => ({
+  format: 2,
+  id,
+  name,
+  max_distance: 4,
+  effects: [{ effect: { type: "apply_status", status: "poison", turns: 3 } }],
+});
+const docs: Record<string, ReturnType<typeof skill>> = {};
+let problems: Problem[] = [];
+
+const entryOf = (id: string, name: string) => ({
+  kind: "skills" as const,
+  id,
+  path: `content/skills/${id}.json`,
+  name,
+  problems: 0,
+  playable: null,
+  unplayable_reason: null,
+});
+
+function viewOf(id: string, hash: string) {
+  return {
+    kind: "skills",
+    id,
+    path: `content/skills/${id}.json`,
+    text: "",
+    hash,
+    data: docs[id],
+    summary: "Does things.",
+    sentences: { "effects[0]": "Apply poison" },
+    problems: [],
+    uses: [],
+    used_by: [],
+  };
+}
+
+const ok = (data: unknown) => ({ data, response: new Response(null) });
+
+const library = [entryOf("fireball", "Fireball"), entryOf("attack", "Attack")];
+
+function openWorkspace(open: string[], active: string) {
+  sessionStorage.setItem(
+    "studio.tabs:/test",
+    JSON.stringify({
+      tabs: open.map((id) => ({ kind: "skills", id })),
+      active: `skills/${active}`,
+    }),
+  );
+  project.summary = summary;
+  project.library = library;
+  project.libraryLoaded = true;
+  render(Workspace, { summary });
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  project.close();
+  problems = [];
+  docs.fireball = skill("fireball", "Fireball");
+  docs.attack = skill("attack", "Attack");
+  get.mockReset();
+  put.mockReset();
+  get.mockImplementation(
+    async (
+      url: string,
+      init?: { params?: { path?: { content_id?: string } } },
+    ) => {
+      if (url === "/api/project/revision") {
+        return ok({ revision: 1, path: "/test" });
+      }
+      if (url === "/api/library") return ok(library);
+      if (url === "/api/problems") return ok(problems);
+      const id = init?.params?.path?.content_id ?? "";
+      return ok(viewOf(id, `${id}-1`));
+    },
+  );
+  put.mockImplementation(
+    async (
+      _url: string,
+      init: {
+        params: { path: { content_id: string } };
+        body: { data: (typeof docs)[string] };
+      },
+    ) => {
+      const id = init.params.path.content_id;
+      docs[id] = init.body.data;
+      return ok({ ...viewOf(id, `${id}-2`), revision: 2 });
+    },
+  );
+});
+
+afterEach(cleanup);
+
+const properties = () =>
+  screen.getByRole("complementary", { name: "Properties" });
+const nameInput = () =>
+  within(properties()).getByLabelText("Name") as HTMLInputElement;
+
+describe("the editor in the workspace", () => {
+  it("shows the form of the active tab in Properties, and saves an edit", async () => {
+    openWorkspace(["fireball"], "fireball");
+    await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+    await fireEvent.input(nameInput(), { target: { value: "Fireball 2" } });
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+    expect(put.mock.calls[0][1].body.data.name).toBe("Fireball 2");
+  });
+
+  it("keeps the undo history of a tab when another tab is shown and back", async () => {
+    openWorkspace(["fireball", "attack"], "fireball");
+    await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+    await fireEvent.input(nameInput(), { target: { value: "Fireball 2" } });
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+    await fireEvent.click(screen.getByRole("tab", { name: /Attack/ }));
+    await waitFor(() => expect(nameInput().value).toBe("Attack"));
+    await fireEvent.click(screen.getByRole("tab", { name: /Fireball/ }));
+    await waitFor(() => expect(nameInput().value).toBe("Fireball 2"));
+    await fireEvent.keyDown(nameInput(), { key: "z", ctrlKey: true });
+    await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+    // Only a key inside the editor is the editor's: Ctrl+Z in the library's
+    // search box is the browser's.
+    const search = screen.getByLabelText("Search");
+    expect(await fireEvent.keyDown(search, { key: "z", ctrlKey: true })).toBe(
+      true,
+    );
+  });
+
+  it("saves what is pending when its tab is closed", async () => {
+    openWorkspace(["fireball", "attack"], "fireball");
+    await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+    await fireEvent.input(nameInput(), { target: { value: "Closing" } });
+    await fireEvent.click(
+      screen.getByRole("button", { name: /Close Fireball/ }),
+    );
+    await waitFor(() => expect(put).toHaveBeenCalledOnce());
+    expect(put.mock.calls[0][1].body.data.name).toBe("Closing");
+  });
+
+  it("opens the definition of a clicked problem, selects its entry and focuses the field", async () => {
+    problems = [
+      {
+        path: "content/skills/fireball.json",
+        kind: "skills",
+        id: "fireball",
+        field: "effects[0].effect.turns",
+        message: "Must be positive",
+      },
+    ];
+    openWorkspace(["attack"], "attack");
+    project.problems = problems;
+    await fireEvent.click(
+      await screen.findByRole("row", { name: /fireball\.json/ }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: /Fireball/ })).toBeTruthy(),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(properties()).getByLabelText("Turns"),
+      ),
+    );
+    expect(
+      within(properties()).getByRole("heading", { name: "Effect 1" }),
+    ).toBeTruthy();
+  });
+
+  it("shows what a definition picked in the library uses, until its tab is clicked again", async () => {
+    openWorkspace(["fireball"], "fireball");
+    await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+    await fireEvent.click(screen.getByRole("treeitem", { name: /Attack/ }));
+    await waitFor(() =>
+      expect(within(properties()).queryByLabelText("Name")).toBeNull(),
+    );
+    expect(within(properties()).getByText("Uses")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("tab", { name: /Fireball/ }));
+    await waitFor(() => expect(nameInput().value).toBe("Fireball"));
+  });
+});

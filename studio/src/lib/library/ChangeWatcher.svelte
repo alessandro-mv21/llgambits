@@ -121,10 +121,12 @@
     silent = 0;
     lost = false;
     // The revision restarts at 1 for every project, so only the pair tells
-    // that nothing changed.
+    // that nothing changed. What the studio saved itself is already in
+    // `project.summary`, so it does not count as a change.
+    const current = project.summary;
     if (
-      project.summary?.path !== known.path ||
-      (answer.path === known.path && answer.revision === known.revision)
+      current?.path !== known.path ||
+      (answer.path === current.path && answer.revision === current.revision)
     ) {
       return;
     }
@@ -141,14 +143,9 @@
       project.enter(fresh);
       return;
     }
-    const [library, problems] = await Promise.all([
-      project.refreshLibrary(),
-      project.refreshProblems(),
-    ]);
+    const loaded = await project.sync(fresh.revision);
     if (project.summary?.path !== known.path) return;
-    // The new revision goes last: the open definitions load again with it.
-    project.summary = fresh;
-    if (library && problems) {
+    if (loaded) {
       reloaded = true;
       stamp += 1;
     }

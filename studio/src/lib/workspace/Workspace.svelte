@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
   import { kindLabel } from "../kinds";
+  import Editor from "../editor/Editor.svelte";
+  import { EditorSet } from "../editor/editor.svelte";
+  import EditorProperties from "../editor/EditorProperties.svelte";
   import ChangeWatcher from "../library/ChangeWatcher.svelte";
-  import DefinitionView, {
-    type Reveal,
-  } from "../library/DefinitionView.svelte";
   import LibraryTree from "../library/LibraryTree.svelte";
   import ProblemsPanel from "../library/ProblemsPanel.svelte";
   import UsesPanel from "../library/UsesPanel.svelte";
@@ -26,6 +26,7 @@
   } from "../state/tabs.svelte";
   import { theme } from "../state/theme.svelte";
   import Kbd from "../ui/Kbd.svelte";
+  import Panel from "../ui/Panel.svelte";
   import BottomPanel from "./BottomPanel.svelte";
   import CommandPalette, { type PaletteItem } from "./CommandPalette.svelte";
   import SplitPane from "./SplitPane.svelte";
@@ -51,7 +52,14 @@
   let centreArea: HTMLElement | undefined = $state();
   let paletteOpen = $state(false);
   let bottomTab = $state("problems");
-  let reveal: Reveal | null = $state(null);
+  // One editor per open tab: switching tabs keeps its undo history, and
+  // closing the tab saves what it has pending.
+  const editors = new EditorSet();
+  $effect.pre(() => editors.sync(tabs.list));
+  // A change of the project's revision, from a save or from the disk, reaches
+  // every editor, which looks at its file.
+  $effect(() => editors.onRevision(summary.revision));
+  onDestroy(() => void editors.disposeAll());
 
   const entries = $derived(
     new Map(project.library.map((e) => [tabKey(e), e] as const)),
@@ -93,11 +101,27 @@
   const open = (ref: { kind: string; id: string }) =>
     tabs.open({ kind: ref.kind, id: ref.id });
 
+  // The editor of the active tab, whose properties the right panel shows
+  // while the selection is that tab (and not another definition picked in
+  // the library).
+  const activeEditor = $derived(
+    tabs.active ? editors.get(tabs.active) : undefined,
+  );
+  const propertiesEditor = $derived(
+    activeEditor &&
+      selection.current &&
+      activeEditor.key === tabKey(selection.current)
+      ? activeEditor
+      : undefined,
+  );
+
   function openProblem(problem: Problem) {
     if (problem.kind === null || problem.id === null) return;
     const ref = { kind: problem.kind, id: problem.id };
     tabs.open(ref);
-    reveal = { key: tabKey(ref), field: problem.field };
+    selection.set(ref);
+    layout.open("right");
+    editors.ensure(ref)?.reveal(problem.field);
   }
 
   // Closing a tab destroys the focused button; the focus goes to the tab that
@@ -192,7 +216,10 @@
           activeKey={tabs.activeKey}
           label={tabLabel}
           describe={(tab) => `${kindLabel(tab.kind)} ${tab.id}`}
-          onfocus={(tab) => tabs.focus(tab)}
+          onfocus={(tab) => {
+            tabs.focus(tab);
+            selection.set(tab);
+          }}
           onclose={(tab) => tabs.close(tab)}
           onempty={() => centreArea?.focus()}
         />
@@ -206,14 +233,10 @@
             tabindex="0"
           >
             {#key tabKey(tab)}
-              <DefinitionView
-                {tab}
-                entry={entries.get(tabKey(tab))}
-                revision={summary.revision}
-                {reveal}
-                onrevealed={() => (reveal = null)}
-                onopen={open}
-              />
+              {@const editor = editors.get(tab)}
+              {#if editor}
+                <Editor {editor} onopen={open} />
+              {/if}
             {/key}
           </div>
         {:else}
@@ -226,12 +249,20 @@
     {/snippet}
 
     {#snippet right()}
-      <UsesPanel
-        selected={selection.current}
-        {entries}
-        revision={summary.revision}
-        onopen={open}
-      />
+      <aside aria-label="Properties">
+        <Panel label="Properties">
+          {#if propertiesEditor}
+            <EditorProperties editor={propertiesEditor} />
+          {:else}
+            <UsesPanel
+              selected={selection.current}
+              {entries}
+              revision={summary.revision}
+              onopen={open}
+            />
+          {/if}
+        </Panel>
+      </aside>
     {/snippet}
 
     {#snippet bottom()}
@@ -267,6 +298,9 @@
   }
   .content {
     padding: var(--space-4);
+  }
+  aside {
+    padding: var(--space-2);
   }
   .empty {
     margin: 0;

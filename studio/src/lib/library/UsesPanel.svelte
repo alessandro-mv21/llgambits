@@ -2,7 +2,6 @@
   import { kindLabel } from "../kinds";
   import { displayName, type LibraryEntry } from "../state/project.svelte";
   import { tabKey, type TabRef } from "../state/tabs.svelte";
-  import Panel from "../ui/Panel.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
   import { ContentLoader } from "./content.svelte";
 
@@ -58,37 +57,30 @@
   </section>
 {/snippet}
 
-<aside aria-label="Properties">
-  <Panel label="Properties">
-    {#if selected === null}
-      <p class="none">Pick a definition in the library to see what it uses.</p>
-    {:else}
-      <p class="who">
-        <strong>
-          {entryOf(selected) ? displayName(entryOf(selected)!) : selected.id}
-        </strong>
-        <span class="kind">{kindLabel(selected.kind)}</span>
-        <code>{selected.id}</code>
-      </p>
-      {#if loader.error}
-        <ErrorNotice
-          error={loader.error}
-          onretry={() => void loader.load(selected)}
-        />
-      {:else if loader.view === null}
-        <p class="none">Loading...</p>
-      {:else}
-        {@render links("Uses", loader.view.uses, "It uses nothing.")}
-        {@render links("Used by", loader.view.used_by, "Nothing uses it.")}
-      {/if}
-    {/if}
-  </Panel>
-</aside>
+{#if selected === null}
+  <p class="none">Pick a definition in the library to see what it uses.</p>
+{:else}
+  <p class="who">
+    <strong>
+      {entryOf(selected) ? displayName(entryOf(selected)!) : selected.id}
+    </strong>
+    <span class="kind">{kindLabel(selected.kind)}</span>
+    <code>{selected.id}</code>
+  </p>
+  {#if loader.error}
+    <ErrorNotice
+      error={loader.error}
+      onretry={() => void loader.load(selected)}
+    />
+  {:else if loader.view === null}
+    <p class="none">Loading...</p>
+  {:else}
+    {@render links("Uses", loader.view.uses, "It uses nothing.")}
+    {@render links("Used by", loader.view.used_by, "Nothing uses it.")}
+  {/if}
+{/if}
 
 <style>
-  aside {
-    padding: var(--space-2);
-  }
   .who {
     display: flex;
     flex-wrap: wrap;
