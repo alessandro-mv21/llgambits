@@ -3,7 +3,7 @@
  *
  * This module is the source of truth for the colour values: `styles/tokens.css`
  * repeats them as CSS custom properties (`inkMuted` becomes `--ink-muted`) and
- * `theme.test.ts` fails if the two drift apart or if a text pair falls under
+ * `theme.test.ts` and `accent.test.ts` fail if the two drift apart or if a text pair falls under
  * WCAG AA (4.5:1).
  */
 
@@ -34,6 +34,60 @@ export interface Palette {
   positive: string;
 }
 
+/** The two colours that change with the accent. */
+export interface AccentColours {
+  /** The accent itself. */
+  accent: string;
+  /** Text and icons on an `accent` background. */
+  accentInk: string;
+}
+
+export type AccentName =
+  "vermilion" | "ochre" | "teal" | "cobalt" | "plum" | "graphite";
+
+/**
+ * The accent presets the user can pick, in menu order. Each one is a pair for
+ * light and dark that keeps `accent` on `paper`, `surface` and `sunken`, and
+ * `accentInk` on `accent`, at WCAG AA (4.5:1); `accent.test.ts` checks it.
+ * Vermilion is the default.
+ */
+export const ACCENTS: Record<
+  AccentName,
+  { label: string; light: AccentColours; dark: AccentColours }
+> = {
+  vermilion: {
+    label: "Vermilion (default)",
+    light: { accent: "#b53b0b", accentInk: "#ffffff" },
+    dark: { accent: "#ec7a45", accentInk: "#1b1814" },
+  },
+  ochre: {
+    label: "Ochre",
+    light: { accent: "#8a5a00", accentInk: "#ffffff" },
+    dark: { accent: "#e0a83a", accentInk: "#1b1814" },
+  },
+  teal: {
+    label: "Teal",
+    light: { accent: "#0f6b6b", accentInk: "#ffffff" },
+    dark: { accent: "#4fb3a9", accentInk: "#1b1814" },
+  },
+  cobalt: {
+    label: "Cobalt",
+    light: { accent: "#1d4ed8", accentInk: "#ffffff" },
+    dark: { accent: "#7ea6f6", accentInk: "#1b1814" },
+  },
+  plum: {
+    label: "Plum",
+    light: { accent: "#8a2c6b", accentInk: "#ffffff" },
+    dark: { accent: "#d688bf", accentInk: "#1b1814" },
+  },
+  graphite: {
+    label: "Graphite",
+    light: { accent: "#3d3833", accentInk: "#ffffff" },
+    dark: { accent: "#d9cfc0", accentInk: "#1b1814" },
+  },
+};
+
+/** The base palette; its accent is the default one (vermilion). */
 export const palette: Record<"light" | "dark", Palette> = {
   light: {
     paper: "#f6f2ea",
@@ -43,8 +97,7 @@ export const palette: Record<"light" | "dark", Palette> = {
     inkMuted: "#6b6150",
     rule: "#ddd5c7",
     border: "#cfc5b4",
-    accent: "#b53b0b",
-    accentInk: "#ffffff",
+    ...ACCENTS.vermilion.light,
     info: "#2f5d8a",
     danger: "#a33a2f",
     positive: "#2f6a4a",
@@ -57,8 +110,7 @@ export const palette: Record<"light" | "dark", Palette> = {
     inkMuted: "#a89f8f",
     rule: "#343029",
     border: "#4a4338",
-    accent: "#ec7a45",
-    accentInk: "#1b1814",
+    ...ACCENTS.vermilion.dark,
     info: "#7fa8d6",
     danger: "#e0877c",
     positive: "#7fbf9a",

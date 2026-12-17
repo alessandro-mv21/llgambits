@@ -4,7 +4,8 @@
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
   import { isMac } from "../platform";
-  import { theme } from "../state/theme.svelte";
+  import { ACCENTS, type AccentName } from "../palette";
+  import { accent, theme } from "../state/theme.svelte";
   import Button from "../ui/Button.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import Kbd from "../ui/Kbd.svelte";
@@ -16,6 +17,24 @@
   }
 
   let { projectName, onpalette, onclose }: Props = $props();
+
+  const names = Object.keys(ACCENTS) as AccentName[];
+  let swatches: HTMLButtonElement[] = $state([]);
+
+  /** Arrow keys move to the next or previous swatch and choose it. */
+  function onswatchkey(event: KeyboardEvent, index: number) {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const target = (index + step + names.length) % names.length;
+    accent.set(names[target]);
+    swatches[target]?.focus();
+  }
 </script>
 
 <header>
@@ -57,6 +76,24 @@
       aria-pressed={theme.choice === "dark"}
     />
   </div>
+  <div class="accent" role="radiogroup" aria-label="Accent">
+    {#each names as name, index (name)}
+      <button
+        bind:this={swatches[index]}
+        type="button"
+        role="radio"
+        class="swatch"
+        aria-checked={accent.name === name}
+        aria-label={ACCENTS[name].label}
+        title={ACCENTS[name].label}
+        tabindex={accent.name === name ? 0 : -1}
+        style:--swatch-light={ACCENTS[name].light.accent}
+        style:--swatch-dark={ACCENTS[name].dark.accent}
+        onclick={() => accent.set(name)}
+        onkeydown={(event) => onswatchkey(event, index)}
+      ></button>
+    {/each}
+  </div>
   <Button variant="quiet" onclick={onclose}>Close project</Button>
 </header>
 
@@ -73,9 +110,36 @@
     font-size: var(--text-lg);
   }
   .mode,
-  .theme {
+  .theme,
+  .accent {
     display: flex;
     gap: var(--space-1);
+  }
+  .accent {
+    align-items: center;
+  }
+  /* A square of the accent's colour in the current theme; the checked one is
+     framed in ink. */
+  .swatch {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    cursor: pointer;
+    background: var(--swatch-light);
+    border: var(--rule-width) solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  :global(:root[data-theme="dark"]) .swatch {
+    background: var(--swatch-dark);
+  }
+  .swatch[aria-checked="true"] {
+    border: 2px solid var(--ink);
+    outline: 2px solid var(--paper);
+    outline-offset: -4px;
+  }
+  .swatch:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
   .spacer {
     flex: 1;

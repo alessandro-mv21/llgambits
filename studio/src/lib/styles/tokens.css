@@ -66,3 +66,69 @@
   --positive: #7fbf9a;
   color-scheme: dark;
 }
+
+/*
+ * Accent presets: `data-accent` on the root element picks one. The theme is
+ * always a concrete `data-theme` (an "auto" choice is resolved in script), so
+ * no media query is needed here.
+ */
+
+:root[data-theme="light"][data-accent="vermilion"] {
+  --accent: #b53b0b;
+  --accent-ink: #ffffff;
+}
+
+:root[data-theme="dark"][data-accent="vermilion"] {
+  --accent: #ec7a45;
+  --accent-ink: #1b1814;
+}
+
+:root[data-theme="light"][data-accent="ochre"] {
+  --accent: #8a5a00;
+  --accent-ink: #ffffff;
+}
+
+:root[data-theme="dark"][data-accent="ochre"] {
+  --accent: #e0a83a;
+  --accent-ink: #1b1814;
+}
+
+:root[data-theme="light"][data-accent="teal"] {
+  --accent: #0f6b6b;
+  --accent-ink: #ffffff;
+}
+
+:root[data-theme="dark"][data-accent="teal"] {
+  --accent: #4fb3a9;
+  --accent-ink: #1b1814;
+}
+
+:root[data-theme="light"][data-accent="cobalt"] {
+  --accent: #1d4ed8;
+  --accent-ink: #ffffff;
+}
+
+:root[data-theme="dark"][data-accent="cobalt"] {
+  --accent: #7ea6f6;
+  --accent-ink: #1b1814;
+}
+
+:root[data-theme="light"][data-accent="plum"] {
+  --accent: #8a2c6b;
+  --accent-ink: #ffffff;
+}
+
+:root[data-theme="dark"][data-accent="plum"] {
+  --accent: #d688bf;
+  --accent-ink: #1b1814;
+}
+
+:root[data-theme="light"][data-accent="graphite"] {
+  --accent: #3d3833;
+  --accent-ink: #ffffff;
+}
+
+:root[data-theme="dark"][data-accent="graphite"] {
+  --accent: #d9cfc0;
+  --accent-ink: #1b1814;
+}

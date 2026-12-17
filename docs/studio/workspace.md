@@ -2,9 +2,9 @@
 
 Opening a project shows the workspace. The **top bar** has the project name,
 the Design / Play switch (Play is disabled until a later version), the
-command palette button, the theme (system, light, dark) and Close project,
-which goes back to the picker. The server keeps the project open; closing only
-leaves the page.
+command palette button, the theme (system, light, dark), the accent colour
+and Close project, which goes back to the picker. The server keeps the project
+open; closing only leaves the page.
 
 Below it, four areas:
 
@@ -96,6 +96,32 @@ studio server"; it goes away when the server answers again.
 A file that stops being valid does not disappear: it stays in the library with
 its problems, and its text is shown as it is on disk.
 
+## Theme and accent
+
+The theme and the accent are independent, and both are remembered in the
+browser. The accent is a row of small squares in the top bar, next to the
+theme buttons; the current one has a dark frame, and the name of each shows as
+a tooltip. Click one, or focus the row and use the arrow keys, which move to
+the next square and choose it.
+
+The presets (each has a light and a dark value, chosen so that accent text
+meets WCAG AA, 4.5:1, on the paper, surface and sunken colours):
+
+| Name | Light | Dark |
+|---|---|---|
+| Vermilion (default) | `#b53b0b` | `#ec7a45` |
+| Ochre | `#8a5a00` | `#e0a83a` |
+| Teal | `#0f6b6b` | `#4fb3a9` |
+| Cobalt | `#1d4ed8` | `#7ea6f6` |
+| Plum | `#8a2c6b` | `#d688bf` |
+| Graphite | `#3d3833` | `#d9cfc0` |
+
+To add or change a preset, edit `ACCENTS` in `studio/src/lib/palette.ts` and
+mirror it in `studio/src/lib/styles/tokens.css` (one block per accent and
+theme); a test fails if they differ or if a pair falls under 4.5:1. The
+"system" theme is resolved in script to a concrete light or dark before the
+accent applies, so the accent works the same in every theme mode.
+
 ## Keyboard
 
 | Keys | Does |
@@ -107,5 +133,6 @@ its problems, and its text is shown as it is on disk.
 | Middle click | On a tab, closes it |
 | Left, Right, Up, Down | On a focused divider, resize by 16 pixels |
 | Enter, double click | On a divider, collapse or restore the area |
+| Left, Right, Up, Down | On a focused accent square, choose the previous or next accent |
 
 Ctrl+W is not used: the browser keeps it.

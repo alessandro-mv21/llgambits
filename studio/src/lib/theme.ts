@@ -1,3 +1,5 @@
+import { ACCENTS, type AccentName } from "./palette";
+
 export type ThemeChoice = "system" | "light" | "dark";
 
 const STORAGE_KEY = "studio.theme";
@@ -79,4 +81,44 @@ export function watchTheme(choice: ThemeChoice): () => void {
   const onChange = () => applyTheme(choice);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
+}
+
+const ACCENT_KEY = "studio.accent";
+const DEFAULT_ACCENT: AccentName = "vermilion";
+
+function isAccentName(value: string): value is AccentName {
+  return Object.hasOwn(ACCENTS, value);
+}
+
+/**
+ * The remembered accent; vermilion when nothing valid is stored or the
+ * storage is missing or fails.
+ */
+export function loadAccent(storage: Storage | null): AccentName {
+  try {
+    const stored = storage?.getItem(ACCENT_KEY) ?? null;
+    return stored !== null && isAccentName(stored) ? stored : DEFAULT_ACCENT;
+  } catch {
+    return DEFAULT_ACCENT;
+  }
+}
+
+/**
+ * Remembers the accent; does nothing when the storage is missing or fails.
+ */
+export function saveAccent(storage: Storage | null, name: AccentName): void {
+  try {
+    storage?.setItem(ACCENT_KEY, name);
+  } catch {
+    // The choice only lasts until the page is closed.
+  }
+}
+
+/**
+ * Sets `data-accent` on the root element. The accent is independent of the
+ * theme: `tokens.css` has a block for each pair of accent and `data-theme`
+ * (which is always light or dark, also for the "system" choice).
+ */
+export function applyAccent(name: AccentName): void {
+  document.documentElement.dataset.accent = name;
 }

@@ -1,6 +1,10 @@
+import type { AccentName } from "../palette";
 import {
+  applyAccent,
   browserStorage,
+  loadAccent,
   loadThemeChoice,
+  saveAccent,
   saveThemeChoice,
   type ThemeChoice,
 } from "../theme";
@@ -24,3 +28,17 @@ class ThemeState {
 }
 
 export const theme = new ThemeState();
+
+/** The accent colour the user chose, remembered in `localStorage`. */
+class AccentState {
+  name: AccentName = $state(loadAccent(browserStorage()));
+
+  /** Chooses an accent, shows it and remembers it. */
+  set(name: AccentName): void {
+    this.name = name;
+    applyAccent(name);
+    saveAccent(browserStorage(), name);
+  }
+}
+
+export const accent = new AccentState();
