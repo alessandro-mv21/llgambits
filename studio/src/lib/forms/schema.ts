@@ -89,13 +89,18 @@ export function resolve(root: JsonSchema, node: JsonSchema): JsonSchema {
  * wherever it is used, which makes the schema of a recursive one (a condition
  * holds conditions) a cycle: walk it with care, and never serialise it.
  *
+ * Every node it makes is marked as linked, and so is a copy of one (what
+ * `describe` passes on to a wrapped node), so a node taken from a linked
+ * schema can be given to `link` again and comes back as it is.
+ *
  * Args:
- *   root: The schema of a kind.
+ *   root: The schema of a kind, with its `$defs`; or any node of a linked one.
  *
  * Returns:
  *   The linked schema, without `$defs`; the same one for the same root.
  */
 export function link(root: JsonSchema): JsonSchema {
+  if (LINKED in root) return root;
   const known = linked.get(root);
   if (known) return known;
   const targets = new Map<string, JsonSchema>();
@@ -104,7 +109,7 @@ export function link(root: JsonSchema): JsonSchema {
     const { $ref, ...beside } = node;
     let target = targets.get($ref);
     if (target === undefined) {
-      target = {};
+      target = mark({});
       targets.set($ref, target);
       Object.assign(target, visitAll(resolve(root, { $ref })));
     }
@@ -115,7 +120,7 @@ export function link(root: JsonSchema): JsonSchema {
     for (const [key, value] of Object.entries(node)) {
       if (key !== "$defs") out[key] = visitChildren(key, value);
     }
-    return out as JsonSchema;
+    return mark(out as JsonSchema);
   };
   const visitChildren = (key: string, value: unknown): unknown => {
     if (key === "properties" || key === "patternProperties") {
@@ -137,6 +142,14 @@ export function link(root: JsonSchema): JsonSchema {
 }
 
 const linked = new WeakMap<JsonSchema, JsonSchema>();
+
+/** Marks a node as made by `link`; a spread copy of it keeps the mark. */
+const LINKED = Symbol("linked");
+
+function mark(node: JsonSchema): JsonSchema {
+  (node as Record<symbol, unknown>)[LINKED] = true;
+  return node;
+}
 
 const NOTES = ["title", "description", "x-refers-to", "x-unit"] as const;
 

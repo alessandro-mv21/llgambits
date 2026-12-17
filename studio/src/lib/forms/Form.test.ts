@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import { kindSchemas } from "../content/schemas";
 import Form from "./Form.svelte";
+import { describe as shapeOf, link } from "./schema";
 
 const skill = {
   format: 2,
@@ -199,5 +200,20 @@ describe("Form", () => {
     expect(lastChange(onchange)).toMatchObject({
       board: { width: 1, height: 1 },
     });
+  });
+
+  it("edits a part of a definition: a recursive union of conditions", async () => {
+    const entry = shapeOf(link(kindSchemas.skills).properties!.effects);
+    if (entry.kind !== "list") throw new Error("not a list");
+    const item = shapeOf(entry.item);
+    if (item.kind !== "object") throw new Error("not an object");
+    const condition = shapeOf(item.properties.if);
+    if (condition.kind !== "nullable") throw new Error("not nullable");
+    const value = { all: [{ has_status: "poison", of: "other" }] };
+    const onchange = mount({ schema: condition.inner, value, hidden: [] });
+    expect(screen.getByLabelText("If type")).toBeTruthy();
+    expect(screen.getByLabelText("Has status")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Add to All" }));
+    expect(lastChange<typeof value>(onchange).all).toHaveLength(2);
   });
 });

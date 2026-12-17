@@ -1,27 +1,31 @@
 <script lang="ts">
   import { referenceChoices, type Choices } from "./choices";
-  import Control from "./Control.svelte";
   import ObjectControl from "./controls/ObjectControl.svelte";
   import { provideForm } from "./context";
+  import Node from "./Node.svelte";
   import { formatPath } from "./paths";
   import { describe, link, type JsonSchema } from "./schema";
 
   interface Props {
-    /** The schema of a kind of content, as `schemas.json` has it. */
+    /**
+     * What to edit: the schema of a kind of content as `schemas.json` has it,
+     * or any node of a linked schema (see `link`), to edit a part of a
+     * definition.
+     */
     schema: JsonSchema;
-    /** The definition being edited. */
+    /** The definition, or the part of it that `schema` describes. */
     value: unknown;
     /** Called with the whole definition, changed, whenever a field changes. */
     onchange: (value: unknown) => void;
     /**
      * What the engine found wrong, in words, by the path of the field
-     * (`effects[0].effect.power`) relative to `value`; the empty path is the
-     * definition as a whole.
+     * (`effects[0].effect.power`) relative to `value`; the empty path is
+     * `value` as a whole.
      */
     problems?: Readonly<Record<string, readonly string[]>>;
     /** What a reference can point to; see `Choices`. */
     choices?: Choices;
-    /** Names of the properties of the definition not to show. */
+    /** Names of the properties of an object `schema` not to show. */
     hidden?: readonly string[];
   }
 
@@ -47,14 +51,14 @@
 </script>
 
 <div class="form">
-  {#if whole.length > 0}
-    <ul class="problems">
-      {#each whole as problem, i (i)}
-        <li><span class="visually-hidden">Problem: </span>{problem}</li>
-      {/each}
-    </ul>
-  {/if}
   {#if shape.kind === "object"}
+    {#if whole.length > 0}
+      <ul class="problems">
+        {#each whole as problem, i (i)}
+          <li><span class="visually-hidden">Problem: </span>{problem}</li>
+        {/each}
+      </ul>
+    {/if}
     <ObjectControl
       node={root}
       {shape}
@@ -66,7 +70,13 @@
       {hidden}
     />
   {:else}
-    <Control node={root} {value} {onchange} path={[]} label="" {id} />
+    <Node
+      node={root}
+      {value}
+      {onchange}
+      path={[]}
+      label={root.title ?? "Value"}
+    />
   {/if}
 </div>
 

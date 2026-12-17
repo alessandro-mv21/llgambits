@@ -61,6 +61,20 @@ describe("link", () => {
   });
 });
 
+describe("link, again", () => {
+  it("gives a linked schema, and any node of one, back as it is", () => {
+    expect(link(skills)).toBe(linked);
+    expect(link(linked)).toBe(linked);
+    const entry = shapeOf(at(linked, "effects"));
+    if (entry.kind !== "list") throw new Error("not a list");
+    expect(link(entry.item)).toBe(entry.item);
+    // The node `describe` makes of a wrapped one is a copy, and is linked too.
+    const condition = shapeOf(at(linked, "effects", "if"));
+    if (condition.kind !== "nullable") throw new Error("not nullable");
+    expect(link(condition.inner)).toBe(condition.inner);
+  });
+});
+
 describe("describe", () => {
   it("classifies the scalars", () => {
     expect(shapeOf(at(linked, "name"))).toEqual({
