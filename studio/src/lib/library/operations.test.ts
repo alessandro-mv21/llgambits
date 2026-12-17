@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorSet } from "../editor/editor.svelte";
 import { project } from "../state/project.svelte";
-import { tabKey, TabsState, type TabRef } from "../state/tabs.svelte";
 import {
-  contentRefs,
+  PRESENTATION,
+  tabKey,
+  TabsState,
+  type Tab,
+  type TabRef,
+} from "../state/tabs.svelte";
+import {
+  renamedTabs,
   createContent,
   deleteContent,
   duplicateContent,
@@ -70,14 +76,14 @@ describe("usersOf", () => {
   });
 });
 
-describe("contentRefs", () => {
-  it("leaves out the files that are not definitions", () => {
+describe("renamedTabs", () => {
+  it("gives the presentation's tab to the file that is no definition", () => {
     expect(
-      contentRefs([
+      renamedTabs([
         { path: "content/skills/a.json", kind: "skills", id: "a" },
         { path: "presentation.json", kind: null, id: null },
       ]),
-    ).toEqual([{ kind: "skills", id: "a" }]);
+    ).toEqual([{ kind: "skills", id: "a" }, { kind: "presentation" }]);
   });
 });
 
@@ -181,7 +187,7 @@ describe("the calls", () => {
 });
 
 /** What `LibraryOperations` asks of an editor. */
-function fakeEditor(ref: TabRef, state: "saved" | "error" = "saved") {
+function fakeEditor(ref: Tab, state: "saved" | "error" = "saved") {
   const editor = {
     ref,
     key: tabKey(ref),
@@ -221,7 +227,7 @@ describe("the operations of the workspace", () => {
     calls.GET.mockImplementation(async () => ok([]));
     open = [];
     const editors = {
-      get: (ref: TabRef) => open.find((editor) => editor.key === tabKey(ref)),
+      of: (tab: Tab) => open.find((editor) => editor.key === tabKey(tab)),
     } as unknown as EditorSet;
     ops = new LibraryOperations(new TabsState(null, "/p"), editors);
   });
@@ -231,7 +237,7 @@ describe("the operations of the workspace", () => {
     const order: string[] = [];
     for (const editor of open) {
       editor.flush.mockImplementation(async () => {
-        order.push(`flush ${editor.ref.id}`);
+        order.push(`flush ${editor.key}`);
       });
     }
     calls.POST.mockImplementation(async () => {
@@ -240,8 +246,8 @@ describe("the operations of the workspace", () => {
     });
     await ops.applyRename(fireball, "bolt", [attack]);
     expect(order.slice(0, 2).sort()).toEqual([
-      "flush attack",
-      "flush fireball",
+      "flush skills/attack",
+      "flush skills/fireball",
     ]);
     expect(order[2]).toBe("rename");
     // The editor of a file that is not rewritten is left alone.
@@ -249,6 +255,31 @@ describe("the operations of the workspace", () => {
     expect(open[1].expectRewrite).toHaveBeenCalledOnce();
     expect(open[1].cancelRewrite).not.toHaveBeenCalled();
     expect(ops.message?.text).toBe("Renamed Fireball to bolt.");
+  });
+
+  it("saves the presentation's editor too when the rename rewrites presentation.json, and expects the rewrite", async () => {
+    open = [fakeEditor(fireball), fakeEditor(PRESENTATION)];
+    calls.POST.mockResolvedValue(
+      ok({
+        files: [{ path: "presentation.json", kind: null, id: null }],
+        unreadable: [],
+        revision: 2,
+      }),
+    );
+    await ops.applyRename(fireball, "bolt", [PRESENTATION]);
+    expect(open[1].flush).toHaveBeenCalledOnce();
+    expect(open[1].expectRewrite).toHaveBeenCalledOnce();
+    expect(open[1].cancelRewrite).not.toHaveBeenCalled();
+  });
+
+  it("names the presentation when its editor stays unsaved", async () => {
+    open = [fakeEditor(fireball), fakeEditor(PRESENTATION, "error")];
+    await expect(
+      ops.applyRename(fireball, "bolt", [PRESENTATION]),
+    ).rejects.toThrow(
+      "The open editor of the presentation (the disk is full) has changes that are not saved. Settle that first.",
+    );
+    expect(calls.POST).not.toHaveBeenCalled();
   });
 
   it("refuses, naming the editors, when one stays unsaved", async () => {

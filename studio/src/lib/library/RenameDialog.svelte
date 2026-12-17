@@ -1,14 +1,14 @@
 <script lang="ts">
   import { asApiError, type ApiError } from "../api/client";
   import { isKind, kindLabel } from "../kinds";
-  import type { TabRef } from "../state/tabs.svelte";
+  import type { Tab, TabRef } from "../state/tabs.svelte";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
   import TextField from "../ui/TextField.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
   import {
     idProblem,
-    contentRefs,
+    renamedTabs,
     idsOf,
     renameContent,
     type RenamePlan,
@@ -18,9 +18,9 @@
     /** The definition to rename. */
     ref: TabRef;
     /**
-     * Saves what the open editor of the definition has pending, so that the
-     * check sees the file as the designer sees it; it throws, with the reason
-     * in words, when something stays unsaved.
+     * Saves what the open editors of the definition and of the presentation
+     * have pending, so that the check sees the files as the designer sees
+     * them; it throws, with the reason in words, when something stays unsaved.
      */
     flush: () => Promise<void>;
     /**
@@ -28,7 +28,7 @@
      * includes saving the open editors of all of them first; it throws, with
      * the reason in words, when it cannot.
      */
-    rename: (newId: string, files: TabRef[]) => Promise<void>;
+    rename: (newId: string, files: Tab[]) => Promise<void>;
     /** The dialog was closed. */
     onclose: () => void;
   }
@@ -71,7 +71,7 @@
 
   async function apply() {
     if (!checked || busy || plan === null) return;
-    const files = contentRefs(plan.files);
+    const files = renamedTabs(plan.files);
     await run(() => rename(newId, files));
   }
 

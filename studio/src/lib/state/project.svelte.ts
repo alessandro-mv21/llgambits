@@ -187,6 +187,36 @@ class ProjectState {
     return library && problems;
   }
 
+  /**
+   * Saves the project's name, seed and team colours over its `project.json`.
+   * The summary the server answers with replaces the one the page has, so
+   * the board's rings and the top bar change at once.
+   *
+   * Throws:
+   *   ApiError: If the server refuses or cannot be reached.
+   */
+  async saveSettings(settings: {
+    name: string;
+    seed: number;
+    team_colours: ProjectSummary["team_colours"];
+  }): Promise<void> {
+    const known = this.summary;
+    if (known === null) {
+      throw new ApiError(0, { message: "No project is open." });
+    }
+    const saved = await unwrap(
+      api.PUT("/api/project/settings", {
+        body: { project: known.path, ...settings },
+      }),
+    );
+    const current = this.summary;
+    if (current?.path !== saved.path) return;
+    this.summary = {
+      ...saved,
+      revision: Math.max(saved.revision, current.revision),
+    };
+  }
+
   #libraryCall = 0;
   #problemsCall = 0;
 }

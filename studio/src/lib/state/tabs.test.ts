@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TabsState } from "./tabs.svelte";
+import { PRESENTATION, tabKey, TabsState } from "./tabs.svelte";
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -36,10 +36,10 @@ describe("TabsState", () => {
     tabs.open(goblin);
     tabs.focus(attack);
     tabs.rename(attack, "strike");
-    expect(tabs.list.map((tab) => tab.id)).toEqual([
-      "fireball",
-      "strike",
-      "goblin",
+    expect(tabs.list.map(tabKey)).toEqual([
+      "skills/fireball",
+      "skills/strike",
+      "units/goblin",
     ]);
     expect(tabs.active).toEqual({ kind: "skills", id: "strike" });
     tabs.rename(fireball, "bolt");
@@ -117,5 +117,30 @@ describe("TabsState", () => {
     const tabs = new TabsState(storage, "/p");
     expect(tabs.list).toEqual([fireball]);
     expect(tabs.active).toEqual(fireball);
+  });
+
+  it("has a tab for the presentation, which is no definition and has no id", () => {
+    const tabs = new TabsState(null, "/p");
+    tabs.open(fireball);
+    tabs.open(PRESENTATION);
+    tabs.open({ kind: "presentation" });
+    expect(tabs.list).toEqual([fireball, PRESENTATION]);
+    expect(tabs.active).toEqual(PRESENTATION);
+    expect(tabs.activeDefinition).toBeNull();
+    tabs.focus(fireball);
+    expect(tabs.activeDefinition).toEqual(fireball);
+    // A rename of a definition leaves it alone.
+    tabs.rename(fireball, "bolt");
+    expect(tabs.list).toEqual([{ kind: "skills", id: "bolt" }, PRESENTATION]);
+  });
+
+  it("remembers the presentation tab", () => {
+    const storage = memoryStorage();
+    const tabs = new TabsState(storage, "/p");
+    tabs.open(fireball);
+    tabs.open(PRESENTATION);
+    const again = new TabsState(storage, "/p");
+    expect(again.list).toEqual([fireball, PRESENTATION]);
+    expect(again.active).toEqual(PRESENTATION);
   });
 });

@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind } from "../kinds";
+import { presentation } from "../presentation/presentation.svelte";
 import { project } from "../state/project.svelte";
 import { EditorState } from "./editor.svelte";
 import EditorHeader from "./EditorHeader.svelte";
@@ -41,10 +42,14 @@ function viewOf(kind: string, id: string, extra = {}) {
 }
 
 async function header(
-  kind: "scenarios" | "skills",
+  kind: "scenarios" | "skills" | "units" | "statuses" | "zones",
   id: string,
   extra = {},
-  props: { onopen?: () => void; onrename?: () => void } = {},
+  props: {
+    onopen?: () => void;
+    onrename?: () => void;
+    oneditlook?: () => void;
+  } = {},
 ) {
   get.mockResolvedValue({
     data: viewOf(kind, id, extra),
@@ -60,6 +65,7 @@ beforeEach(() => {
   get.mockReset();
   project.close();
   project.library = [];
+  presentation.forget();
 });
 
 describe("EditorHeader", () => {
@@ -162,5 +168,41 @@ describe("EditorHeader", () => {
       await header("scenarios", "duel");
       expect(screen.queryByText("Unplayable:")).toBeNull();
     });
+  });
+
+  it("shows how a status is drawn, with Edit look, as the presentation says", async () => {
+    presentation.file = {
+      format: 1,
+      statuses: { burn: { colour: "#112233", label: "BRN" } },
+    };
+    const oneditlook = vi.fn();
+    await header("statuses", "burn", {}, { oneditlook });
+    expect(screen.getByRole("img", { name: "Duel" }).textContent).toContain(
+      "BRN",
+    );
+    await fireEvent.click(screen.getByRole("button", { name: "Edit look" }));
+    expect(oneditlook).toHaveBeenCalledOnce();
+  });
+
+  it("draws a unit model as a token and a zone as its cell", async () => {
+    await header("units", "knight", {}, { oneditlook: vi.fn() });
+    expect(
+      screen
+        .getByRole("img", { name: "Duel" })
+        .querySelector('[data-part="body"]'),
+    ).toBeTruthy();
+    await header("zones", "lava", {}, { oneditlook: vi.fn() });
+    expect(
+      screen
+        .getAllByRole("img", { name: "Duel" })
+        .some((img) => img.tagName === "svg"),
+    ).toBe(true);
+  });
+
+  it("has no look for what is not drawn, or when it cannot open one", async () => {
+    await header("skills", "fireball", {}, { oneditlook: vi.fn() });
+    expect(screen.queryByRole("button", { name: "Edit look" })).toBeNull();
+    await header("statuses", "burn");
+    expect(screen.queryByRole("button", { name: "Edit look" })).toBeNull();
   });
 });

@@ -4,7 +4,8 @@ import type { Facing, Team } from "../content/types";
 import { isDoc, type Doc, type EditorState } from "../editor/editor.svelte";
 import { presentation } from "../presentation/presentation.svelte";
 import type { ResolvedToken } from "../presentation/look";
-import { displayName, project } from "../state/project.svelte";
+import { unitModels } from "../presentation/rows";
+import { project } from "../state/project.svelte";
 import { isCell, type UnitList } from "./edit";
 
 /**
@@ -126,11 +127,7 @@ export function useScene(editor: () => EditorState): {
     editor().loadUnits(project.summary?.revision);
   });
 
-  const models = $derived(
-    project.library
-      .filter((entry) => entry.kind === "units")
-      .map((entry) => ({ id: entry.id, name: displayName(entry) })),
-  );
+  const models = $derived(unitModels(project.library));
   const units = $derived(
     sceneUnits(editor().data, editor().unitViews, (unit) =>
       presentation.tokenFor(editor().ref.id, unit, models),

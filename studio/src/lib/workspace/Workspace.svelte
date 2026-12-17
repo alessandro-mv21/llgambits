@@ -15,6 +15,8 @@
   import TrashPanel from "../library/TrashPanel.svelte";
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
+  import PresentationEditorView from "../presentation/PresentationEditor.svelte";
+  import { sectionOf, type LookAddress } from "../presentation/rows";
   import ScenarioOutline from "../scenario/ScenarioOutline.svelte";
   import CreditsDialog from "../presentation/CreditsDialog.svelte";
   import { presentation } from "../presentation/presentation.svelte";
@@ -28,9 +30,12 @@
   } from "../state/project.svelte";
   import { selection } from "../state/selection.svelte";
   import {
+    isDefinition,
+    PRESENTATION,
     TabsState,
     tabDomId,
     tabKey,
+    type Tab,
     type TabRef,
   } from "../state/tabs.svelte";
   import { theme } from "../state/theme.svelte";
@@ -40,6 +45,7 @@
   import CloseProjectDialog from "./CloseProjectDialog.svelte";
   import CloseTabDialog from "./CloseTabDialog.svelte";
   import CommandPalette, { type PaletteItem } from "./CommandPalette.svelte";
+  import ProjectSettings from "./ProjectSettings.svelte";
   import SplitPane from "./SplitPane.svelte";
   import TabBar from "./TabBar.svelte";
   import TopBar from "./TopBar.svelte";
@@ -63,6 +69,7 @@
   let centreArea: HTMLElement | undefined = $state();
   let paletteOpen = $state(false);
   let creditsOpen = $state(false);
+  let settingsOpen = $state(false);
   let bottomTab = $state("problems");
   // One editor per open tab: switching tabs keeps its undo history, and
   // closing the tab saves what it has pending.
@@ -91,13 +98,24 @@
   const entries = $derived(
     new Map(project.library.map((e) => [tabKey(e), e] as const)),
   );
-  const tabLabel = (tab: TabRef) => {
+  const tabLabel = (tab: Tab) => {
+    if (!isDefinition(tab)) return "Presentation";
     const entry = entries.get(tabKey(tab));
     return entry ? displayName(entry) : tab.id;
   };
 
   const items: PaletteItem[] = $derived([
     { id: "action:theme", label: "Switch theme", run: () => theme.cycle() },
+    {
+      id: "action:presentation",
+      label: "Edit presentation",
+      run: () => tabs.open(PRESENTATION),
+    },
+    {
+      id: "action:settings",
+      label: "Project settings",
+      run: () => (settingsOpen = true),
+    },
     {
       id: "action:close",
       label: "Close project",
@@ -168,7 +186,7 @@
   $effect(() => {
     void activeKey;
     // Only a change of the active tab counts, not closing another one.
-    untrack(() => selection.set(tabs.active));
+    untrack(() => selection.set(tabs.activeDefinition));
   });
   onDestroy(() => selection.set(null));
 
@@ -179,7 +197,7 @@
   // while the selection is that tab (and not another definition picked in
   // the library).
   const activeEditor = $derived(
-    tabs.active ? editors.get(tabs.active) : undefined,
+    tabs.activeDefinition ? editors.get(tabs.activeDefinition) : undefined,
   );
   const propertiesEditor = $derived(
     activeEditor &&
@@ -194,8 +212,20 @@
   // picked in the library.
   $effect(() => {
     void activeEditor?.selections;
-    untrack(() => selection.set(tabs.active));
+    untrack(() => selection.set(tabs.activeDefinition));
   });
+
+  // The look of a definition or of a scenario's unit, in the presentation's
+  // tab, which is opened if need be.
+  function openLook(address: LookAddress) {
+    tabs.open(PRESENTATION);
+    editors.ensurePresentation().reveal(address);
+  }
+
+  function openDefinitionLook(ref: TabRef) {
+    const section = sectionOf(ref.kind);
+    if (section !== null) openLook({ section, id: ref.id });
+  }
 
   function openProblem(problem: Problem) {
     if (problem.kind === null || problem.id === null) return;
@@ -226,17 +256,17 @@
 
   // The tab whose close waits for the user: its editor has edits that cannot
   // be saved.
-  let closing: TabRef | null = $state(null);
-  const closingEditor = $derived(closing ? editors.get(closing) : undefined);
+  let closing: Tab | null = $state(null);
+  const closingEditor = $derived(closing ? editors.of(closing) : undefined);
 
   // Closing a tab saves what is pending first. If that does not work, the
   // user decides: the edits would be lost with the tab.
-  async function closeTab(tab: TabRef) {
-    const editor = editors.get(tab);
+  async function closeTab(tab: Tab) {
+    const editor = editors.of(tab);
     if (editor && !editor.saved) {
       await editor.flush();
       if (!editor.saved) {
-        closing = { kind: tab.kind, id: tab.id };
+        closing = tab;
         return;
       }
     }
@@ -319,6 +349,7 @@
 <div class="workspace">
   <TopBar
     projectName={summary.name}
+    onsettings={() => (settingsOpen = true)}
     onpalette={() => (paletteOpen = true)}
     onclose={() => void leaveProject()}
   />
@@ -350,10 +381,13 @@
           tabs={tabs.list}
           activeKey={tabs.activeKey}
           label={tabLabel}
-          describe={(tab) => `${kindLabel(tab.kind)} ${tab.id}`}
+          describe={(tab) =>
+            isDefinition(tab)
+              ? `${kindLabel(tab.kind)} ${tab.id}`
+              : "Presentation"}
           onfocus={(tab) => {
             tabs.focus(tab);
-            selection.set(tab);
+            selection.set(isDefinition(tab) ? tab : null);
           }}
           onclose={(tab) => void closeTab(tab)}
           onempty={() => centreArea?.focus()}
@@ -368,13 +402,22 @@
             tabindex="0"
           >
             {#key tabKey(tab)}
-              {@const editor = editors.get(tab)}
-              {#if editor}
-                <Editor
-                  {editor}
-                  onopen={open}
-                  onrename={() => ops.rename(tab)}
-                />
+              {#if !isDefinition(tab)}
+                {#if editors.presentation}
+                  <PresentationEditorView editor={editors.presentation} />
+                {/if}
+              {:else}
+                {@const editor = editors.get(tab)}
+                {#if editor}
+                  <Editor
+                    {editor}
+                    onopen={open}
+                    onrename={() => ops.rename(tab)}
+                    oneditlook={sectionOf(tab.kind) === null
+                      ? undefined
+                      : () => openDefinitionLook(tab)}
+                  />
+                {/if}
               {/if}
             {/key}
           </div>
@@ -391,7 +434,15 @@
       <aside aria-label="Properties">
         <Panel label="Properties">
           {#if propertiesEditor}
-            <EditorProperties editor={propertiesEditor} />
+            <EditorProperties
+              editor={propertiesEditor}
+              oneditlook={(unit) =>
+                openLook({
+                  section: "scenario_units",
+                  scenario: propertiesEditor.ref.id,
+                  id: unit.id,
+                })}
+            />
           {:else}
             <UsesPanel
               selected={selection.current}
@@ -463,7 +514,7 @@
     {:else if dialog.type === "rename"}
       <RenameDialog
         ref={dialog.ref}
-        flush={() => ops.flush([dialog.ref])}
+        flush={() => ops.flush([dialog.ref, PRESENTATION])}
         rename={async (newId, files) => {
           await ops.applyRename(dialog.ref, newId, files);
           void keepFocus();
@@ -493,6 +544,10 @@
       if (hadFocus) void refocus();
     }}
   />
+
+  {#if settingsOpen}
+    <ProjectSettings onclose={() => (settingsOpen = false)} />
+  {/if}
 
   {#if creditsOpen}
     <CreditsDialog onclose={() => (creditsOpen = false)} />

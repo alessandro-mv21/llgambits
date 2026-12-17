@@ -3,7 +3,12 @@
   import { api, ApiError, unwrap } from "../api/client";
   import { kindLabel } from "../kinds";
   import { project } from "../state/project.svelte";
-  import { tabDomId, tabKey, type TabsState } from "../state/tabs.svelte";
+  import {
+    isDefinition,
+    tabDomId,
+    tabKey,
+    type TabsState,
+  } from "../state/tabs.svelte";
   import { Poller } from "./watch";
 
   interface Props {
@@ -68,7 +73,9 @@
   $effect(() => {
     if (!project.libraryLoaded || project.libraryBehind) return;
     const known = new Set(project.library.map(tabKey));
-    const gone = tabs.list.filter((tab) => !known.has(tabKey(tab)));
+    const gone = tabs.list
+      .filter(isDefinition)
+      .filter((tab) => !known.has(tabKey(tab)));
     if (gone.length === 0) return;
     untrack(() => {
       const active = document.activeElement;

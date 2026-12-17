@@ -1,5 +1,5 @@
 import { SvelteMap } from "svelte/reactivity";
-import { api, asApiError, unwrap, type ApiError } from "../api/client";
+import { api, unwrap } from "../api/client";
 import { kindSchemas } from "../content/schemas";
 import { choicesFromLibrary, type Choices } from "../forms/choices";
 import { get, move, parsePath, remove, set } from "../forms/paths";
@@ -11,77 +11,52 @@ import {
   type JsonSchema,
 } from "../forms/schema";
 import { isKind, type Kind } from "../kinds";
+import type { ContentView } from "../library/content.svelte";
 import type { UnitViews } from "../scenario/scene.svelte";
 import { project, type Problem } from "../state/project.svelte";
-import { tabKey, type TabRef } from "../state/tabs.svelte";
 import {
-  Conflict,
-  createAutosave,
-  type Autosave,
-  type SaveState,
-} from "./autosave";
-import { fieldOfChange, History, historyShortcut } from "./history";
+  isDefinition,
+  PRESENTATION,
+  tabKey,
+  type Tab,
+  type TabRef,
+} from "../state/tabs.svelte";
+import {
+  isDoc,
+  SavedDocument,
+  type Doc,
+  type DocumentOptions,
+  type Phase,
+  type WriteRequest,
+} from "./document.svelte";
 import { entryOfField, LAYOUTS, type EntryListLayout } from "./layouts";
-import type { ContentView } from "../library/content.svelte";
+import { PresentationEditor } from "../presentation/presentationEditor.svelte";
 
-/** A definition as the file holds it: a JSON object. */
-export type Doc = Record<string, unknown>;
+export { isDoc, type Doc, type Phase };
 
 /** What is wrong with a field, as the server says it. */
 export type FieldProblem = Pick<Problem, "field" | "message">;
 
-/** Where an editor is in loading its definition. */
-export type Phase = "loading" | "failed" | "unreadable" | "ready";
-
-export interface EditorOptions {
-  /** Milliseconds between the last edit and the save; see `createAutosave`. */
-  delay?: number;
-}
-
-/** Whether a value is a JSON object, which is what a definition is. */
-export function isDoc(value: unknown): value is Doc {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Shown when the file changed on disk and was loaded again. */
-const RELOADED = "The file changed on disk and was reloaded.";
-
-/**
- * The text of a failed save, for people.
- *
- * Args:
- *   error: What `createAutosave` caught.
- */
-function whyNotSaved(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
+export type EditorOptions = DocumentOptions;
 
 /**
  * One definition being edited.
  *
- * It holds the document as the designer is changing it, the undo history,
- * which entry is selected, and what the server last said about the document
- * (the sentences of the entries, the problems, the summary). Edits are saved
- * a moment after the last one by autosave; the server's answer to a save is
- * what refreshes the sentences and the problems.
+ * On top of what every edited file has (see `SavedDocument`) it holds which
+ * entry is selected, and what the server last said of the document: the
+ * sentences of the entries, the problems, the summary. The server's answer to
+ * a save is what refreshes them.
  *
  * Every change to the document goes through `edit`, `editAt` or one of the
  * entry operations, each of which is one step of the history (typing in one
  * field is a single step). Library operations (rename, delete) are not part of
- * it. The state outlives the components that show it, so that switching tabs
- * keeps the history, and is ended with `dispose`.
+ * it.
  */
-export class EditorState {
+export class EditorState extends SavedDocument<ContentView> {
   readonly ref: { kind: Kind; id: string };
-  /** The folder of the project the definition belongs to. */
-  readonly projectPath: string | null;
 
-  /** The document being edited; null until it loads, or when the file is not a JSON object. */
-  data: Doc | null = $state.raw(null);
   /** The file's text; set only when it is not a JSON object, to show it. */
   text: string | null = $state(null);
-  /** Why the definition could not be loaded; null when it could. */
-  loadError: ApiError | null = $state(null);
   /** The path of the file, relative to the project. */
   path = $state("");
   /** What the definition is and does; null when it is incomplete. */
@@ -110,18 +85,6 @@ export class EditorState {
   showJson = $state(false);
   /** A field to focus, as a path inside what is selected; Properties takes it. */
   focusRequest: { field: string } | null = $state(null);
-
-  /** Where the edits are on their way to the file. */
-  saveState: SaveState = $state("saved");
-  /** Why the last save failed, in words; null when it did not. */
-  saveError: string | null = $state(null);
-  /** What happened to the document that the designer did not do. */
-  note = $state("");
-  /** Why "Load the file" failed, in words; null when it did not. */
-  conflictError: ApiError | null = $state(null);
-
-  canUndo = $state(false);
-  canRedo = $state(false);
 
   /** How far loading got. */
   phase: Phase = $derived(
@@ -154,53 +117,13 @@ export class EditorState {
     };
   });
 
-  #history: History<Doc> | null = null;
-  #baseHash = "";
-  #rewriteExpected = false;
-  #gestures = 0;
-  #knownRevision: number;
-  #loadCall = 0;
   #unitsCall = 0;
   #unitsAsked: { revision: number | undefined } | null = null;
-  readonly #autosave: Autosave<Doc>;
 
   constructor(ref: { kind: Kind; id: string }, options: EditorOptions = {}) {
+    super(options);
     this.ref = { kind: ref.kind, id: ref.id };
-    this.projectPath = project.summary?.path ?? null;
-    this.#knownRevision = project.summary?.revision ?? 0;
-    this.#autosave = createAutosave<Doc>({
-      save: (value, saveOptions) => this.#trackedSave(value, saveOptions),
-      delay: options.delay,
-      onstate: (state) => {
-        this.saveState = state;
-        this.saveError =
-          state === "error"
-            ? whyNotSaved(this.#autosave.error)
-            : state === "conflict"
-              ? "the file changed on disk"
-              : null;
-      },
-    });
     void this.reload();
-  }
-
-  /** Whether everything the designer did is in the file. */
-  get saved(): boolean {
-    return this.saveState === "saved";
-  }
-
-  /**
-   * Whether edits are waiting that nothing will save by itself: the last
-   * save failed, or the file changed under them. Closing the editor or the
-   * page loses them.
-   */
-  get stuck(): boolean {
-    return this.saveState === "error" || this.saveState === "conflict";
-  }
-
-  /** `tabKey` of the definition. */
-  get key(): string {
-    return tabKey(this.ref);
   }
 
   /** The lists of the definition that the centre shows entry by entry. */
@@ -213,9 +136,7 @@ export class EditorState {
     return kindSchemas[this.ref.kind];
   }
 
-  // ---- Loading ---------------------------------------------------------
-
-  async #fetch(): Promise<ContentView> {
+  protected fetch(): Promise<ContentView> {
     return unwrap(
       api.GET("/api/content/{kind}/{content_id}", {
         params: { path: { kind: this.ref.kind, content_id: this.ref.id } },
@@ -223,12 +144,24 @@ export class EditorState {
     );
   }
 
-  /** Takes in what the server says about the file as it is now. */
-  #adopt(view: ContentView): void {
-    this.loadError = null;
-    this.#baseHash = view.hash;
+  protected write(value: Doc, request: WriteRequest) {
+    return unwrap(
+      api.PUT("/api/content/{kind}/{content_id}", {
+        params: { path: { kind: this.ref.kind, content_id: this.ref.id } },
+        body: {
+          project: request.project,
+          base_hash: request.baseHash,
+          data: value,
+          force: request.force,
+        },
+        keepalive: request.keepalive,
+      }),
+    );
+  }
+
+  protected adopt(view: ContentView): void {
     this.path = view.path;
-    this.#derive(view);
+    this.derive(view);
     if (isDoc(view.data)) {
       this.data = view.data;
       this.text = null;
@@ -240,7 +173,7 @@ export class EditorState {
   }
 
   /** Takes in what the server says besides the document: sentences, problems... */
-  #derive(
+  protected derive(
     view: Pick<
       ContentView,
       "summary" | "sentences" | "problems" | "uses" | "used_by"
@@ -256,291 +189,8 @@ export class EditorState {
     this.usedBy = view.used_by.map(({ kind, id }) => ({ kind, id }));
   }
 
-  /** Loads the definition from the server, forgetting any error. */
-  async reload(): Promise<void> {
-    const call = ++this.#loadCall;
-    this.loadError = null;
-    try {
-      const view = await this.#fetch();
-      if (call !== this.#loadCall) return;
-      this.#adopt(view);
-      if (this.data !== null) this.#startHistory(this.data);
-    } catch (error) {
-      if (call === this.#loadCall) this.loadError = asApiError(error);
-    }
-  }
-
-  #startHistory(initial: Doc): void {
-    this.#history = new History(initial);
-    this.#syncHistory();
-  }
-
-  /**
-   * Tells the editor the project's revision changed. When the file is not
-   * what the editor last saw, it is loaded again if nothing is waiting to be
-   * saved, and otherwise the edits are in conflict with it.
-   *
-   * What the file says is only trusted if no save of this editor overlapped
-   * the request: a save in flight makes the answer older or newer than the
-   * file the editor believes in. The request is made again once the save
-   * has settled.
-   */
-  async onRevision(revision: number): Promise<void> {
-    if (revision <= this.#knownRevision || this.phase === "loading") return;
-    this.#knownRevision = revision;
-    const call = ++this.#loadCall;
-    let view: ContentView;
-    for (;;) {
-      const epoch = this.#saveEpoch;
-      try {
-        view = await this.#fetch();
-      } catch {
-        // The file may be gone; the library says so, and closes the tab.
-        return;
-      }
-      if (call !== this.#loadCall) return;
-      if (this.#saving === null && epoch === this.#saveEpoch) break;
-      await this.#saving;
-      if (call !== this.#loadCall) return;
-    }
-    const settled = this.#autosave.state === "saved";
-    if (view.hash === this.#baseHash) {
-      // Others' changes can alter the sentences and the problems. The file is
-      // not the rewrite that is expected, which is still to come.
-      if (settled) this.#derive(view);
-      return;
-    }
-    const rewritten = this.#rewriteExpected;
-    this.#rewriteExpected = false;
-    if (settled) {
-      this.#adopt(view);
-      if (this.data !== null) {
-        // A rename's rewrite is not the designer's to undo: it would put the
-        // old id back in a file the rest of the library has moved on from.
-        if (rewritten) this.#startHistory(this.data);
-        else this.#pushLoaded(this.data);
-      }
-      this.note = RELOADED;
-    } else {
-      this.#autosave.conflict();
-    }
-  }
-
-  /**
-   * Announces that a library operation is about to rewrite the file (a rename
-   * changes the references in it). The next time the editor loads a file that
-   * differs from the one it has (a revision that leaves the file as it was does
-   * not count), it starts a new history from it instead of adding a step,
-   * since the operation is not the designer's edit. Call `cancelRewrite` if the
-   * operation fails.
-   */
-  expectRewrite(): void {
-    this.#rewriteExpected = true;
-  }
-
-  /** The operation announced by `expectRewrite` did not happen. */
-  cancelRewrite(): void {
-    this.#rewriteExpected = false;
-  }
-
-  #pushLoaded(value: Doc): void {
-    if (this.#history === null) this.#startHistory(value);
-    else this.#history.push(value);
-    this.#syncHistory();
-  }
-
-  // ---- Saving ----------------------------------------------------------
-
-  /** The save in flight, as a promise that never fails; null when none is. */
-  #saving: Promise<void> | null = null;
-  /** Grows when a save starts and when it ends, to tell a save overlapped a request. */
-  #saveEpoch = 0;
-
-  async #trackedSave(
-    value: Doc,
-    options: { force: boolean; keepalive: boolean },
-  ): Promise<void> {
-    const run = this.#save(value, options);
-    this.#saving = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    this.#saveEpoch += 1;
-    try {
-      await run;
-    } finally {
-      this.#saveEpoch += 1;
-      this.#saving = null;
-    }
-  }
-
-  async #save(
-    value: Doc,
-    { force, keepalive }: { force: boolean; keepalive: boolean },
-  ): Promise<void> {
-    if (this.projectPath === null) {
-      throw new Error("No project is open.");
-    }
-    let saved;
-    try {
-      saved = await unwrap(
-        api.PUT("/api/content/{kind}/{content_id}", {
-          params: { path: { kind: this.ref.kind, content_id: this.ref.id } },
-          body: {
-            project: this.projectPath,
-            base_hash: this.#baseHash,
-            data: value,
-            force,
-          },
-          keepalive,
-        }),
-      );
-    } catch (error) {
-      const failure = asApiError(error);
-      // The other 409, "Another project is open", is not about the file. The
-      // two are told apart by the message of `src/studio/writes.py`, which a
-      // server test pins; keep them in step.
-      if (
-        failure.status === 409 &&
-        failure.message.endsWith("changed on disk")
-      ) {
-        throw new Conflict(failure.message);
-      }
-      throw failure;
-    }
-    this.#baseHash = saved.hash;
-    this.#knownRevision = Math.max(this.#knownRevision, saved.revision);
-    // Only the answer to the latest document says anything about it.
-    if (value === this.data) this.#derive(saved);
-    void project.sync(saved.revision);
-  }
-
-  /**
-   * Saves what is pending now, trying again after a failed save. Resolves
-   * when nothing is left to try; `saveState` says whether everything is in
-   * the file.
-   */
-  flush(): Promise<void> {
-    return this.#autosave.flush();
-  }
-
-  /** After a conflict: replaces the document with the file; the edits stay in the history. */
-  async loadFile(): Promise<void> {
-    this.conflictError = null;
-    const call = ++this.#loadCall;
-    try {
-      const view = await this.#fetch();
-      if (call !== this.#loadCall) return;
-      this.#autosave.discard();
-      this.#adopt(view);
-      if (this.data !== null) this.#pushLoaded(this.data);
-      this.note =
-        "Loaded the file from disk. Your edits are in the undo history.";
-    } catch (error) {
-      if (call === this.#loadCall) this.conflictError = asApiError(error);
-    }
-  }
-
-  /** After a conflict: saves the document over the file. */
-  keepMine(): Promise<void> {
-    this.conflictError = null;
-    return this.#autosave.keepMine();
-  }
-
-  /** Saves what is pending and stops watching the page; call when the editor is closed. */
-  dispose(): Promise<void> {
-    return this.#autosave.dispose();
-  }
-
-  // ---- Editing ---------------------------------------------------------
-
-  /**
-   * Takes a new document from a form, from the JSON view or from a gesture.
-   *
-   * Args:
-   *   next: The new document; anything that is not an object, or is the one
-   *     the editor has, is ignored.
-   *   group: Names a gesture made of many edits, such as a stroke across the
-   *     board, so that the whole of it is one undo step. Edits that follow one
-   *     another with the same group merge, however long the gesture takes. The
-   *     group ends when an edit with another group or with none arrives, or on
-   *     an undo or a redo. Each gesture needs an id of its own: the id of a
-   *     group that ended would join the next edit that carries it to the step
-   *     before it, if nothing else was edited in between. Without a group,
-   *     edits to one field made less than a second apart merge by themselves
-   *     (see `History`).
-   */
-  edit(next: unknown, group?: string): void {
-    if (this.data === null || !isDoc(next) || Object.is(next, this.data))
-      return;
-    if (group === undefined) {
-      this.#commit(next, fieldOfChange(this.data, next));
-    } else {
-      // Prefixed, so that a gesture never joins the typing in a field.
-      this.#commit(next, `gesture:${group}`, Infinity);
-    }
-  }
-
-  /**
-   * A group id for `edit` that no other gesture of this editor has used, so
-   * that a gesture starts a step of its own even when an earlier one ended with
-   * the same id by coincidence (a component shown again has no memory of the
-   * ids it gave). Give it to every edit of one gesture, and a new one to each
-   * gesture.
-   */
-  gesture(): string {
-    return String(++this.#gestures);
-  }
-
-  /** Puts a value at a path of the document. */
-  editAt(path: string, value: unknown): void {
-    if (this.data === null) return;
-    this.edit(set(this.data, parsePath(path), value));
-  }
-
-  #commit(next: Doc, group?: string, window?: number): void {
-    this.data = next;
-    this.#history?.push(next, group, window);
-    this.#syncHistory();
-    this.note = "";
-    this.#autosave.change(next);
-  }
-
-  #syncHistory(): void {
-    this.canUndo = this.#history?.canUndo ?? false;
-    this.canRedo = this.#history?.canRedo ?? false;
-  }
-
-  /** Goes back one step. */
-  undo(): void {
-    this.#restore(this.#history?.undo() ?? null);
-  }
-
-  /** Does an undone step again. */
-  redo(): void {
-    this.#restore(this.#history?.redo() ?? null);
-  }
-
-  #restore(value: Doc | null): void {
-    if (value === null) return;
-    this.data = value;
-    this.#syncHistory();
+  protected restored(): void {
     this.#clampSelected();
-    this.note = "";
-    this.#autosave.change(value);
-  }
-
-  /**
-   * Handles Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (and Cmd on a Mac) from the
-   * keyboard: the editor's history is used even inside a text field, where
-   * the browser would undo its own.
-   */
-  handleKey(event: KeyboardEvent): void {
-    const action = historyShortcut(event);
-    if (action === null) return;
-    event.preventDefault();
-    if (action === "undo") this.undo();
-    else this.redo();
   }
 
   // ---- Entries ---------------------------------------------------------
@@ -638,7 +288,7 @@ export class EditorState {
     const items = this.entries(list);
     this.#reindex(list, [...items.map((_, i) => i), null]);
     this.selected = `${list}[${items.length}]`;
-    this.#commit(set(this.data, [list], [...items, blank(node)]));
+    this.commit(set(this.data, [list], [...items, blank(node)]));
   }
 
   /** Copies an entry just below itself, with a new id if it has one, and selects the copy. */
@@ -656,7 +306,7 @@ export class EditorState {
     order.splice(index + 1, 0, index);
     this.#reindex(list, order);
     this.selected = `${list}[${index + 1}]`;
-    this.#commit(set(this.data, [list], items.toSpliced(index + 1, 0, copy)));
+    this.commit(set(this.data, [list], items.toSpliced(index + 1, 0, copy)));
   }
 
   /** Takes an entry out of its list; if it was selected, the definition is. */
@@ -667,7 +317,7 @@ export class EditorState {
     order.splice(index, 1);
     this.#follow(list, order, (was) => was !== index);
     this.#reindex(list, order);
-    this.#commit(remove(this.data, [list, index]));
+    this.commit(remove(this.data, [list, index]));
   }
 
   /** Moves an entry to another place in its list; the selection and the sentences go with it. */
@@ -679,7 +329,7 @@ export class EditorState {
     order.splice(to, 0, ...order.splice(from, 1));
     this.#follow(list, order, () => true);
     this.#reindex(list, order);
-    this.#commit(next);
+    this.commit(next);
   }
 
   /**
@@ -793,21 +443,38 @@ export class EditorState {
   }
 }
 
+/** An editor of a tab: of a definition, or of the presentation. */
+export type TabEditor = EditorState | PresentationEditor;
+
 /**
  * The editors of the open tabs. An editor is made when its tab opens and
  * lives until the tab closes, so the undo history survives a switch of tab.
  */
 export class EditorSet {
   readonly #editors = new SvelteMap<string, EditorState>();
+  #presentation: PresentationEditor | null = $state.raw(null);
 
-  /** The editor of a tab, if it has one. */
+  /** The editor of a definition's tab, if it has one. */
   get(ref: TabRef): EditorState | undefined {
     return this.#editors.get(tabKey(ref));
   }
 
+  /** The editor of the presentation, while its tab is open. */
+  get presentation(): PresentationEditor | null {
+    return this.#presentation;
+  }
+
+  /** The editor of any tab, if it has one. */
+  of(tab: Tab): TabEditor | undefined {
+    return isDefinition(tab)
+      ? this.get(tab)
+      : (this.#presentation ?? undefined);
+  }
+
   /**
-   * The editor of a tab, made if it has none; undefined for a tab that is
-   * not of a kind of content (a stale tab restored from the browser).
+   * The editor of a definition's tab, made if it has none; undefined for a
+   * tab that is not of a kind of content (a stale tab restored from the
+   * browser).
    */
   ensure(ref: TabRef): EditorState | undefined {
     if (!isKind(ref.kind)) return undefined;
@@ -820,8 +487,14 @@ export class EditorSet {
     return editor;
   }
 
+  /** The editor of the presentation, made if it has none. */
+  ensurePresentation(): PresentationEditor {
+    this.#presentation ??= new PresentationEditor();
+    return this.#presentation;
+  }
+
   /** Makes the editors of the tabs that have none and closes those of tabs that are gone. */
-  sync(tabs: readonly TabRef[]): void {
+  sync(tabs: readonly Tab[]): void {
     const open = tabs.map(tabKey);
     for (const [key, editor] of [...this.#editors]) {
       if (!open.includes(key)) {
@@ -829,34 +502,48 @@ export class EditorSet {
         this.#editors.delete(key);
       }
     }
-    for (const tab of tabs) this.ensure(tab);
+    if (this.#presentation && !open.includes(tabKey(PRESENTATION))) {
+      void this.#presentation.dispose();
+      this.#presentation = null;
+    }
+    for (const tab of tabs) {
+      if (isDefinition(tab)) this.ensure(tab);
+      else this.ensurePresentation();
+    }
   }
 
-  /** Whether any editor has edits that nothing will save by itself; see `EditorState.stuck`. */
+  get #all(): TabEditor[] {
+    return [
+      ...this.#editors.values(),
+      ...(this.#presentation ? [this.#presentation] : []),
+    ];
+  }
+
+  /** Whether any editor has edits that nothing will save by itself; see `SavedDocument.stuck`. */
   get hasStuck(): boolean {
     return this.stuck.length > 0;
   }
 
-  /** The editors whose edits nothing will save by itself; see `EditorState.stuck`. */
-  get stuck(): EditorState[] {
-    return [...this.#editors.values()].filter((editor) => editor.stuck);
+  /** The editors whose edits nothing will save by itself; see `SavedDocument.stuck`. */
+  get stuck(): TabEditor[] {
+    return this.#all.filter((editor) => editor.stuck);
   }
 
   /** Saves what every editor has pending, trying again the saves that failed. */
   async flushAll(): Promise<void> {
-    await Promise.all([...this.#editors.values()].map((e) => e.flush()));
+    await Promise.all(this.#all.map((e) => e.flush()));
   }
 
   /** Tells every editor the revision of the project. */
   onRevision(revision: number): void {
-    for (const editor of this.#editors.values())
-      void editor.onRevision(revision);
+    for (const editor of this.#all) void editor.onRevision(revision);
   }
 
   /** Saves what every editor has pending and closes them. */
   async disposeAll(): Promise<void> {
-    const editors = [...this.#editors.values()];
+    const editors = this.#all;
     this.#editors.clear();
+    this.#presentation = null;
     await Promise.all(editors.map((editor) => editor.dispose()));
   }
 }

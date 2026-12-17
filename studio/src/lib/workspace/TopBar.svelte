@@ -12,11 +12,13 @@
 
   interface Props {
     projectName: string;
+    /** Opens the project's settings; the name is the button for it. */
+    onsettings: () => void;
     onpalette: () => void;
     onclose: () => void;
   }
 
-  let { projectName, onpalette, onclose }: Props = $props();
+  let { projectName, onsettings, onpalette, onclose }: Props = $props();
 
   const names = Object.keys(ACCENTS) as AccentName[];
   let swatches: HTMLButtonElement[] = $state([]);
@@ -38,7 +40,16 @@
 </script>
 
 <header>
-  <h1>{projectName}</h1>
+  <h1>
+    <button
+      type="button"
+      class="name"
+      title="Project settings"
+      onclick={onsettings}
+    >
+      {projectName}
+    </button>
+  </h1>
   <div class="mode" role="group" aria-label="Mode">
     <Button variant="quiet" aria-pressed="true">Design</Button>
     <Button
@@ -108,6 +119,19 @@
   h1 {
     margin: 0;
     font-size: var(--text-lg);
+  }
+  .name {
+    padding: var(--space-1) var(--space-2);
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: transparent;
+    border: var(--rule-width) solid transparent;
+    border-radius: var(--radius-md);
+  }
+  .name:hover {
+    background: var(--sunken);
+    border-color: var(--rule);
   }
   .mode,
   .theme,

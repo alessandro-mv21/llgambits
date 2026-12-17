@@ -5,12 +5,16 @@ import { ACCENTS } from "../palette";
 import { accent } from "../state/theme.svelte";
 import TopBar from "./TopBar.svelte";
 
+const onsettings = vi.fn();
+
 beforeEach(() => {
+  onsettings.mockReset();
   localStorage.clear();
   accent.set("vermilion");
   localStorage.clear();
   render(TopBar, {
     projectName: "demo",
+    onsettings,
     onpalette: vi.fn(),
     onclose: vi.fn(),
   });
@@ -73,5 +77,12 @@ describe("TopBar accent group", () => {
       .filter((r) => r.tabIndex === 0)
       .map((r) => r.getAttribute("aria-label"));
     expect(tabbable).toEqual(["Vermilion (default)"]);
+  });
+});
+
+describe("TopBar project name", () => {
+  it("is the button that opens the project settings", async () => {
+    await fireEvent.click(screen.getByRole("button", { name: "demo" }));
+    expect(onsettings).toHaveBeenCalledOnce();
   });
 });

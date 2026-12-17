@@ -4,7 +4,14 @@ import type { EditorSet } from "../editor/editor.svelte";
 import { kindLabel, type Kind } from "../kinds";
 import { displayName, project } from "../state/project.svelte";
 import { selection } from "../state/selection.svelte";
-import { tabKey, type TabRef, type TabsState } from "../state/tabs.svelte";
+import {
+  isDefinition,
+  PRESENTATION,
+  tabKey,
+  type Tab,
+  type TabRef,
+  type TabsState,
+} from "../state/tabs.svelte";
 
 export type SavedContent = components["schemas"]["SavedContent"];
 export type RenamePlan = components["schemas"]["RenameResult"];
@@ -118,12 +125,12 @@ export async function duplicateContent(ref: TabRef): Promise<SavedContent> {
 }
 
 /**
- * The definitions among the files a rename changes: `presentation.json` is
- * one of the files but not a definition, so it has no kind and no id.
+ * The tabs of the files a rename changes: a definition has one each, and
+ * `presentation.json`, which has no kind and no id, has the presentation's.
  */
-export function contentRefs(files: RenamePlan["files"]): TabRef[] {
-  return files.flatMap(({ kind, id }) =>
-    kind !== null && id !== null ? [{ kind, id }] : [],
+export function renamedTabs(files: RenamePlan["files"]): Tab[] {
+  return files.map(({ kind, id }) =>
+    kind !== null && id !== null ? { kind, id } : PRESENTATION,
   );
 }
 
@@ -262,14 +269,14 @@ export class LibraryOperations {
    * file).
    *
    * Args:
-   *   refs: The definitions; those with no open editor are skipped.
+   *   tabs: The tabs of the files; those with no open editor are skipped.
    *
    * Throws:
    *   Error: If something stays unsaved; the message names the editors and
    *     says what to do.
    */
-  async flush(refs: TabRef[]): Promise<void> {
-    const open = refs.flatMap((ref) => this.#editors.get(ref) ?? []);
+  async flush(tabs: Tab[]): Promise<void> {
+    const open = tabs.flatMap((tab) => this.#editors.of(tab) ?? []);
     await Promise.all(open.map((editor) => editor.flush()));
     const stuck = open.filter((editor) => !editor.saved);
     if (stuck.length === 0) return;
@@ -305,26 +312,24 @@ export class LibraryOperations {
   /**
    * Renames a definition and updates the references to it, the way the check
    * listed them. The open editors of the definition and of the files that
-   * change are saved first, and refuse the rename if they cannot be (a save
-   * after the rewrite would write the old id back). The editors of the files
-   * that change then load them again with a new history: the rewrite is not
-   * an edit to undo.
+   * change (the presentation's too, which holds the look of the definition)
+   * are saved first, and refuse the rename if they cannot be (a save after
+   * the rewrite would write the old id back). The editors of the files that
+   * change then load them again with a new history: the rewrite is not an
+   * edit to undo.
    *
    * Args:
    *   ref: The definition.
    *   newId: Its new id.
-   *   files: The files the check listed as referring to it.
+   *   files: The tabs of the files the check listed as changing (see
+   *     `renamedTabs`).
    *
    * Throws:
    *   Error: If an editor cannot be saved, or the server refuses.
    */
-  async applyRename(
-    ref: TabRef,
-    newId: string,
-    files: TabRef[],
-  ): Promise<void> {
+  async applyRename(ref: TabRef, newId: string, files: Tab[]): Promise<void> {
     await this.flush([ref, ...files]);
-    const rewriting = files.flatMap((file) => this.#editors.get(file) ?? []);
+    const rewriting = files.flatMap((file) => this.#editors.of(file) ?? []);
     for (const editor of rewriting) editor.expectRewrite();
     let applied: RenamePlan;
     try {
@@ -333,7 +338,7 @@ export class LibraryOperations {
       for (const editor of rewriting) editor.cancelRewrite();
       throw error;
     }
-    const rewritten = contentRefs(applied.files).map(tabKey);
+    const rewritten = renamedTabs(applied.files).map(tabKey);
     for (const editor of rewriting) {
       if (!rewritten.includes(editor.key)) editor.cancelRewrite();
     }
@@ -383,9 +388,10 @@ export class LibraryOperations {
     }
   }
 
-  #name(ref: TabRef): string {
-    const entry = project.library.find((e) => tabKey(e) === tabKey(ref));
-    return entry ? displayName(entry) : ref.id;
+  #name(tab: Tab): string {
+    if (!isDefinition(tab)) return "the presentation";
+    const entry = project.library.find((e) => tabKey(e) === tabKey(tab));
+    return entry ? displayName(entry) : tab.id;
   }
 
   #fail(error: unknown): void {

@@ -2,7 +2,7 @@
 import { render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { project } from "../state/project.svelte";
-import { TabsState } from "../state/tabs.svelte";
+import { PRESENTATION, tabKey, TabsState } from "../state/tabs.svelte";
 import ChangeWatcher from "./ChangeWatcher.svelte";
 
 const get = vi.hoisted(() => vi.fn());
@@ -75,9 +75,20 @@ describe("ChangeWatcher", () => {
     const tabs = tabsOf("fireball", "gone");
     render(ChangeWatcher, { tabs });
     await waitFor(() =>
-      expect(tabs.list.map((t) => t.id)).toEqual(["fireball"]),
+      expect(tabs.list.map(tabKey)).toEqual(["skills/fireball"]),
     );
     expect(screen.getByRole("status").textContent).toContain("skill gone");
+  });
+
+  it("leaves the presentation tab open: it is no file of the library", async () => {
+    get.mockRejectedValue(new Error("offline"));
+    openProject();
+    const tabs = tabsOf("gone");
+    tabs.open(PRESENTATION);
+    render(ChangeWatcher, { tabs });
+    await waitFor(() =>
+      expect(tabs.list.map(tabKey)).toEqual(["presentation"]),
+    );
   });
 
   it("closes nothing while the library is behind the revision", async () => {
@@ -118,7 +129,7 @@ describe("ChangeWatcher", () => {
     server.library = [entry("fireball")];
     await waitFor(() => expect(project.summary?.revision).toBe(2));
     expect(project.library.map((e) => e.id)).toEqual(["fireball"]);
-    expect(tabs.list.map((t) => t.id)).toEqual(["fireball"]);
+    expect(tabs.list.map(tabKey)).toEqual(["skills/fireball"]);
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toContain(
         "Files changed on disk: reloaded.",

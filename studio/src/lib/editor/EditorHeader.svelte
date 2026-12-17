@@ -1,10 +1,14 @@
 <script lang="ts">
   import { kindLabel } from "../kinds";
   import { parseUnplayableReason } from "../library";
+  import LookPreview from "../presentation/LookPreview.svelte";
+  import { presentation } from "../presentation/presentation.svelte";
+  import { resolveLook, sectionOf, unitModels } from "../presentation/rows";
   import { displayName, project } from "../state/project.svelte";
   import { tabKey, type TabRef } from "../state/tabs.svelte";
   import Button from "../ui/Button.svelte";
   import type { EditorState } from "./editor.svelte";
+  import SaveStatus from "./SaveStatus.svelte";
 
   interface Props {
     editor: EditorState;
@@ -12,9 +16,11 @@
     onopen: (ref: TabRef) => void;
     /** Starts renaming this definition; the Rename button shows only when it is given. */
     onrename?: () => void;
+    /** Opens the look of this definition for editing; its preview and Edit look show only when it is given. */
+    oneditlook?: () => void;
   }
 
-  let { editor, onopen, onrename }: Props = $props();
+  let { editor, onopen, onrename, oneditlook }: Props = $props();
 
   const entry = $derived(
     project.library.find((item) => tabKey(item) === editor.key),
@@ -28,6 +34,19 @@
   const description = $derived(
     typeof data.description === "string" ? data.description : "",
   );
+  // How the board draws it, for the kinds that have a look.
+  const look = $derived.by(() => {
+    const section = sectionOf(editor.ref.kind);
+    return section === null
+      ? null
+      : resolveLook(
+          presentation.file,
+          { section, id: editor.ref.id },
+          { name, model: null },
+          unitModels(project.library),
+          presentation.images,
+        );
+  });
   const nameOf = (ref: TabRef) => {
     const found = project.library.find((item) => tabKey(item) === tabKey(ref));
     return found ? displayName(found) : ref.id;
@@ -41,14 +60,6 @@
           project.library,
         )
       : null,
-  );
-
-  const status = $derived(
-    editor.saveState === "saved"
-      ? "Saved"
-      : editor.saveState === "error" || editor.saveState === "conflict"
-        ? `Not saved: ${editor.saveError ?? "something went wrong"}`
-        : "Saving…",
   );
 </script>
 
@@ -64,19 +75,7 @@
         {name}
       </button>
     </h2>
-    <p
-      class="status"
-      class:failed={editor.saveState === "error" ||
-        editor.saveState === "conflict"}
-      role="status"
-    >
-      {status}
-    </p>
-    {#if editor.saveState === "error"}
-      <Button variant="quiet" onclick={() => void editor.flush()}>
-        Try again
-      </Button>
-    {/if}
+    <SaveStatus {editor} />
   </div>
   <p class="meta">
     <span>{kindLabel(editor.ref.kind)}</span>
@@ -86,6 +85,12 @@
       <Button variant="quiet" onclick={onrename}>Rename</Button>
     {/if}
   </p>
+  {#if look && oneditlook}
+    <p class="look">
+      <LookPreview resolved={look} label={name} />
+      <Button variant="quiet" onclick={oneditlook}>Edit look</Button>
+    </p>
+  {/if}
   {#if description}<p class="description">{description}</p>{/if}
   <p class="summary" class:quiet={editor.summary === null}>
     {editor.summary ?? "No summary yet: the definition is incomplete."}
@@ -147,14 +152,6 @@
   .name[aria-current="true"] {
     border-bottom-color: var(--accent);
   }
-  .status {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--ink-muted);
-  }
-  .status.failed {
-    color: var(--danger);
-  }
   p {
     margin: 0;
   }
@@ -168,6 +165,11 @@
   }
   .meta code {
     font-size: var(--text-xs);
+  }
+  .look {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
   }
   .description {
     font-size: var(--text-sm);

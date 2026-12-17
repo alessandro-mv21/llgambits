@@ -6,11 +6,11 @@
   import UnitCards from "../scenario/UnitCards.svelte";
   import { displayName, project } from "../state/project.svelte";
   import type { TabRef } from "../state/tabs.svelte";
-  import Button from "../ui/Button.svelte";
   import Notice from "../ui/Notice.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
   import { isDoc, type EditorState } from "./editor.svelte";
   import EditorHeader from "./EditorHeader.svelte";
+  import SaveNotices from "./SaveNotices.svelte";
   import EntryList from "./EntryList.svelte";
   import { LAYOUTS } from "./layouts";
 
@@ -20,9 +20,11 @@
     onopen: (ref: TabRef) => void;
     /** Starts renaming this definition; the Rename button shows only when it is given. */
     onrename?: () => void;
+    /** Opens the look of this definition for editing; the header's Edit look shows only when it is given. */
+    oneditlook?: () => void;
   }
 
-  let { editor, onopen, onrename }: Props = $props();
+  let { editor, onopen, onrename, oneditlook }: Props = $props();
 
   const layout = $derived(LAYOUTS[editor.ref.kind]);
 
@@ -91,26 +93,8 @@
       aria-label="File text"
       tabindex="0">{editor.text}</pre>
   {:else}
-    {#if editor.saveState === "conflict"}
-      <Notice tone="danger">
-        <p>
-          {editor.path} changed on disk while you were editing it. Load the file to
-          see what is on disk; your edits stay in the undo history. Or keep your version,
-          which overwrites the file.
-        </p>
-        {#if editor.conflictError}<p>{editor.conflictError.message}</p>{/if}
-        <p class="buttons">
-          <Button onclick={() => void editor.loadFile()}>Load the file</Button>
-          <Button onclick={() => void editor.keepMine()}>
-            Keep my version
-          </Button>
-        </p>
-      </Notice>
-    {/if}
-    {#if editor.note}
-      <Notice>{editor.note}</Notice>
-    {/if}
-    <EditorHeader {editor} {onopen} {onrename} />
+    <SaveNotices {editor} path={editor.path} />
+    <EditorHeader {editor} {onopen} {onrename} {oneditlook} />
     {#if layout.battlefield}
       <section class="battlefield" aria-label="Battlefield">
         <BoardSwitch {editor} />
@@ -177,11 +161,6 @@
   }
   code {
     font-size: var(--text-xs);
-  }
-  .buttons {
-    display: flex;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
   }
   ul {
     margin: var(--space-1) 0 0;

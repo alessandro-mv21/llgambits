@@ -2,18 +2,18 @@
   import X from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
   import { isMac } from "../platform";
-  import { tabDomId, tabKey, type TabRef } from "../state/tabs.svelte";
+  import { tabDomId, tabKey, type Tab } from "../state/tabs.svelte";
 
   interface Props {
-    tabs: TabRef[];
+    tabs: Tab[];
     /** Key of the active tab. */
     activeKey: string | null;
     /** Text of a tab. */
-    label: (tab: TabRef) => string;
+    label: (tab: Tab) => string;
     /** Longer description of a tab, for its tooltip. */
-    describe: (tab: TabRef) => string;
-    onfocus: (tab: TabRef) => void;
-    onclose: (tab: TabRef) => void;
+    describe: (tab: Tab) => string;
+    onfocus: (tab: Tab) => void;
+    onclose: (tab: Tab) => void;
     /** Called when the last tab was closed from the keyboard; take the focus. */
     onempty?: () => void;
   }
@@ -35,7 +35,7 @@
 
   const closeShortcut = isMac ? "Option+W" : "Alt+W";
 
-  async function closeFromKeyboard(tab: TabRef) {
+  async function closeFromKeyboard(tab: Tab) {
     onclose(tab);
     await tick();
     if (!focusActive()) onempty?.();
@@ -72,7 +72,7 @@
   function onmousedown(event: MouseEvent) {
     if (event.button === 1) event.preventDefault();
   }
-  function onauxclick(event: MouseEvent, tab: TabRef) {
+  function onauxclick(event: MouseEvent, tab: Tab) {
     if (event.button !== 1) return;
     event.preventDefault();
     onclose(tab);

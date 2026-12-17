@@ -40,6 +40,7 @@
   import Icon from "../presentation/Icon.svelte";
   import type { ResolvedZone } from "../presentation/look";
   import Token from "../presentation/Token.svelte";
+  import ZonePattern from "../presentation/ZonePattern.svelte";
   import {
     cellAt,
     cellKey,
@@ -361,24 +362,7 @@
     <defs>
       {#each patterned as zone (zone)}
         {@const look = zoneLooks[zone]}
-        <pattern
-          id={patternId(zone)}
-          width="8"
-          height="8"
-          patternUnits="userSpaceOnUse"
-        >
-          {#if look.pattern === "hatch"}
-            <path
-              d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6"
-              stroke={look.colour}
-              stroke-width="1.5"
-            />
-          {:else if look.pattern === "dots"}
-            <circle cx="4" cy="4" r="1.5" fill={look.colour} />
-          {:else}
-            <path d="M0 0 H8 M0 0 V8" stroke={look.colour} stroke-width="1" />
-          {/if}
-        </pattern>
+        <ZonePattern id={patternId(zone)} {look} />
       {/each}
     </defs>
 
