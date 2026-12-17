@@ -1,12 +1,15 @@
 <script lang="ts">
   import { kindLabel } from "../kinds";
   import { describe, humanize, link } from "../forms/schema";
+  import BoardSwitch from "../scenario/BoardSwitch.svelte";
+  import ScenarioBoard from "../scenario/ScenarioBoard.svelte";
+  import UnitCards from "../scenario/UnitCards.svelte";
   import { displayName, project } from "../state/project.svelte";
   import type { TabRef } from "../state/tabs.svelte";
   import Button from "../ui/Button.svelte";
   import Notice from "../ui/Notice.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
-  import type { EditorState } from "./editor.svelte";
+  import { isDoc, type EditorState } from "./editor.svelte";
   import EditorHeader from "./EditorHeader.svelte";
   import EntryList from "./EntryList.svelte";
   import { LAYOUTS } from "./layouts";
@@ -108,6 +111,16 @@
       <Notice>{editor.note}</Notice>
     {/if}
     <EditorHeader {editor} {onopen} {onrename} />
+    {#if layout.battlefield}
+      <section class="battlefield" aria-label="Battlefield">
+        <BoardSwitch {editor} />
+        {#if isDoc(editor.data?.board)}
+          <ScenarioBoard {editor} />
+        {:else}
+          <UnitCards {editor} />
+        {/if}
+      </section>
+    {/if}
     {#each layout.lists as entries (entries.field)}
       <EntryList
         title={humanize(entries.field)}
@@ -149,6 +162,11 @@
   }
   h2 {
     margin: 0;
+  }
+  .battlefield {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
   p {
     margin: 0;

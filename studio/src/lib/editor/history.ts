@@ -3,7 +3,7 @@ import { formatPath } from "../forms/paths";
 /** Most steps the history keeps; the oldest are forgotten. */
 const MAX_STEPS = 200;
 
-/** Pushes of the same group closer than this (in ms) are one step. */
+/** Pushes of the same group closer than this (in ms) are one step, unless the push says otherwise. */
 const MERGE_WINDOW = 1000;
 
 /**
@@ -43,13 +43,16 @@ export class History<T> {
    *   value: The new value.
    *   group: What the change is part of, such as the path of the field being
    *     typed in; none for a change that is a step of its own.
+   *   window: How long (ms) after the previous push the group still merges
+   *     with it; `Infinity` for a group that stays open until a push of
+   *     another group or of none.
    */
-  push(value: T, group?: string): void {
+  push(value: T, group?: string, window = MERGE_WINDOW): void {
     const now = Date.now();
     const merges =
       group !== undefined &&
       group === this.#lastGroup &&
-      now - this.#lastPush < MERGE_WINDOW &&
+      now - this.#lastPush < window &&
       this.#index > 0 &&
       this.#index === this.#values.length - 1;
     this.#lastGroup = group;

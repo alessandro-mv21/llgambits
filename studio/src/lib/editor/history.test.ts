@@ -49,6 +49,27 @@ describe("History", () => {
     expect(history.undo()).toBe("");
   });
 
+  it("merges a group held open however long it takes, until another push", () => {
+    const history = new History("a");
+    history.push("b", "stroke", Infinity);
+    vi.advanceTimersByTime(60_000);
+    history.push("c", "stroke", Infinity);
+    history.push("d");
+    expect(history.undo()).toBe("c");
+    expect(history.undo()).toBe("a");
+    expect(history.undo()).toBeNull();
+  });
+
+  it("starts a new step when the group held open changes", () => {
+    const history = new History("a");
+    history.push("b", "first", Infinity);
+    history.push("c", "second", Infinity);
+    history.push("d", "second", Infinity);
+    expect(history.undo()).toBe("b");
+    expect(history.undo()).toBe("a");
+    expect(history.undo()).toBeNull();
+  });
+
   it("does not merge a push that follows an undo into the step undone", () => {
     const history = new History("a");
     history.push("b", "name");

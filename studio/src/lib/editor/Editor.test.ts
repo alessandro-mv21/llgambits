@@ -270,6 +270,23 @@ describe("the editor", () => {
     expect(editor.entries("effects")).toEqual(doc.effects);
   });
 
+  it("makes the edits of one group a single undo step, whatever time passes", async () => {
+    const editor = await open();
+    const named = (name: string) => ({ ...doc, name });
+    editor.edit(named("a"), "gesture");
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    editor.edit(named("b"), "gesture");
+    editor.edit(named("c"), "other");
+    editor.edit(named("d"));
+    editor.undo();
+    expect(editor.data?.name).toBe("c");
+    editor.undo();
+    expect(editor.data?.name).toBe("b");
+    editor.undo();
+    expect(editor.data?.name).toBe("Fireball");
+    expect(editor.canUndo).toBe(false);
+  });
+
   it("selects an entry and shows its form and its JSON in Properties", async () => {
     await open();
     expect(screen.getByRole("heading", { name: "Definition" })).toBeTruthy();

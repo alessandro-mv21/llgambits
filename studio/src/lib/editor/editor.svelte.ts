@@ -435,11 +435,31 @@ export class EditorState {
 
   // ---- Editing ---------------------------------------------------------
 
-  /** Takes a new document from a form or from the JSON view. */
-  edit(next: unknown): void {
+  /**
+   * Takes a new document from a form, from the JSON view or from a gesture.
+   *
+   * Args:
+   *   next: The new document; anything that is not an object, or is the one
+   *     the editor has, is ignored.
+   *   group: Names a gesture made of many edits, such as a stroke across the
+   *     board, so that the whole of it is one undo step. Edits that follow one
+   *     another with the same group merge, however long the gesture takes. The
+   *     group ends when an edit with another group or with none arrives, or on
+   *     an undo or a redo. Each gesture needs an id of its own: the id of a
+   *     group that ended would join the next edit that carries it to the step
+   *     before it, if nothing else was edited in between. Without a group,
+   *     edits to one field made less than a second apart merge by themselves
+   *     (see `History`).
+   */
+  edit(next: unknown, group?: string): void {
     if (this.data === null || !isDoc(next) || Object.is(next, this.data))
       return;
-    this.#commit(next, fieldOfChange(this.data, next));
+    if (group === undefined) {
+      this.#commit(next, fieldOfChange(this.data, next));
+    } else {
+      // Prefixed, so that a gesture never joins the typing in a field.
+      this.#commit(next, `gesture:${group}`, Infinity);
+    }
   }
 
   /** Puts a value at a path of the document. */
@@ -448,9 +468,9 @@ export class EditorState {
     this.edit(set(this.data, parsePath(path), value));
   }
 
-  #commit(next: Doc, group?: string): void {
+  #commit(next: Doc, group?: string, window?: number): void {
     this.data = next;
-    this.#history?.push(next, group);
+    this.#history?.push(next, group, window);
     this.#syncHistory();
     this.note = "";
     this.#autosave.change(next);

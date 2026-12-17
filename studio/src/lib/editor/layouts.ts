@@ -22,6 +22,12 @@ export interface Layout {
    * form of the definition, like its other fields.
    */
   chips: readonly string[];
+  /**
+   * Whether the centre shows the battlefield above the lists: the board the
+   * definition's `board` field describes, or, when it has none, its units as
+   * cards. The field is edited there, not in the form of the definition.
+   */
+  battlefield?: boolean;
 }
 
 const list = (field: string, singular: string): EntryListLayout => ({
@@ -55,6 +61,7 @@ export const LAYOUTS: Readonly<Record<Kind, Layout>> = {
       list("direction", "reaction"),
     ],
     chips: ["variables"],
+    battlefield: true,
   },
 };
 
@@ -63,10 +70,16 @@ const FILE_KEYS = ["format", "id"];
 
 /**
  * The properties the form of the definition leaves out: the file's own keys
- * (the id changes only through Rename) and the lists the centre edits.
+ * (the id changes only through Rename), the lists the centre edits and the
+ * board when the centre shows it.
  */
 export function hiddenInHeader(kind: Kind): string[] {
-  return [...FILE_KEYS, ...LAYOUTS[kind].lists.map((entries) => entries.field)];
+  const layout = LAYOUTS[kind];
+  return [
+    ...FILE_KEYS,
+    ...layout.lists.map((entries) => entries.field),
+    ...(layout.battlefield ? ["board"] : []),
+  ];
 }
 
 /** An entry of a list, as a path into the definition. */

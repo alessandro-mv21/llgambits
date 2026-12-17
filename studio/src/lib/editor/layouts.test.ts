@@ -57,6 +57,11 @@ describe("hiddenInHeader", () => {
     // Chips are edited in the form.
     expect(hiddenInHeader("units")).not.toContain("skills");
   });
+
+  it("leaves out the board of a scenario, which the centre shows", () => {
+    expect(hiddenInHeader("scenarios")).toContain("board");
+    expect(hiddenInHeader("skills")).not.toContain("board");
+  });
 });
 
 describe("entryOfField", () => {
