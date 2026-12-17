@@ -353,7 +353,7 @@
           "content"
         ],
         "summary": "Put Content",
-        "description": "Saves a content over its file and answers with the file as written.\n\nThe file is written in the stable form of the engine, also when the data\nhas problems: they are reported in the answer, not refused. The answer is\nthe view of the content that a GET would give now, with the new revision.\nA save is refused (409) when it is for another project than the open one\n(checked first, before the content is looked up), or when the file is no longer the version `base_hash` names (unless\n`force`); the id of a content never changes here (400).",
+        "description": "Saves a content over its file and answers with the file as written.\n\nThe file is written in the stable form of the engine, also when the data\nhas problems: they are reported in the answer, not refused. The answer is\nthe view of the content that a GET would give now, with the new revision.\nA save is refused (409) when it is for another project than the open one\n(checked first, before the content is looked up), or when the file is no\nlonger the version `base_hash` names (unless `force`); the id of a content\nnever changes here (400).",
         "operationId": "put_content_api_content__kind___content_id__put",
         "parameters": [
           {
@@ -381,6 +381,332 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SaveContent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedContent"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Delete Content",
+        "description": "Moves a content to the trash, unless another content uses it (409).\n\nThe users are listed in the `details` of the error, one `kind/id` per line.",
+        "operationId": "delete_content_api_content__kind___content_id__delete",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnProject"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/content/{kind}": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Post Content",
+        "description": "Creates a content from the template of its kind and answers with it.\n\nThe template is the smallest definition of the kind that loads without\nproblems; a scenario places a unit of the first unit model of the project\n(by id) if it has any, else one unit written in full. Without `id` the\nfile is named after `name`, with a number added if the id is taken (409\nwhen the id is given and taken, 400 when it is not an id).",
+        "operationId": "post_content_api_content__kind__post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedContent"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/content/{kind}/{content_id}/duplicate": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Post Duplicate",
+        "description": "Copies a content under a new id and answers with the copy.\n\nThe copy's id is the original's plus `_copy` (and a number if that is\ntaken) and its name is the original's plus ` (copy)`. A file that is not a\nJSON object cannot be copied (400).",
+        "operationId": "post_duplicate_api_content__kind___content_id__duplicate_post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnProject"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedContent"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/content/{kind}/{content_id}/rename": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Post Rename",
+        "description": "Lists, or does, the rename of a content and of what refers to it.\n\nRenaming moves the file to the new id and rewrites the references to the\nold id in the other files; applying it is all or nothing. Refused when the\nnew id is not an id (400) or is taken (409).",
+        "operationId": "post_rename_api_content__kind___content_id__rename_post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Content Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameContent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenameResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/trash": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Get Trash",
+        "description": "Lists the deleted contents, newest first.",
+        "operationId": "get_trash_api_trash_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrashEntry"
+                  },
+                  "type": "array",
+                  "title": "Response Get Trash Api Trash Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trash/{entry}/restore": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Post Restore",
+        "description": "Moves a deleted content back and answers with it.\n\nRefused (409) when a content with its id exists again, so that nothing is\noverwritten.",
+        "operationId": "post_restore_api_trash__entry__restore_post",
+        "parameters": [
+          {
+            "name": "entry",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnProject"
               }
             }
           }
@@ -445,6 +771,40 @@
   },
   "components": {
     "schemas": {
+      "ContentFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "elements",
+              "resources",
+              "statuses",
+              "passives",
+              "skills",
+              "zones",
+              "units",
+              "scenarios"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "kind",
+          "id"
+        ],
+        "title": "ContentFile",
+        "description": "A content file, as the answer of a rename lists it.\n\nAttributes:\n    path: The file, relative to the project folder.\n    kind: Kind of content.\n    id: Its id."
+      },
       "ContentRef": {
         "properties": {
           "kind": {
@@ -578,6 +938,55 @@
         ],
         "title": "ContentView",
         "description": "A content file with what the studio knows about it.\n\nAttributes:\n    kind: Kind of content.\n    id: Id of the content, the name of its file without `.json`.\n    path: The file, relative to the project folder.\n    text: The file as it is, decoded as UTF-8; bytes that are not valid\n        UTF-8 appear as replacement characters.\n    hash: Names this version of the file: a save says which hash it\n        started from, so that it can tell whether the file changed since.\n    data: The file parsed, None if it is not valid JSON or not valid\n        UTF-8.\n    summary: What the content is and does, in a sentence or two; None when\n        the file does not load as a valid definition.\n    sentences: A sentence for each entry of the content's lists, by the\n        path of the entry (`effects[0]`); None for an entry that is\n        incomplete or invalid. Empty when `data` is not an object.\n    problems: The problems of the file.\n    uses: The contents it names.\n    used_by: The contents that name it."
+      },
+      "CreateContent": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "name"
+        ],
+        "title": "CreateContent",
+        "description": "Body of the route that creates a content.\n\nAttributes:\n    name: Name of the new content.\n    id: Its id, `[a-z0-9_]+`; None to make one from the name."
+      },
+      "Deleted": {
+        "properties": {
+          "entry": {
+            "type": "string",
+            "title": "Entry"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry",
+          "revision"
+        ],
+        "title": "Deleted",
+        "description": "Answer of the route that deletes a content.\n\nAttributes:\n    entry: Name of its file in the trash, to restore it from.\n    revision: The project's revision after the deletion."
       },
       "Entry": {
         "properties": {
@@ -732,6 +1141,20 @@
         ],
         "title": "NewProject",
         "description": "Body of the routes that create a project.\n\nAttributes:\n    name: Display name, 1 to 80 characters; the folder is its slug."
+      },
+      "OnProject": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "title": "OnProject",
+        "description": "Body of the operations that need nothing but the project.\n\nAttributes:\n    project: Absolute path of the project the client has open."
       },
       "OpenProject": {
         "properties": {
@@ -891,6 +1314,60 @@
         "title": "ProjectSummary",
         "description": "The open project at a glance.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder.\n    revision: Grows by one each time the files on disk change.\n    counts: Number of content files of each kind, every kind present.\n    problems: Number of problems in all the files."
       },
+      "RenameContent": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "new_id": {
+            "type": "string",
+            "title": "New Id"
+          },
+          "apply": {
+            "type": "boolean",
+            "title": "Apply"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "new_id",
+          "apply"
+        ],
+        "title": "RenameContent",
+        "description": "Body of the route that renames a content.\n\nAttributes:\n    new_id: The id the content is to have, `[a-z0-9_]+`.\n    apply: Whether to rename it; false only lists what it would change."
+      },
+      "RenameResult": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ContentFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "unreadable": {
+            "items": {
+              "$ref": "#/components/schemas/ContentFile"
+            },
+            "type": "array",
+            "title": "Unreadable"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files",
+          "unreadable",
+          "revision"
+        ],
+        "title": "RenameResult",
+        "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The files whose references to the content change, besides the\n        file of the content itself.\n    unreadable: The files that do not load as a valid content, so their\n        references cannot be followed and are not changed; they may name\n        the content.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
+      },
       "RevisionView": {
         "properties": {
           "revision": {
@@ -1048,7 +1525,59 @@
           "revision"
         ],
         "title": "SavedContent",
-        "description": "A content after a save: its view, from the file as written.\n\nAttributes:\n    revision: The project's revision after the save."
+        "description": "A content after it was written: its view, from the file as written.\n\nAttributes:\n    revision: The project's revision after the write."
+      },
+      "TrashEntry": {
+        "properties": {
+          "entry": {
+            "type": "string",
+            "title": "Entry"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "elements",
+              "resources",
+              "statuses",
+              "passives",
+              "skills",
+              "zones",
+              "units",
+              "scenarios"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry",
+          "kind",
+          "id",
+          "name",
+          "deleted_at"
+        ],
+        "title": "TrashEntry",
+        "description": "A deleted content in the trash.\n\nAttributes:\n    entry: Name of its file in the trash (`<id>--<time>.json`).\n    kind: Kind of content.\n    id: The id it had.\n    name: The name the file gives; None if it has none.\n    deleted_at: When it was deleted, in UTC."
       }
     }
   }

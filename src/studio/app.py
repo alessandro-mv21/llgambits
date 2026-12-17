@@ -10,7 +10,7 @@ from src.studio.config import Settings
 from src.studio.errors import ErrorResponse, error_response, register_error_handlers
 from src.studio.hosts import HostCheck, allowed_hosts
 from src.studio.projects import Workspace
-from src.studio.routes import content, projects
+from src.studio.routes import content, library, projects
 
 API_PREFIX = "/api"
 
@@ -61,6 +61,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     app.include_router(projects.router, prefix=API_PREFIX)
     app.include_router(content.router, prefix=API_PREFIX)
+    app.include_router(library.router, prefix=API_PREFIX)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

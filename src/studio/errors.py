@@ -6,9 +6,10 @@ Every error response has the body::
                "field": str | null, "details": str | null}}
 
 `message` is a sentence for the user. `path` names the file or folder the error
-is about, `field` the request field. `details` carries the exception text and
-appears only for unexpected errors; the interface shows it behind a toggle. A
-traceback is never sent: it goes to the server log.
+is about, `field` the request field. `details` carries more than the message
+says, behind a toggle in the interface: the exception text of an unexpected
+error, or the list of what stops an operation (the contents that use the one
+being deleted). A traceback is never sent: it goes to the server log.
 """
 
 import logging
@@ -45,6 +46,7 @@ class StudioError(Exception):
         status: HTTP status of the response.
         path: File or folder the error is about, if any.
         field: Request field the error is about, if any.
+        details: Further text for the interface to show on demand, if any.
     """
 
     def __init__(
@@ -54,12 +56,14 @@ class StudioError(Exception):
         status: int = 400,
         path: str | None = None,
         field: str | None = None,
+        details: str | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.status = status
         self.path = path
         self.field = field
+        self.details = details
 
 
 def error_response(
@@ -93,7 +97,11 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StudioError)
     async def on_studio_error(_: Request, error: StudioError) -> JSONResponse:
         return error_response(
-            error.message, status=error.status, path=error.path, field=error.field
+            error.message,
+            status=error.status,
+            path=error.path,
+            field=error.field,
+            details=error.details,
         )
 
     @app.exception_handler(RequestValidationError)

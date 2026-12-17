@@ -11,7 +11,7 @@ from src.engine.content.writing import content_hash
 from src.studio.errors import StudioError
 from src.studio.project import Entry, Kind, Problem, Project, ProjectState
 from src.studio.routes.deps import CurrentProject
-from src.studio.writes import read_content_file, save_content
+from src.studio.writes import read_content_file, require_open, save_content
 
 router = APIRouter(tags=["content"])
 
@@ -60,10 +60,10 @@ class ContentView(BaseModel):
 
 
 class SavedContent(ContentView):
-    """A content after a save: its view, from the file as written.
+    """A content after it was written: its view, from the file as written.
 
     Attributes:
-        revision: The project's revision after the save.
+        revision: The project's revision after the write.
     """
 
     revision: int
@@ -93,12 +93,12 @@ def _refs(keys: list[tuple[str, str]]) -> list[ContentRef]:
     ]
 
 
-def _file_of(kind: str, content_id: str) -> str:
+def file_of(kind: str, content_id: str) -> str:
     """Names the file a content would have, relative to the project folder."""
     return f"content/{kind}/{content_id}.json"
 
 
-def _entry(state: ProjectState, kind: str, content_id: str) -> Entry:
+def find_entry(state: ProjectState, kind: str, content_id: str) -> Entry:
     """Finds the entry of a content or fails with a 404."""
     entry = state.entry(kind, content_id)
     if entry is None:
@@ -106,11 +106,11 @@ def _entry(state: ProjectState, kind: str, content_id: str) -> Entry:
             message = f'No {kind} named "{content_id}"'
         else:
             message = f'No kind of content named "{kind}"'
-        raise StudioError(message, status=404, path=_file_of(kind, content_id))
+        raise StudioError(message, status=404, path=file_of(kind, content_id))
     return entry
 
 
-def _view(project: Project, state: ProjectState, entry: Entry) -> ContentView:
+def content_view(project: Project, state: ProjectState, entry: Entry) -> ContentView:
     """Reads the file of an entry and describes it, all from one `state`."""
     try:
         text, data = read_content_file(project.root / entry.path)
@@ -139,6 +139,26 @@ def _view(project: Project, state: ProjectState, entry: Entry) -> ContentView:
     )
 
 
+def saved_content(project: Project, kind: str, content_id: str) -> SavedContent:
+    """Describes a content that was just written, after reloading the project.
+
+    Args:
+        project: The open project.
+        kind: Kind of the content.
+        content_id: Its id.
+
+    Returns:
+        Its view from the file as it is now, with the revision of the reload.
+
+    Raises:
+        StudioError: If the project has no such content (status 404).
+    """
+    project.refresh()
+    state = project.state()
+    view = content_view(project, state, find_entry(state, kind, content_id))
+    return SavedContent(**view.model_dump(), revision=state.revision)
+
+
 @router.get("/library")
 def get_library(project: CurrentProject) -> list[Entry]:
     """Lists every content file of the open project, with its problems."""
@@ -155,7 +175,7 @@ def get_problems(project: CurrentProject) -> list[Problem]:
 def get_content(kind: str, content_id: str, project: CurrentProject) -> ContentView:
     """Gives a content file, its problems and its references."""
     state = project.state()
-    return _view(project, state, _entry(state, kind, content_id))
+    return content_view(project, state, find_entry(state, kind, content_id))
 
 
 @router.put("/content/{kind}/{content_id}")
@@ -168,19 +188,11 @@ def put_content(
     has problems: they are reported in the answer, not refused. The answer is
     the view of the content that a GET would give now, with the new revision.
     A save is refused (409) when it is for another project than the open one
-    (checked first, before the content is looked up), or when the file is no longer the version `base_hash` names (unless
-    `force`); the id of a content never changes here (400).
+    (checked first, before the content is looked up), or when the file is no
+    longer the version `base_hash` names (unless `force`); the id of a content
+    never changes here (400).
     """
-    state = project.state()
-    if body.project != str(project.root):
-        raise StudioError(
-            f"Another project is open: {state.file.name}",
-            status=409,
-            path=_file_of(kind, content_id),
-        )
-    entry = _entry(state, kind, content_id)
+    require_open(project, body.project, file_of(kind, content_id))
+    entry = find_entry(project.state(), kind, content_id)
     save_content(project, entry, body.data, body.base_hash, body.force)
-    project.refresh()
-    state = project.state()
-    view = _view(project, state, _entry(state, kind, content_id))
-    return SavedContent(**view.model_dump(), revision=state.revision)
+    return saved_content(project, kind, content_id)

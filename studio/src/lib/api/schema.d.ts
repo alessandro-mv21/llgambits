@@ -169,11 +169,135 @@ export interface paths {
          *     has problems: they are reported in the answer, not refused. The answer is
          *     the view of the content that a GET would give now, with the new revision.
          *     A save is refused (409) when it is for another project than the open one
-         *     (checked first, before the content is looked up), or when the file is no longer the version `base_hash` names (unless
-         *     `force`); the id of a content never changes here (400).
+         *     (checked first, before the content is looked up), or when the file is no
+         *     longer the version `base_hash` names (unless `force`); the id of a content
+         *     never changes here (400).
          */
         put: operations["put_content_api_content__kind___content_id__put"];
         post?: never;
+        /**
+         * Delete Content
+         * @description Moves a content to the trash, unless another content uses it (409).
+         *
+         *     The users are listed in the `details` of the error, one `kind/id` per line.
+         */
+        delete: operations["delete_content_api_content__kind___content_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Content
+         * @description Creates a content from the template of its kind and answers with it.
+         *
+         *     The template is the smallest definition of the kind that loads without
+         *     problems; a scenario places a unit of the first unit model of the project
+         *     (by id) if it has any, else one unit written in full. Without `id` the
+         *     file is named after `name`, with a number added if the id is taken (409
+         *     when the id is given and taken, 400 when it is not an id).
+         */
+        post: operations["post_content_api_content__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/{kind}/{content_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Duplicate
+         * @description Copies a content under a new id and answers with the copy.
+         *
+         *     The copy's id is the original's plus `_copy` (and a number if that is
+         *     taken) and its name is the original's plus ` (copy)`. A file that is not a
+         *     JSON object cannot be copied (400).
+         */
+        post: operations["post_duplicate_api_content__kind___content_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/{kind}/{content_id}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Rename
+         * @description Lists, or does, the rename of a content and of what refers to it.
+         *
+         *     Renaming moves the file to the new id and rewrites the references to the
+         *     old id in the other files; applying it is all or nothing. Refused when the
+         *     new id is not an id (400) or is taken (409).
+         */
+        post: operations["post_rename_api_content__kind___content_id__rename_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trash
+         * @description Lists the deleted contents, newest first.
+         */
+        get: operations["get_trash_api_trash_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/{entry}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Restore
+         * @description Moves a deleted content back and answers with it.
+         *
+         *     Refused (409) when a content with its id exists again, so that nothing is
+         *     overwritten.
+         */
+        post: operations["post_restore_api_trash__entry__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -204,6 +328,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ContentFile
+         * @description A content file, as the answer of a rename lists it.
+         *
+         *     Attributes:
+         *         path: The file, relative to the project folder.
+         *         kind: Kind of content.
+         *         id: Its id.
+         */
+        ContentFile: {
+            /** Path */
+            path: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
+            /** Id */
+            id: string;
+        };
         /**
          * ContentRef
          * @description A content named by its kind and id.
@@ -268,6 +412,36 @@ export interface components {
             uses: components["schemas"]["ContentRef"][];
             /** Used By */
             used_by: components["schemas"]["ContentRef"][];
+        };
+        /**
+         * CreateContent
+         * @description Body of the route that creates a content.
+         *
+         *     Attributes:
+         *         name: Name of the new content.
+         *         id: Its id, `[a-z0-9_]+`; None to make one from the name.
+         */
+        CreateContent: {
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /** Id */
+            id?: string | null;
+        };
+        /**
+         * Deleted
+         * @description Answer of the route that deletes a content.
+         *
+         *     Attributes:
+         *         entry: Name of its file in the trash, to restore it from.
+         *         revision: The project's revision after the deletion.
+         */
+        Deleted: {
+            /** Entry */
+            entry: string;
+            /** Revision */
+            revision: number;
         };
         /**
          * Entry
@@ -335,6 +509,17 @@ export interface components {
         NewProject: {
             /** Name */
             name: string;
+        };
+        /**
+         * OnProject
+         * @description Body of the operations that need nothing but the project.
+         *
+         *     Attributes:
+         *         project: Absolute path of the project the client has open.
+         */
+        OnProject: {
+            /** Project */
+            project: string;
         };
         /**
          * OpenProject
@@ -432,6 +617,43 @@ export interface components {
             problems: number;
         };
         /**
+         * RenameContent
+         * @description Body of the route that renames a content.
+         *
+         *     Attributes:
+         *         new_id: The id the content is to have, `[a-z0-9_]+`.
+         *         apply: Whether to rename it; false only lists what it would change.
+         */
+        RenameContent: {
+            /** Project */
+            project: string;
+            /** New Id */
+            new_id: string;
+            /** Apply */
+            apply: boolean;
+        };
+        /**
+         * RenameResult
+         * @description What a rename changes, or changed.
+         *
+         *     Attributes:
+         *         files: The files whose references to the content change, besides the
+         *             file of the content itself.
+         *         unreadable: The files that do not load as a valid content, so their
+         *             references cannot be followed and are not changed; they may name
+         *             the content.
+         *         revision: The project's revision after the rename (the current one for
+         *             a rename that is not applied).
+         */
+        RenameResult: {
+            /** Files */
+            files: components["schemas"]["ContentFile"][];
+            /** Unreadable */
+            unreadable: components["schemas"]["ContentFile"][];
+            /** Revision */
+            revision: number;
+        };
+        /**
          * RevisionView
          * @description What a client polls to know whether to reload.
          *
@@ -478,10 +700,10 @@ export interface components {
         };
         /**
          * SavedContent
-         * @description A content after a save: its view, from the file as written.
+         * @description A content after it was written: its view, from the file as written.
          *
          *     Attributes:
-         *         revision: The project's revision after the save.
+         *         revision: The project's revision after the write.
          */
         SavedContent: {
             /**
@@ -513,6 +735,35 @@ export interface components {
             used_by: components["schemas"]["ContentRef"][];
             /** Revision */
             revision: number;
+        };
+        /**
+         * TrashEntry
+         * @description A deleted content in the trash.
+         *
+         *     Attributes:
+         *         entry: Name of its file in the trash (`<id>--<time>.json`).
+         *         kind: Kind of content.
+         *         id: The id it had.
+         *         name: The name the file gives; None if it has none.
+         *         deleted_at: When it was deleted, in UTC.
+         */
+        TrashEntry: {
+            /** Entry */
+            entry: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
         };
     };
     responses: never;
@@ -812,6 +1063,213 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedContent"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_content_api_content__kind___content_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnProject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_content_api_content__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedContent"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_duplicate_api_content__kind___content_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnProject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedContent"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_rename_api_content__kind___content_id__rename_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenameResult"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_trash_api_trash_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashEntry"][];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_restore_api_trash__entry__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnProject"];
             };
         };
         responses: {

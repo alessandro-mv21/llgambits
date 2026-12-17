@@ -8,16 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.engine.content.writing import content_hash, format_document
+from tests.studio.helpers import open_sampler
 
 SKILL = "/api/content/skills/fireball"
 FILE = "content/skills/fireball.json"
-
-
-def open_sampler(client: TestClient) -> Path:
-    """Opens a fresh copy of the example project and gives its folder."""
-    response = client.post("/api/projects/example", json={"name": "Copy"})
-    assert response.status_code == 200
-    return Path(response.json()["path"])
 
 
 def save(

@@ -36,6 +36,10 @@ from src.studio.errors import StudioError
 
 PROJECT_FILE = "project.json"
 CONTENT_DIR = "content"
+TRASH_DIR = ".trash"
+"""Folder of the project, next to `content/`, that holds the deleted contents
+(`.trash/<kind>/<id>--<time>.json`). The loader and the snapshot never look in
+it."""
 
 Kind = Literal[
     "elements",
