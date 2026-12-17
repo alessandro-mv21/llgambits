@@ -18,7 +18,7 @@
   style:color={inkOn(look.colour)}
 >
   {#if look.icon}
-    <Icon name={look.icon} size={14} />
+    <Icon name={look.icon} size={14} label={look.label} />
   {:else}
     <span>{look.label}</span>
   {/if}

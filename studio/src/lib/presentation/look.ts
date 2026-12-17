@@ -42,13 +42,18 @@ export type ResolvedZone = Required<ZoneLook> & {
   pattern: NonNullable<ZoneLook["pattern"]>;
 };
 
-/** FNV-1a: a small hash that gives the same number for the same text everywhere. */
+/**
+ * FNV-1a, a small hash that gives the same number for the same text
+ * everywhere, with its high half folded onto the low one (`h ^ h >> 16`): the
+ * low bits alone take only the low bits of each character, so that "a" and
+ * "i" would always pick the same colour.
+ */
 function hash(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   }
-  return h >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
 }
 
 function colourFor(id: string): string {

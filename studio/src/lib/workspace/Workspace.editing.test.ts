@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { presentation } from "../presentation/presentation.svelte";
 import { project, type Problem } from "../state/project.svelte";
 import Workspace from "./Workspace.svelte";
 
@@ -99,6 +100,7 @@ function openWorkspace(open: string[], active: string) {
 beforeEach(() => {
   sessionStorage.clear();
   project.close();
+  presentation.forget();
   problems = [];
   docs.fireball = skill("fireball", "Fireball");
   docs.attack = skill("attack", "Attack");
@@ -112,6 +114,15 @@ beforeEach(() => {
       if (url === "/api/project/revision") {
         return ok({ revision: 1, path: "/test" });
       }
+      if (url === "/api/presentation") {
+        return ok({
+          data: { format: 1 },
+          hash: "h",
+          problems: [],
+          revision: 1,
+        });
+      }
+      if (url === "/api/assets") return ok([]);
       if (url === "/api/library") return ok(library);
       if (url === "/api/problems") return ok(problems);
       const id = init?.params?.path?.content_id ?? "";

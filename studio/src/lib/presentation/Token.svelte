@@ -67,6 +67,17 @@
     return `M${path.join(" L")} Z`;
   }
 
+  /** The smallest box around the outline of a shape. */
+  function bounds(shape: ResolvedToken["shape"], r: number) {
+    const points = polygon(shape, r);
+    if (points.length === 0)
+      return { x: 50 - r, y: 50 - r, w: 2 * r, h: 2 * r };
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
+
   /** How far the outline reaches from the centre towards a side. */
   function reach(
     shape: ResolvedToken["shape"],
@@ -87,6 +98,7 @@
   const RING = 41;
 
   const body = $derived(outline(look.shape, BODY));
+  const box = $derived(bounds(look.shape, BODY));
   const ring = $derived(outline(look.shape, RING));
   /** Where the notch sits: on the ring, in the facing's direction. */
   const notch = $derived(
@@ -112,10 +124,10 @@
       <image
         data-part="sprite"
         href="/api/assets/{encodeURIComponent(look.sprite)}"
-        x="0"
-        y="0"
-        width="100"
-        height="100"
+        x={box.x}
+        y={box.y}
+        width={box.w}
+        height={box.h}
         preserveAspectRatio="xMidYMid slice"
         clip-path="url(#{id}-clip)"
       />

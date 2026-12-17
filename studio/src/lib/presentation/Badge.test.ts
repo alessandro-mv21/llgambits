@@ -33,6 +33,11 @@ describe("Badge", () => {
     expect(element.querySelector("svg path")).not.toBeNull();
   });
 
+  it("names an icon-only badge by its label", () => {
+    const { getByRole } = render(Badge, { look: { ...look, icon } });
+    expect(getByRole("img", { name: "BUR" })).toBeTruthy();
+  });
+
   it("adds its text after the label", () => {
     const element = badge({ look, text: "3" });
     expect(element.textContent?.replace(/\s+/g, " ").trim()).toBe("BUR 3");

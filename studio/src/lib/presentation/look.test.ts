@@ -52,6 +52,27 @@ describe("defaultToken", () => {
     expect(new Set(colours).size).toBeGreaterThan(2);
   });
 
+  it("tells apart ids that differ only in the low bits of a letter", () => {
+    // Taken straight from a hash of the low bits alone, these collide.
+    const pairs = [
+      ["knight", "snight"],
+      ["a", "i"],
+      ["mage", "uage"],
+    ];
+    const differing = pairs.filter(
+      ([x, y]) =>
+        defaultToken({ id: x, name: x }, 0).colour !==
+        defaultToken({ id: y, name: y }, 0).colour,
+    );
+    expect(differing.length).toBeGreaterThan(0);
+    const colours = new Set(
+      "abcdefghijklmnopqrstuvwxyz"
+        .split("")
+        .map((id) => defaultToken({ id, name: id }, 0).colour),
+    );
+    expect(colours.size).toBe(TOKEN_COLOURS.length);
+  });
+
   it("writes the first letters of the first two words as initials", () => {
     expect(defaultToken({ id: "a", name: "iron knight" }, 0).initials).toBe(
       "IK",

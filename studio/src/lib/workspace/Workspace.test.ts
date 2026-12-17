@@ -1,8 +1,31 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { presentation } from "../presentation/presentation.svelte";
 import { project } from "../state/project.svelte";
 import Workspace from "./Workspace.svelte";
+
+// The looks of the board load from the server; the rest is left as it was.
+vi.mock("../api/client", async (original) => {
+  const real = await original<typeof import("../api/client")>();
+  const answer = (data: unknown) => ({ data, response: new Response(null) });
+  return {
+    ...real,
+    api: {
+      GET: (url: string, ...rest: unknown[]) =>
+        url === "/api/presentation"
+          ? answer({
+              data: { format: 1 },
+              hash: "h",
+              problems: [],
+              revision: 1,
+            })
+          : url === "/api/assets"
+            ? answer([])
+            : (real.api.GET as (...args: unknown[]) => unknown)(url, ...rest),
+    },
+  };
+});
 
 // jsdom lacks what the layout and the palette use.
 globalThis.ResizeObserver ??= class {
@@ -52,6 +75,7 @@ const tabNames = () =>
     .filter((t) => !t?.startsWith("Problems") && t !== "Trash");
 
 beforeEach(() => {
+  presentation.forget();
   sessionStorage.clear();
   project.libraryLoaded = false;
 });

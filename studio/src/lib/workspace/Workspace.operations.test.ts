@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { presentation } from "../presentation/presentation.svelte";
 import { project } from "../state/project.svelte";
 import Workspace from "./Workspace.svelte";
 
@@ -118,6 +119,15 @@ function serve() {
       if (url === "/api/project/revision") {
         return ok({ revision: server.revision, path: "/test" });
       }
+      if (url === "/api/presentation") {
+        return ok({
+          data: { format: 1 },
+          hash: "h",
+          problems: [],
+          revision: 1,
+        });
+      }
+      if (url === "/api/assets") return ok([]);
       if (url === "/api/library") {
         return ok(Object.keys(server.skills).map(entryOf));
       }
@@ -235,6 +245,7 @@ function openWorkspace(open: string[], active: string) {
 beforeEach(() => {
   sessionStorage.clear();
   project.close();
+  presentation.forget();
   for (const call of Object.values(calls)) call.mockReset();
   server.skills = {
     fireball: { doc: skill("fireball"), version: 1 },

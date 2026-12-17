@@ -72,6 +72,38 @@ describe("Token", () => {
     expect(container.querySelector("[data-part='icon']")).toBeNull();
   });
 
+  it("fits the sprite to the bounding box of the shape it is clipped to", () => {
+    const box = (
+      shape: "circle" | "square" | "diamond" | "hexagon" | "triangle",
+    ) => {
+      const { container, unmount } = render(Token, {
+        ...base,
+        look: { ...base.look, shape, sprite: "k.png" },
+      });
+      const image = part(container, "sprite");
+      const read = (name: string) => Number(image?.getAttribute(name));
+      const result = {
+        x: read("x"),
+        y: read("y"),
+        w: read("width"),
+        h: read("height"),
+      };
+      unmount();
+      return result;
+    };
+    // A circle of radius 33 around (50, 50): the box is 66 wide and centred.
+    const circle = box("circle");
+    expect([circle.x, circle.y, circle.w, circle.h]).toEqual([17, 17, 66, 66]);
+    // A square is smaller than the circle it is inscribed in.
+    const square = box("square");
+    expect(square.w).toBeCloseTo(33 * Math.SQRT2, 1);
+    expect(square.x).toBeCloseTo(50 - square.w / 2, 1);
+    // A triangle is not as high as it is wide.
+    const triangle = box("triangle");
+    expect(triangle.h).not.toBe(triangle.w);
+    expect(triangle.y).toBeCloseTo(17, 1);
+  });
+
   it("rings the token in the colour of its team, solid for the player", () => {
     const { container } = render(Token, base);
     const ring = part(container, "ring");
