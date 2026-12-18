@@ -302,3 +302,30 @@ test("a designer saves a battle as a replay, checks it, edits the content and re
     .click();
   await expect(page.getByText(/No replays yet/)).toBeVisible();
 });
+
+test("a designer runs a batch, reads its results and opens one of its battles in Play", async ({
+  page,
+}) => {
+  await openExampleCopy(page, "batch");
+  await page.getByRole("tab", { name: "Batch" }).click();
+  await page
+    .getByRole("combobox", { name: "Scenario" })
+    .selectOption({ label: "Close quarters" });
+  await page.getByLabel("Battles").fill("4");
+  await page.getByRole("button", { name: "Run batch" }).click();
+
+  // The results come with the finished stream: percent, tables and battles.
+  await expect(page.getByText(/Mean .* turns per battle/)).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Results in percent of the battles" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Battles" }).getByRole("row"),
+  ).toHaveCount(5);
+  await expect(page.getByRole("link", { name: "Export JSON" })).toBeVisible();
+
+  // Opening a battle shows it in Play.
+  await page.getByRole("button", { name: "Open seed 1" }).click();
+  await expect(page.getByRole("grid", { name: "Board" })).toBeVisible();
+  await expect(page.getByText(/Batch two_vs_two, seed 1/)).toBeVisible();
+});

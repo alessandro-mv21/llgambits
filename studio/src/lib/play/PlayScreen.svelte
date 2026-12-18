@@ -362,6 +362,10 @@
                 <panel.default {onchanges} />
               {/await}
             {/key}
+          {:else if id === "batch"}
+            {#await import("../batch/BatchPanel.svelte") then panel}
+              <panel.default />
+            {/await}
           {/if}
         {/snippet}
       </BottomPanel>

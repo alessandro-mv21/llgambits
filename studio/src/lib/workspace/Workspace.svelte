@@ -506,6 +506,10 @@
                   onplay={() => (mode = "play")}
                 />
               {/await}
+            {:else if id === "batch"}
+              {#await import("../batch/BatchPanel.svelte") then panel}
+                <panel.default onplay={() => (mode = "play")} />
+              {/await}
             {:else if id === "problems"}
               <ProblemsPanel
                 problems={project.problems}

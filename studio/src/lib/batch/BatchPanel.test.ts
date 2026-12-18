@@ -1,0 +1,277 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { battleView } from "../play/battle.fixture";
+import { battle } from "../play/battle.svelte";
+import { project, type LibraryEntry } from "../state/project.svelte";
+import { batch, type BatchView } from "./batch.svelte";
+import BatchPanel from "./BatchPanel.svelte";
+
+const calls = vi.hoisted(() => ({
+  GET: vi.fn(),
+  POST: vi.fn(),
+  DELETE: vi.fn(),
+}));
+vi.mock("../api/client", async (original) => ({
+  ...(await original<typeof import("../api/client")>()),
+  api: calls,
+}));
+
+/** A stand-in for the browser's EventSource that the test feeds by hand. */
+class FakeSource {
+  static all: FakeSource[] = [];
+  closed = false;
+  onerror: (() => void) | null = null;
+  #listeners = new Map<string, (event: MessageEvent<string>) => void>();
+  constructor(readonly url: string) {
+    FakeSource.all.push(this);
+  }
+  addEventListener(name: string, listener: (event: MessageEvent) => void) {
+    this.#listeners.set(name, listener);
+  }
+  close() {
+    this.closed = true;
+  }
+  emit(name: string, data: unknown) {
+    this.#listeners.get(name)?.({ data: JSON.stringify(data) } as MessageEvent);
+  }
+}
+const source = () => FakeSource.all[FakeSource.all.length - 1] as FakeSource;
+
+const ok = (data: unknown) => ({ data, response: new Response(null) });
+
+function scenario(id: string, extra: Partial<LibraryEntry> = {}): LibraryEntry {
+  return {
+    kind: "scenarios",
+    id,
+    path: `content/scenarios/${id}.json`,
+    name: null,
+    problems: 0,
+    playable: true,
+    unplayable_reason: null,
+    ...extra,
+  };
+}
+
+function view(over: Partial<BatchView> = {}): BatchView {
+  return {
+    id: "b1",
+    scenario: "duel",
+    seeds: { first: 5, count: 4 },
+    controllers: { player: "basic", opponent: "basic" },
+    done: 4,
+    total: 4,
+    running: false,
+    cancelled: false,
+    error: null,
+    summary: {
+      names: { hero: "Hero", wolf: "Wolf" },
+      results: { victory: 75, draw: 0, defeat: 25, interrupted: 0 },
+      turns: { mean: 5.5, counts: { 4: 1, 5: 1, 7: 2 } },
+      damage_dealt: { hero: 12.5, wolf: 4 },
+      damage_taken: { hero: 4, wolf: 12.5 },
+      damage_by_skill: { strike: 14.5, other: 2 },
+      kos: { wolf: 0.75 },
+      objectives: { defeat_all: 3 },
+    },
+    battles: [
+      { seed: 5, result: "victory", reason: "objective", turns: 4 },
+      { seed: 6, result: "defeat", reason: "turn_limit", turns: 7 },
+    ],
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  FakeSource.all = [];
+  vi.stubGlobal("EventSource", FakeSource);
+  batch.forget();
+  battle.forget();
+  battle.controllers = [];
+  calls.GET.mockImplementation(async (path: string) =>
+    path === "/api/controllers" ? ok(["basic"]) : ok(view()),
+  );
+  calls.POST.mockResolvedValue(ok({ id: "b1" }));
+  calls.DELETE.mockResolvedValue(ok(view({ running: false, cancelled: true })));
+  project.summary = {
+    name: "Test",
+    path: "/test",
+    revision: 1,
+    seed: 5,
+    team_colours: { player: "#2f7fd0", opponent: "#d4552f" },
+    counts: {},
+    problems: 0,
+  };
+  project.library = [
+    scenario("broken", {
+      name: "Broken",
+      playable: false,
+      unplayable_reason: "content/skills/fireball.json: power must be positive",
+    }),
+    scenario("duel", { name: "Duel" }),
+  ];
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function run() {
+  await screen.findAllByRole("option", { name: "basic" });
+  await fireEvent.click(screen.getByRole("button", { name: "Run batch" }));
+  await waitFor(() => expect(FakeSource.all.length).toBe(1));
+}
+
+describe("BatchPanel", () => {
+  it("offers only playable scenarios and registered controllers, never manual", async () => {
+    render(BatchPanel, {});
+    const scenarios = screen.getByRole("combobox", { name: "Scenario" });
+    expect(within(scenarios).getAllByRole("option")).toHaveLength(1);
+    expect(
+      within(scenarios).getByRole("option", { name: "Duel" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Broken cannot be played/)).toBeTruthy();
+    await screen.findAllByRole("option", { name: "basic" });
+    expect(screen.queryByRole("option", { name: /manual/i })).toBeNull();
+    expect(screen.getByText(/Today only/).textContent).toContain(
+      "Results are only as good as the controllers. Today only basic exists, and it is minimal.",
+    );
+  });
+
+  it("refuses a count outside 1 to 1000", async () => {
+    render(BatchPanel, {});
+    await screen.findAllByRole("option", { name: "basic" });
+    await fireEvent.input(screen.getByLabelText("Battles"), {
+      target: { value: "1001" },
+    });
+    expect(screen.getAllByText(/from 1 to 1000/).length).toBeGreaterThan(0);
+    expect(
+      screen
+        .getByRole("button", { name: "Run batch" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+  });
+
+  it("starts the batch and follows its stream: progress moves the bar", async () => {
+    render(BatchPanel, {});
+    await run();
+    expect(calls.POST).toHaveBeenCalledWith("/api/batches", {
+      params: { query: { project: "/test" } },
+      body: {
+        scenario: "duel",
+        seeds: { first: 5, count: 100 },
+        controllers: { player: "basic", opponent: "basic" },
+      },
+    });
+    expect(source().url).toBe("/api/batches/b1/events?project=%2Ftest");
+    source().emit("progress", { done: 30, total: 100 });
+    const bar = await screen.findByRole("progressbar");
+    await waitFor(() => expect(bar.getAttribute("value")).toBe("30"));
+    expect(screen.getByText("30 of 100 battles")).toBeTruthy();
+  });
+
+  it("loads the results when the batch finishes, and closes the stream", async () => {
+    render(BatchPanel, {});
+    await run();
+    source().emit("progress", { done: 4, total: 4 });
+    source().emit("finished", { cancelled: false });
+    expect(await screen.findByText("Mean 5.5 turns per battle")).toBeTruthy();
+    expect(source().closed).toBe(true);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByText("Victory 75%")).toBeTruthy();
+    expect(
+      screen.getByRole("img", { name: /Battles by number of turns/ }),
+    ).toBeTruthy();
+    const hero = screen.getByRole("cell", { name: "Hero" }).closest("tr")!;
+    expect(
+      within(hero)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Hero", "12.5", "4", "0"]);
+    expect(screen.getByRole("cell", { name: "strike" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "3 of 4" })).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Export JSON" });
+    expect(link.getAttribute("href")).toBe(
+      "/api/batches/b1/export?project=%2Ftest",
+    );
+  });
+
+  it("cancels with DELETE, closes the stream and keeps what finished", async () => {
+    render(BatchPanel, {});
+    await run();
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(calls.DELETE).toHaveBeenCalledWith("/api/batches/{batch_id}", {
+      params: { path: { batch_id: "b1" }, query: { project: "/test" } },
+    });
+    expect(source().closed).toBe(true);
+    expect(await screen.findByText(/was cancelled after 4 of 4/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it("shows the error of a batch that stopped on a failing battle", async () => {
+    calls.GET.mockImplementation(async (path: string) =>
+      path === "/api/controllers"
+        ? ok(["basic"])
+        : ok(view({ cancelled: true, error: "seed 7: boom", done: 2 })),
+    );
+    render(BatchPanel, {});
+    await run();
+    source().emit("finished", { cancelled: true });
+    expect(
+      await screen.findByText(/stopped because a battle failed: seed 7: boom/),
+    ).toBeTruthy();
+  });
+
+  it("closes the stream when the panel unmounts, and follows it again on return", async () => {
+    const first = render(BatchPanel, {});
+    await run();
+    first.unmount();
+    expect(source().closed).toBe(true);
+    render(BatchPanel, {});
+    expect(FakeSource.all).toHaveLength(2);
+    expect(source().closed).toBe(false);
+  });
+
+  it("opens a battle in Play as a replay", async () => {
+    const onplay = vi.fn();
+    const opened = battleView({ id: "opened" });
+    render(BatchPanel, { onplay });
+    await run();
+    source().emit("finished", { cancelled: false });
+    calls.POST.mockResolvedValue(ok(opened));
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Open seed 6" }),
+    );
+    expect(calls.POST).toHaveBeenLastCalledWith(
+      "/api/batches/{batch_id}/battles/{seed}/open",
+      {
+        params: {
+          path: { batch_id: "b1", seed: 6 },
+          query: { project: "/test" },
+        },
+      },
+    );
+    await waitFor(() => expect(battle.view?.id).toBe("opened"));
+    expect(onplay).toHaveBeenCalled();
+  });
+
+  it("shows the reason of a refused start", async () => {
+    calls.POST.mockResolvedValue({
+      error: { error: { message: "No controller named basic" } },
+      response: new Response(null, { status: 422 }),
+    });
+    render(BatchPanel, {});
+    await screen.findAllByRole("option", { name: "basic" });
+    await fireEvent.click(screen.getByRole("button", { name: "Run batch" }));
+    expect(await screen.findByText("No controller named basic")).toBeTruthy();
+    expect(FakeSource.all).toHaveLength(0);
+  });
+});
