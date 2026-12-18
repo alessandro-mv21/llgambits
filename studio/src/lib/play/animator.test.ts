@@ -34,6 +34,20 @@ describe("Animator", () => {
     expect(animator.floats).toEqual([]);
   });
 
+  it("gives the numbers of each animation ids of their own", () => {
+    const animator = new Animator();
+    animator.play(events, "normal");
+    vi.advanceTimersByTime(unit);
+    const first = animator.floats.map((float) => float.id);
+    animator.skip();
+    animator.play(events, "normal");
+    vi.advanceTimersByTime(unit);
+    const second = animator.floats.map((float) => float.id);
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect(second).not.toEqual(first);
+  });
+
   it("is cut short by a skip and by the next animation", () => {
     const animator = new Animator();
     animator.play(events, "normal");

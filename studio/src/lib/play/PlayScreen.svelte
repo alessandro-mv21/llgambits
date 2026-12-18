@@ -7,7 +7,7 @@
   import { unitModels } from "../presentation/rows";
   import { displayName, project } from "../state/project.svelte";
   import Button from "../ui/Button.svelte";
-  import Notice from "../ui/Notice.svelte";
+  import ErrorNotice from "../workspace/ErrorNotice.svelte";
   import { Animator } from "./animator.svelte";
   import {
     battle,
@@ -202,10 +202,10 @@
 <div class="play">
   <div class="main">
     {#if battle.error}
-      <Notice tone="danger">
-        <p>{battle.error.message}</p>
-        <Button onclick={() => battle.dismissError()}>Dismiss</Button>
-      </Notice>
+      <ErrorNotice
+        error={battle.error}
+        ondismiss={() => battle.dismissError()}
+      />
     {/if}
     {#if view?.stale}
       <StaleNotice onrestart={() => void battle.restart()} />

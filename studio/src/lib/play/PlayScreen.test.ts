@@ -175,6 +175,26 @@ describe("PlayScreen", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("It is not the unit's turn")).toBeNull();
   });
+
+  it("shows the path and the details of a failure", async () => {
+    await begin();
+    calls.POST.mockResolvedValue({
+      error: {
+        error: {
+          message: 'Something went wrong: the controller "mine" failed',
+          path: "controllers/mine.py",
+          details: "ZeroDivisionError: division by zero",
+        },
+      },
+      response: new Response(null, { status: 500 }),
+    });
+    render(PlayScreen);
+    await battle.step();
+    expect(await screen.findByText("controllers/mine.py")).toBeTruthy();
+    expect(screen.getByText(/ZeroDivisionError/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/ZeroDivisionError/)).toBeNull();
+  });
 });
 
 /** The point at the middle of a cell, in client coordinates: jsdom's cells are 24 px. */

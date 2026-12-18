@@ -7,9 +7,11 @@
     error: ApiError;
     /** Shows a Retry button that calls this. */
     onretry?: () => void;
+    /** Shows a Dismiss button that calls this. */
+    ondismiss?: () => void;
   }
 
-  let { error, onretry }: Props = $props();
+  let { error, onretry, ondismiss }: Props = $props();
 </script>
 
 <Notice tone="danger">
@@ -22,6 +24,7 @@
     </details>
   {/if}
   {#if onretry}<Button onclick={onretry}>Retry</Button>{/if}
+  {#if ondismiss}<Button onclick={ondismiss}>Dismiss</Button>{/if}
 </Notice>
 
 <style>

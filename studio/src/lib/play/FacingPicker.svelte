@@ -4,6 +4,7 @@
   import { ARROW_FACING, TURN } from "../board/geometry";
   import type { Facing } from "../content/types";
   import Button from "../ui/Button.svelte";
+  import { dialogIsOpen, isEditable } from "../ui/keys";
 
   interface Props {
     /** The facings the turn can end with, the current one first. */
@@ -26,11 +27,15 @@
   // The current facing has the focus, so that Enter keeps it.
   onMount(() => group.querySelector("button")?.focus());
 
-  // An arrow key turns the unit that way, wherever the focus is.
+  // An arrow key turns the unit that way, wherever the focus is, unless it
+  // already did something: moved the board cursor, a list, a field or a dialog.
   function onkeydown(event: KeyboardEvent) {
     const facing = ARROW_FACING[event.key];
     if (
       !facing ||
+      event.defaultPrevented ||
+      dialogIsOpen() ||
+      isEditable(event.target) ||
       !facings.includes(facing) ||
       event.altKey ||
       event.ctrlKey ||

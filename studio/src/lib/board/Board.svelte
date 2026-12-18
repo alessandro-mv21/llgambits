@@ -38,7 +38,7 @@
   /** A number rising over a cell, such as the damage a unit has taken. */
   export interface BoardFloat {
     /** Tells it from the others; unique on the board. */
-    id: number;
+    id: string;
     cell: Cell;
     text: string;
     tone: "damage" | "heal" | "miss";

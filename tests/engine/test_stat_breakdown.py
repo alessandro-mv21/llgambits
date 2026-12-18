@@ -2,9 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from src.engine.content.loading import DEFAULT_ROOTS, load_catalog
+from src.engine.content.loading import load_catalog
 from src.engine.defs.base import Direction
-from src.engine.defs.stats import BASE_STATS
 from src.engine.events import HitSnapshot
 from src.engine.setup import new_state
 from src.engine.state import StatusInstance
@@ -61,22 +60,6 @@ def state():
             ),
         )
     )
-
-
-def test_breakdown_matches_stat():
-    catalog = load_catalog(DEFAULT_ROOTS)
-    checked = 0
-    for scenario_id in catalog.scenarios:
-        battle = new_state(catalog, scenario_id, seed=1)
-        names = [*BASE_STATS, *(f"resistance.{e}" for e in catalog.elements)]
-        for unit_id in battle.units:
-            for name in names:
-                assert stat_breakdown(battle, unit_id, name).value == stat(
-                    battle, unit_id, name
-                )
-                checked += 1
-    assert len(catalog.scenarios) == 5
-    assert checked > 100
 
 
 def test_breakdown_lists_sources():

@@ -33,4 +33,29 @@ describe("FacingPicker", () => {
     await fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(onpick).not.toHaveBeenCalled();
   });
+
+  it("leaves the arrows alone in a dialog, a field and where they were taken", async () => {
+    const onpick = vi.fn();
+    render(FacingPicker, { facings: [...facings], onpick });
+
+    const field = document.createElement("select");
+    document.body.append(field);
+    await fireEvent.keyDown(field, { key: "ArrowLeft" });
+    field.remove();
+
+    const taken = new KeyboardEvent("keydown", {
+      key: "ArrowLeft",
+      cancelable: true,
+    });
+    taken.preventDefault();
+    window.dispatchEvent(taken);
+
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    await fireEvent.keyDown(window, { key: "ArrowLeft" });
+    dialog.remove();
+
+    expect(onpick).not.toHaveBeenCalled();
+  });
 });

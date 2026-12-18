@@ -12,9 +12,9 @@
 
 <Dialog bind:open title="Keyboard shortcuts" wide>
   <div class="groups">
-    {#each SHORTCUT_GROUPS as group (group.title)}
-      <section aria-labelledby="help-{group.title}">
-        <h3 id="help-{group.title}">{group.title}</h3>
+    {#each SHORTCUT_GROUPS as group, i (group.title)}
+      <section aria-labelledby="help-group-{i}">
+        <h3 id="help-group-{i}">{group.title}</h3>
         {#if group.where}<p class="where">{group.where}</p>{/if}
         <dl>
           {#each group.shortcuts as shortcut (shortcut.does)}

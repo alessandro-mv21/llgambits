@@ -125,8 +125,8 @@ describe("what is drawn at a moment", () => {
   it("lists the flashes and numbers that are on", () => {
     expect(flashesAt(beats, 0).size).toBe(0);
     expect([...flashesAt(beats, 2 * unit).keys()]).toEqual(["goblin"]);
-    expect(floatsAt(beats, 2 * unit).map((f) => f.text)).toEqual(["-7"]);
-    expect(floatsAt(beats, endOf(beats))).toEqual([]);
+    expect(floatsAt(beats, 2 * unit, 1).map((f) => f.text)).toEqual(["-7"]);
+    expect(floatsAt(beats, endOf(beats), 1)).toEqual([]);
   });
 });
 

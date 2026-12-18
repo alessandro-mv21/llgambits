@@ -36,8 +36,8 @@ export type Beat =
 
 /** A number floating over a unit, as it is on at some moment. */
 export interface Float {
-  /** Tells it from the others on at the same time; unique in one animation. */
-  id: number;
+  /** Tells it from the others, those of other animations included. */
+  id: string;
   unit: string;
   text: string;
   tone: FloatTone;
@@ -136,13 +136,21 @@ export function flashesAt(beats: Beat[], elapsed: number): Map<string, number> {
   return flashes;
 }
 
-/** The numbers floating `elapsed` milliseconds in. */
-export function floatsAt(beats: Beat[], elapsed: number): Float[] {
-  return beats.flatMap((beat, id) =>
+/**
+ * The numbers floating `elapsed` milliseconds in. `play` numbers the
+ * animation the beats belong to, so that the ids of one animation are never
+ * those of the next.
+ */
+export function floatsAt(
+  beats: Beat[],
+  elapsed: number,
+  play: number,
+): Float[] {
+  return beats.flatMap((beat, index) =>
     beat.kind === "float" && on(beat, elapsed)
       ? [
           {
-            id,
+            id: `${play}-${index}`,
             unit: beat.unit,
             text: beat.text,
             tone: beat.tone,

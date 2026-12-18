@@ -24,6 +24,8 @@ export class Animator {
   /** Milliseconds since the start, as of the last moment something changed. */
   #elapsed = $state(0);
   #timers: ReturnType<typeof setTimeout>[] = [];
+  /** How many animations have started, to tell their floats apart. */
+  #plays = 0;
 
   /** Whether an animation is going. */
   get active(): boolean {
@@ -42,7 +44,7 @@ export class Animator {
 
   /** The numbers floating over units. */
   get floats(): Float[] {
-    return floatsAt(this.#beats, this.#elapsed);
+    return floatsAt(this.#beats, this.#elapsed, this.#plays);
   }
 
   /** Animates the events of a command; nothing at speed `off` or reduced motion. */
@@ -51,6 +53,7 @@ export class Animator {
     const beats = beatsOf(events, effectiveSpeed(speed));
     if (beats.length === 0) return;
     this.#beats = beats;
+    this.#plays += 1;
     this.#elapsed = 0;
     const moments = momentsOf(beats).filter((moment) => moment > 0);
     for (const moment of moments) {

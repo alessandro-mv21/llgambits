@@ -36,4 +36,15 @@ describe("HelpOverlay", () => {
     render(HelpOverlay, { open: false });
     expect(screen.queryByRole("heading", { name: "Everywhere" })).toBeNull();
   });
+
+  it("names each section by its heading, whatever the title says", () => {
+    render(HelpOverlay, { open: true });
+    for (const group of SHORTCUT_GROUPS) {
+      const heading = screen.getByRole("heading", { name: group.title });
+      expect(heading.id).not.toMatch(/\s/);
+      expect(
+        screen.getByRole("region", { name: group.title }).contains(heading),
+      ).toBe(true);
+    }
+  });
 });
