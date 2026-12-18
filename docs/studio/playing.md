@@ -151,7 +151,23 @@ If you edit the content in Design while a battle is open, the battle keeps the
 content it started with (otherwise the numbers under your feet would change)
 and says **The content changed since this battle started**.
 **Restart on the new content** plays the same scenario and seed again with the
-edits.
+edits. **Replay with changes** plays the battle as it stands, up to where you
+are, on the new content, and shows the first command that now goes differently
+(see [Replays](replays.md#replay-with-changes)).
+
+## Saving a battle, and playing many
+
+**Save replay** (on the playback row, and in the summary of a finished battle)
+writes the battle up to the cursor as `replays/<name>.json`, a replay that can be
+checked, opened and replayed on changed content later; the name starts as the
+scenario and the seed. The **Replays** tab of the bottom panel lists them, and
+opening one makes it the battle of this screen, with its commands as history
+(both teams manual) and the header saying where it comes from. It is all in
+[Replays](replays.md).
+
+The **Batch** tab plays a scenario for many seeds with controllers on both
+teams and counts the results; **Open** on one of its battles shows it here, with
+the header **Batch <scenario>, seed N**. See [Batch simulation](batch.md).
 
 ## Keyboard shortcuts
 

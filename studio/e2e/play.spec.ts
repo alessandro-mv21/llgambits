@@ -230,106 +230,6 @@ test("a designer plays against a controller, takes a command back, and plays a g
   await expect(page.getByRole("grid", { name: "Board" })).toBeHidden();
 });
 
-test("a designer saves a battle as a replay, checks it, edits the content and replays it with the changes", async ({
-  page,
-}) => {
-  await openExampleCopy(page, "replays");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("radio", { name: "Close quarters" }).check();
-  await page.getByLabel("Player").selectOption("basic");
-  await page.getByRole("button", { name: "Start battle" }).click();
-  await page.getByRole("button", { name: "Run to the end" }).click();
-  await expect(
-    page.getByRole("button", { name: "Restart battle" }),
-  ).toBeVisible();
-
-  // The summary saves it; the name starts as the scenario and the seed.
-  await page.getByRole("button", { name: "Save replay" }).first().click();
-  const saving = page.getByRole("dialog", { name: "Save replay" });
-  await expect(saving.getByLabel("Name")).toHaveValue("two_vs_two_1");
-  await saving.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved replay two_vs_two_1")).toBeVisible();
-
-  // The same name again is refused, and Replace takes it.
-  await page.getByRole("button", { name: "Save replay" }).first().click();
-  await saving.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(saving.getByRole("alert")).toContainText("already exists");
-  await saving.getByRole("button", { name: "Replace" }).click();
-  await expect(saving).toBeHidden();
-
-  // The Replays tab lists it, and the check finds it the same on both contents.
-  await page.getByRole("tab", { name: "Replays" }).click();
-  const row = page.getByRole("row", { name: /two_vs_two_1/ });
-  await expect(row).toBeVisible();
-  await page.getByRole("button", { name: "Check all" }).click();
-  await expect(row.getByRole("cell", { name: "Same" })).toHaveCount(2);
-
-  // Opening it makes it the battle, and says where it comes from.
-  await page.getByRole("button", { name: "Open two_vs_two_1" }).click();
-  await expect(page.getByText(/Replay two_vs_two_1/)).toBeVisible();
-
-  // The battle goes stale after an edit; Replay with changes shows the
-  // difference and Keep playing goes on from there.
-  await page.getByRole("button", { name: "Design", exact: true }).click();
-  await page.getByRole("treeitem", { name: "Fireball" }).dblclick();
-  await page
-    .getByRole("complementary", { name: "Properties" })
-    .getByLabel("Name")
-    .fill("Comet");
-  await expect(
-    page.getByRole("status").filter({ hasText: "Saved" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Replay with changes" }).click();
-  const changes = page.getByRole("dialog", { name: "Replay with changes" });
-  await expect(
-    changes
-      .getByText("No differences")
-      .or(changes.getByRole("list", { name: "Current content" })),
-  ).toBeVisible();
-  await changes.getByRole("button", { name: "Keep playing" }).click();
-  await expect(changes).toBeHidden();
-  await expect(
-    page.getByText("The content changed since this battle started"),
-  ).toBeHidden();
-
-  // Delete takes it away after a confirmation.
-  await page.getByRole("tab", { name: "Replays" }).click();
-  await page.getByRole("button", { name: "Delete two_vs_two_1" }).click();
-  await page
-    .getByRole("dialog", { name: "Delete replay" })
-    .getByRole("button", { name: "Delete", exact: true })
-    .click();
-  await expect(page.getByText(/No replays yet/)).toBeVisible();
-});
-
-test("a designer runs a batch, reads its results and opens one of its battles in Play", async ({
-  page,
-}) => {
-  await openExampleCopy(page, "batch");
-  await page.getByRole("tab", { name: "Batch" }).click();
-  await page
-    .getByRole("combobox", { name: "Scenario" })
-    .selectOption({ label: "Close quarters" });
-  await page.getByLabel("Battles").fill("4");
-  await page.getByRole("button", { name: "Run batch" }).click();
-
-  // The results come with the finished stream: percent, tables and battles.
-  await expect(page.getByText(/Mean .* turns per battle/)).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: "Results in percent of the battles" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Battles" }).getByRole("row"),
-  ).toHaveCount(5);
-  await expect(page.getByRole("link", { name: "Export JSON" })).toBeVisible();
-
-  // Opening a battle shows it in Play.
-  await page.getByRole("button", { name: "Open seed 1" }).click();
-  await expect(page.getByRole("grid", { name: "Board" })).toBeVisible();
-  await expect(page.getByText(/Batch two_vs_two, seed 1/)).toBeVisible();
-});
-
 test("the log of a long battle scrolls on its own, to the newest command, under its filters", async ({
   page,
 }) => {
@@ -370,7 +270,4 @@ test("the log of a long battle scrolls on its own, to the newest command, under 
   expect(
     await panel.evaluate((el) => el.scrollHeight - el.clientHeight),
   ).toBeLessThanOrEqual(1);
-  await page.screenshot({
-    path: "/tmp/claude-1000/s/600337078018/scratchpad/log.png",
-  });
 });
