@@ -119,6 +119,7 @@ export function battleView(over: Partial<BattleView> = {}): BattleView {
     commands: { moves: [], skills: [], end_turn: [] },
     stale: false,
     log: [],
+    origin: null,
     ...over,
   };
 }

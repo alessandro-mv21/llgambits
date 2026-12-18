@@ -28,6 +28,7 @@ from src.engine.catalog import KINDS, SINGULAR
 from src.engine.content.refs import rename_references
 from src.engine.content.writing import content_hash, format_document
 from src.engine.defs.base import ID_PATTERN
+from src.engine.replay import Replay, save_replay
 from src.studio.assets import ASSETS_DIR
 from src.studio.errors import StudioError
 from src.studio.files import read_json_file
@@ -39,6 +40,7 @@ from src.studio.presentation import (
 from src.studio.project import (
     CONTENT_DIR,
     PROJECT_FILE,
+    REPLAYS_DIR,
     TRASH_DIR,
     Entry,
     Kind,
@@ -84,20 +86,22 @@ def require_open(project: Project, requested: str, path: str) -> None:
         )
 
 
-def check_id(content_id: str, field: str) -> None:
+def check_id(content_id: str, field: str, status: int = 400) -> None:
     """Checks that a text is an id: lowercase letters, digits and underscores.
 
     Args:
         content_id: The text to check.
         field: The request field it came from, for the error.
+        status: The status of the error.
 
     Raises:
-        StudioError: If it is not an id (status 400).
+        StudioError: If it is not an id (status as given).
     """
     if re.fullmatch(ID_PATTERN, content_id) is None:
         raise StudioError(
             f'"{content_id}" is not an id: use lowercase letters, digits and '
             "underscores",
+            status=status,
             field=field,
         )
 
@@ -363,6 +367,43 @@ def save_asset(project: Project, name: str, data: bytes, replace: bool) -> None:
             path.parent.mkdir(exist_ok=True)
             like = path if path.is_file() else None
             _replace(_stage(path, data, like=like), path)
+        except OSError as error:
+            raise _io_error(relative, "written", error) from error
+
+
+def save_replay_file(
+    project: Project, name: str, replay: Replay, replace: bool
+) -> None:
+    """Writes a replay of the project, creating the `replays/` folder if need be.
+
+    The file is written by the engine's `save_replay` to a temporary file and
+    moved into place, so it appears whole or not at all; the check that it does
+    not exist yet and the write happen under the project's write lock.
+
+    Args:
+        project: The open project.
+        name: The name of the replay, already checked.
+        replay: The replay.
+        replace: Whether a replay of that name may be overwritten.
+
+    Raises:
+        StudioError: If a replay of that name exists and `replace` is false
+            (status 409), or the file cannot be written (status 500).
+    """
+    relative = f"{REPLAYS_DIR}/{name}.json"
+    path = project.root / relative
+    with project.write_lock:
+        if path.exists() and not replace:
+            raise StudioError(f"{name} already exists", status=409, path=relative)
+        try:
+            path.parent.mkdir(exist_ok=True)
+            temporary = _stage(path, "", like=path if path.is_file() else None)
+            try:
+                save_replay(replay, temporary)
+            except BaseException:
+                temporary.unlink(missing_ok=True)
+                raise
+            _replace(temporary, path)
         except OSError as error:
             raise _io_error(relative, "written", error) from error
 
@@ -638,25 +679,47 @@ def move_to_trash(project: Project, entry: Entry) -> str:
         StudioError: If the file no longer exists (status 404) or cannot be
             moved (status 500).
     """
-    source = project.root / entry.path
+    return trash_file(project, entry.path, entry.kind, entry.id)
+
+
+def trash_file(project: Project, relative: str, folder: str, file_id: str) -> str:
+    """Moves a file of the project to `.trash/<folder>/<id>--<UTC time>.json`.
+
+    The name is made as `move_to_trash` makes it, and is free in every folder of
+    the trash (the kinds and the replays).
+
+    Args:
+        project: The open project.
+        relative: The file, relative to the project folder.
+        folder: Folder of the trash that receives it: a kind or `REPLAYS_DIR`.
+        file_id: The id the trashed name starts with.
+
+    Returns:
+        The name of the file in the trash.
+
+    Raises:
+        StudioError: If the file no longer exists (status 404) or cannot be
+            moved (status 500).
+    """
+    source = project.root / relative
     trash = project.root / TRASH_DIR
     with project.write_lock:
         if not source.exists():
-            raise StudioError(
-                f"{entry.path} no longer exists", status=404, path=entry.path
-            )
+            raise StudioError(f"{relative} no longer exists", status=404, path=relative)
         moment = _now()
         while True:
-            name = f"{entry.id}--{moment.strftime(_TRASH_TIME)}.json"
-            if not any((trash / kind / name).exists() for kind in KINDS):
+            name = f"{file_id}--{moment.strftime(_TRASH_TIME)}.json"
+            if not any(
+                (trash / other / name).exists() for other in (*KINDS, REPLAYS_DIR)
+            ):
                 break
             moment += timedelta(seconds=1)
-        target = trash / entry.kind / name
+        target = trash / folder / name
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(source, target)
         except OSError as error:
-            raise _io_error(entry.path, "moved to the trash", error) from error
+            raise _io_error(relative, "moved to the trash", error) from error
     return name
 
 

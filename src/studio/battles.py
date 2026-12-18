@@ -27,7 +27,7 @@ from src.engine.controller import CONTROLLERS, controller_named
 from src.engine.defs.base import Team
 from src.engine.defs.commands import Command
 from src.engine.events import Event
-from src.engine.replay import Recorder, content_of
+from src.engine.replay import Recorder, Replay, content_of
 from src.engine.state import BattleState
 from src.studio.errors import StudioError
 from src.studio.project import ProjectState
@@ -55,6 +55,17 @@ class LoggedCommand:
     events: list[Event]
 
 
+def _refused_by_history(refused: IllegalCommand) -> StudioError:
+    """Builds the error for a command of a history that the rules now refuse.
+
+    That happens to a history recorded under other rules or contents, such as
+    the one of a replay; the session is left as it was.
+    """
+    return StudioError(
+        f"A command of the history is refused: {refused.reason}", status=422
+    )
+
+
 class BattleSession:
     """A battle being played, with its history.
 
@@ -64,6 +75,8 @@ class BattleSession:
         seed: Seed of the dice.
         controllers: The controller of each team: `MANUAL` or a name of
             `CONTROLLERS`.
+        origin: Where the battle comes from, as a label for the user; None for
+            a battle started from the setup.
         lock: Held by whoever reads or changes the session, so that requests
             handled at the same time do not meet it half changed.
     """
@@ -74,6 +87,8 @@ class BattleSession:
         scenario: str,
         seed: int,
         controllers: dict[Team, str],
+        commands: list[Command] | None = None,
+        origin: str | None = None,
     ) -> None:
         """Starts the battle.
 
@@ -83,6 +98,9 @@ class BattleSession:
             scenario: Id of a scenario of the catalog that can be played.
             seed: Seed of the dice.
             controllers: The controller of every team.
+            commands: The history the session starts with, which the cursor
+                (at 0) has not carried out yet; None for an empty one.
+            origin: Where the battle comes from, if not from the setup.
 
         Raises:
             StudioError: If a controller is neither `MANUAL` nor registered
@@ -99,10 +117,11 @@ class BattleSession:
         self.scenario = scenario
         self.seed = seed
         self.controllers = controllers
+        self.origin = origin
         self.lock = threading.Lock()
         self._catalog = catalog
         self._content = content_of(catalog, scenario)
-        self._commands: list[Command] = []
+        self._commands: list[Command] = list(commands or [])
         self._rebuild(0)
 
     @property
@@ -144,6 +163,15 @@ class BattleSession:
         if entry is None or not entry.playable:
             return True
         return content_of(project.catalog, self.scenario) != self._content
+
+    def replay(self) -> Replay:
+        """Takes the replay of the battle up to the cursor.
+
+        Returns:
+            The replay of the commands carried out, which are the ones before
+            the cursor; the ones after it are not in it.
+        """
+        return self._recorder.replay()
 
     def log(self) -> list[LoggedCommand]:
         """Splits the log of the battle at the cursor by the command that wrote it.
@@ -203,14 +231,18 @@ class BattleSession:
 
         Raises:
             StudioError: If the battle is over, or the team in turn is manual
-                and the history has no command left (status 409); if the
+                and the history has no command left (status 409); if the rules
+                refuse the next command of the history (status 422); if the
                 controller fails (status 500, naming it) the session stays
                 as it was.
         """
         if self.due == "over":
             raise StudioError("The battle is over", status=409)
         if self.cursor < self.total:
-            self._carry_out(self._commands[self.cursor])
+            try:
+                self._carry_out(self._commands[self.cursor])
+            except IllegalCommand as refused:
+                raise _refused_by_history(refused) from refused
         elif self.due == "manual":
             raise StudioError("It is a manual team's turn", status=409)
         else:
@@ -246,7 +278,9 @@ class BattleSession:
             index: Number of commands to have carried out, from 0 to `total`.
 
         Raises:
-            StudioError: If the index is outside the history (status 422).
+            StudioError: If the index is outside the history, or the rules
+                refuse a command of it on the way (status 422); the session
+                stays where it was.
         """
         if not 0 <= index <= self.total:
             raise StudioError(
@@ -254,7 +288,10 @@ class BattleSession:
                 status=422,
                 field="index",
             )
-        self._rebuild(index)
+        try:
+            self._rebuild(index)
+        except IllegalCommand as refused:
+            raise _refused_by_history(refused) from refused
 
     def _rebuild(self, index: int) -> None:
         """Builds the battle again from the seed up to a point of the history."""

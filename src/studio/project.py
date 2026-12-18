@@ -49,6 +49,10 @@ TRASH_DIR = ".trash"
 (`.trash/<kind>/<id>--<time>.json`). The loader and the snapshot never look in
 it."""
 
+REPLAYS_DIR = "replays"
+"""Folder of the project, next to `content/`, that holds the saved replays
+(`replays/<name>.json`). The loader and the snapshot never look in it."""
+
 Kind = Literal[
     "elements",
     "resources",

@@ -1,30 +1,20 @@
 """Tests of the log, the preview, the statistic breakdowns and the stale notice."""
 
-import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from src.engine.events import LOG_ONLY
 from tests.studio.helpers import (
+    attack,
     call,
+    edit_skill,
     end_turn,
     open_sampler,
     play,
     start,
     view,
 )
-
-
-def attack(battle: dict) -> dict:
-    """The attack of the unit in turn on the first aim the view offers."""
-    skill = next(s for s in battle["commands"]["skills"] if s["skill"] == "attack")
-    return {
-        "type": "skill",
-        "unit": battle["state"]["turn"]["unit"],
-        "skill": "attack",
-        "aim": skill["aims"][0]["aim"],
-    }
 
 
 def preview(client: TestClient, folder: Path, battle: dict, command: dict):
@@ -216,12 +206,6 @@ def test_stats_breakdown_follows_the_cursor(client: TestClient) -> None:
     assert boss["max_hp"] == by_name["max_hp"]["value"]
     missing = call(client, folder, "GET", f"/{battle['id']}/units/ghost/stats")
     assert missing.status_code == 404
-
-
-def edit_skill(folder: Path, skill: str, **changes: object) -> None:
-    path = folder / "content" / "skills" / f"{skill}.json"
-    data = json.loads(path.read_text())
-    path.write_text(json.dumps({**data, **changes}))
 
 
 def test_stale_after_edit(client: TestClient) -> None:

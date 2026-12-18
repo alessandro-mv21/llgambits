@@ -1,5 +1,6 @@
 """Helpers shared by the studio tests."""
 
+import json
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -76,3 +77,20 @@ def play(client: TestClient, folder: Path, battle: dict, command: dict):
     return call(
         client, folder, "POST", f"/{battle['id']}/commands", json={"command": command}
     )
+
+
+def attack(battle: dict) -> dict:
+    """The attack of the unit in turn on the first aim the view offers."""
+    skill = next(s for s in battle["commands"]["skills"] if s["skill"] == "attack")
+    return {
+        "type": "skill",
+        "unit": battle["state"]["turn"]["unit"],
+        "skill": "attack",
+        "aim": skill["aims"][0]["aim"],
+    }
+
+
+def edit_skill(folder: Path, skill: str, **changes: object) -> None:
+    path = folder / "content" / "skills" / f"{skill}.json"
+    data = json.loads(path.read_text())
+    path.write_text(json.dumps({**data, **changes}))

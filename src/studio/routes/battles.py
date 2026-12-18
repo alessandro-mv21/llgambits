@@ -488,6 +488,8 @@ class BattleView(BaseModel):
             The battle goes on with the contents it started with.
         log: The events of the battle up to the cursor, by command: the start,
             then one group for each command carried out.
+        origin: Where the battle comes from, such as `Replay <name>`; None for
+            a battle started from the setup.
     """
 
     id: str
@@ -502,6 +504,7 @@ class BattleView(BaseModel):
     commands: LegalCommands
     stale: bool
     log: list[LogGroup]
+    origin: str | None
 
 
 def checked_project(
@@ -680,7 +683,7 @@ def _legal_commands(state: BattleState) -> LegalCommands:
     )
 
 
-def _unit_names(state: BattleState) -> dict[str, str]:
+def unit_names(state: BattleState) -> dict[str, str]:
     return {unit.id: unit.name for unit in state.units.values()}
 
 
@@ -712,7 +715,7 @@ def _event_view(n: int, event: Event, names: dict[str, str]) -> EventView:
     )
 
 
-def _event_views(
+def event_views(
     first: int, events: list[Event], names: dict[str, str]
 ) -> list[EventView]:
     return [_event_view(first + i, event, names) for i, event in enumerate(events)]
@@ -739,13 +742,13 @@ def _label(command: Command | None, state: BattleState, names: dict[str, str]) -
 
 def _log(session: BattleSession) -> list[LogGroup]:
     state = session.state
-    names = _unit_names(state)
+    names = unit_names(state)
     return [
         LogGroup(
             index=None if logged.command is None else i - 1,
             label=_label(logged.command, state, names),
             unit=None if logged.command is None else logged.command.unit,
-            events=_event_views(logged.first, logged.events, names),
+            events=event_views(logged.first, logged.events, names),
         )
         for i, logged in enumerate(session.log())
     ]
@@ -801,6 +804,7 @@ def battle_view(session: BattleSession, project: ProjectState) -> BattleView:
         else LegalCommands(moves=[], skills=[], end_turn=[]),
         stale=session.is_stale(project),
         log=_log(session),
+        origin=session.origin,
     )
 
 
@@ -876,7 +880,7 @@ def preview_command(battle_id: str, body: PlayCommand, sessions: Sessions) -> Pr
     state = simulation.state
     first = len(state.log) - len(simulation.events)
     return Preview(
-        events=_event_views(first, simulation.events, _unit_names(state)),
+        events=event_views(first, simulation.events, unit_names(state)),
         units=[_unit_view(state, unit) for unit in state.units.values()],
     )
 

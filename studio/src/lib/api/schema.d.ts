@@ -643,6 +643,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/replays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Replays
+         * @description Lists the replays of the project, by name.
+         *
+         *     A file that does not read as a replay is listed too, with its problem and
+         *     nothing else.
+         */
+        get: operations["list_replays_api_replays_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/replays/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Replay
+         * @description Saves a battle up to its cursor as the replay of a name.
+         *
+         *     A name that is not an id (`[a-z0-9_]+`) is refused (422), and so is a name
+         *     that exists (409) unless `replace` is true.
+         */
+        put: operations["save_replay_api_replays__name__put"];
+        post?: never;
+        /**
+         * Delete Replay
+         * @description Moves a replay to `.trash/replays/`, named as a deleted content is.
+         */
+        delete: operations["delete_replay_api_replays__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/replays/{name}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Saved Replay
+         * @description Starts a battle on the contents of a replay, to look at it step by step.
+         *
+         *     Both teams are manual, the recorded commands are the history and the
+         *     cursor is at the start.
+         */
+        post: operations["open_saved_replay_api_replays__name__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/replays/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check All
+         * @description Checks every replay of the project, both ways, by name.
+         */
+        post: operations["check_all_api_replays_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/replays/{name}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Saved Replay
+         * @description Plays a replay again on its own contents and on those of the project.
+         */
+        post: operations["check_saved_replay_api_replays__name__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/replays/{name}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Saved Replay Changes
+         * @description Shows where a replay first differs on the contents of the project.
+         *
+         *     A project that cannot play the replay's scenario is refused (422) with the
+         *     problem.
+         */
+        post: operations["saved_replay_changes_api_replays__name__changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles/{battle_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Battle Changes
+         * @description Shows where a battle, up to its cursor, first differs on the project's contents.
+         */
+        post: operations["battle_changes_api_battles__battle_id__changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -743,6 +899,8 @@ export interface components {
          *             The battle goes on with the contents it started with.
          *         log: The events of the battle up to the cursor, by command: the start,
          *             then one group for each command carried out.
+         *         origin: Where the battle comes from, such as `Replay <name>`; None for
+         *             a battle started from the setup.
          */
         BattleView: {
             /** Id */
@@ -769,6 +927,8 @@ export interface components {
             stale: boolean;
             /** Log */
             log: components["schemas"]["LogGroup"][];
+            /** Origin */
+            origin: string | null;
         };
         /**
          * BoardDef
@@ -824,6 +984,34 @@ export interface components {
             turns: number | null;
         };
         /**
+         * Changes
+         * @description Where a battle first differs on the current contents.
+         *
+         *     Attributes:
+         *         index: Position of the first command that differs; None for the start
+         *             of the battle, or when nothing differs.
+         *         refused: Why the current contents refuse that command; None if they
+         *             accept it or nothing differs.
+         *         old_events: The events of that command, or of the start, on the
+         *             contents the battle was recorded on; empty if nothing differs.
+         *         new_events: The same on the current contents; empty if the command is
+         *             refused or nothing differs.
+         *         battle: A new battle on the current contents holding the recorded
+         *             commands up to the first one refused, its cursor at `index` (0 for
+         *             the start; at the end if nothing differs).
+         */
+        Changes: {
+            /** Index */
+            index: number | null;
+            /** Refused */
+            refused: string | null;
+            /** Old Events */
+            old_events: components["schemas"]["EventView"][];
+            /** New Events */
+            new_events: components["schemas"]["EventView"][];
+            battle: components["schemas"]["BattleView"];
+        };
+        /**
          * Charging
          * @description A skill a unit is charging.
          *
@@ -836,6 +1024,33 @@ export interface components {
             skill: string;
             /** Name */
             name: string;
+        };
+        /**
+         * Check
+         * @description What playing a replay again says.
+         *
+         *     Attributes:
+         *         status: `same` if the battle goes as recorded, `diverges` if it differs
+         *             somewhere, `error` if it cannot be played again.
+         *         index: For `diverges`, the position among the commands of the first
+         *             one that differs; None if the start of the battle differs.
+         *         reason: For `diverges`, `events` if the command had other effects and
+         *             `refused` if the rules now refuse it.
+         *         message: For `refused`, the rules' reason; for `error`, the problem in
+         *             words.
+         */
+        Check: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "same" | "diverges" | "error";
+            /** Index */
+            index: number | null;
+            /** Reason */
+            reason: ("events" | "refused") | null;
+            /** Message */
+            message: string | null;
         };
         /**
          * ContentFile
@@ -1242,6 +1457,18 @@ export interface components {
             ][];
         };
         /**
+         * NamedChecks
+         * @description The two checks of a replay.
+         *
+         *     Attributes:
+         *         own: Playing it again on the contents it holds.
+         *         current: Playing it again on the contents of the project now.
+         */
+        NamedChecks: {
+            own: components["schemas"]["Check"];
+            current: components["schemas"]["Check"];
+        };
+        /**
          * NewBattle
          * @description Body of the route that starts a battle.
          *
@@ -1529,6 +1756,70 @@ export interface components {
             revision: number;
         };
         /**
+         * ReplayChecks
+         * @description The two checks of a named replay.
+         *
+         *     Attributes:
+         *         name: Name of the replay.
+         */
+        ReplayChecks: {
+            own: components["schemas"]["Check"];
+            current: components["schemas"]["Check"];
+            /** Name */
+            name: string;
+        };
+        /**
+         * ReplayInfo
+         * @description A replay file of the project.
+         *
+         *     Attributes:
+         *         name: Name of the replay, the file's name without `.json`.
+         *         scenario: Id of the scenario it was recorded on; None if the file does
+         *             not read as a replay or holds none.
+         *         scenario_name: Name of that scenario; None if it has none.
+         *         seed: Seed of the dice; None if the file does not read as a replay.
+         *         commands: Number of commands recorded; None if the file does not read
+         *             as a replay.
+         *         outcome: How the recorded battle ended; None if it had not ended or the
+         *             file does not read as a replay.
+         *         problem: Why the file does not read as a replay, in words; None when
+         *             it does.
+         */
+        ReplayInfo: {
+            /** Name */
+            name: string;
+            /** Scenario */
+            scenario: string | null;
+            /** Scenario Name */
+            scenario_name: string | null;
+            /** Seed */
+            seed: number | null;
+            /** Commands */
+            commands: number | null;
+            outcome: components["schemas"]["ReplayOutcome"] | null;
+            /** Problem */
+            problem: string | null;
+        };
+        /**
+         * ReplayOutcome
+         * @description How the recorded battle ended; the fields of `Outcome`.
+         *
+         *     Attributes:
+         *         result: Result, from the point of view of the player.
+         *         reason: Why the battle ended.
+         *         turns: Turns started in the battle.
+         *         objectives: Ids of the objectives that held.
+         */
+        ReplayOutcome: {
+            result: components["schemas"]["Result"];
+            /** Reason */
+            reason: string;
+            /** Turns */
+            turns: number;
+            /** Objectives */
+            objectives: string[];
+        };
+        /**
          * ResourceView
          * @description What a unit has of a resource.
          *
@@ -1619,6 +1910,17 @@ export interface components {
              * @default false
              */
             force: boolean;
+        };
+        /**
+         * SaveReplay
+         * @description Body of the route that saves a battle as a replay.
+         *
+         *     Attributes:
+         *         battle: Id of the battle session to save, up to its cursor.
+         */
+        SaveReplay: {
+            /** Battle */
+            battle: string;
         };
         /**
          * SaveSettings
@@ -3139,6 +3441,269 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_replays_api_replays_get: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayInfo"][];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_replay_api_replays__name__put: {
+        parameters: {
+            query: {
+                replace?: boolean;
+                project: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReplay"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayInfo"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_replay_api_replays__name__delete: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    open_saved_replay_api_replays__name__open_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_all_api_replays_check_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayChecks"][];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_saved_replay_api_replays__name__check_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedChecks"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saved_replay_changes_api_replays__name__changes_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changes"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    battle_changes_api_battles__battle_id__changes_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changes"];
                 };
             };
             /** @description Default Response */

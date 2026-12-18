@@ -1606,6 +1606,423 @@
         }
       }
     },
+    "/api/replays": {
+      "get": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "List Replays",
+        "description": "Lists the replays of the project, by name.\n\nA file that does not read as a replay is listed too, with its problem and\nnothing else.",
+        "operationId": "list_replays_api_replays_get",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReplayInfo"
+                  },
+                  "title": "Response List Replays Api Replays Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/replays/{name}": {
+      "put": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "Save Replay",
+        "description": "Saves a battle up to its cursor as the replay of a name.\n\nA name that is not an id (`[a-z0-9_]+`) is refused (422), and so is a name\nthat exists (409) unless `replace` is true.",
+        "operationId": "save_replay_api_replays__name__put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "replace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Replace"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveReplay"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "Delete Replay",
+        "description": "Moves a replay to `.trash/replays/`, named as a deleted content is.",
+        "operationId": "delete_replay_api_replays__name__delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/replays/{name}/open": {
+      "post": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "Open Saved Replay",
+        "description": "Starts a battle on the contents of a replay, to look at it step by step.\n\nBoth teams are manual, the recorded commands are the history and the\ncursor is at the start.",
+        "operationId": "open_saved_replay_api_replays__name__open_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/replays/check": {
+      "post": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "Check All",
+        "description": "Checks every replay of the project, both ways, by name.",
+        "operationId": "check_all_api_replays_check_post",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReplayChecks"
+                  },
+                  "title": "Response Check All Api Replays Check Post"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/replays/{name}/check": {
+      "post": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "Check Saved Replay",
+        "description": "Plays a replay again on its own contents and on those of the project.",
+        "operationId": "check_saved_replay_api_replays__name__check_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedChecks"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/replays/{name}/changes": {
+      "post": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "Saved Replay Changes",
+        "description": "Shows where a replay first differs on the contents of the project.\n\nA project that cannot play the replay's scenario is refused (422) with the\nproblem.",
+        "operationId": "saved_replay_changes_api_replays__name__changes_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changes"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/battles/{battle_id}/changes": {
+      "post": {
+        "tags": [
+          "replays"
+        ],
+        "summary": "Battle Changes",
+        "description": "Shows where a battle, up to its cursor, first differs on the project's contents.",
+        "operationId": "battle_changes_api_battles__battle_id__changes_post",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changes"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -1811,6 +2228,17 @@
             },
             "type": "array",
             "title": "Log"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
           }
         },
         "type": "object",
@@ -1826,10 +2254,11 @@
           "forecast",
           "commands",
           "stale",
-          "log"
+          "log",
+          "origin"
         ],
         "title": "BattleView",
-        "description": "A battle at its cursor.\n\nAttributes:\n    id: Id of the session.\n    scenario: Id of the scenario.\n    seed: Seed of the dice.\n    controllers: Who plays each team.\n    cursor: Commands carried out.\n    total: Commands of the history, those after the cursor included.\n    due: Who gives the next command: the user, a controller or no one.\n    state: The state of the battle.\n    forecast: The entries of the timeline after the turn in progress,\n        the next one first; empty when the battle is over.\n    commands: What the user can do; empty unless `due` is `manual`.\n    stale: Whether the project no longer holds what the battle is made of:\n        something it uses changed, or the scenario cannot be played now.\n        The battle goes on with the contents it started with.\n    log: The events of the battle up to the cursor, by command: the start,\n        then one group for each command carried out."
+        "description": "A battle at its cursor.\n\nAttributes:\n    id: Id of the session.\n    scenario: Id of the scenario.\n    seed: Seed of the dice.\n    controllers: Who plays each team.\n    cursor: Commands carried out.\n    total: Commands of the history, those after the cursor included.\n    due: Who gives the next command: the user, a controller or no one.\n    state: The state of the battle.\n    forecast: The entries of the timeline after the turn in progress,\n        the next one first; empty when the battle is over.\n    commands: What the user can do; empty unless `due` is `manual`.\n    stale: Whether the project no longer holds what the battle is made of:\n        something it uses changed, or the scenario cannot be played now.\n        The battle goes on with the contents it started with.\n    log: The events of the battle up to the cursor, by command: the start,\n        then one group for each command carried out.\n    origin: Where the battle comes from, such as `Replay <name>`; None for\n        a battle started from the setup."
       },
       "BoardDef": {
         "properties": {
@@ -1939,6 +2368,59 @@
         "title": "BoardZone",
         "description": "Zone that is already on the board when the battle starts.\n\nAttributes:\n    zone: Id of the zone.\n    cell: Cell it lies on.\n    turns: How many turns it lasts; null for a zone that stays. It has to\n        be written."
       },
+      "Changes": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused"
+          },
+          "old_events": {
+            "items": {
+              "$ref": "#/components/schemas/EventView"
+            },
+            "type": "array",
+            "title": "Old Events"
+          },
+          "new_events": {
+            "items": {
+              "$ref": "#/components/schemas/EventView"
+            },
+            "type": "array",
+            "title": "New Events"
+          },
+          "battle": {
+            "$ref": "#/components/schemas/BattleView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "refused",
+          "old_events",
+          "new_events",
+          "battle"
+        ],
+        "title": "Changes",
+        "description": "Where a battle first differs on the current contents.\n\nAttributes:\n    index: Position of the first command that differs; None for the start\n        of the battle, or when nothing differs.\n    refused: Why the current contents refuse that command; None if they\n        accept it or nothing differs.\n    old_events: The events of that command, or of the start, on the\n        contents the battle was recorded on; empty if nothing differs.\n    new_events: The same on the current contents; empty if the command is\n        refused or nothing differs.\n    battle: A new battle on the current contents holding the recorded\n        commands up to the first one refused, its cursor at `index` (0 for\n        the start; at the end if nothing differs)."
+      },
       "Charging": {
         "properties": {
           "skill": {
@@ -1957,6 +2439,65 @@
         ],
         "title": "Charging",
         "description": "A skill a unit is charging.\n\nAttributes:\n    skill: Id of the skill.\n    name: Its name."
+      },
+      "Check": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "same",
+              "diverges",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "events",
+                  "refused"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "index",
+          "reason",
+          "message"
+        ],
+        "title": "Check",
+        "description": "What playing a replay again says.\n\nAttributes:\n    status: `same` if the battle goes as recorded, `diverges` if it differs\n        somewhere, `error` if it cannot be played again.\n    index: For `diverges`, the position among the commands of the first\n        one that differs; None if the start of the battle differs.\n    reason: For `diverges`, `events` if the command had other effects and\n        `refused` if the rules now refuse it.\n    message: For `refused`, the rules' reason; for `error`, the problem in\n        words."
       },
       "ContentFile": {
         "properties": {
@@ -2773,6 +3314,23 @@
         "title": "MoveOption",
         "description": "A move the unit in turn can make.\n\nAttributes:\n    path: Cells it steps on, without the one it starts from."
       },
+      "NamedChecks": {
+        "properties": {
+          "own": {
+            "$ref": "#/components/schemas/Check"
+          },
+          "current": {
+            "$ref": "#/components/schemas/Check"
+          }
+        },
+        "type": "object",
+        "required": [
+          "own",
+          "current"
+        ],
+        "title": "NamedChecks",
+        "description": "The two checks of a replay.\n\nAttributes:\n    own: Playing it again on the contents it holds.\n    current: Playing it again on the contents of the project now."
+      },
       "NewBattle": {
         "properties": {
           "scenario": {
@@ -3219,6 +3777,144 @@
         "title": "RenameResult",
         "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The content files whose references to the content change,\n        besides the file of the content itself.\n    presentation: Whether `presentation.json` changes: it has a look for\n        the content, which moves to the new id.\n    unreadable: The content files that do not load as a valid content and\n        have the content's id in their text, so their references cannot be\n        followed and are not changed; they probably name the content.\n    unreadable_presentation: Whether `presentation.json` is not valid JSON\n        and has the content's id in its text, so that its look for the\n        content, if it has one, is not moved.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
       },
+      "ReplayChecks": {
+        "properties": {
+          "own": {
+            "$ref": "#/components/schemas/Check"
+          },
+          "current": {
+            "$ref": "#/components/schemas/Check"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "own",
+          "current",
+          "name"
+        ],
+        "title": "ReplayChecks",
+        "description": "The two checks of a named replay.\n\nAttributes:\n    name: Name of the replay."
+      },
+      "ReplayInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario"
+          },
+          "scenario_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Name"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "commands": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commands"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "scenario",
+          "scenario_name",
+          "seed",
+          "commands",
+          "outcome",
+          "problem"
+        ],
+        "title": "ReplayInfo",
+        "description": "A replay file of the project.\n\nAttributes:\n    name: Name of the replay, the file's name without `.json`.\n    scenario: Id of the scenario it was recorded on; None if the file does\n        not read as a replay or holds none.\n    scenario_name: Name of that scenario; None if it has none.\n    seed: Seed of the dice; None if the file does not read as a replay.\n    commands: Number of commands recorded; None if the file does not read\n        as a replay.\n    outcome: How the recorded battle ended; None if it had not ended or the\n        file does not read as a replay.\n    problem: Why the file does not read as a replay, in words; None when\n        it does."
+      },
+      "ReplayOutcome": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "objectives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objectives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "reason",
+          "turns",
+          "objectives"
+        ],
+        "title": "ReplayOutcome",
+        "description": "How the recorded battle ended; the fields of `Outcome`.\n\nAttributes:\n    result: Result, from the point of view of the player.\n    reason: Why the battle ended.\n    turns: Turns started in the battle.\n    objectives: Ids of the objectives that held."
+      },
       "ResourceView": {
         "properties": {
           "value": {
@@ -3327,6 +4023,20 @@
         ],
         "title": "SavePresentation",
         "description": "Body of the route that saves the presentation.\n\nAttributes:\n    project: Absolute path of the project the client has open; the save is\n        refused if the server has another one open.\n    base_hash: `hash` of the view the edit started from.\n    data: The whole document.\n    force: Whether to overwrite a file that is no longer the version\n        `base_hash` names."
+      },
+      "SaveReplay": {
+        "properties": {
+          "battle": {
+            "type": "string",
+            "title": "Battle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "battle"
+        ],
+        "title": "SaveReplay",
+        "description": "Body of the route that saves a battle as a replay.\n\nAttributes:\n    battle: Id of the battle session to save, up to its cursor."
       },
       "SaveSettings": {
         "properties": {

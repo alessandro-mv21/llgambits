@@ -17,6 +17,7 @@ from src.studio.routes import (
     library,
     presentation,
     projects,
+    replays,
     scenarios,
 )
 
@@ -74,6 +75,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(scenarios.router, prefix=API_PREFIX)
     app.include_router(presentation.router, prefix=API_PREFIX)
     app.include_router(battles.router, prefix=API_PREFIX)
+    app.include_router(replays.router, prefix=API_PREFIX)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
