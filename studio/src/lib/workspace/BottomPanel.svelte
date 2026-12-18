@@ -43,7 +43,11 @@
 </div>
 
 <style>
+  /* The panel fills the area it is given, so that a tab can scroll within it. */
   .bottom {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
     padding: var(--space-2) var(--space-3);
   }
 </style>

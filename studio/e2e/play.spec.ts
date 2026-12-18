@@ -329,3 +329,48 @@ test("a designer runs a batch, reads its results and opens one of its battles in
   await expect(page.getByRole("grid", { name: "Board" })).toBeVisible();
   await expect(page.getByText(/Batch two_vs_two, seed 1/)).toBeVisible();
 });
+
+test("the log of a long battle scrolls on its own, to the newest command, under its filters", async ({
+  page,
+}) => {
+  await openExampleCopy(page, "longlog");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Close quarters" }).check();
+  await page.getByLabel("Player").selectOption("basic");
+  await page.getByRole("button", { name: "Start battle" }).click();
+  await page.getByRole("button", { name: "Run to the end" }).click();
+  await expect(
+    page.getByRole("button", { name: "Restart battle" }),
+  ).toBeVisible();
+
+  const panel = page.getByRole("tabpanel");
+  const scroller = panel.locator(".scroll");
+  await expect(scroller).toBeVisible();
+  // The log is longer than the panel, so it scrolls within it, to the end.
+  const metrics = () =>
+    scroller.evaluate((el) => ({
+      top: el.scrollTop,
+      client: el.clientHeight,
+      height: el.scrollHeight,
+    }));
+  await expect
+    .poll(async () => {
+      const { client, height } = await metrics();
+      return height - client;
+    })
+    .toBeGreaterThan(0);
+  await expect
+    .poll(async () => {
+      const { top, client, height } = await metrics();
+      return height - (top + client);
+    })
+    .toBeLessThanOrEqual(2);
+  // The filters stay in view, and the panel itself does not scroll.
+  await expect(panel.getByLabel("Unit")).toBeInViewport();
+  expect(
+    await panel.evaluate((el) => el.scrollHeight - el.clientHeight),
+  ).toBeLessThanOrEqual(1);
+  await page.screenshot({
+    path: "/tmp/claude-1000/s/600337078018/scratchpad/log.png",
+  });
+});

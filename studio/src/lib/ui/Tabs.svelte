@@ -73,8 +73,16 @@
 </div>
 
 <style>
+  /* Fills its parent, if that has a height: the panel scrolls, not the page. */
+  .tabs {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
   [role="tablist"] {
     display: flex;
+    flex-shrink: 0;
     gap: var(--space-1);
     border-bottom: var(--rule-width) solid var(--rule);
   }
@@ -99,6 +107,9 @@
     border-bottom-color: var(--accent);
   }
   [role="tabpanel"] {
+    flex: 1;
+    min-height: 0;
     padding-top: var(--space-3);
+    overflow: auto;
   }
 </style>

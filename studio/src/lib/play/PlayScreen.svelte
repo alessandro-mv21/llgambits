@@ -447,7 +447,8 @@
   .bottom {
     grid-column: 1 / -1;
     grid-row: 2;
+    min-height: 0;
     border-top: var(--rule-width) solid var(--rule);
-    overflow: auto;
+    overflow: hidden;
   }
 </style>
