@@ -42,11 +42,11 @@ test("a designer starts a battle on a board and on a scenario without a grid", a
     page.getByRole("meter", { name: "Hit points" }).first(),
   ).toBeVisible();
 
-  // Back to Design: the library is there, and Play starts from the setup.
+  // Back to Design: the library is there, and Play still has the battle.
   await page.getByRole("button", { name: "Design", exact: true }).click();
   await expect(page.getByRole("tree", { name: "Library" })).toBeVisible();
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "New battle" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Player" })).toBeVisible();
 });
 
 test("a designer commands both teams: moves, previews a skill, uses it and ends the turn", async ({
@@ -107,4 +107,59 @@ test("a designer commands both teams: moves, previews a skill, uses it and ends 
   await expect(facing).toBeHidden();
   // The turn went to the next unit: its commands are on the bar again.
   await expect(bar.getByRole("button", { name: /^Move/ })).toBeEnabled();
+});
+
+test("a designer lets the battle play, goes back in time, and restarts it on edited content", async ({
+  page,
+}) => {
+  await openExampleCopy(page, "timeline");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Close quarters" }).check();
+  await page.getByLabel("Player").selectOption("basic");
+  await page.getByRole("button", { name: "Start battle" }).click();
+  const log = page.getByRole("region", { name: "Log" });
+  await expect(log.getByRole("button", { name: /^Start/ })).toBeVisible();
+
+  // Step carries out one command (Space does the same); Run goes on to the end.
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect(log.getByRole("heading", { level: 3 }).first()).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("list", { name: "Commands" })).toBeVisible();
+  const marks = page
+    .getByRole("list", { name: "Commands" })
+    .getByRole("button");
+  await expect(marks).toHaveCount(2);
+  await page.getByRole("button", { name: "Run to the end" }).click();
+  const summary = page.getByRole("button", { name: "Restart battle" });
+  await expect(summary).toBeVisible();
+
+  // Back in time: Z goes back one command, a mark goes to its point.
+  const total = await marks.count();
+  await page.keyboard.press("z");
+  await expect(marks.nth(total - 2)).toHaveAttribute("aria-current", "step");
+  await expect(summary).toBeHidden();
+  await marks.nth(0).click();
+  await expect(marks.nth(0)).toHaveAttribute("aria-current", "step");
+
+  // An edit in Design makes the battle stale, and Restart plays the new content.
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("treeitem", { name: "Fireball" }).dblclick();
+  await page
+    .getByRole("complementary", { name: "Properties" })
+    .getByLabel("Name")
+    .fill("Comet");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Saved" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(
+    page.getByText("The content changed since this battle started"),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Restart on the new content" })
+    .click();
+  await expect(
+    page.getByText("The content changed since this battle started"),
+  ).toBeHidden();
+  await expect(log.getByRole("button", { name: /^Start/ })).toBeVisible();
 });

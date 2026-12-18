@@ -8,11 +8,21 @@
   import { displayName, project } from "../state/project.svelte";
   import Button from "../ui/Button.svelte";
   import Notice from "../ui/Notice.svelte";
-  import { battle, type BattleCommand } from "./battle.svelte";
+  import {
+    battle,
+    canAdvance,
+    DIALOGUE_MS,
+    type BattleCommand,
+  } from "./battle.svelte";
   import BattleBoard from "./BattleBoard.svelte";
+  import BattleLog from "./BattleLog.svelte";
+  import BattleSummary from "./BattleSummary.svelte";
   import CommandBar from "./CommandBar.svelte";
   import DetailsPanel from "./DetailsPanel.svelte";
+  import DialoguePanel from "./DialoguePanel.svelte";
   import { drawUnits } from "./draw";
+  import { dialogueOf } from "./log";
+  import PlayControls from "./PlayControls.svelte";
   import PlaySetup from "./PlaySetup.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
   import {
@@ -23,12 +33,19 @@
     type Plan,
     type Selection,
   } from "./targeting";
+  import StaleNotice from "./StaleNotice.svelte";
+  import TimeBar from "./TimeBar.svelte";
   import TurnStrip from "./TurnStrip.svelte";
   import UnitList from "./UnitList.svelte";
 
-  // Leaving Play, closing the project and opening another all end here: the
-  // workspace goes with each of them.
-  onDestroy(() => battle.forget());
+  // The battle outlives this screen, which the Design mode takes the place of:
+  // the workspace ends it with the project. Nothing plays while out of sight.
+  onDestroy(() => battle.pause());
+  // What was edited meanwhile may have made the battle stale.
+  $effect(() => {
+    void project.summary?.revision;
+    untrack(() => void battle.followProject());
+  });
 
   const view = $derived(battle.view);
   const models = $derived(unitModels(project.library));
@@ -51,6 +68,16 @@
       (e) => e.kind === "scenarios" && e.id === view?.scenario,
     );
     return entry ? displayName(entry) : (view?.scenario ?? "");
+  });
+
+  const dialogue = $derived(view ? dialogueOf(view.log) : []);
+  /** The point of the battle whose dialogue the user has read. */
+  let read: string | null = $state(null);
+  const dialogueKey = $derived(view ? `${view.id}:${view.cursor}` : null);
+  /** How long a line stays when the battle plays itself; null: until it is read. */
+  const dialogueDelay = $derived.by(() => {
+    const speed = battle.speed;
+    return battle.running && speed !== "off" ? DIALOGUE_MS[speed] : null;
   });
 
   /** What the user has chosen to do with the unit in turn. */
@@ -146,6 +173,9 @@
         <Button onclick={() => battle.dismissError()}>Dismiss</Button>
       </Notice>
     {/if}
+    {#if view?.stale}
+      <StaleNotice onrestart={() => void battle.restart()} />
+    {/if}
     {#if view}
       <header>
         <p>
@@ -159,6 +189,13 @@
       </header>
       <TurnStrip {view} units={drawn} {teamColours} />
       <div class="stage">
+        {#if dialogue.length > 0 && read !== dialogueKey}
+          <DialoguePanel
+            lines={dialogue}
+            delay={dialogueDelay}
+            ondismiss={() => (read = dialogueKey)}
+          />
+        {/if}
         {#if view.state.board}
           <BattleBoard
             board={view.state.board}
@@ -186,7 +223,13 @@
         {/if}
       </div>
       <section class="commands" aria-label="Commands">
-        {#if commands && turnUnit}
+        {#if view.state.outcome}
+          <BattleSummary
+            outcome={view.state.outcome}
+            objectives={view.state.objectives}
+            onrestart={() => void battle.restart()}
+          />
+        {:else if commands && turnUnit}
           <CommandBar
             {commands}
             unit={turnUnit}
@@ -196,12 +239,27 @@
             oncommand={run}
           />
         {:else}
-          <p class="waiting">
-            {view.due === "over"
-              ? "The battle is over."
-              : "A controller commands the unit in turn."}
-          </p>
+          <p class="waiting">A controller commands the unit in turn.</p>
         {/if}
+      </section>
+      <section class="transport" aria-label="Playback">
+        <PlayControls
+          running={battle.running}
+          canPlay={canAdvance(view)}
+          speed={battle.speed}
+          onplay={() => battle.play()}
+          onpause={() => battle.pause()}
+          onspeed={(speed) => (battle.speed = speed)}
+          onrestart={() => void battle.restart()}
+        />
+        <TimeBar
+          cursor={view.cursor}
+          total={view.total}
+          canStep={canAdvance(view)}
+          ongoto={(index) => void battle.goto(index)}
+          onstep={() => void battle.step()}
+          onrun={() => void battle.run()}
+        />
       </section>
     {:else}
       <PlaySetup />
@@ -216,7 +274,15 @@
       />
       {#if shown}<DetailsPanel {view} selection={shown} />{/if}
     </aside>
-    <section class="bottom" aria-label="Log"></section>
+    <section class="bottom" aria-label="Log">
+      <BattleLog
+        log={view.log}
+        cursor={view.cursor}
+        units={view.state.units}
+        ongoto={(index) => void battle.goto(index)}
+        onunit={selectUnit}
+      />
+    </section>
   {/if}
 </div>
 
@@ -224,7 +290,7 @@
   .play {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
-    grid-template-rows: minmax(0, 1fr) 12rem;
+    grid-template-rows: minmax(0, 1fr) 14rem;
     height: 100%;
     min-height: 0;
   }
@@ -250,8 +316,19 @@
     margin: 0;
   }
   .stage {
+    position: relative;
     flex: 1;
     min-height: 0;
+  }
+  .transport {
+    display: flex;
+    align-items: flex-end;
+    border-top: var(--rule-width) solid var(--rule);
+  }
+  .transport > :global(:last-child) {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
   }
   .commands {
     min-height: 3rem;

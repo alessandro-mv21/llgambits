@@ -1,4 +1,44 @@
-import type { BattleView, LegalCommands, UnitInBattle } from "./battle.svelte";
+import type {
+  BattleView,
+  EventView,
+  LegalCommands,
+  UnitInBattle,
+} from "./battle.svelte";
+import type { LogGroup } from "./log";
+
+/** An event of the log: a plain damage event unless `over` says otherwise. */
+export function eventView(n: number, over: Partial<EventView> = {}): EventView {
+  return {
+    n,
+    kind: "damage",
+    text: `Event ${n}`,
+    cause: null,
+    subject: null,
+    reaction: null,
+    log_only: false,
+    data: {},
+    hit: null,
+    ...over,
+  };
+}
+
+/** A `turn_started` event: the turn of a unit begins. */
+export function turnStarted(n: number, turn: number, unit: string): EventView {
+  return eventView(n, {
+    kind: "turn_started",
+    subject: unit,
+    data: { battle_turns: turn, extra: false },
+  });
+}
+
+/** The events of one command; `index` null makes the start of the battle. */
+export function logGroup(
+  index: number | null,
+  events: EventView[],
+  label = index === null ? "Start" : `Command ${index}`,
+): LogGroup {
+  return { index, label, unit: index === null ? null : "knight", events };
+}
 
 /** A unit of a battle: a player's knight at full health unless `over` says otherwise. */
 export function unitInBattle(over: Partial<UnitInBattle> = {}): UnitInBattle {

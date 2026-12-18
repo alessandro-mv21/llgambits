@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { project } from "../state/project.svelte";
-import { battleView } from "./battle.fixture";
+import { battleView, eventView, logGroup } from "./battle.fixture";
 import { battle } from "./battle.svelte";
 
 const calls = vi.hoisted(() => ({
@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   calls.DELETE.mockResolvedValue(ok(undefined));
   battle.forget();
+  battle.speed = "normal";
   project.summary = {
     name: "Test",
     path: "/test",
@@ -263,5 +264,147 @@ describe("loadControllers", () => {
     calls.GET.mockResolvedValue(refused("Broken", 500));
     await battle.loadControllers();
     expect(battle.error).toBeInstanceOf(ApiError);
+  });
+});
+
+/** A battle of controllers at a point of its history, as `step` answers it. */
+const after = (
+  cursor: number,
+  over: Partial<ReturnType<typeof battleView>> = {},
+) => battleView({ cursor, total: cursor, due: "controller", ...over });
+
+const steps = () =>
+  calls.POST.mock.calls.filter(([url]) => String(url).endsWith("/step"));
+
+describe("automatic play", () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    calls.POST.mockResolvedValueOnce(ok(after(0)));
+    await battle.start(setup);
+  });
+  afterEach(() => {
+    battle.forget();
+    vi.useRealTimers();
+  });
+
+  it("steps, waits as long as the speed says, and steps again", async () => {
+    calls.POST.mockImplementation(() =>
+      Promise.resolve(ok(after((battle.view?.cursor ?? 0) + 1))),
+    );
+    battle.play();
+    expect(battle.running).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(steps()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(599);
+    expect(steps()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(steps()).toHaveLength(2);
+    battle.speed = "fast";
+    await vi.advanceTimersByTimeAsync(600);
+    expect(steps()).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(steps()).toHaveLength(4);
+  });
+
+  it("stops stepping when it is paused", async () => {
+    calls.POST.mockImplementation(() =>
+      Promise.resolve(ok(after((battle.view?.cursor ?? 0) + 1))),
+    );
+    battle.play();
+    await vi.advanceTimersByTimeAsync(0);
+    battle.pause();
+    expect(battle.running).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(steps()).toHaveLength(1);
+  });
+
+  it("stops when the battle is over, and when a manual team has to command", async () => {
+    calls.POST.mockResolvedValueOnce(ok(after(1, { due: "over" })));
+    battle.play();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(steps()).toHaveLength(1);
+    expect(battle.running).toBe(false);
+    battle.play();
+    expect(steps()).toHaveLength(1);
+  });
+
+  it("stops when a call fails", async () => {
+    calls.POST.mockResolvedValue(refused("Something went wrong", 500));
+    battle.play();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(steps()).toHaveLength(1);
+    expect(battle.running).toBe(false);
+    expect(battle.error?.message).toBe("Something went wrong");
+  });
+
+  it("waits longer after a command that speaks", async () => {
+    const talk = eventView(1, {
+      kind: "dialogue",
+      data: { id: null, lines: [{ speaker: "Elder", unit: null, text: "Hi" }] },
+    });
+    calls.POST.mockResolvedValue(
+      ok(after(1, { log: [logGroup(null, []), logGroup(0, [talk])] })),
+    );
+    battle.play();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(steps()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(steps()).toHaveLength(2);
+  });
+
+  it("runs to the end in one call at speed off", async () => {
+    battle.speed = "off";
+    calls.POST.mockResolvedValueOnce(ok(after(9, { due: "over" })));
+    battle.play();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.POST).toHaveBeenLastCalledWith(
+      "/api/battles/{battle_id}/run",
+      expect.anything(),
+    );
+    expect(steps()).toHaveLength(0);
+    expect(battle.running).toBe(false);
+  });
+
+  it("stops when the user steps, goes to a point or commands", async () => {
+    calls.POST.mockImplementation(() => Promise.resolve(ok(after(1))));
+    battle.play();
+    await battle.goto(0);
+    expect(battle.running).toBe(false);
+    battle.play();
+    await battle.step();
+    expect(battle.running).toBe(false);
+  });
+});
+
+describe("restart", () => {
+  it("starts the same setup again, and deletes the old battle", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    calls.POST.mockResolvedValueOnce(ok(battleView({ id: "b2" })));
+    await battle.restart();
+    expect(calls.POST).toHaveBeenLastCalledWith("/api/battles", {
+      params: { query: { project: "/test" } },
+      body: setup,
+    });
+    expect(battle.view?.id).toBe("b2");
+    expect(calls.DELETE).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("followProject", () => {
+  it("asks for the view again only when the project changed since", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    await battle.followProject();
+    expect(calls.GET).not.toHaveBeenCalled();
+    project.summary = { ...project.summary!, revision: 2 };
+    calls.GET.mockResolvedValueOnce(ok(battleView({ stale: true })));
+    await battle.followProject();
+    expect(calls.GET).toHaveBeenCalledWith("/api/battles/{battle_id}", {
+      params: { path: { battle_id: "b1" }, query: { project: "/test" } },
+    });
+    expect(battle.view?.stale).toBe(true);
+    await battle.followProject();
+    expect(calls.GET).toHaveBeenCalledTimes(1);
   });
 });

@@ -15,6 +15,7 @@
   import TrashPanel from "../library/TrashPanel.svelte";
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
+  import { battle } from "../play/battle.svelte";
   import PlayScreen from "../play/PlayScreen.svelte";
   import PresentationEditorView from "../presentation/PresentationEditor.svelte";
   import { sectionOf, type LookAddress } from "../presentation/rows";
@@ -89,6 +90,9 @@
   // otherwise keep the looks it had.
   $effect(() => void presentation.follow(summary.path, summary.revision));
   onDestroy(() => presentation.forget());
+  // The battle outlives the switch to Design and back: it ends with the
+  // project, or when the user restarts or starts another.
+  onDestroy(() => battle.forget());
 
   // Edits that no save is going to write (a failing save, a file that changed
   // under them) are lost when the page is left: the browser asks first.

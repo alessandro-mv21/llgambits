@@ -2,7 +2,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { project } from "../state/project.svelte";
-import { battleView, legalCommands } from "./battle.fixture";
+import {
+  battleView,
+  eventView,
+  legalCommands,
+  logGroup,
+} from "./battle.fixture";
 import { battle } from "./battle.svelte";
 import PlayScreen from "./PlayScreen.svelte";
 
@@ -36,10 +41,11 @@ async function begin(view = battleView()) {
 }
 
 beforeEach(() => {
+  // The battle the last test left is let go before the calls are counted again.
+  battle.forget();
   vi.resetAllMocks();
   calls.GET.mockResolvedValue(ok(["basic"]));
   calls.DELETE.mockResolvedValue(ok(undefined));
-  battle.forget();
   project.library = [
     {
       kind: "scenarios",
@@ -147,14 +153,14 @@ describe("PlayScreen", () => {
     expect(calls.DELETE).toHaveBeenCalledTimes(1);
   });
 
-  it("deletes the battle when the screen is left", async () => {
-    await begin();
+  it("keeps the battle when the screen is left, and stops it playing", async () => {
+    await begin(battleView({ due: "controller" }));
     const { unmount } = render(PlayScreen);
+    battle.play();
     unmount();
-    expect(battle.view).toBeNull();
-    expect(calls.DELETE).toHaveBeenCalledWith("/api/battles/{battle_id}", {
-      params: { path: { battle_id: "b1" }, query: { project: "/test" } },
-    });
+    expect(battle.running).toBe(false);
+    expect(battle.view?.id).toBe("b1");
+    expect(calls.DELETE).not.toHaveBeenCalled();
   });
 
   it("says why a call failed, until it is dismissed", async () => {
@@ -357,5 +363,90 @@ describe("PlayScreen commands", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Goblin" }));
     expect(screen.getByRole("heading", { name: "Goblin" })).toBeTruthy();
     expect(sent("/commands")).toHaveLength(0);
+  });
+});
+
+describe("PlayScreen log and playback", () => {
+  const talk = eventView(3, {
+    kind: "dialogue",
+    text: "The Elder speaks",
+    data: { id: null, lines: [{ speaker: "Elder", unit: null, text: "Run." }] },
+  });
+  const played = (over: Partial<ReturnType<typeof battleView>> = {}) =>
+    battleView({
+      cursor: 2,
+      total: 3,
+      due: "controller",
+      log: [
+        logGroup(null, [eventView(0, { text: "The battle starts" })]),
+        logGroup(
+          0,
+          [eventView(1, { text: "Knight steps" })],
+          "Moves to (1, 1)",
+        ),
+        logGroup(1, [talk], "Ends the turn"),
+      ],
+      ...over,
+    });
+
+  it("goes to the state after a command when its group in the log is clicked", async () => {
+    await begin(played());
+    render(PlayScreen);
+    calls.POST.mockResolvedValue(ok(played({ cursor: 1 })));
+    await fireEvent.click(screen.getByRole("button", { name: /Moves to/ }));
+    const [, request] = calls.POST.mock.calls.find(([url]) =>
+      String(url).endsWith("/goto"),
+    )!;
+    expect(request.body).toEqual({ index: 1 });
+  });
+
+  it("goes back one command on Z", async () => {
+    await begin(played());
+    render(PlayScreen);
+    calls.POST.mockResolvedValue(ok(played({ cursor: 1 })));
+    await fireEvent.keyDown(window, { key: "z" });
+    const [, request] = calls.POST.mock.calls.find(([url]) =>
+      String(url).endsWith("/goto"),
+    )!;
+    expect(request.body).toEqual({ index: 1 });
+  });
+
+  it("shows the dialogue of the last command until it is clicked", async () => {
+    await begin(played());
+    render(PlayScreen);
+    const line = screen.getByRole("button", { name: /Run\./ });
+    await fireEvent.click(line);
+    expect(screen.queryByRole("button", { name: /Run\./ })).toBeNull();
+  });
+
+  it("shows the summary when the battle is over, with its outcome", async () => {
+    const view = played({ due: "over" });
+    view.state.turn = null;
+    view.state.outcome = {
+      result: "defeat",
+      reason: "no_one_can_act",
+      turns: 7,
+      objectives: [],
+    };
+    await begin(view);
+    render(PlayScreen);
+    expect(screen.getByRole("heading", { name: "Defeat" })).toBeTruthy();
+    calls.POST.mockResolvedValueOnce(ok(battleView({ id: "b2" })));
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Restart battle" }),
+    );
+    await vi.waitFor(() => expect(battle.view?.id).toBe("b2"));
+  });
+
+  it("steps on Space and pauses a battle that plays itself", async () => {
+    await begin(played());
+    render(PlayScreen);
+    calls.POST.mockResolvedValue(ok(played({ cursor: 3 })));
+    await fireEvent.keyDown(window, { key: " " });
+    expect(sent("/step")).toHaveLength(1);
+    await fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByRole("button", { name: "Run" })).toBeTruthy();
   });
 });

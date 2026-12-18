@@ -1,6 +1,7 @@
 import { api, asApiError, unwrap, type ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import { project } from "../state/project.svelte";
+import { dialogueOf } from "./log";
 
 export type BattleView = components["schemas"]["BattleView"];
 export type UnitInBattle = components["schemas"]["UnitInBattle"];
@@ -33,6 +34,24 @@ export type LegalCommands = components["schemas"]["LegalCommands"];
 /** The controller that waits for the user, in place of a registered one. */
 export const MANUAL = "manual";
 
+/** How fast automatic play goes: `off` does not wait between commands. */
+export type Speed = "off" | "normal" | "fast";
+
+/** Milliseconds automatic play waits after a command, by speed. */
+export const STEP_MS = { normal: 600, fast: 200 } as const;
+
+/** Milliseconds automatic play waits after a command that speaks, by speed. */
+export const DIALOGUE_MS = { normal: 2000, fast: 700 } as const;
+
+/**
+ * Whether `step` has something to carry out: the battle is not over, and
+ * either a command of the history is left or a controller is due.
+ */
+export function canAdvance(view: BattleView): boolean {
+  if (view.due === "over") return false;
+  return !(view.due === "manual" && view.cursor === view.total);
+}
+
 /**
  * The battle the Play screen shows, and the calls that change it.
  *
@@ -48,12 +67,22 @@ class BattleState {
   error: ApiError | null = $state(null);
   /** Names of the registered controllers, besides `manual`. */
   controllers: string[] = $state([]);
+  /** How fast automatic play goes. */
+  speed: Speed = $state("normal");
+  /** Whether automatic play is going: the battle steps on its own. */
+  running = $state(false);
   /** Calls made and not answered yet, those waiting included. */
   #pending = $state(0);
   /** The path of the project the battle belongs to. */
   #project: string | null = null;
   /** Counts the times the battle was forgotten, so that late answers can tell. */
   #epoch = 0;
+  /** Counts the starts and stops of automatic play, so that a stopped one can tell. */
+  #play = 0;
+  /** Ends the wait of automatic play between two commands. */
+  #wake: (() => void) | null = null;
+  /** The revision of the project when the view was taken. */
+  #revision: number | undefined;
   #tail: Promise<unknown> = Promise.resolve();
 
   /** Whether a call is waiting for the server. */
@@ -77,6 +106,7 @@ class BattleState {
   async start(setup: BattleSetup): Promise<void> {
     const path = project.summary?.path;
     if (path === undefined) return;
+    this.pause();
     const epoch = this.#epoch;
     const view = await this.#send(() =>
       viewOf(
@@ -96,11 +126,40 @@ class BattleState {
       void this.#drop(previous.id, this.#project);
     }
     this.#project = path;
-    this.view = view;
+    this.#hold(view);
   }
 
-  /** Carries out a command of the unit in turn. */
+  /** Starts the same battle again, with the contents the project has now. */
+  async restart(): Promise<void> {
+    const view = this.view;
+    if (view === null) return;
+    await this.start({
+      scenario: view.scenario,
+      seed: view.seed,
+      controllers: view.controllers,
+    });
+  }
+
+  /**
+   * Asks the server for the battle again if the project changed since the
+   * view was taken: the view then says whether the battle is stale.
+   */
+  async followProject(): Promise<void> {
+    if (this.view === null || project.summary?.revision === this.#revision) {
+      return;
+    }
+    await this.#act((id, query) =>
+      viewOf(
+        api.GET("/api/battles/{battle_id}", {
+          params: { path: { battle_id: id }, query },
+        }),
+      ),
+    );
+  }
+
+  /** Carries out a command of the unit in turn; automatic play stops. */
   command(command: BattleCommand): Promise<void> {
+    this.pause();
     return this.#act((id, query) =>
       viewOf(
         api.POST("/api/battles/{battle_id}/commands", {
@@ -111,30 +170,30 @@ class BattleState {
     );
   }
 
-  /** Carries out one command: the next of the history, else a controller's. */
+  /**
+   * Carries out one command: the next of the history, else a controller's.
+   * Automatic play stops.
+   */
   step(): Promise<void> {
-    return this.#act((id, query) =>
-      viewOf(
-        api.POST("/api/battles/{battle_id}/step", {
-          params: { path: { battle_id: id }, query },
-        }),
-      ),
-    );
+    this.pause();
+    return this.#step();
   }
 
-  /** Steps until the battle is over or a manual team has to command. */
+  /**
+   * Steps until the battle is over or a manual team has to command, in one
+   * call. Automatic play stops.
+   */
   run(): Promise<void> {
-    return this.#act((id, query) =>
-      viewOf(
-        api.POST("/api/battles/{battle_id}/run", {
-          params: { path: { battle_id: id }, query },
-        }),
-      ),
-    );
+    this.pause();
+    return this.#run();
   }
 
-  /** Moves the battle to a point of its history: `index` commands carried out. */
+  /**
+   * Moves the battle to a point of its history: `index` commands carried
+   * out. Automatic play stops.
+   */
   goto(index: number): Promise<void> {
+    this.pause();
     return this.#act((id, query) =>
       viewOf(
         api.POST("/api/battles/{battle_id}/goto", {
@@ -174,6 +233,26 @@ class BattleState {
     );
   }
 
+  /**
+   * Starts automatic play: the battle steps on its own, waiting between
+   * commands as `speed` says (longer after one that speaks), until it is
+   * paused, the battle is over, a manual team has to command or a call fails.
+   * With speed `off` it runs to there in one call. Does nothing while it is
+   * going or when there is nothing to carry out.
+   */
+  play(): void {
+    if (this.running || this.view === null || !canAdvance(this.view)) return;
+    this.running = true;
+    void this.#loop(++this.#play);
+  }
+
+  /** Stops automatic play; a command already asked for is carried out. */
+  pause(): void {
+    this.#play++;
+    this.running = false;
+    this.#wake?.();
+  }
+
   /** Hides the last error. */
   dismissError(): void {
     this.error = null;
@@ -185,6 +264,7 @@ class BattleState {
    * matter (it forgets its sessions itself when another project opens).
    */
   forget(): void {
+    this.pause();
     this.#epoch++;
     const view = this.view;
     this.view = null;
@@ -193,6 +273,65 @@ class BattleState {
       void this.#drop(view.id, this.#project);
     }
     this.#project = null;
+  }
+
+  /** Holds a view, and the revision of the project it was taken at. */
+  #hold(view: BattleView): void {
+    this.view = view;
+    this.#revision = project.summary?.revision;
+  }
+
+  #step(): Promise<void> {
+    return this.#act((id, query) =>
+      viewOf(
+        api.POST("/api/battles/{battle_id}/step", {
+          params: { path: { battle_id: id }, query },
+        }),
+      ),
+    );
+  }
+
+  #run(): Promise<void> {
+    return this.#act((id, query) =>
+      viewOf(
+        api.POST("/api/battles/{battle_id}/run", {
+          params: { path: { battle_id: id }, query },
+        }),
+      ),
+    );
+  }
+
+  /** Waits, unless automatic play is paused meanwhile. */
+  #sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.#wake = null;
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      this.#wake = done;
+    });
+  }
+
+  /** The body of `play`; `id` tells it whether it was stopped. */
+  async #loop(id: number): Promise<void> {
+    const going = () => this.#play === id;
+    try {
+      while (going() && this.view !== null && canAdvance(this.view)) {
+        const speed = this.speed;
+        if (speed === "off") {
+          await this.#run();
+          return;
+        }
+        await this.#step();
+        if (!going() || this.error !== null || this.view === null) return;
+        const speaks = dialogueOf(this.view.log).length > 0;
+        await this.#sleep((speaks ? DIALOGUE_MS : STEP_MS)[speed]);
+      }
+    } finally {
+      if (going()) this.running = false;
+    }
   }
 
   async #drop(id: string, path: string): Promise<void> {
@@ -234,7 +373,7 @@ class BattleState {
         ? Promise.resolve(undefined)
         : call(id, { project: path });
     });
-    if (view !== undefined && epoch === this.#epoch) this.view = view;
+    if (view !== undefined && epoch === this.#epoch) this.#hold(view);
   }
 
   /**

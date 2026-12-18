@@ -46,17 +46,19 @@ const summary = {
 };
 
 beforeEach(() => {
+  battle.forget();
   vi.resetAllMocks();
   calls.GET.mockImplementation((url: string) =>
     Promise.resolve(
       url === "/api/presentation"
         ? ok({ data: { format: 1 }, hash: "h", problems: [], revision: 1 })
-        : ok([]),
+        : url === "/api/battles/{battle_id}"
+          ? ok(battleView({ stale: true }))
+          : ok([]),
     ),
   );
   calls.POST.mockResolvedValue(ok(battleView()));
   calls.DELETE.mockResolvedValue(ok(undefined));
-  battle.forget();
   presentation.forget();
   sessionStorage.clear();
   project.summary = summary;
@@ -87,18 +89,38 @@ describe("the Play mode of the workspace", () => {
     expect(screen.getByRole("tree", { name: "Library" })).toBeTruthy();
   });
 
-  it("deletes the battle when it goes back to Design", async () => {
+  it("keeps the battle when it goes to Design and back", async () => {
     render(Workspace, { summary });
     await press("Play");
     await press("Start battle");
     await screen.findByRole("list", { name: "Turn order" });
     await press("Design");
-    expect(battle.view).toBeNull();
+    expect(battle.view?.id).toBe("b1");
+    expect(calls.DELETE).not.toHaveBeenCalled();
+    await press("Play");
+    expect(screen.getByRole("list", { name: "Turn order" })).toBeTruthy();
+    expect(screen.queryByText(/content changed/)).toBeNull();
+  });
+
+  it("tells that the content changed meanwhile, and restarts on the new one", async () => {
+    render(Workspace, { summary });
+    await press("Play");
+    await press("Start battle");
+    await screen.findByRole("list", { name: "Turn order" });
+    await press("Design");
+    // An edit saved in Design moves the revision on.
+    project.summary = { ...summary, revision: 2 };
+    await press("Play");
+    await screen.findByText("The content changed since this battle started");
+    calls.POST.mockResolvedValueOnce(ok(battleView({ id: "b2" })));
+    await press("Restart on the new content");
+    await waitFor(() => expect(battle.view?.id).toBe("b2"));
     expect(calls.DELETE).toHaveBeenCalledWith("/api/battles/{battle_id}", {
       params: { path: { battle_id: "b1" }, query: { project: "/test" } },
     });
-    await press("Play");
-    expect(screen.getByRole("heading", { name: "New battle" })).toBeTruthy();
+    expect(
+      screen.queryByText("The content changed since this battle started"),
+    ).toBeNull();
   });
 
   it("deletes the battle when the project closes or another one opens", async () => {
