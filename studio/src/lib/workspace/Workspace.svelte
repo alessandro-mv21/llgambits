@@ -110,12 +110,19 @@
     return entry ? displayName(entry) : tab.id;
   };
 
+  // The actions that work on the editing panels (tabs, the library, the
+  // problems) first go back to Design, where the user can see them happen.
+  const inDesign = (run: () => void) => () => {
+    mode = "design";
+    run();
+  };
+
   const items: PaletteItem[] = $derived([
     { id: "action:theme", label: "Switch theme", run: () => theme.cycle() },
     {
       id: "action:presentation",
       label: "Edit presentation",
-      run: () => tabs.open(PRESENTATION),
+      run: inDesign(() => tabs.open(PRESENTATION)),
     },
     {
       id: "action:settings",
@@ -130,18 +137,18 @@
     {
       id: "action:problems",
       label: "Show problems",
-      run: () => {
+      run: inDesign(() => {
         layout.open("bottom");
         bottomTab = "problems";
-      },
+      }),
     },
     {
       id: "action:trash",
       label: "Show trash",
-      run: () => {
+      run: inDesign(() => {
         layout.open("bottom");
         bottomTab = "trash";
-      },
+      }),
     },
     {
       id: "action:credits",
@@ -151,7 +158,7 @@
     ...KINDS.map((kind) => ({
       id: `new:${kind}`,
       label: `New ${kindLabel(kind)}`,
-      run: () => ops.newContent(kind),
+      run: inDesign(() => ops.newContent(kind)),
     })),
     ...project.library.flatMap((entry) => {
       const ref = { kind: entry.kind, id: entry.id };
@@ -162,25 +169,25 @@
           id: `open:${key}`,
           label: `Open ${subject}`,
           detail: entry.id,
-          run: () => tabs.open(ref),
+          run: inDesign(() => tabs.open(ref)),
         },
         {
           id: `duplicate:${key}`,
           label: `Duplicate ${subject}`,
           detail: entry.id,
-          run: () => void ops.duplicate(ref),
+          run: inDesign(() => void ops.duplicate(ref)),
         },
         {
           id: `rename:${key}`,
           label: `Rename ${subject}`,
           detail: entry.id,
-          run: () => ops.rename(ref),
+          run: inDesign(() => ops.rename(ref)),
         },
         {
           id: `delete:${key}`,
           label: `Delete ${subject}`,
           detail: entry.id,
-          run: () => ops.remove(ref),
+          run: inDesign(() => ops.remove(ref)),
         },
       ];
     }),
@@ -331,6 +338,7 @@
       // must close one tab, not all of them.
       if (
         event.code === "KeyW" &&
+        mode === "design" &&
         !event.repeat &&
         tabs.active &&
         !dialogIsOpen() &&

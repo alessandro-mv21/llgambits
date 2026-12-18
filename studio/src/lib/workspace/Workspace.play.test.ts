@@ -26,6 +26,15 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
+
 const summary = {
   name: "Test",
   path: "/test",
@@ -101,5 +110,33 @@ describe("the Play mode of the workspace", () => {
     unmount();
     await waitFor(() => expect(calls.DELETE).toHaveBeenCalledTimes(1));
     expect(battle.view).toBeNull();
+  });
+
+  it("takes the palette's editing actions back to Design, where they show", async () => {
+    render(Workspace, { summary });
+    await press("Play");
+    await fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const box = await screen.findByRole("combobox", {
+      name: "Type a command or a name",
+    });
+    await fireEvent.input(box, { target: { value: "Edit presentation" } });
+    await fireEvent.keyDown(box, { key: "Enter" });
+    expect(screen.queryByRole("heading", { name: "New battle" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Presentation" })).toBeTruthy();
+  });
+
+  it("leaves the tabs alone when Alt+W is pressed in Play", async () => {
+    sessionStorage.setItem(
+      "studio.tabs:/test",
+      JSON.stringify({
+        tabs: [{ kind: "skills", id: "fireball" }],
+        active: "skills/fireball",
+      }),
+    );
+    render(Workspace, { summary });
+    await press("Play");
+    await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
+    await press("Design");
+    expect(screen.getAllByRole("tab", { name: /fireball/i })).toHaveLength(1);
   });
 });
