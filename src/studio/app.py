@@ -12,6 +12,7 @@ from src.studio.hosts import HostCheck, allowed_hosts
 from src.studio.projects import Workspace
 from src.studio.routes import (
     assets,
+    batches,
     battles,
     content,
     library,
@@ -76,6 +77,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(presentation.router, prefix=API_PREFIX)
     app.include_router(battles.router, prefix=API_PREFIX)
     app.include_router(replays.router, prefix=API_PREFIX)
+    app.include_router(batches.router, prefix=API_PREFIX)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

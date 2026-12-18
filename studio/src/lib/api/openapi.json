@@ -2023,6 +2023,322 @@
         }
       }
     },
+    "/api/batches": {
+      "post": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Start Batch",
+        "description": "Starts a batch and answers its id; the battles run in the background.\n\nA batch of the same scenario, running or finished, is cancelled and\nreplaced. A scenario that cannot be played is refused (422), and so is a\ncontroller that is not registered, `manual` included (422, field\n`controllers.<team>`).",
+        "operationId": "start_batch_api_batches_post",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchStarted"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/batches/{batch_id}": {
+      "get": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Get Batch",
+        "description": "Answers a batch with the battles finished so far.",
+        "operationId": "get_batch_api_batches__batch_id__get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Cancel Batch",
+        "description": "Cancels a batch: the battles not started are not played.\n\nWhat had finished is kept. Cancelling a batch that is over changes nothing.",
+        "operationId": "cancel_batch_api_batches__batch_id__delete",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/batches/{batch_id}/events": {
+      "get": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Batch Events",
+        "description": "Streams the progress of a batch as server-sent events.\n\nA `progress` event (`{done, total}`) each time a battle finishes, then one\n`finished` event (`{cancelled}`), after which the stream ends.",
+        "operationId": "batch_events_api_batches__batch_id__events_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/batches/{batch_id}/export": {
+      "get": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Export Batch",
+        "description": "Answers the view of a batch as a JSON file to download.",
+        "operationId": "export_batch_api_batches__batch_id__export_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/batches/{batch_id}/battles/{seed}/open": {
+      "post": {
+        "tags": [
+          "batches"
+        ],
+        "summary": "Open Batch Battle",
+        "description": "Starts a battle on the recording of one battle of a batch.\n\nBoth teams are manual, the recorded commands are the history and the\ncursor is at the start.",
+        "operationId": "open_batch_battle_api_batches__batch_id__battles__seed__open_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "seed",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Seed"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -2170,6 +2486,119 @@
         ],
         "title": "AssetSaved",
         "description": "The answer to an image upload.\n\nAttributes:\n    revision: The project's revision after the image was written."
+      },
+      "BatchStarted": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "BatchStarted",
+        "description": "Answer of the route that starts a batch.\n\nAttributes:\n    id: Identifier of the batch."
+      },
+      "BatchView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "seeds": {
+            "$ref": "#/components/schemas/Seeds"
+          },
+          "controllers": {
+            "$ref": "#/components/schemas/Controllers"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "cancelled": {
+            "type": "boolean",
+            "title": "Cancelled"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "battles": {
+            "items": {
+              "$ref": "#/components/schemas/BattleRow"
+            },
+            "type": "array",
+            "title": "Battles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario",
+          "seeds",
+          "controllers",
+          "done",
+          "total",
+          "running",
+          "cancelled",
+          "error",
+          "summary",
+          "battles"
+        ],
+        "title": "BatchView",
+        "description": "A batch and what has finished of it.\n\nAttributes:\n    id: Identifier of the batch.\n    scenario: Id of the scenario.\n    seeds: The seeds it plays.\n    controllers: Who plays each team.\n    done: Battles finished and kept.\n    total: Battles the batch was asked to play.\n    running: Whether it is still playing battles.\n    cancelled: Whether it stopped before playing them all, asked to or\n        because a battle failed.\n    error: Why a battle failed and the batch stopped; None otherwise.\n    summary: The statistics of the finished battles.\n    battles: The finished battles, in seed order."
+      },
+      "BattleRow": {
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seed",
+          "result",
+          "reason",
+          "turns"
+        ],
+        "title": "BattleRow",
+        "description": "How one battle of a batch ended.\n\nAttributes:\n    seed: Seed of the battle.\n    result: Result, from the point of view of the player.\n    reason: Why the battle ended.\n    turns: Turns started in the battle."
       },
       "BattleView": {
         "properties": {
@@ -3331,6 +3760,28 @@
         "title": "NamedChecks",
         "description": "The two checks of a replay.\n\nAttributes:\n    own: Playing it again on the contents it holds.\n    current: Playing it again on the contents of the project now."
       },
+      "NewBatch": {
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "seeds": {
+            "$ref": "#/components/schemas/Seeds"
+          },
+          "controllers": {
+            "$ref": "#/components/schemas/Controllers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario",
+          "seeds",
+          "controllers"
+        ],
+        "title": "NewBatch",
+        "description": "Body of the route that starts a batch.\n\nAttributes:\n    scenario: Id of the scenario to play.\n    seeds: The seeds to play it with.\n    controllers: Who plays each team: a registered controller, not manual."
+      },
       "NewBattle": {
         "properties": {
           "scenario": {
@@ -3945,6 +4396,35 @@
         "title": "Result",
         "description": "How a battle ends, from the point of view of the player."
       },
+      "Results": {
+        "properties": {
+          "victory": {
+            "type": "number",
+            "title": "Victory"
+          },
+          "draw": {
+            "type": "number",
+            "title": "Draw"
+          },
+          "defeat": {
+            "type": "number",
+            "title": "Defeat"
+          },
+          "interrupted": {
+            "type": "number",
+            "title": "Interrupted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "victory",
+          "draw",
+          "defeat",
+          "interrupted"
+        ],
+        "title": "Results",
+        "description": "How the battles of a batch ended, in percent of the battles.\n\nAttributes:\n    victory: Percent of victories, to one decimal.\n    draw: Percent of draws.\n    defeat: Percent of defeats.\n    interrupted: Percent of battles interrupted by a cap."
+      },
       "RevisionView": {
         "properties": {
           "revision": {
@@ -4207,6 +4687,27 @@
         ],
         "title": "ScenarioUnits",
         "description": "The units of a scenario, as the file has them now.\n\nAttributes:\n    units: The units on the field, in the order of the file.\n    reserve: The units of the reserve, in the order of the file.\n    revision: The revision of the project they were read from."
+      },
+      "Seeds": {
+        "properties": {
+          "first": {
+            "type": "integer",
+            "title": "First"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "count"
+        ],
+        "title": "Seeds",
+        "description": "The seeds of a batch.\n\nAttributes:\n    first: The first seed.\n    count: How many battles, one for each of the seeds `first` to\n        `first + count - 1`."
       },
       "SkillCommand": {
         "properties": {
@@ -4522,6 +5023,71 @@
         "title": "StatusView",
         "description": "A status on a unit.\n\nAttributes:\n    status: Id of the status.\n    name: Its name.\n    turns: Turns left; None for a status that stays.\n    charges: Charges left; None for a status without charges.\n    source: Id of the unit that applied it, if any."
       },
+      "Summary": {
+        "properties": {
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Names"
+          },
+          "results": {
+            "$ref": "#/components/schemas/Results"
+          },
+          "turns": {
+            "$ref": "#/components/schemas/Turns"
+          },
+          "damage_dealt": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Damage Dealt"
+          },
+          "damage_taken": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Damage Taken"
+          },
+          "damage_by_skill": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Damage By Skill"
+          },
+          "kos": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Kos"
+          },
+          "objectives": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Objectives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names",
+          "results",
+          "turns",
+          "damage_dealt",
+          "damage_taken",
+          "damage_by_skill",
+          "kos",
+          "objectives"
+        ],
+        "title": "Summary",
+        "description": "The statistics of the battles of a batch that have finished.\n\nMeans are per battle over all of them, so a unit that took no damage in a\nbattle counts 0 there; they are rounded to two decimals.\n\nAttributes:\n    names: The name of every unit, by id.\n    results: How the battles ended.\n    turns: How long they lasted.\n    damage_dealt: Mean damage dealt, by unit id.\n    damage_taken: Mean damage taken, by unit id.\n    damage_by_skill: Mean damage, by skill id (`other` for damage that\n        belongs to no hit).\n    kos: Mean times knocked out, by unit id.\n    objectives: In how many battles each objective held, by objective id."
+      },
       "Team": {
         "type": "string",
         "enum": [
@@ -4638,6 +5204,28 @@
         ],
         "title": "TurnView",
         "description": "The turn being played.\n\nAttributes:\n    unit: Id of the unit playing it.\n    number: Number of the turn, counted over the battle.\n    extra: Whether it is an extra turn.\n    moved: Whether the unit has used its move.\n    acted: Whether the unit has used its action."
+      },
+      "Turns": {
+        "properties": {
+          "mean": {
+            "type": "number",
+            "title": "Mean"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mean",
+          "counts"
+        ],
+        "title": "Turns",
+        "description": "How long the battles of a batch lasted.\n\nAttributes:\n    mean: Mean number of turns per battle.\n    counts: How many battles lasted each number of turns, by turns."
       },
       "UnitInBattle": {
         "properties": {

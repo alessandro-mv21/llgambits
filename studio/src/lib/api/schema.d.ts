@@ -799,6 +799,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Batch
+         * @description Starts a batch and answers its id; the battles run in the background.
+         *
+         *     A batch of the same scenario, running or finished, is cancelled and
+         *     replaced. A scenario that cannot be played is refused (422), and so is a
+         *     controller that is not registered, `manual` included (422, field
+         *     `controllers.<team>`).
+         */
+        post: operations["start_batch_api_batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Batch
+         * @description Answers a batch with the battles finished so far.
+         */
+        get: operations["get_batch_api_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Batch
+         * @description Cancels a batch: the battles not started are not played.
+         *
+         *     What had finished is kept. Cancelling a batch that is over changes nothing.
+         */
+        delete: operations["cancel_batch_api_batches__batch_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch Events
+         * @description Streams the progress of a batch as server-sent events.
+         *
+         *     A `progress` event (`{done, total}`) each time a battle finishes, then one
+         *     `finished` event (`{cancelled}`), after which the stream ends.
+         */
+        get: operations["batch_events_api_batches__batch_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Batch
+         * @description Answers the view of a batch as a JSON file to download.
+         */
+        get: operations["export_batch_api_batches__batch_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/battles/{seed}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Batch Battle
+         * @description Starts a battle on the recording of one battle of a batch.
+         *
+         *     Both teams are manual, the recorded commands are the history and the
+         *     cursor is at the start.
+         */
+        post: operations["open_batch_battle_api_batches__batch_id__battles__seed__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -877,6 +994,75 @@ export interface components {
             size: number;
             /** Revision */
             revision: number;
+        };
+        /**
+         * BatchStarted
+         * @description Answer of the route that starts a batch.
+         *
+         *     Attributes:
+         *         id: Identifier of the batch.
+         */
+        BatchStarted: {
+            /** Id */
+            id: string;
+        };
+        /**
+         * BatchView
+         * @description A batch and what has finished of it.
+         *
+         *     Attributes:
+         *         id: Identifier of the batch.
+         *         scenario: Id of the scenario.
+         *         seeds: The seeds it plays.
+         *         controllers: Who plays each team.
+         *         done: Battles finished and kept.
+         *         total: Battles the batch was asked to play.
+         *         running: Whether it is still playing battles.
+         *         cancelled: Whether it stopped before playing them all, asked to or
+         *             because a battle failed.
+         *         error: Why a battle failed and the batch stopped; None otherwise.
+         *         summary: The statistics of the finished battles.
+         *         battles: The finished battles, in seed order.
+         */
+        BatchView: {
+            /** Id */
+            id: string;
+            /** Scenario */
+            scenario: string;
+            seeds: components["schemas"]["Seeds"];
+            controllers: components["schemas"]["Controllers"];
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Running */
+            running: boolean;
+            /** Cancelled */
+            cancelled: boolean;
+            /** Error */
+            error: string | null;
+            summary: components["schemas"]["Summary"];
+            /** Battles */
+            battles: components["schemas"]["BattleRow"][];
+        };
+        /**
+         * BattleRow
+         * @description How one battle of a batch ended.
+         *
+         *     Attributes:
+         *         seed: Seed of the battle.
+         *         result: Result, from the point of view of the player.
+         *         reason: Why the battle ended.
+         *         turns: Turns started in the battle.
+         */
+        BattleRow: {
+            /** Seed */
+            seed: number;
+            result: components["schemas"]["Result"];
+            /** Reason */
+            reason: string;
+            /** Turns */
+            turns: number;
         };
         /**
          * BattleView
@@ -1469,6 +1655,21 @@ export interface components {
             current: components["schemas"]["Check"];
         };
         /**
+         * NewBatch
+         * @description Body of the route that starts a batch.
+         *
+         *     Attributes:
+         *         scenario: Id of the scenario to play.
+         *         seeds: The seeds to play it with.
+         *         controllers: Who plays each team: a registered controller, not manual.
+         */
+        NewBatch: {
+            /** Scenario */
+            scenario: string;
+            seeds: components["schemas"]["Seeds"];
+            controllers: components["schemas"]["Controllers"];
+        };
+        /**
          * NewBattle
          * @description Body of the route that starts a battle.
          *
@@ -1840,6 +2041,26 @@ export interface components {
          */
         Result: "victory" | "defeat" | "draw" | "interrupted";
         /**
+         * Results
+         * @description How the battles of a batch ended, in percent of the battles.
+         *
+         *     Attributes:
+         *         victory: Percent of victories, to one decimal.
+         *         draw: Percent of draws.
+         *         defeat: Percent of defeats.
+         *         interrupted: Percent of battles interrupted by a cap.
+         */
+        Results: {
+            /** Victory */
+            victory: number;
+            /** Draw */
+            draw: number;
+            /** Defeat */
+            defeat: number;
+            /** Interrupted */
+            interrupted: number;
+        };
+        /**
          * RevisionView
          * @description What a client polls to know whether to reload.
          *
@@ -1996,6 +2217,21 @@ export interface components {
             reserve: components["schemas"]["UnitView"][];
             /** Revision */
             revision: number;
+        };
+        /**
+         * Seeds
+         * @description The seeds of a batch.
+         *
+         *     Attributes:
+         *         first: The first seed.
+         *         count: How many battles, one for each of the seeds `first` to
+         *             `first + count - 1`.
+         */
+        Seeds: {
+            /** First */
+            first: number;
+            /** Count */
+            count: number;
         };
         /**
          * SkillCommand
@@ -2158,6 +2394,52 @@ export interface components {
             source: string | null;
         };
         /**
+         * Summary
+         * @description The statistics of the battles of a batch that have finished.
+         *
+         *     Means are per battle over all of them, so a unit that took no damage in a
+         *     battle counts 0 there; they are rounded to two decimals.
+         *
+         *     Attributes:
+         *         names: The name of every unit, by id.
+         *         results: How the battles ended.
+         *         turns: How long they lasted.
+         *         damage_dealt: Mean damage dealt, by unit id.
+         *         damage_taken: Mean damage taken, by unit id.
+         *         damage_by_skill: Mean damage, by skill id (`other` for damage that
+         *             belongs to no hit).
+         *         kos: Mean times knocked out, by unit id.
+         *         objectives: In how many battles each objective held, by objective id.
+         */
+        Summary: {
+            /** Names */
+            names: {
+                [key: string]: string;
+            };
+            results: components["schemas"]["Results"];
+            turns: components["schemas"]["Turns"];
+            /** Damage Dealt */
+            damage_dealt: {
+                [key: string]: number;
+            };
+            /** Damage Taken */
+            damage_taken: {
+                [key: string]: number;
+            };
+            /** Damage By Skill */
+            damage_by_skill: {
+                [key: string]: number;
+            };
+            /** Kos */
+            kos: {
+                [key: string]: number;
+            };
+            /** Objectives */
+            objectives: {
+                [key: string]: number;
+            };
+        };
+        /**
          * Team
          * @description Side a unit fights for.
          * @enum {string}
@@ -2231,6 +2513,22 @@ export interface components {
             moved: boolean;
             /** Acted */
             acted: boolean;
+        };
+        /**
+         * Turns
+         * @description How long the battles of a batch lasted.
+         *
+         *     Attributes:
+         *         mean: Mean number of turns per battle.
+         *         counts: How many battles lasted each number of turns, by turns.
+         */
+        Turns: {
+            /** Mean */
+            mean: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
         };
         /**
          * UnitInBattle
@@ -3704,6 +4002,207 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Changes"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_batch_api_batches_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchStarted"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_batch_api_batches__batch_id__get: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_batch_api_batches__batch_id__delete: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    batch_events_api_batches__batch_id__events_get: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_batch_api_batches__batch_id__export_get: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    open_batch_battle_api_batches__batch_id__battles__seed__open_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+                seed: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
                 };
             };
             /** @description Default Response */

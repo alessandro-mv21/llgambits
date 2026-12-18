@@ -12,6 +12,7 @@ import shutil
 import unicodedata
 from pathlib import Path
 
+from src.studio.batch import Batches
 from src.studio.battles import BattleSessions
 from src.studio.config import Settings
 from src.studio.errors import StudioError
@@ -51,12 +52,15 @@ class Workspace:
         project: The open project, None while none is open.
         battles: The battles being played from the open project; they are
             forgotten when another project is opened.
+        batches: The batches of the open project; they are cancelled and
+            forgotten when another project is opened.
     """
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self.project: Project | None = None
         self.battles = BattleSessions()
+        self.batches = Batches()
 
     @property
     def projects_dir(self) -> Path:
@@ -88,6 +92,7 @@ class Workspace:
         project_file = ProjectFile.read(folder)
         self.project = Project(folder, project_file)
         self.battles.clear()
+        self.batches.clear()
         self._remember(folder)
         return self.project
 

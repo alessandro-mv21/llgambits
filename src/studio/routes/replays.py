@@ -215,7 +215,7 @@ def open_saved_replay(
     Both teams are manual, the recorded commands are the history and the
     cursor is at the start.
     """
-    session = open_replay(name, get_replay(project, name))
+    session = open_replay(f"Replay {name}", get_replay(project, name))
     sessions.add(session)
     return battle_view(session, project.state())
 

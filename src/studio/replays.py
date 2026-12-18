@@ -168,11 +168,11 @@ def scenario_name_of(replay: Replay) -> str | None:
     return found if isinstance(found, str) else None
 
 
-def open_replay(name: str, replay: Replay) -> BattleSession:
+def open_replay(origin: str, replay: Replay) -> BattleSession:
     """Starts a session on the contents of a replay, with its commands as history.
 
     Args:
-        name: The name of the replay, for the origin of the session.
+        origin: Where the replay comes from, as the session's origin label.
         replay: The replay.
 
     Returns:
@@ -195,7 +195,7 @@ def open_replay(name: str, replay: Replay) -> BattleSession:
         replay.seed,
         _MANUAL_TEAMS,
         [recorded.command for recorded in replay.commands],
-        f"Replay {name}",
+        origin,
     )
 
 
