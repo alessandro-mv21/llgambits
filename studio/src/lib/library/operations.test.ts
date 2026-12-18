@@ -77,13 +77,17 @@ describe("usersOf", () => {
 });
 
 describe("renamedTabs", () => {
-  it("gives the presentation's tab to the file that is no definition", () => {
-    expect(
-      renamedTabs([
-        { path: "content/skills/a.json", kind: "skills", id: "a" },
-        { path: "presentation.json", kind: null, id: null },
-      ]),
-    ).toEqual([{ kind: "skills", id: "a" }, { kind: "presentation" }]);
+  it("gives a tab to each definition and to the presentation when it changes", () => {
+    const files = [
+      { path: "content/skills/a.json", kind: "skills" as const, id: "a" },
+    ];
+    expect(renamedTabs({ files, presentation: true })).toEqual([
+      { kind: "skills", id: "a" },
+      { kind: "presentation" },
+    ]);
+    expect(renamedTabs({ files, presentation: false })).toEqual([
+      { kind: "skills", id: "a" },
+    ]);
   });
 });
 
@@ -144,7 +148,13 @@ describe("the calls", () => {
   });
 
   it("a rename that is only checked leaves the revision alone", async () => {
-    const plan = { files: [], unreadable: [], revision: 1 };
+    const plan = {
+      files: [],
+      presentation: false,
+      unreadable: [],
+      unreadable_presentation: false,
+      revision: 1,
+    };
     calls.POST.mockResolvedValue(ok(plan));
     expect(await renameContent({ kind: "skills", id: "a" }, "b", false)).toBe(
       plan,
@@ -242,7 +252,13 @@ describe("the operations of the workspace", () => {
     }
     calls.POST.mockImplementation(async () => {
       order.push("rename");
-      return ok({ files: [file(attack)], unreadable: [], revision: 2 });
+      return ok({
+        files: [file(attack)],
+        presentation: false,
+        unreadable: [],
+        unreadable_presentation: false,
+        revision: 2,
+      });
     });
     await ops.applyRename(fireball, "bolt", [attack]);
     expect(order.slice(0, 2).sort()).toEqual([
@@ -261,8 +277,10 @@ describe("the operations of the workspace", () => {
     open = [fakeEditor(fireball), fakeEditor(PRESENTATION)];
     calls.POST.mockResolvedValue(
       ok({
-        files: [{ path: "presentation.json", kind: null, id: null }],
+        files: [],
+        presentation: true,
         unreadable: [],
+        unreadable_presentation: false,
         revision: 2,
       }),
     );
@@ -323,7 +341,13 @@ describe("the operations of the workspace", () => {
 
     open = [fakeEditor(attack), fakeEditor(goblin)];
     calls.POST.mockResolvedValue(
-      ok({ files: [file(attack)], unreadable: [], revision: 2 }),
+      ok({
+        files: [file(attack)],
+        presentation: false,
+        unreadable: [],
+        unreadable_presentation: false,
+        revision: 2,
+      }),
     );
     await ops.applyRename(fireball, "bolt", [attack, goblin]);
     expect(open[0].cancelRewrite).not.toHaveBeenCalled();

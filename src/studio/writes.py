@@ -440,12 +440,16 @@ class RenamePlan:
             as they are.
         presentation: The presentation file with the look of the content moved
             to its new id; None when the file has no look for the content.
+        presentation_unreadable: Whether the presentation file is not valid
+            JSON and has the old id as a string, so that it may have a look
+            for the content, which a rename leaves where it is.
     """
 
     moved: Rewrite
     rewrites: list[Rewrite]
     unreadable: list[Entry]
     presentation: PresentationRewrite | None
+    presentation_unreadable: bool
 
 
 def rename_content(
@@ -460,8 +464,9 @@ def rename_content(
     to its target, then the files are replaced one after the other, the renamed
     file last and the old name removed after it; if anything fails, the files
     already replaced are written back as they were, the new name is removed and
-    no temporary file is left. Files that are not valid contents are not
-    touched (see `RenamePlan.unreadable`).
+    no temporary file is left. Files that are not valid contents, and a
+    presentation that is not valid JSON, are not touched (see
+    `RenamePlan.unreadable` and `RenamePlan.presentation_unreadable`).
 
     Args:
         project: The open project.
@@ -530,29 +535,37 @@ def _plan_rename(
     if "id" in data:
         data = data | {"id": new_id}
     moved = Rewrite(entry, text, format_document(entry.kind, data))
+    presentation, presentation_unreadable = _plan_presentation(project, entry, new_id)
     return RenamePlan(
-        moved, rewrites, unreadable, _plan_presentation(project, entry, new_id)
+        moved, rewrites, unreadable, presentation, presentation_unreadable
     )
 
 
 def _plan_presentation(
     project: Project, entry: Entry, new_id: str
-) -> PresentationRewrite | None:
+) -> tuple[PresentationRewrite | None, bool]:
     """Finds how a rename changes the presentation; see `rename_content`.
 
-    A presentation that is missing, is not valid JSON or has no look for the
-    content is left as it is.
+    A presentation that is missing or has no look for the content is left as
+    it is. So is one that is not valid JSON, which is reported as unreadable
+    when its text has the old id as a string.
+
+    Returns:
+        The rewrite of the file, None when it does not change; and whether the
+        file is unreadable.
     """
     try:
         text, data = read_json_file(project.root / PRESENTATION_FILE)
     except FileNotFoundError:
-        return None
+        return None, False
     except OSError as error:
         raise _io_error(PRESENTATION_FILE, "read", error) from error
+    if data is None:
+        return None, json.dumps(entry.id, ensure_ascii=False) in text
     renamed = rename_look(data, entry.kind, entry.id, new_id)
     if renamed is None:
-        return None
-    return PresentationRewrite(text, format_presentation(renamed))
+        return None, False
+    return PresentationRewrite(text, format_presentation(renamed)), False
 
 
 def _apply_rename(project: Project, plan: RenamePlan, new_path: Path) -> None:

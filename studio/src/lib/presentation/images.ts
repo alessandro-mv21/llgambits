@@ -1,5 +1,6 @@
 import { api, ApiError, unwrap } from "../api/client";
 import { project } from "../state/project.svelte";
+import { presentation } from "./presentation.svelte";
 
 const TYPES: Record<string, string> = {
   png: "image/png",
@@ -40,19 +41,25 @@ export function imageName(file: Pick<File, "name" | "type">): string {
 
 /**
  * Adds an image to the project and hands the revision it made to the
- * project, so that the looks load the images again.
+ * project, so that the looks load the images again. An image that replaces
+ * another makes every look that shows an image fetch its image again.
  *
  * Args:
  *   file: The file chosen.
+ *   replace: Whether an image of the same name may be overwritten.
  *
  * Returns:
  *   The name the image has in the project.
  *
  * Throws:
  *   ApiError: If the server refuses (the name, the type, the bytes, the size,
- *     an image of that name that exists) or cannot be reached.
+ *     an image of that name that exists and `replace` is false) or cannot be
+ *     reached.
  */
-export async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(
+  file: File,
+  replace = false,
+): Promise<string> {
   const path = project.summary?.path;
   if (path === undefined) {
     throw new ApiError(0, { message: "No project is open." });
@@ -60,7 +67,10 @@ export async function uploadImage(file: File): Promise<string> {
   const name = imageName(file);
   const saved = await unwrap(
     api.PUT("/api/assets/{name}", {
-      params: { path: { name }, query: { project: path } },
+      params: {
+        path: { name },
+        query: replace ? { project: path, replace } : { project: path },
+      },
       // The body is the file itself, whatever the client thinks a body is.
       body: file as unknown as string,
       bodySerializer: (body) => body,
@@ -69,6 +79,7 @@ export async function uploadImage(file: File): Promise<string> {
       },
     }),
   );
+  if (replace) presentation.imageReplaced();
   void project.sync(saved.revision);
   return saved.name;
 }

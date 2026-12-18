@@ -161,11 +161,10 @@ accent applies, so the accent works the same in every theme mode.
 | Enter, double click | On a divider, collapse or restore the area |
 | Left, Right, Up, Down | On a focused accent square, choose the previous or next accent |
 
-On the board of a scenario ([Editing a scenario](scenario-editor.md)). Ctrl+Z
-and Ctrl+Y work as in every editor, which means that the focus must be inside
-the editor (on the board, a field or a button of the tab): after a click on
-the library or the empty page they do nothing.
-
+The board of a scenario ([Editing a scenario](scenario-editor.md)) has the keys
+below. Ctrl+Z and Ctrl+Y work there as in every editor, which means that the
+focus must be inside the editor (on the board, a field or a button of the tab):
+after a click on the library or the empty page they do nothing.
 
 | Keys | Does |
 |---|---|
@@ -174,6 +173,6 @@ the library or the empty page they do nothing.
 | Enter, Space | On the cursor's cell: with the Select tool, pick up the unit there, or drop the one carried; with a painting tool, paint the cell. Held down while moving with the arrows, paint a stroke |
 | Shift+Left, Right, Up, Down | Turn the selected unit that way |
 | T | Switch the selected unit's team |
-| Esc | Put down a unit that is picked up; otherwise go back to the Select tool. It also gives up a drag or a stroke in progress |
+| Esc | Put down a unit that is picked up; otherwise go back to the Select tool. It also gives up the drag of a unit in progress. During a stroke it ends the stroke, which keeps the cells it has painted, and goes back to the Select tool |
 
 Ctrl+W is not used: the browser keeps it.

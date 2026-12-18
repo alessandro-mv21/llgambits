@@ -301,13 +301,13 @@ def test_rename_moves_the_look(client: TestClient) -> None:
 
     plan = rename(client, "statuses", "burn", "scorch", apply=False)
     assert plan.status_code == 200
-    listed = [file["path"] for file in plan.json()["files"]]
-    assert FILE in listed
+    assert plan.json()["presentation"] is True
+    assert FILE not in [file["path"] for file in plan.json()["files"]]
     assert (folder / FILE).read_text() == before
 
     applied = rename(client, "statuses", "burn", "scorch", apply=True)
     assert applied.status_code == 200
-    assert FILE in [file["path"] for file in applied.json()["files"]]
+    assert applied.json()["presentation"] is True
     body = client.get("/api/presentation").json()
     assert list(body["data"]["statuses"]) == ["poison", "scorch", "focus"]
     assert body["data"]["statuses"]["scorch"] == {"colour": "#ff6600"}
@@ -353,9 +353,36 @@ def test_renaming_a_content_without_a_look_leaves_the_file_alone(
     before = (folder / FILE).read_text()
 
     plan = rename(client, "statuses", "poison", "venom", apply=False)
-    assert FILE not in [file["path"] for file in plan.json()["files"]]
+    assert plan.json()["presentation"] is False
     assert rename(client, "statuses", "poison", "venom", apply=True).status_code == 200
     assert (folder / FILE).read_text() == before
+
+
+@pytest.mark.parametrize("apply", [False, True])
+def test_a_presentation_that_is_not_json_is_unreadable_when_it_may_name_the_content(
+    client: TestClient, apply: bool
+) -> None:
+    folder = open_sampler(client)
+    broken = '{"format": 1, "statuses": {"burn": {"label": '
+    (folder / FILE).write_text(broken)
+
+    body = rename(client, "statuses", "burn", "scorch", apply=apply).json()
+
+    assert body["presentation"] is False
+    assert body["unreadable_presentation"] is True
+    assert (folder / FILE).read_text() == broken
+
+
+def test_a_presentation_that_is_not_json_and_does_not_name_it_is_not_reported(
+    client: TestClient,
+) -> None:
+    folder = open_sampler(client)
+    (folder / FILE).write_text('{"format": 1, "statuses": {"poison": ')
+
+    body = rename(client, "statuses", "burn", "scorch", apply=False).json()
+
+    assert body["presentation"] is False
+    assert body["unreadable_presentation"] is False
 
 
 def test_no_presentation_file_is_made_by_a_rename(client: TestClient) -> None:

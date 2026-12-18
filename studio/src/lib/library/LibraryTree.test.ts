@@ -156,7 +156,7 @@ describe("LibraryTree", () => {
     );
   });
 
-  it("does not select the name with a double click, but lets a drag select it", () => {
+  it("keeps the press of a double click from selecting the name, but not a single press", () => {
     setup();
     const item = screen.getByRole("treeitem", { name: "Burn" });
     const press = (detail: number) =>

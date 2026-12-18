@@ -2,7 +2,8 @@
   import { asApiError, type ApiError } from "../api/client";
   import Button from "../ui/Button.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
-  import { uploadImage } from "./images";
+  import { imageName, uploadImage } from "./images";
+  import { presentation } from "./presentation.svelte";
 
   interface Props {
     /** What the field is for, as its group's name: "Image". */
@@ -20,20 +21,32 @@
   let input: HTMLInputElement | undefined = $state();
   let busy = $state(false);
   let failure: ApiError | null = $state(null);
+  /** The file the server refused because an image of its name exists. */
+  let clash: File | null = $state(null);
 
-  async function add(event: Event & { currentTarget: HTMLInputElement }) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (file === undefined) return;
+  async function send(file: File, replace: boolean) {
     busy = true;
     failure = null;
+    clash = null;
     try {
-      onpick(await uploadImage(file));
+      onpick(await uploadImage(file, replace));
     } catch (error) {
       failure = asApiError(error);
+      if (
+        failure.status === 409 &&
+        failure.message.startsWith("An image named")
+      ) {
+        clash = file;
+      }
     } finally {
       busy = false;
     }
+  }
+
+  function add(event: Event & { currentTarget: HTMLInputElement }) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (file !== undefined) void send(file, false);
   }
 </script>
 
@@ -49,7 +62,7 @@
             aria-pressed={name === value}
             onclick={() => onpick(name)}
           >
-            <img src="/api/assets/{encodeURIComponent(name)}" alt="" />
+            <img src={presentation.assetUrl(name)} alt="" />
           </button>
         </li>
       {/each}
@@ -70,6 +83,13 @@
     />
   </div>
   {#if failure}<ErrorNotice error={failure} />{/if}
+  {#if clash}
+    <div>
+      <Button disabled={busy} onclick={() => clash && void send(clash, true)}>
+        Replace {imageName(clash)}
+      </Button>
+    </div>
+  {/if}
 </div>
 
 <style>

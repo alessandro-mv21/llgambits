@@ -74,6 +74,9 @@ Ctrl+Z takes back the whole line of cells, not the last cell of it. In the
 example, painting elevation 2 across the top row, then a 1 along the bottom,
 needs two Ctrl+Z to go back to a flat board.
 
+**Escape does not undo a stroke.** It ends the stroke where it is: the cells it
+has painted stay, as one step of the history, and the tool goes back to Select.
+
 ### Changing the size
 
 Change **Width** or **Height** (Enter or leaving the field applies it). The
@@ -232,8 +235,11 @@ each is a small addition to try:
   HP falls below 50%, set `phase` to 1", lets later reactions ask "if `phase`
   is 1" instead of repeating the HP test.
 - **Reserve**: widen the board to 3 by 1, so that there is a free cell, and add
-  a unit "Guard" of the player's team to the Reserve list. The Problems panel
-  then says "reserve needs objectives": add a victory objective ("the boss is
-  not on the field") and a defeat one ("Incendiario is not on the field"), and it
-  goes. Then add a reaction "when the battle starts, Guard enters on cell 2, 0":
+  a unit to the Reserve list: named "Guard", of the player's team, and an
+  instance of the unit model *Fighter* (a grid needs every unit to have a
+  movement range, which a unit written in full would have to set itself, and
+  the model gives it). A reserve unit has no position. The Problems panel then
+  says "reserve needs objectives": add a victory objective ("the boss is not on
+  the field") and a defeat one ("Incendiario is not on the field"), and it goes.
+  Then add a reaction "when the battle starts, Guard enters on cell 2, 0":
   Guard waits off the board until then.

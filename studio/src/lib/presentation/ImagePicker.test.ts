@@ -8,6 +8,7 @@ import {
 } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { project } from "../state/project.svelte";
+import { presentation } from "./presentation.svelte";
 import ImagePicker from "./ImagePicker.svelte";
 import { imageName } from "./images";
 
@@ -21,6 +22,7 @@ vi.mock("../api/client", async (original) => ({
 const ok = (data: unknown) => ({ data, response: new Response(null) });
 
 beforeEach(() => {
+  presentation.forget();
   project.close();
   project.summary = {
     name: "P",
@@ -110,6 +112,54 @@ describe("Add image…", () => {
     await upload(input, new File(["x"], "other.png", { type: "image/png" }));
     await waitFor(() => expect(onpick).toHaveBeenCalledWith("other.png"));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers to replace an image that exists, and sends the same file over it", async () => {
+    put.mockResolvedValueOnce({
+      error: { error: { message: "An image named knight.png exists" } },
+      response: new Response(null, { status: 409 }),
+    });
+    const { onpick, input } = setup();
+    const file = new File(["x"], "Knight.png", { type: "image/png" });
+    await upload(input, file);
+    const replace = await screen.findByRole("button", {
+      name: "Replace knight.png",
+    });
+    const before = Array.from(document.querySelectorAll("img")).map((img) =>
+      img.getAttribute("src"),
+    );
+    expect(before).toEqual([
+      "/api/assets/knight.png",
+      "/api/assets/goblin.webp",
+    ]);
+
+    put.mockResolvedValueOnce(ok({ name: "knight.png", size: 1, revision: 4 }));
+    await fireEvent.click(replace);
+    await waitFor(() => expect(onpick).toHaveBeenCalledWith("knight.png"));
+    const [, init] = put.mock.calls[1];
+    expect(init.params).toEqual({
+      path: { name: "knight.png" },
+      query: { project: "/p", replace: true },
+    });
+    expect(init.body).toBe(file);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Replace/ })).toBeNull();
+    // Every look fetches its image again.
+    const after = Array.from(document.querySelectorAll("img")).map((img) =>
+      img.getAttribute("src"),
+    );
+    expect(after.every((src) => src?.includes("?v="))).toBe(true);
+  });
+
+  it("offers no replacement for a refusal that is not about an existing image", async () => {
+    put.mockResolvedValue({
+      error: { error: { message: "Another project is open: Q" } },
+      response: new Response(null, { status: 409 }),
+    });
+    const { input } = setup();
+    await upload(input, new File(["x"], "knight.png", { type: "image/png" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: /^Replace/ })).toBeNull();
   });
 
   it("says so when the project has no images", () => {

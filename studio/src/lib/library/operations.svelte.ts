@@ -125,13 +125,14 @@ export async function duplicateContent(ref: TabRef): Promise<SavedContent> {
 }
 
 /**
- * The tabs of the files a rename changes: a definition has one each, and
- * `presentation.json`, which has no kind and no id, has the presentation's.
+ * The tabs of the files a rename changes: a definition has one each, and the
+ * presentation has its own when the rename changes it.
  */
-export function renamedTabs(files: RenamePlan["files"]): Tab[] {
-  return files.map(({ kind, id }) =>
-    kind !== null && id !== null ? { kind, id } : PRESENTATION,
-  );
+export function renamedTabs(
+  plan: Pick<RenamePlan, "files" | "presentation">,
+): Tab[] {
+  const tabs: Tab[] = plan.files.map(({ kind, id }) => ({ kind, id }));
+  return plan.presentation ? [...tabs, PRESENTATION] : tabs;
 }
 
 /**
@@ -338,7 +339,7 @@ export class LibraryOperations {
       for (const editor of rewriting) editor.cancelRewrite();
       throw error;
     }
-    const rewritten = renamedTabs(applied.files).map(tabKey);
+    const rewritten = renamedTabs(applied).map(tabKey);
     for (const editor of rewriting) {
       if (!rewritten.includes(editor.key)) editor.cancelRewrite();
     }

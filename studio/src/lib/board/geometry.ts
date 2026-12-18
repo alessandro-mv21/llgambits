@@ -6,6 +6,22 @@
  */
 import type { Facing } from "../content/types";
 
+/** Degrees to turn an arrow drawn pointing up so that it points the way a unit faces. */
+export const TURN: Record<Facing, number> = {
+  up: 0,
+  right: 90,
+  down: 180,
+  left: 270,
+};
+
+/** The way each arrow key turns a unit or moves a selection. */
+export const ARROW_FACING: Record<string, Facing> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
 /** A cell, `[x, y]`. */
 export type Cell = [number, number];
 

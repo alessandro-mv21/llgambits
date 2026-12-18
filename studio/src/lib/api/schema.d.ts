@@ -122,8 +122,8 @@ export interface paths {
          * @description Saves the project's name, seed and team colours over its `project.json`.
          *
          *     The file is rewritten whole, in the layout of the other files, and the
-         *     answer is the project's summary now, with the new revision. A save is refused (409) when it is for another project than the
-         *     open one.
+         *     answer is the project's summary now, with the new revision. A save is
+         *     refused (409) when it is for another project than the open one.
          */
         put: operations["put_settings_api_project_settings_put"];
         post?: never;
@@ -497,21 +497,23 @@ export interface components {
         };
         /**
          * ContentFile
-         * @description A file of the project, as the answer of a rename lists it.
+         * @description A content file of the project, as the answer of a rename lists it.
          *
          *     Attributes:
          *         path: The file, relative to the project folder.
-         *         kind: Kind of content; None for a file that is not a content
-         *             (`presentation.json`).
-         *         id: Its id; None as `kind` is.
+         *         kind: Kind of content.
+         *         id: Its id.
          */
         ContentFile: {
             /** Path */
             path: string;
-            /** Kind */
-            kind: ("elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios") | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "elements" | "resources" | "statuses" | "passives" | "skills" | "zones" | "units" | "scenarios";
             /** Id */
-            id: string | null;
+            id: string;
         };
         /**
          * ContentRef
@@ -840,20 +842,28 @@ export interface components {
          * @description What a rename changes, or changed.
          *
          *     Attributes:
-         *         files: The files whose references to the content change, besides the
-         *             file of the content itself; `presentation.json` is among them when
-         *             it has a look for the content, which moves to the new id.
-         *         unreadable: The files that do not load as a valid content and have
-         *             the content's id in their text, so their references cannot be
+         *         files: The content files whose references to the content change,
+         *             besides the file of the content itself.
+         *         presentation: Whether `presentation.json` changes: it has a look for
+         *             the content, which moves to the new id.
+         *         unreadable: The content files that do not load as a valid content and
+         *             have the content's id in their text, so their references cannot be
          *             followed and are not changed; they probably name the content.
+         *         unreadable_presentation: Whether `presentation.json` is not valid JSON
+         *             and has the content's id in its text, so that its look for the
+         *             content, if it has one, is not moved.
          *         revision: The project's revision after the rename (the current one for
          *             a rename that is not applied).
          */
         RenameResult: {
             /** Files */
             files: components["schemas"]["ContentFile"][];
+            /** Presentation */
+            presentation: boolean;
             /** Unreadable */
             unreadable: components["schemas"]["ContentFile"][];
+            /** Unreadable Presentation */
+            unreadable_presentation: boolean;
             /** Revision */
             revision: number;
         };

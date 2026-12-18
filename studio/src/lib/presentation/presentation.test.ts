@@ -36,14 +36,11 @@ beforeEach(() => {
 });
 
 describe("presentation.follow", () => {
-  it("loads the file, its hash and problems, and the image names", async () => {
+  it("loads the file and the image names", async () => {
     serve({ units: { knight: { colour: "#112233" } } }, ["knight.png"]);
     await presentation.follow("/p", 1);
     expect(presentation.file.units?.knight?.colour).toBe("#112233");
-    expect(presentation.hash).toBe("h1");
-    expect(presentation.problems).toEqual([]);
     expect(presentation.images).toEqual(["knight.png"]);
-    expect(presentation.loaded).toBe(true);
   });
 
   it("loads again when the revision or the project changes, not otherwise", async () => {
@@ -65,7 +62,6 @@ describe("presentation.follow", () => {
     get.mockImplementation(() => new Promise(() => {}));
     void presentation.follow("/q", 1);
     expect(presentation.file).toEqual({ format: 1 });
-    expect(presentation.loaded).toBe(false);
   });
 
   it("drops an answer that arrives after a later one", async () => {
@@ -97,6 +93,19 @@ describe("presentation.follow", () => {
     await presentation.follow("/p", 2);
     expect(presentation.error).not.toBeNull();
     expect(presentation.file.units?.knight?.colour).toBe("#112233");
+  });
+
+  it("tries a failed load again at the next follow of the same revision", async () => {
+    get.mockImplementation(async () => ({
+      error: { detail: "broken" },
+      response: new Response(null, { status: 500 }),
+    }));
+    await presentation.follow("/p", 1);
+    expect(presentation.error).not.toBeNull();
+    serve({ units: { knight: { colour: "#445566" } } });
+    await presentation.follow("/p", 1);
+    expect(presentation.error).toBeNull();
+    expect(presentation.file.units?.knight?.colour).toBe("#445566");
   });
 });
 

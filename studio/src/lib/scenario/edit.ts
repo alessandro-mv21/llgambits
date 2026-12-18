@@ -4,16 +4,18 @@
  * Each function takes the scenario as the file holds it (a plain object) and
  * returns a new one that shares everything it did not touch; the data given is
  * never changed, and a function that has nothing to do returns it as it came,
- * so that an edit of nothing is not an edit. The data is not validated here:
- * a unit on top of an obstacle, or outside the board, is the engine's to
- * report as a problem.
+ * so that an edit of nothing is not an edit. The data is not validated
+ * against the engine's rules: a unit on top of an obstacle, or outside the
+ * board, is the engine's to report as a problem. Its shape is only read as far
+ * as an edit needs: an obstacle that is not a cell and a zone that is not a
+ * zone on a cell are dropped when an edit rewrites the list they are in.
  *
  * Optional values the engine reads as "none" (a unit's `position` and
  * `facing`, a board's `elevation`) are left out of the data instead of being
  * written as null, so the file stays as small as it can be.
  */
 import type { BoardDef, Facing, Team } from "../content/types";
-import { isDoc, type Doc } from "../editor/editor.svelte";
+import { isDoc, type Doc } from "../editor/document.svelte";
 import { remove, set } from "../forms/paths";
 import type { Cell } from "../board/geometry";
 

@@ -14,6 +14,13 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 
 const set: Record<string, { author: string }> = icons;
 
+/** "carl-olsen" as "Carl Olsen". */
+const name = (slug: string) =>
+  slug.replace(
+    /(^|-)([a-z])/g,
+    (_, gap, letter) => `${gap && " "}${letter.toUpperCase()}`,
+  );
+
 describe("CreditsDialog", () => {
   it("names the site and the licence, with links", () => {
     render(CreditsDialog, { onclose: () => {} });
@@ -29,17 +36,32 @@ describe("CreditsDialog", () => {
   it("credits every author of the set with the icons they made", () => {
     render(CreditsDialog, { onclose: () => {} });
     const dialog = screen.getByRole("dialog", { name: "Credits" });
-    const authors = new Set(Object.values(set).map((icon) => icon.author));
-    for (const author of authors) {
-      const made = Object.keys(set).filter((n) => set[n].author === author);
+    const slugs = new Set(Object.values(set).map((icon) => icon.author));
+    for (const slug of slugs) {
+      const made = Object.keys(set).filter((n) => set[n].author === slug);
       const row = within(dialog)
-        .getByText(author)
+        .getByText(name(slug))
         .closest("dt")?.nextElementSibling;
       expect(row?.textContent).toContain(`${made.length}`);
       expect(row?.textContent?.toLowerCase()).toContain(
         made[0].replaceAll("-", " "),
       );
     }
+  });
+
+  it("names the authors with each word capitalised", () => {
+    render(CreditsDialog, { onclose: () => {} });
+    const dialog = screen.getByRole("dialog", { name: "Credits" });
+    expect(
+      [...dialog.querySelectorAll("dt")].map((dt) => dt.textContent),
+    ).toEqual([
+      "Carl Olsen",
+      "Delapouite",
+      "Lorc",
+      "Sbed",
+      "Skoll",
+      "Willdabeast",
+    ]);
   });
 
   it("tells its owner when it closes", async () => {

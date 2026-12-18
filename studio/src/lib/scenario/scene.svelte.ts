@@ -1,7 +1,8 @@
 import type { components } from "../api/schema";
 import type { Cell } from "../board/geometry";
 import type { Facing, Team } from "../content/types";
-import { isDoc, type Doc, type EditorState } from "../editor/editor.svelte";
+import { isDoc, type Doc } from "../editor/document.svelte";
+import type { EditorState } from "../editor/editor.svelte";
 import { presentation } from "../presentation/presentation.svelte";
 import type { ResolvedToken } from "../presentation/look";
 import { unitModels } from "../presentation/rows";

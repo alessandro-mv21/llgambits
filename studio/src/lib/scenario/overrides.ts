@@ -6,7 +6,7 @@
  * which is also where it is in the entry of the scenario and in the file of
  * the unit model. A value left out of the entry is the model's.
  */
-import { isDoc, type Doc } from "../editor/editor.svelte";
+import { isDoc, type Doc } from "../editor/document.svelte";
 import { get, parsePath, remove } from "../forms/paths";
 
 /**

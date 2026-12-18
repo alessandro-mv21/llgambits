@@ -5,6 +5,9 @@ import { presentation } from "../presentation/presentation.svelte";
 import { project } from "../state/project.svelte";
 import Workspace from "./Workspace.svelte";
 
+// What the server's presentation.json holds.
+const served = vi.hoisted(() => ({ data: { format: 1 } as object }));
+
 // The looks of the board load from the server; the rest is left as it was.
 vi.mock("../api/client", async (original) => {
   const real = await original<typeof import("../api/client")>();
@@ -15,7 +18,7 @@ vi.mock("../api/client", async (original) => {
       GET: (url: string, ...rest: unknown[]) =>
         url === "/api/presentation"
           ? answer({
-              data: { format: 1 },
+              data: served.data,
               hash: "h",
               problems: [],
               revision: 1,
@@ -75,9 +78,27 @@ const tabNames = () =>
     .filter((t) => !t?.startsWith("Problems") && t !== "Trash");
 
 beforeEach(() => {
+  served.data = { format: 1 };
   presentation.forget();
   sessionStorage.clear();
   project.libraryLoaded = false;
+});
+
+describe("the looks of a project", () => {
+  it("are loaded again when the same project is opened again", async () => {
+    served.data = { format: 1, units: { knight: { colour: "#111111" } } };
+    const first = render(Workspace, { summary });
+    await waitFor(() =>
+      expect(presentation.file.units?.knight?.colour).toBe("#111111"),
+    );
+    first.unmount();
+    // The server numbers a reopened project's revisions from 1 again.
+    served.data = { format: 1, units: { knight: { colour: "#222222" } } };
+    render(Workspace, { summary });
+    await waitFor(() =>
+      expect(presentation.file.units?.knight?.colour).toBe("#222222"),
+    );
+  });
 });
 
 describe("closing tabs from the keyboard", () => {

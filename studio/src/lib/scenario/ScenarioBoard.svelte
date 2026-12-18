@@ -4,7 +4,7 @@
     type BoardToken,
     type Highlight,
   } from "../board/Board.svelte";
-  import { inside, type Cell } from "../board/geometry";
+  import { ARROW_FACING, inside, TURN, type Cell } from "../board/geometry";
   import type { Facing } from "../content/types";
   import type { Doc, EditorState } from "../editor/editor.svelte";
   import Token from "../presentation/Token.svelte";
@@ -37,20 +37,6 @@
   let { editor }: Props = $props();
 
   const scene = useScene(() => editor);
-
-  const FACING_KEYS: Record<string, Facing> = {
-    ArrowUp: "up",
-    ArrowDown: "down",
-    ArrowLeft: "left",
-    ArrowRight: "right",
-  };
-  /** How far the handle's arrow, which points up, is turned for each way. */
-  const TURN: Record<Facing, number> = {
-    up: 0,
-    right: 90,
-    down: 180,
-    left: 270,
-  };
 
   let tool: Tool = $state("select");
   let elevation = $state(1);
@@ -309,10 +295,10 @@
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.shiftKey && Object.hasOwn(FACING_KEYS, event.key)) {
+    if (event.shiftKey && Object.hasOwn(ARROW_FACING, event.key)) {
       if (!selected) return;
       event.preventDefault();
-      turn(selected, FACING_KEYS[event.key]);
+      turn(selected, ARROW_FACING[event.key]);
     } else if (event.shiftKey) {
       return;
     } else if (event.key.toLowerCase() === "t") {

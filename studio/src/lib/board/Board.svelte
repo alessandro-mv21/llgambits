@@ -42,6 +42,7 @@
   import Token from "../presentation/Token.svelte";
   import ZonePattern from "../presentation/ZonePattern.svelte";
   import {
+    ARROW_FACING,
     cellAt,
     cellKey,
     cellsBetween,
@@ -51,6 +52,7 @@
     inside,
     layoutFor,
     neighbour,
+    TURN,
     type Point,
   } from "./geometry";
 
@@ -144,21 +146,6 @@
   const DRAG_DISTANCE = 4;
   /** How much of its cell a token fills. */
   const TOKEN_SHARE = 0.8;
-
-  /** Rotation of the handle's arrow, which is drawn pointing up. */
-  const TURN: Record<Facing, number> = {
-    up: 0,
-    right: 90,
-    down: 180,
-    left: 270,
-  };
-
-  const DIRECTIONS: Record<string, Facing> = {
-    ArrowUp: "up",
-    ArrowDown: "down",
-    ArrowLeft: "left",
-    ArrowRight: "right",
-  };
 
   let room = $state({ w: 0, h: 0 });
   let svg: SVGSVGElement;
@@ -327,10 +314,10 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
       return;
-    if (Object.hasOwn(DIRECTIONS, event.key)) {
+    if (Object.hasOwn(ARROW_FACING, event.key)) {
       event.preventDefault();
       const next = live
-        ? neighbour(live, DIRECTIONS[event.key], board.width, board.height)
+        ? neighbour(live, ARROW_FACING[event.key], board.width, board.height)
         : ([0, 0] as Cell);
       if (next) oncursor?.(next, event);
     } else if ((event.key === "Enter" || event.key === " ") && live) {

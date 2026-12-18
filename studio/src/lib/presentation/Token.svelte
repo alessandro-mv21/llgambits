@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { TURN } from "../board/geometry";
   import type { Facing, Team } from "../content/types";
   import Icon from "./Icon.svelte";
+  import { presentation } from "./presentation.svelte";
   import { inkOn, type ResolvedToken } from "./look";
 
   interface Props {
@@ -21,14 +23,6 @@
   let { look, team, teamColours, facing = null, size, label }: Props = $props();
 
   const id = $props.id();
-
-  /** Rotation of the notch, which is drawn pointing up. */
-  const TURN: Record<Facing, number> = {
-    up: 0,
-    right: 90,
-    down: 180,
-    left: 270,
-  };
 
   /** The corners of a regular polygon around (50, 50), the first at `start` degrees. */
   function corners(n: number, r: number, start: number): [number, number][] {
@@ -123,7 +117,7 @@
       <clipPath id="{id}-clip"><path d={body} /></clipPath>
       <image
         data-part="sprite"
-        href="/api/assets/{encodeURIComponent(look.sprite)}"
+        href={presentation.assetUrl(look.sprite)}
         x={box.x}
         y={box.y}
         width={box.w}

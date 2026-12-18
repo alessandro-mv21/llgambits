@@ -1,5 +1,4 @@
 import { api, asApiError, unwrap, type ApiError } from "../api/client";
-import type { components } from "../api/schema";
 import type { PresentationFile } from "../content/types";
 import {
   badgeFor,
@@ -10,8 +9,6 @@ import {
   type ResolvedZone,
   type TokenModel,
 } from "./look";
-
-type Problem = components["schemas"]["Problem"];
 
 const EMPTY: PresentationFile = { format: 1 };
 
@@ -25,17 +22,17 @@ const EMPTY: PresentationFile = { format: 1 };
 class PresentationState {
   /** The file as the server read it: the entries that validate. */
   file: PresentationFile = $state(EMPTY);
-  /** Names this version of the file's text; a save says which one it started from. */
-  hash: string | null = $state(null);
-  /** The problems of the file, each with the path of its entry in `field`. */
-  problems: Problem[] = $state([]);
   /** The names of the project's images. */
   images: string[] = $state([]);
-  /** Whether the file has been loaded since the project was entered. */
-  loaded = $state(false);
   /** Why the last load failed; null when it did not. */
   error: ApiError | null = $state(null);
 
+  /**
+   * Counts the images that were replaced in the project: the address
+   * of every image changes with it, so that the pages that show images fetch
+   * them again instead of keeping the ones they have.
+   */
+  #replaced = $state(0);
   #path: string | null = null;
   #revision = -1;
   #call = 0;
@@ -43,8 +40,8 @@ class PresentationState {
   /**
    * Loads the presentation and the images of a project at a revision, unless
    * they are the ones already loaded. Another project's data is forgotten at
-   * once; a failed load keeps what the project had and sets `error`; an
-   * answer that a later call overtook is dropped.
+   * once; a failed load keeps what the project had, sets `error` and is tried
+   * again by the next call; an answer that a later call overtook is dropped.
    */
   async follow(path: string, revision: number): Promise<void> {
     if (path === this.#path && revision === this.#revision) return;
@@ -60,14 +57,24 @@ class PresentationState {
       if (call !== this.#call) return;
       // The server leaves out what does not validate, so `data` has the shape.
       this.file = view.data as unknown as PresentationFile;
-      this.hash = view.hash;
-      this.problems = view.problems;
       this.images = assets.map((asset) => asset.name);
-      this.loaded = true;
       this.error = null;
     } catch (error) {
-      if (call === this.#call) this.error = asApiError(error);
+      if (call !== this.#call) return;
+      this.error = asApiError(error);
+      this.#revision = -1;
     }
+  }
+
+  /** The address of an image of the project. */
+  assetUrl(name: string): string {
+    const url = `/api/assets/${encodeURIComponent(name)}`;
+    return this.#replaced === 0 ? url : `${url}?v=${this.#replaced}`;
+  }
+
+  /** Says that an image was overwritten, so that every look shows the new one. */
+  imageReplaced(): void {
+    this.#replaced++;
   }
 
   /** Forgets everything; the next `follow` loads from scratch. */
@@ -76,10 +83,8 @@ class PresentationState {
     this.#path = null;
     this.#revision = -1;
     this.file = EMPTY;
-    this.hash = null;
-    this.problems = [];
     this.images = [];
-    this.loaded = false;
+    this.#replaced = 0;
     this.error = null;
   }
 

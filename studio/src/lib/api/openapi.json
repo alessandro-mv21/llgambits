@@ -231,7 +231,7 @@
           "projects"
         ],
         "summary": "Put Settings",
-        "description": "Saves the project's name, seed and team colours over its `project.json`.\n\nThe file is rewritten whole, in the layout of the other files, and the\nanswer is the project's summary now, with the new revision. A save is refused (409) when it is for another project than the\nopen one.",
+        "description": "Saves the project's name, seed and team colours over its `project.json`.\n\nThe file is rewritten whole, in the layout of the other files, and the\nanswer is the project's summary now, with the new revision. A save is\nrefused (409) when it is for another project than the open one.",
         "operationId": "put_settings_api_project_settings_put",
         "requestBody": {
           "content": {
@@ -1153,35 +1153,21 @@
             "title": "Path"
           },
           "kind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "elements",
-                  "resources",
-                  "statuses",
-                  "passives",
-                  "skills",
-                  "zones",
-                  "units",
-                  "scenarios"
-                ]
-              },
-              {
-                "type": "null"
-              }
+            "type": "string",
+            "enum": [
+              "elements",
+              "resources",
+              "statuses",
+              "passives",
+              "skills",
+              "zones",
+              "units",
+              "scenarios"
             ],
             "title": "Kind"
           },
           "id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Id"
           }
         },
@@ -1192,7 +1178,7 @@
           "id"
         ],
         "title": "ContentFile",
-        "description": "A file of the project, as the answer of a rename lists it.\n\nAttributes:\n    path: The file, relative to the project folder.\n    kind: Kind of content; None for a file that is not a content\n        (`presentation.json`).\n    id: Its id; None as `kind` is."
+        "description": "A content file of the project, as the answer of a rename lists it.\n\nAttributes:\n    path: The file, relative to the project folder.\n    kind: Kind of content.\n    id: Its id."
       },
       "ContentRef": {
         "properties": {
@@ -1789,12 +1775,20 @@
             "type": "array",
             "title": "Files"
           },
+          "presentation": {
+            "type": "boolean",
+            "title": "Presentation"
+          },
           "unreadable": {
             "items": {
               "$ref": "#/components/schemas/ContentFile"
             },
             "type": "array",
             "title": "Unreadable"
+          },
+          "unreadable_presentation": {
+            "type": "boolean",
+            "title": "Unreadable Presentation"
           },
           "revision": {
             "type": "integer",
@@ -1804,11 +1798,13 @@
         "type": "object",
         "required": [
           "files",
+          "presentation",
           "unreadable",
+          "unreadable_presentation",
           "revision"
         ],
         "title": "RenameResult",
-        "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The files whose references to the content change, besides the\n        file of the content itself; `presentation.json` is among them when\n        it has a look for the content, which moves to the new id.\n    unreadable: The files that do not load as a valid content and have\n        the content's id in their text, so their references cannot be\n        followed and are not changed; they probably name the content.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
+        "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The content files whose references to the content change,\n        besides the file of the content itself.\n    presentation: Whether `presentation.json` changes: it has a look for\n        the content, which moves to the new id.\n    unreadable: The content files that do not load as a valid content and\n        have the content's id in their text, so their references cannot be\n        followed and are not changed; they probably name the content.\n    unreadable_presentation: Whether `presentation.json` is not valid JSON\n        and has the content's id in its text, so that its look for the\n        content, if it has one, is not moved.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
       },
       "RevisionView": {
         "properties": {

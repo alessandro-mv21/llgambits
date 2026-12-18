@@ -15,7 +15,6 @@ from src.engine.catalog import KINDS
 from src.engine.content.writing import format_document
 from src.studio.errors import StudioError
 from src.studio.files import read_json_file
-from src.studio.presentation import PRESENTATION_FILE
 from src.studio.project import CONTENT_DIR, TRASH_DIR, Entry, Kind
 from src.studio.routes.content import (
     SavedContent,
@@ -73,36 +72,41 @@ class RenameContent(OnProject):
 
 
 class ContentFile(BaseModel):
-    """A file of the project, as the answer of a rename lists it.
+    """A content file of the project, as the answer of a rename lists it.
 
     Attributes:
         path: The file, relative to the project folder.
-        kind: Kind of content; None for a file that is not a content
-            (`presentation.json`).
-        id: Its id; None as `kind` is.
+        kind: Kind of content.
+        id: Its id.
     """
 
     path: str
-    kind: Kind | None
-    id: str | None
+    kind: Kind
+    id: str
 
 
 class RenameResult(BaseModel):
     """What a rename changes, or changed.
 
     Attributes:
-        files: The files whose references to the content change, besides the
-            file of the content itself; `presentation.json` is among them when
-            it has a look for the content, which moves to the new id.
-        unreadable: The files that do not load as a valid content and have
-            the content's id in their text, so their references cannot be
+        files: The content files whose references to the content change,
+            besides the file of the content itself.
+        presentation: Whether `presentation.json` changes: it has a look for
+            the content, which moves to the new id.
+        unreadable: The content files that do not load as a valid content and
+            have the content's id in their text, so their references cannot be
             followed and are not changed; they probably name the content.
+        unreadable_presentation: Whether `presentation.json` is not valid JSON
+            and has the content's id in its text, so that its look for the
+            content, if it has one, is not moved.
         revision: The project's revision after the rename (the current one for
             a rename that is not applied).
     """
 
     files: list[ContentFile]
+    presentation: bool
     unreadable: list[ContentFile]
+    unreadable_presentation: bool
     revision: int
 
 
@@ -224,13 +228,10 @@ def post_rename(
     if body.apply:
         project.refresh()
     return RenameResult(
-        files=_files([rewrite.entry for rewrite in plan.rewrites])
-        + (
-            [ContentFile(path=PRESENTATION_FILE, kind=None, id=None)]
-            if plan.presentation
-            else []
-        ),
+        files=_files([rewrite.entry for rewrite in plan.rewrites]),
+        presentation=plan.presentation is not None,
         unreadable=_files(plan.unreadable),
+        unreadable_presentation=plan.presentation_unreadable,
         revision=project.state().revision,
     )
 

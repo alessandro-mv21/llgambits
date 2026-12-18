@@ -1,7 +1,11 @@
 <script lang="ts">
   import { asApiError, type ApiError } from "../api/client";
   import { isKind, kindLabel } from "../kinds";
-  import type { Tab, TabRef } from "../state/tabs.svelte";
+  import {
+    PRESENTATION_FILE,
+    type Tab,
+    type TabRef,
+  } from "../state/tabs.svelte";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
   import TextField from "../ui/TextField.svelte";
@@ -71,7 +75,7 @@
 
   async function apply() {
     if (!checked || busy || plan === null) return;
-    const files = renamedTabs(plan.files);
+    const files = renamedTabs(plan);
     await run(() => rename(newId, files));
   }
 
@@ -105,7 +109,7 @@
     />
     <div class="result" role="status">
       {#if plan && checked}
-        {#if plan.files.length === 0}
+        {#if plan.files.length === 0 && !plan.presentation}
           <p>No other file refers to it.</p>
         {:else}
           <p>These files refer to it, and are updated:</p>
@@ -113,9 +117,12 @@
             {#each plan.files as file (file.path)}
               <li><code>{file.path}</code></li>
             {/each}
+            {#if plan.presentation}<li>
+                <code>{PRESENTATION_FILE}</code>
+              </li>{/if}
           </ul>
         {/if}
-        {#if plan.unreadable.length > 0}
+        {#if plan.unreadable.length > 0 || plan.unreadable_presentation}
           <p>
             These files name nothing the studio can read, so they keep the old
             id:
@@ -124,6 +131,9 @@
             {#each plan.unreadable as file (file.path)}
               <li><code>{file.path}</code></li>
             {/each}
+            {#if plan.unreadable_presentation}
+              <li><code>{PRESENTATION_FILE}</code></li>
+            {/if}
           </ul>
         {/if}
       {/if}

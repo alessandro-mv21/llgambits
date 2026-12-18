@@ -179,7 +179,9 @@ the [command palette](workspace.md#keyboard). The editor's header has
   anything is written, the files that refer to the old id and will be
   updated; **Rename** then does it, all of it or none of it. Files that are not
   valid content cannot be updated; those that name the old id are listed as
-  keeping it. Names and sentences do not change: only the id and the places
+  keeping it. `presentation.json` is listed too: among the files that are
+  updated when it has a look for the content, which moves to the new id, and
+  among those that keep the old id when it is not valid JSON and names it. Names and sentences do not change: only the id and the places
   that name it. The tab follows the new id.
 
   The open editors of the definition and of the files to update are saved

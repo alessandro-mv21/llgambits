@@ -78,9 +78,12 @@ An image is a picture of the project's own: a PNG, a JPEG or a WebP, up to
 2 MiB. Images are kept in the `assets/` folder of the project, and a look names
 them by file name. When you add one from a file, the studio makes the name from
 the file's name, in lower case with letters, digits, `-` and `_`: `Iron
-Knight!.PNG` becomes `iron-knight.png`. An image that the look names and the
-project does not have is shown as "Unknown image" in the tab and is not drawn;
-the token falls back to the icon or the initials.
+Knight!.PNG` becomes `iron-knight.png`. If the project already has an image
+of that name, the studio says so and offers **Replace** with that name: the
+file is overwritten, and every token that shows it shows the new picture. An
+image that the look names and the project does not have is shown as "Unknown
+image" in the tab and is not drawn; the token falls back to the icon or the
+initials.
 
 ### Icons
 
@@ -140,7 +143,10 @@ The team colours are the exception: they are saved with the project settings,
 and Undo does not cover them.
 
 Renaming a definition moves its look with it, so that a renamed status keeps
-its colour; a deleted one leaves its look in **Not used**.
+its colour; a deleted one leaves its look in **Not used**. The id of a unit
+inside a scenario is the exception: it is edited in the scenario's form, not
+renamed, so the look of the unit under its old id goes to **Not used**, from
+where **Remove** takes it out, and the unit starts again from its model's look.
 
 ### When the file has problems
 
@@ -195,12 +201,12 @@ the command palette, which lists every icon under its author. The authors are:
 
 | Author | Icons |
 |---|---|
-| carl-olsen | 3 |
-| delapouite | 27 |
-| lorc | 40 |
-| sbed | 4 |
-| skoll | 1 |
-| willdabeast | 1 |
+| Carl Olsen | 3 |
+| Delapouite | 27 |
+| Lorc | 40 |
+| Sbed | 4 |
+| Skoll | 1 |
+| Willdabeast | 1 |
 
 If you ship a game that uses these icons, credit the same authors and name the
 licence there too. The list of icons the studio carries, with each one's author,

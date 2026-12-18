@@ -177,8 +177,8 @@ def put_settings(body: SaveSettings, project: CurrentProject) -> ProjectSummary:
     """Saves the project's name, seed and team colours over its `project.json`.
 
     The file is rewritten whole, in the layout of the other files, and the
-    answer is the project's summary now, with the new revision. A save is refused (409) when it is for another project than the
-    open one.
+    answer is the project's summary now, with the new revision. A save is
+    refused (409) when it is for another project than the open one.
     """
     require_open(project, body.project, PROJECT_FILE)
     save_settings(

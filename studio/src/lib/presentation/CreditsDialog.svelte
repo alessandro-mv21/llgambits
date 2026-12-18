@@ -17,10 +17,17 @@
   const title = (name: string) =>
     name.charAt(0).toUpperCase() + name.slice(1).replaceAll("-", " ");
 
+  /** "carl-olsen" as "Carl Olsen": the name of an author, from the slug the set gives. */
+  const authorName = (slug: string) =>
+    slug
+      .split("-")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+
   // The authors in alphabetical order, each with the icons they made.
   const madeBy: Record<string, string[]> = {};
   for (const name of Object.keys(set)) {
-    (madeBy[set[name].author] ??= []).push(title(name));
+    (madeBy[authorName(set[name].author)] ??= []).push(title(name));
   }
   const authors = Object.entries(madeBy).sort(([a], [b]) => a.localeCompare(b));
 </script>

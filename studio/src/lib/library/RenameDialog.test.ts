@@ -84,7 +84,9 @@ afterEach(cleanup);
 
 const plan = {
   files: [file("units", "goblin"), file("scenarios", "duel")],
+  presentation: false,
   unreadable: [file("units", "broken")],
+  unreadable_presentation: false,
   revision: 1,
 };
 
@@ -117,10 +119,42 @@ describe("RenameDialog", () => {
     expect(screen.getByText("content/units/broken.json")).toBeTruthy();
   });
 
+  it("lists presentation.json among the files that change, or among the unreadable ones", async () => {
+    setup();
+    calls.POST.mockResolvedValue(
+      ok({ ...plan, files: [], unreadable: [], presentation: true }),
+    );
+    await fireEvent.input(field(), { target: { value: "bolt" } });
+    await fireEvent.click(check());
+    await screen.findByText("presentation.json");
+    expect(screen.queryByText("No other file refers to it.")).toBeNull();
+    expect(screen.queryByText(/name nothing the studio can read/)).toBeNull();
+
+    calls.POST.mockResolvedValue(
+      ok({
+        ...plan,
+        files: [],
+        unreadable: [],
+        unreadable_presentation: true,
+      }),
+    );
+    await fireEvent.input(field(), { target: { value: "bolt2" } });
+    await fireEvent.click(check());
+    await screen.findByText(/name nothing the studio can read/);
+    expect(screen.getByText("presentation.json")).toBeTruthy();
+    expect(screen.getByText("No other file refers to it.")).toBeTruthy();
+  });
+
   it("says when no other file refers to it", async () => {
     setup();
     calls.POST.mockResolvedValue(
-      ok({ files: [], unreadable: [], revision: 1 }),
+      ok({
+        files: [],
+        presentation: false,
+        unreadable: [],
+        unreadable_presentation: false,
+        revision: 1,
+      }),
     );
     await fireEvent.input(field(), { target: { value: "bolt" } });
     await fireEvent.click(check());

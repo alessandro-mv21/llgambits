@@ -3,8 +3,8 @@
  *
  * This module is the source of truth for the colour values: `styles/tokens.css`
  * repeats them as CSS custom properties (`inkMuted` becomes `--ink-muted`) and
- * `theme.test.ts` and `accent.test.ts` fail if the two drift apart or if a text pair falls under
- * WCAG AA (4.5:1).
+ * `theme.test.ts` and `accent.test.ts` fail if the two drift apart or if a
+ * text pair falls under WCAG AA (4.5:1).
  */
 
 export interface Palette {
@@ -127,8 +127,8 @@ export const palette: Record<"light" | "dark", Palette> = {
 /**
  * The fills of tokens, badges and zones that have no colour of their own, in
  * the order of the hash that picks them. Each one reaches 3:1 against the
- * `board` of both themes, and 4.5:1 against `LIGHT_INK`, the text written on
- * it; `accent.test.ts` checks both.
+ * `board` of both themes (`accent.test.ts` checks it), and 4.5:1 against
+ * `LIGHT_INK`, the text written on it (`look.test.ts` checks it).
  */
 export const TOKEN_COLOURS: readonly string[] = [
   "#b8321c",

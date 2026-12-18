@@ -229,8 +229,10 @@ function serve() {
         server.revision += 1;
       }
       return ok({
-        files: [{ path: "presentation.json", kind: null, id: null }],
+        files: [],
+        presentation: true,
         unreadable: [],
+        unreadable_presentation: false,
         revision: server.revision,
       });
     },

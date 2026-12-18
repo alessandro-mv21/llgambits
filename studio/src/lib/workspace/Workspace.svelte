@@ -81,8 +81,11 @@
   $effect(() => editors.onRevision(summary.revision));
   onDestroy(() => void editors.disposeAll());
   // The looks of the board follow the project's files, the studio's own saves
-  // and the disk's changes alike.
+  // and the disk's changes alike. They are forgotten when the workspace goes,
+  // however it goes: a project opened again restarts at revision 1, and would
+  // otherwise keep the looks it had.
   $effect(() => void presentation.follow(summary.path, summary.revision));
+  onDestroy(() => presentation.forget());
 
   // Edits that no save is going to write (a failing save, a file that changed
   // under them) are lost when the page is left: the browser asks first.

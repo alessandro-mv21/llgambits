@@ -188,7 +188,9 @@ function serve() {
               id: "attack",
             },
           ],
+          presentation: false,
           unreadable: [],
+          unreadable_presentation: false,
           revision: server.revision,
         });
       }
