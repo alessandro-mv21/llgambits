@@ -226,3 +226,31 @@ describe("the credits", () => {
     );
   });
 });
+
+describe("the help overlay", () => {
+  it("opens on ? outside text fields and not inside them", async () => {
+    openWorkspace();
+    const field = document.createElement("input");
+    field.type = "text";
+    document.body.append(field);
+    await fireEvent.keyDown(field, { key: "?" });
+    expect(
+      screen.queryByRole("dialog", { name: "Keyboard shortcuts" }),
+    ).toBeNull();
+    field.remove();
+
+    await fireEvent.keyDown(document.body, { key: "?" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Keyboard shortcuts",
+    });
+    expect(dialog.textContent).toContain("Playing a battle");
+  });
+
+  it("opens from the top bar", async () => {
+    openWorkspace();
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Keyboard shortcuts" }),
+    );
+    await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
+  });
+});

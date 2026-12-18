@@ -2,6 +2,7 @@
   import type { Team } from "../content/types";
   import Badge from "../presentation/Badge.svelte";
   import Token from "../presentation/Token.svelte";
+  import type { Float } from "./animation";
   import type { DrawnUnit } from "./draw";
 
   interface Props {
@@ -15,6 +16,10 @@
     onpick?: (unit: string) => void;
     /** The pointer or the focus is on the name of a unit, or leaves it. */
     onhover?: (unit: string | null) => void;
+    /** The units that flash, by id, with the milliseconds it lasts. */
+    flashes?: Map<string, number>;
+    /** Numbers rising over units. */
+    floats?: Float[];
   }
 
   let {
@@ -24,6 +29,8 @@
     selected = null,
     onpick,
     onhover,
+    flashes = new Map(),
+    floats = [],
   }: Props = $props();
 
   const TEAMS: { team: Team; title: string }[] = [
@@ -56,6 +63,8 @@
               class:active={drawn.active}
               class:aim={aims.includes(unit.id)}
               class:selected={selected === unit.id}
+              class:flash={flashes.has(unit.id)}
+              style:--flash="{flashes.get(unit.id) ?? 0}ms"
             >
               <span aria-hidden="true">
                 <Token
@@ -91,6 +100,16 @@
                   {#if OUT[unit.status]}
                     <span class="out">{OUT[unit.status]}</span>
                   {/if}
+                  {#each floats.filter((float) => float.unit === unit.id) as float (float.id)}
+                    <span
+                      class="float"
+                      data-tone={float.tone}
+                      style:--float="{float.duration}ms"
+                      aria-hidden="true"
+                    >
+                      {float.text}
+                    </span>
+                  {/each}
                 </div>
                 <div class="hp">
                   <div
@@ -214,6 +233,37 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
+  }
+  li.flash {
+    animation: flash var(--flash) ease-out;
+  }
+  @keyframes flash {
+    0%,
+    40% {
+      background: color-mix(in srgb, var(--danger) 35%, var(--surface));
+    }
+  }
+  .float {
+    margin-left: auto;
+    font-weight: 700;
+    animation: rise var(--float) ease-out forwards;
+  }
+  .float[data-tone="damage"] {
+    color: var(--danger);
+  }
+  .float[data-tone="heal"] {
+    color: var(--positive);
+  }
+  .float[data-tone="miss"] {
+    color: var(--ink-muted);
+  }
+  @keyframes rise {
+    70% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
   .out {
     font-size: var(--text-xs);

@@ -20,6 +20,7 @@ beforeEach(() => {
     onmode,
     onsettings,
     onpalette: vi.fn(),
+    onhelp: vi.fn(),
     onclose: vi.fn(),
   });
 });

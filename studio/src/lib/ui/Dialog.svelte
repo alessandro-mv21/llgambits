@@ -12,6 +12,8 @@
      * none the browser picks the first control, which is Close.
      */
     autofocus?: string;
+    /** A wider dialog, for content laid out in columns. */
+    wide?: boolean;
     /** Called once the dialog has closed and the focus is back where it was. */
     onclose?: () => void;
     /** Buttons at the bottom of the dialog. */
@@ -23,6 +25,7 @@
     open = $bindable(),
     title,
     autofocus = ".body input, .body textarea, .body select",
+    wide = false,
     onclose: closed,
     actions,
     children,
@@ -74,6 +77,7 @@
 <dialog
   bind:this={dialog}
   aria-labelledby="{uid}-title"
+  class:wide
   {onclose}
   {onclick}
   {onmousedown}
@@ -100,6 +104,9 @@
     background: var(--paper);
     border: var(--rule-width) solid var(--border);
     border-radius: var(--radius-md);
+  }
+  dialog.wide {
+    width: min(52rem, calc(100vw - 2 * var(--space-4)));
   }
   dialog::backdrop {
     background: var(--scrim);

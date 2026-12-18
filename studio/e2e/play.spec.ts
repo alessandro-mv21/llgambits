@@ -163,3 +163,69 @@ test("a designer lets the battle play, goes back in time, and restarts it on edi
   ).toBeHidden();
   await expect(log.getByRole("button", { name: /^Start/ })).toBeVisible();
 });
+
+test("a designer plays against a controller, takes a command back, and plays a gridless duel through", async ({
+  page,
+}) => {
+  await openExampleCopy(page, "journey");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+
+  // ? opens the list of shortcuts outside text fields, and Escape closes it.
+  const seed = page.getByLabel("Seed");
+  await seed.focus();
+  await seed.press("?");
+  await expect(help).toBeHidden();
+  await seed.fill("3");
+  await page.getByRole("heading", { name: "New battle" }).click();
+  await page.keyboard.press("?");
+  await expect(help).toBeVisible();
+  await expect(
+    help.getByRole("heading", { name: "Playing a battle" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+
+  // The player commands, the first controller plays the opponent.
+  await page.getByRole("radio", { name: "Close quarters" }).check();
+  await page.getByRole("button", { name: "Start battle" }).click();
+  const bar = page.getByRole("toolbar", { name: "Unit commands" });
+  const attack = bar.getByRole("button", { name: /^Attack/ });
+  await expect(attack).toBeEnabled();
+
+  // Choose the skill, see what it would do, carry it out.
+  await page.keyboard.press("1");
+  const board = page.getByRole("grid", { name: "Board" });
+  const reach = board.locator("[data-part='highlight'][data-kind='reach']");
+  const box = (await reach.first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const preview = page.getByRole("region", { name: "Preview" });
+  await expect(
+    preview.getByRole("heading", { name: "Hit points" }),
+  ).toBeVisible();
+  await page.mouse.down();
+  await page.mouse.up();
+
+  // The hit is shown on the target for a moment; any key ends it at once.
+  const floating = board.locator("[data-part='float']");
+  await expect(floating).toHaveText(/^(-\d+|Miss)$/);
+  await page.keyboard.press("Shift");
+  await expect(floating).toHaveCount(0);
+  await expect(attack).toHaveAttribute("aria-disabled", "true");
+
+  // Z takes the command back, and the skill can be used again.
+  await page.keyboard.press("z");
+  await expect(attack).toBeEnabled();
+
+  // Another battle, on the scenario without a grid, played through.
+  await page.getByRole("button", { name: "New battle" }).click();
+  await page.getByRole("radio", { name: "Duel without a grid" }).check();
+  await page.getByLabel("Player").selectOption("basic");
+  await page.getByRole("button", { name: "Start battle" }).click();
+  await expect(page.getByRole("grid", { name: "Board" })).toBeHidden();
+  await page.getByRole("button", { name: "Run to the end" }).click();
+  await expect(
+    page.getByRole("button", { name: "Restart battle" }),
+  ).toBeVisible();
+  await expect(page.getByRole("grid", { name: "Board" })).toBeHidden();
+});

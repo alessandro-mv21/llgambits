@@ -5,7 +5,7 @@ Opening a project shows the workspace. The **top bar** has the project name
 the Design / Play switch (Play swaps the four areas below for the battle screen;
 the battle stays while you go to Design and back, and ends when you restart it,
 start another or close the project), the
-command palette button, the theme (system, light, dark), the accent colour
+command palette button, the shortcuts button (`?`), the theme (system, light, dark), the accent colour
 and Close project, which goes back to the picker. The server keeps the project
 open; closing only leaves the page.
 
@@ -147,8 +147,13 @@ accent applies, so the accent works the same in every theme mode.
 
 ## Keyboard
 
+Press `?` outside a text field, or the question mark button of the top bar,
+for this list inside the studio (Play's keys are in
+[Playing a battle](playing.md#keyboard-shortcuts)).
+
 | Keys | Does |
 |---|---|
+| ? | Opens the list of shortcuts; Esc closes it |
 | Ctrl+K (Cmd+K on macOS) | Opens and closes the command palette: type to find an action or a definition by name or id, Up and Down to choose, Enter to run, Esc to close |
 | Alt+W (Option+W on macOS) | Closes the active tab. Ignored while you are typing in a field |
 | Delete | On a focused tab, closes it. Focus then moves to the next tab. On a focused definition of the library, deletes it (after a confirmation) |

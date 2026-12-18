@@ -31,6 +31,19 @@
     charging?: boolean;
     /** The unit is the one whose turn it is. */
     active?: boolean;
+    /** Milliseconds the token flashes for, when it has just been hit. */
+    flash?: number;
+  }
+
+  /** A number rising over a cell, such as the damage a unit has taken. */
+  export interface BoardFloat {
+    /** Tells it from the others; unique on the board. */
+    id: number;
+    cell: Cell;
+    text: string;
+    tone: "damage" | "heal" | "miss";
+    /** Milliseconds it takes to rise and fade. */
+    duration: number;
   }
 
   /** The handle that turns a unit, drawn at the corner of its cell. */
@@ -84,6 +97,8 @@
     zoneLooks: Record<string, ResolvedZone>;
     /** Marks over the cells, in drawing order. */
     highlights?: Highlight[];
+    /** Numbers rising over cells, drawn above the tokens. */
+    floats?: BoardFloat[];
     /**
      * The cell the keyboard is on; none until the user first presses an arrow.
      * One that is not on the board (after a resize) counts as none.
@@ -148,6 +163,7 @@
     teamColours,
     zoneLooks,
     highlights = [],
+    floats = [],
     cursor = null,
     paint = false,
     handle = null,
@@ -500,7 +516,12 @@
           opacity={token === dragged ? 0.35 : 1}
         >
           <!-- The tooltip names the unit; the grid cell already names it for a screen reader. -->
-          <div class="hover" title={token.label}>
+          <div
+            class="hover"
+            class:flash={token.flash}
+            style:--flash="{token.flash ?? 0}ms"
+            title={token.label}
+          >
             <Token
               look={token.look}
               team={token.team}
@@ -517,6 +538,25 @@
             />
           </div>
         </foreignObject>
+      {/each}
+    </g>
+
+    <g aria-hidden="true">
+      {#each floats as float (float.id)}
+        {@const rect = cellRect(float.cell, layout)}
+        <text
+          data-part="float"
+          data-tone={float.tone}
+          class="float"
+          style:--rise="{layout.size * 0.5}px"
+          style:--float="{float.duration}ms"
+          x={rect.x + rect.width / 2}
+          y={rect.y + rect.height * 0.4}
+          text-anchor="middle"
+          font-size={Math.max(12, layout.size * 0.36)}
+        >
+          {float.text}
+        </text>
       {/each}
     </g>
 
@@ -635,6 +675,50 @@
   }
   .hover {
     line-height: 0;
+  }
+  .hover.flash {
+    animation: flash var(--flash) ease-out;
+  }
+  @keyframes flash {
+    0%,
+    40% {
+      filter: brightness(2.2) saturate(0.4);
+    }
+    100% {
+      filter: none;
+    }
+  }
+  /* The halo in the board's colour keeps a number readable over any token. */
+  .float {
+    font-weight: 700;
+    stroke: var(--board);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    pointer-events: none;
+    animation: rise var(--float) ease-out forwards;
+  }
+  .float[data-tone="damage"] {
+    fill: var(--danger);
+  }
+  .float[data-tone="heal"] {
+    fill: var(--positive);
+  }
+  .float[data-tone="miss"] {
+    fill: var(--ink-muted);
+  }
+  @keyframes rise {
+    from {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    70% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--rise)));
+    }
   }
   svg:focus-visible {
     outline: 2px solid var(--accent);

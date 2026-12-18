@@ -1,11 +1,13 @@
 <script lang="ts">
   import Board, {
+    type BoardFloat,
     type BoardToken,
     type Highlight,
   } from "../board/Board.svelte";
   import type { Cell } from "../board/geometry";
   import type { BoardDef, Team } from "../content/types";
   import { presentation } from "../presentation/presentation.svelte";
+  import type { Float } from "./animation";
   import type { StateView } from "./battle.svelte";
   import type { DrawnUnit } from "./draw";
 
@@ -18,6 +20,12 @@
     teamColours: Record<Team, string>;
     /** Marks over the cells: what can be reached or aimed at, and what is selected. */
     highlights?: Highlight[];
+    /** Where the units that are moving are drawn, instead of where they are. */
+    moved?: Map<string, Cell>;
+    /** The units that flash, by id, with the milliseconds it lasts. */
+    flashes?: Map<string, number>;
+    /** Numbers rising over units. */
+    floats?: Float[];
     /** The cell the keyboard is on. */
     cursor?: Cell | null;
     /** A click, or Enter on the cursor cell. */
@@ -34,6 +42,9 @@
     units,
     teamColours,
     highlights = [],
+    moved = new Map(),
+    flashes = new Map(),
+    floats = [],
     cursor = null,
     oncell,
     onhover,
@@ -52,29 +63,40 @@
       ]),
     ),
   );
+  const cellOf = (unit: DrawnUnit["unit"]): Cell | null =>
+    moved.get(unit.id) ?? (unit.position as Cell | null);
   /** Every unit that has a cell: the KO ones stay where they fell. */
   const tokens: BoardToken[] = $derived(
-    units.flatMap(
-      ({ unit, look, label, hp, resources, badges, ko, charging, active }) =>
-        unit.position
-          ? [
-              {
-                key: unit.id,
-                cell: unit.position as Cell,
-                look,
-                team: unit.team,
-                facing: unit.facing,
-                label,
-                hp,
-                resources,
-                badges,
-                ko,
-                charging,
-                active,
-              },
-            ]
-          : [],
-    ),
+    units.flatMap((drawn) => {
+      const cell = cellOf(drawn.unit);
+      if (cell === null) return [];
+      const { unit, look, label, hp, resources, badges, ko, charging, active } =
+        drawn;
+      return [
+        {
+          key: unit.id,
+          cell,
+          look,
+          team: unit.team,
+          facing: unit.facing,
+          label,
+          hp,
+          resources,
+          badges,
+          ko,
+          charging,
+          active,
+          flash: flashes.get(unit.id),
+        },
+      ];
+    }),
+  );
+  const rising: BoardFloat[] = $derived(
+    floats.flatMap((float) => {
+      const unit = units.find(({ unit }) => unit.id === float.unit)?.unit;
+      const cell = unit ? cellOf(unit) : null;
+      return cell ? [{ ...float, cell }] : [];
+    }),
   );
 </script>
 
@@ -84,6 +106,7 @@
   {teamColours}
   {zoneLooks}
   {highlights}
+  floats={rising}
   {cursor}
   oncell={(cell) => oncell?.(cell)}
   {onhover}

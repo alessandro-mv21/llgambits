@@ -8,6 +8,7 @@
   import { displayName, project } from "../state/project.svelte";
   import Button from "../ui/Button.svelte";
   import Notice from "../ui/Notice.svelte";
+  import { Animator } from "./animator.svelte";
   import {
     battle,
     canAdvance,
@@ -68,6 +69,34 @@
       (e) => e.kind === "scenarios" && e.id === view?.scenario,
     );
     return entry ? displayName(entry) : (view?.scenario ?? "");
+  });
+
+  // The command just carried out is shown happening, over the state it left:
+  // only the step of one command forward is, not a jump through the history.
+  // Any key or click ends it at once.
+  const animator = new Animator();
+  onDestroy(() => animator.skip());
+  const battleId = $derived(view?.id ?? null);
+  const cursorAt = $derived(view?.cursor ?? null);
+  let shownAt: { id: string | null; cursor: number | null } = {
+    id: null,
+    cursor: null,
+  };
+  $effect(() => {
+    const now = { id: battleId, cursor: cursorAt };
+    untrack(() => {
+      const before = shownAt;
+      shownAt = now;
+      animator.skip();
+      if (
+        view &&
+        now.id === before.id &&
+        before.cursor !== null &&
+        now.cursor === before.cursor + 1
+      ) {
+        animator.play(view.log.at(-1)?.events ?? [], battle.speed);
+      }
+    });
   });
 
   const dialogue = $derived(view ? dialogueOf(view.log) : []);
@@ -165,6 +194,11 @@
   );
 </script>
 
+<svelte:window
+  onkeydown={() => animator.skip()}
+  onpointerdown={() => animator.skip()}
+/>
+
 <div class="play">
   <div class="main">
     {#if battle.error}
@@ -203,6 +237,9 @@
             units={drawn}
             {teamColours}
             {highlights}
+            moved={animator.moved}
+            flashes={animator.flashes}
+            floats={animator.floats}
             {cursor}
             oncell={pickCell}
             onhover={(cell) => (pointerCell = cell)}
@@ -219,6 +256,8 @@
             selected={shown?.kind === "unit" ? shown.unit : null}
             onpick={pickUnit}
             onhover={(unit) => (hoverUnit = unit)}
+            flashes={animator.flashes}
+            floats={animator.floats}
           />
         {/if}
       </div>

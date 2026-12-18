@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import CircleQuestionMark from "@lucide/svelte/icons/circle-question-mark";
   import Search from "@lucide/svelte/icons/search";
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
@@ -22,11 +23,20 @@
     /** Opens the project's settings; the name is the button for it. */
     onsettings: () => void;
     onpalette: () => void;
+    /** Opens the list of shortcuts. */
+    onhelp: () => void;
     onclose: () => void;
   }
 
-  let { projectName, mode, onmode, onsettings, onpalette, onclose }: Props =
-    $props();
+  let {
+    projectName,
+    mode,
+    onmode,
+    onsettings,
+    onpalette,
+    onhelp,
+    onclose,
+  }: Props = $props();
 
   const names = Object.keys(ACCENTS) as AccentName[];
   let swatches: HTMLButtonElement[] = $state([]);
@@ -81,6 +91,12 @@
     Commands
     <Kbd>{isMac ? "Cmd+K" : "Ctrl+K"}</Kbd>
   </Button>
+  <IconButton
+    icon={CircleQuestionMark}
+    label="Keyboard shortcuts"
+    aria-keyshortcuts="?"
+    onclick={onhelp}
+  />
   <div class="theme" role="group" aria-label="Theme">
     <IconButton
       icon={Monitor}
@@ -131,10 +147,20 @@
     border-bottom: var(--rule-width) solid var(--rule);
   }
   h1 {
+    min-width: 0;
     margin: 0;
+    overflow: hidden;
     font-size: var(--text-lg);
   }
+  /* A long project name gives way to the buttons instead of wrapping them. */
+  header :global(button) {
+    white-space: nowrap;
+  }
   .name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: var(--space-1) var(--space-2);
     font: inherit;
     color: inherit;

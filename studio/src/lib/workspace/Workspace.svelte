@@ -49,6 +49,7 @@
   import CloseProjectDialog from "./CloseProjectDialog.svelte";
   import CloseTabDialog from "./CloseTabDialog.svelte";
   import CommandPalette, { type PaletteItem } from "./CommandPalette.svelte";
+  import HelpOverlay from "./HelpOverlay.svelte";
   import ProjectSettings from "./ProjectSettings.svelte";
   import SplitPane from "./SplitPane.svelte";
   import TabBar from "./TabBar.svelte";
@@ -74,6 +75,7 @@
   let mode: Mode = $state("design");
   let paletteOpen = $state(false);
   let creditsOpen = $state(false);
+  let helpOpen = $state(false);
   let settingsOpen = $state(false);
   let bottomTab = $state("problems");
   // One editor per open tab: switching tabs keeps its undo history, and
@@ -154,6 +156,11 @@
         layout.open("bottom");
         bottomTab = "trash";
       }),
+    },
+    {
+      id: "action:help",
+      label: "Keyboard shortcuts",
+      run: () => (helpOpen = true),
     },
     {
       id: "action:credits",
@@ -317,6 +324,18 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    if (
+      event.key === "?" &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !dialogIsOpen() &&
+      !isEditable(event.target)
+    ) {
+      event.preventDefault();
+      helpOpen = true;
+      return;
+    }
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       // `code`, not `key`: Option changes the character on macOS. Ctrl+W is
       // not usable, the browser keeps it. A held key repeats the event: it
@@ -355,6 +374,7 @@
     onmode={(next) => (mode = next)}
     onsettings={() => (settingsOpen = true)}
     onpalette={() => (paletteOpen = true)}
+    onhelp={() => (helpOpen = true)}
     onclose={() => void leaveProject()}
   />
 
@@ -565,11 +585,13 @@
   {/if}
 
   <CommandPalette bind:open={paletteOpen} {items} />
+  <HelpOverlay bind:open={helpOpen} />
 </div>
 
 <style>
   .workspace {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     height: 100vh;
   }

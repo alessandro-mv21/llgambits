@@ -450,3 +450,56 @@ describe("PlayScreen log and playback", () => {
     expect(screen.getByRole("button", { name: "Run" })).toBeTruthy();
   });
 });
+
+describe("PlayScreen animation", () => {
+  const heal = eventView(2, {
+    kind: "heal",
+    subject: "knight",
+    data: { amount: 5, hp: 40 },
+  });
+  const after = (cursor: number) =>
+    battleView({
+      cursor,
+      total: 2,
+      log: [
+        logGroup(null, []),
+        logGroup(cursor - 1, [heal], `Command ${cursor - 1}`),
+      ],
+    });
+  const floats = (container: HTMLElement) =>
+    [...container.querySelectorAll("[data-part='float']")].map((element) =>
+      element.textContent?.trim(),
+    );
+
+  beforeEach(() => {
+    battle.speed = "normal";
+  });
+
+  it("floats the number of the command just carried out, until a click skips it", async () => {
+    await begin(battleView({ cursor: 0, total: 2 }));
+    const { container } = render(PlayScreen);
+    calls.POST.mockResolvedValue(ok(after(1)));
+    await battle.step();
+    await vi.waitFor(() => expect(floats(container)).toEqual(["+5"]));
+    await fireEvent.pointerDown(window);
+    expect(floats(container)).toEqual([]);
+  });
+
+  it("shows nothing at speed off, nor when going back in the history", async () => {
+    await begin(battleView({ cursor: 0, total: 2 }));
+    const { container } = render(PlayScreen);
+    battle.speed = "off";
+    calls.POST.mockResolvedValue(ok(after(1)));
+    await battle.step();
+    expect(floats(container)).toEqual([]);
+
+    battle.speed = "normal";
+    calls.POST.mockResolvedValue(ok(after(2)));
+    await battle.step();
+    await vi.waitFor(() => expect(floats(container)).toEqual(["+5"]));
+    await fireEvent.pointerDown(window);
+    calls.POST.mockResolvedValue(ok(after(1)));
+    await battle.goto(1);
+    expect(floats(container)).toEqual([]);
+  });
+});
