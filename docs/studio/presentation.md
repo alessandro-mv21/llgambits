@@ -26,7 +26,12 @@ A unit is drawn as a **token**, a shape with a ring around it:
 | **Initials** | up to 3 characters | Drawn in the middle when there is no icon |
 | **Image** | one of the project's images | Replaces the icon and the initials, and is cut to the shape |
 
-What shows in the middle is the first of image, icon and initials that is set.
+What shows in the middle is the first of image, icon and initials that is set. The
+centre is decided as a whole by the closest layer that sets one of the three: a
+scenario unit's centre replaces its model's, and a scenario unit that sets only
+a colour keeps its model's centre. An image or icon the project or the studio
+does not have counts as not set, but it still decides the centre, so it does not
+fall back to the model's.
 
 The ring is the unit's **team**, shown two ways so that colour is never the only
 sign: a **solid** ring for the player's team and a **dashed** one for the
@@ -35,9 +40,11 @@ with no facing has no notch. Resting the pointer on a token on the board shows
 the unit's name and team.
 
 The look of a unit model applies to every unit based on it. A single unit of a
-scenario can **override** it, field by field: in *Close quarters*, Pippo and
-Pluto share the Fighter's look, and giving Pluto a triangle changes Pluto only.
-A field left alone takes the model's.
+scenario can **override** it: in *Close quarters*, Pippo and Pluto share the
+Fighter's look, and giving Pluto a triangle changes Pluto only. Shape and colour
+are taken field by field. The middle is taken whole: if Pluto is given an icon,
+the Fighter's image and initials no longer apply to Pluto, and the initials it
+does not set are Pluto's own.
 
 ### Team colours
 

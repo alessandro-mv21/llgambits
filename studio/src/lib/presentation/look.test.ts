@@ -133,8 +133,8 @@ describe("tokenFor", () => {
     const look = tokenFor(presentation, "duel", unit, models, []);
     expect(look.colour).toBe("#445566"); // the scenario unit
     expect(look.shape).toBe("square"); // the model
-    expect(look.initials).toBe("KN"); // the model
-    expect(look.icon).toBe(icon); // the scenario unit
+    expect(look.icon).toBe(icon); // the scenario unit, which sets the centre
+    expect(look.initials).toBe("SK"); // the default, the centre being its own
     expect(look.sprite).toBeNull(); // the default
   });
 
@@ -191,6 +191,48 @@ describe("tokenFor", () => {
     expect(bare.sprite).toBeNull();
     expect(bare.icon).toBeNull();
     expect(bare.initials).toBe("SK");
+  });
+
+  it("scenario icon beats model sprite", () => {
+    const presentation = file({
+      units: { knight: { sprite: "knight.png" } },
+      scenario_units: { duel: { k1: { icon } } },
+    });
+    const look = tokenFor(presentation, "duel", unit, models, ["knight.png"]);
+    expect(look.sprite).toBeNull();
+    expect(look.icon).toBe(icon);
+  });
+
+  it("scenario initials beat model icon", () => {
+    const presentation = file({
+      units: { knight: { icon } },
+      scenario_units: { duel: { k1: { initials: "XY" } } },
+    });
+    const look = tokenFor(presentation, "duel", unit, models, []);
+    expect(look.icon).toBeNull();
+    expect(look.initials).toBe("XY");
+  });
+
+  it("model centre kept when the scenario sets only colour", () => {
+    const presentation = file({
+      units: { knight: { sprite: "knight.png", initials: "KN" } },
+      scenario_units: { duel: { k1: { colour: "#445566" } } },
+    });
+    const look = tokenFor(presentation, "duel", unit, models, ["knight.png"]);
+    expect(look.sprite).toBe("knight.png");
+    expect(look.initials).toBe("KN");
+    expect(look.colour).toBe("#445566");
+  });
+
+  it("unknown scenario sprite does not fall back to the model", () => {
+    const presentation = file({
+      units: { knight: { icon } },
+      scenario_units: { duel: { k1: { sprite: "missing.png" } } },
+    });
+    const look = tokenFor(presentation, "duel", unit, models, []);
+    expect(look.sprite).toBeNull();
+    expect(look.icon).toBeNull();
+    expect(look.initials).toBe("SK");
   });
 
   it("treats an icon that is not in the set as no icon", () => {

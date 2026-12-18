@@ -103,15 +103,16 @@ export function defaultToken(model: TokenModel, index: number): ResolvedToken {
 }
 
 /**
- * The look of a unit on the board: its entry in the scenario's units over
- * its model's entry over the default, field by field. A field the entry
- * leaves out, or sets to null, comes from the next layer. The default shape
- * and colour are the model's; the default initials are those of the unit's
- * own name, so that two units of one model are told apart.
- *
- * A sprite that is not among the project's images is dropped, and an icon
- * that is not in the studio's set is dropped too, so what is left is what can
- * be drawn: the sprite, else the icon, else the initials.
+ * The look of a unit on the board. Shape and colour merge field by field:
+ * the scenario unit's entry over its model's entry over the default. The
+ * centre (sprite, icon, initials) does not merge: it comes whole from the
+ * first of those two entries that sets any of the three, so a scenario unit
+ * that sets an icon also drops the model's sprite. Inside that entry the
+ * sprite comes first, then the icon, a sprite or icon that is not in the
+ * project's images or the studio's set counting as unset. Initials the entry
+ * leaves out are the default ones of the unit's own name, so that two units
+ * of one model are told apart. No entry sets a centre: no sprite, no icon,
+ * and the default initials.
  *
  * Args:
  *   file: The presentation.
@@ -138,13 +139,17 @@ export function tokenFor(
   const layers = [own?.[unit.id], unit.model ? file.units?.[unit.model] : null];
   const pick = <K extends keyof TokenLook>(key: K): TokenLook[K] =>
     layers.map((layer) => layer?.[key]).find((value) => value != null);
-  const sprite = pick("sprite") ?? null;
+  const centre = layers.find(
+    (layer) =>
+      layer?.sprite != null || layer?.icon != null || layer?.initials != null,
+  );
+  const sprite = centre?.sprite;
   return {
     shape: pick("shape") ?? base.shape,
     colour: pick("colour") ?? base.colour,
-    icon: knownIcon(pick("icon")),
-    initials: pick("initials") ?? initialsOf(unit.name, unit.id),
-    sprite: sprite !== null && images.includes(sprite) ? sprite : null,
+    icon: knownIcon(centre?.icon),
+    initials: centre?.initials ?? initialsOf(unit.name, unit.id),
+    sprite: sprite != null && images.includes(sprite) ? sprite : null,
   };
 }
 
