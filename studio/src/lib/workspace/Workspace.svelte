@@ -16,7 +16,6 @@
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
   import { battle } from "../play/battle.svelte";
-  import PlayScreen from "../play/PlayScreen.svelte";
   import PresentationEditorView from "../presentation/PresentationEditor.svelte";
   import { sectionOf, type LookAddress } from "../presentation/rows";
   import ScenarioOutline from "../scenario/ScenarioOutline.svelte";
@@ -379,7 +378,11 @@
   />
 
   {#if mode === "play"}
-    <PlayScreen />
+    {#await import("../play/PlayScreen.svelte")}
+      <p class="empty">Loading…</p>
+    {:then play}
+      <play.default />
+    {/await}
   {:else}
     <SplitPane {layout}>
       {#snippet left()}

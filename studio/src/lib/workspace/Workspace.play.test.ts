@@ -78,11 +78,17 @@ beforeEach(() => {
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
+// The Play screen loads on first entry, so it appears after the click.
+const openPlay = async () => {
+  await press("Play");
+  await screen.findByRole("heading", { name: "New battle" });
+};
+
 describe("the Play mode of the workspace", () => {
   it("swaps the editing panels for the setup of a battle, and back", async () => {
     render(Workspace, { summary });
     expect(screen.getByRole("tree", { name: "Library" })).toBeTruthy();
-    await press("Play");
+    await openPlay();
     expect(screen.getByRole("heading", { name: "New battle" })).toBeTruthy();
     expect(screen.queryByRole("tree", { name: "Library" })).toBeNull();
     await press("Design");
@@ -91,20 +97,22 @@ describe("the Play mode of the workspace", () => {
 
   it("keeps the battle when it goes to Design and back", async () => {
     render(Workspace, { summary });
-    await press("Play");
+    await openPlay();
     await press("Start battle");
     await screen.findByRole("list", { name: "Turn order" });
     await press("Design");
     expect(battle.view?.id).toBe("b1");
     expect(calls.DELETE).not.toHaveBeenCalled();
     await press("Play");
-    expect(screen.getByRole("list", { name: "Turn order" })).toBeTruthy();
+    expect(
+      await screen.findByRole("list", { name: "Turn order" }),
+    ).toBeTruthy();
     expect(screen.queryByText(/content changed/)).toBeNull();
   });
 
   it("tells that the content changed meanwhile, and restarts on the new one", async () => {
     render(Workspace, { summary });
-    await press("Play");
+    await openPlay();
     await press("Start battle");
     await screen.findByRole("list", { name: "Turn order" });
     await press("Design");
@@ -125,7 +133,7 @@ describe("the Play mode of the workspace", () => {
 
   it("deletes the battle when the project closes or another one opens", async () => {
     const { unmount } = render(Workspace, { summary });
-    await press("Play");
+    await openPlay();
     await press("Start battle");
     await screen.findByRole("list", { name: "Turn order" });
     // App ends the workspace of a closed or replaced project, as this does.
