@@ -6,6 +6,8 @@ import BattleSummary from "./BattleSummary.svelte";
 describe("BattleSummary", () => {
   it("tells the result, why, the objectives that held and the turns", async () => {
     const onrestart = vi.fn();
+    const onsave = vi.fn();
+    const onchanges = vi.fn();
     render(BattleSummary, {
       outcome: {
         result: "victory",
@@ -18,6 +20,8 @@ describe("BattleSummary", () => {
         { id: "escape", text: "Reach the gate", active: true },
       ],
       onrestart,
+      onsave,
+      onchanges,
     });
     expect(screen.getByRole("heading", { name: "Victory" })).toBeTruthy();
     expect(screen.getByText(/An objective was reached/)).toBeTruthy();
@@ -32,6 +36,12 @@ describe("BattleSummary", () => {
       screen.getByRole("button", { name: "Restart battle" }),
     );
     expect(onrestart).toHaveBeenCalledTimes(1);
+    await fireEvent.click(screen.getByRole("button", { name: "Save replay" }));
+    expect(onsave).toHaveBeenCalledTimes(1);
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Replay with changes" }),
+    );
+    expect(onchanges).toHaveBeenCalledTimes(1);
   });
 
   it("says the turn limit was reached", () => {
@@ -44,6 +54,8 @@ describe("BattleSummary", () => {
       },
       objectives: [],
       onrestart: vi.fn(),
+      onsave: vi.fn(),
+      onchanges: vi.fn(),
     });
     expect(screen.getByRole("heading", { name: "Draw" })).toBeTruthy();
     expect(screen.getByText(/turn limit/i)).toBeTruthy();

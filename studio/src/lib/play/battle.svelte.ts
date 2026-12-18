@@ -129,6 +129,19 @@ class BattleState {
     this.#hold(view);
   }
 
+  /**
+   * Takes a view the server made on its own (a replay opened, a battle played
+   * again on the current contents) as the battle, forgetting the one there
+   * was. The view's session is the server's to keep until the battle goes.
+   */
+  adopt(view: BattleView): void {
+    const path = project.summary?.path;
+    if (path === undefined) return;
+    this.forget();
+    this.#project = path;
+    this.#hold(view);
+  }
+
   /** Starts the same battle again, with the contents the project has now. */
   async restart(): Promise<void> {
     const view = this.view;

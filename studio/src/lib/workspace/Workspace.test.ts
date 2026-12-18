@@ -75,7 +75,11 @@ const tabNames = () =>
   screen
     .getAllByRole("tab")
     .map((t) => t.textContent?.trim())
-    .filter((t) => !t?.startsWith("Problems") && t !== "Trash");
+    .filter(
+      (t) =>
+        !t?.startsWith("Problems") &&
+        !["Replays", "Batch", "Trash"].includes(t ?? ""),
+    );
 
 beforeEach(() => {
   served.data = { format: 1 };

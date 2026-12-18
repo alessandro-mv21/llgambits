@@ -7,7 +7,11 @@
   import { unitModels } from "../presentation/rows";
   import { displayName, project } from "../state/project.svelte";
   import Button from "../ui/Button.svelte";
+  import Notice from "../ui/Notice.svelte";
+  import BottomPanel from "../workspace/BottomPanel.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
+  import SaveReplayDialog from "../replays/SaveReplayDialog.svelte";
+  import type { ChangesSource } from "../replays/replays";
   import { Animator } from "./animator.svelte";
   import {
     battle,
@@ -39,6 +43,13 @@
   import TurnStrip from "./TurnStrip.svelte";
   import UnitList from "./UnitList.svelte";
 
+  interface Props {
+    /** The user asks to replay a battle, or a saved replay, on the current content. */
+    onchanges: (source: ChangesSource) => void;
+  }
+
+  let { onchanges }: Props = $props();
+
   // The battle outlives this screen, which the Design mode takes the place of:
   // the workspace ends it with the project. Nothing plays while out of sight.
   onDestroy(() => battle.pause());
@@ -47,6 +58,14 @@
     void project.summary?.revision;
     untrack(() => void battle.followProject());
   });
+
+  let bottomTab = $state("log");
+  /** Whether the dialog that saves the battle as a replay is open. */
+  let saving = $state(false);
+  /** The name of the replay last saved, shown until dismissed. */
+  let saved: string | null = $state(null);
+  /** Counts the replays saved, so that the list of them loads again. */
+  let savedCount = $state(0);
 
   const view = $derived(battle.view);
   const models = $derived(unitModels(project.library));
@@ -207,15 +226,25 @@
         ondismiss={() => battle.dismissError()}
       />
     {/if}
+    {#if saved !== null}
+      <Notice tone="positive">
+        <p>Saved replay {saved}</p>
+        <Button onclick={() => (saved = null)}>Dismiss</Button>
+      </Notice>
+    {/if}
     {#if view?.stale}
-      <StaleNotice onrestart={() => void battle.restart()} />
+      <StaleNotice
+        onrestart={() => void battle.restart()}
+        onchanges={() => onchanges({ battle: view.id })}
+      />
     {/if}
     {#if view}
       <header>
         <p>
           <strong>{scenarioName}</strong>
           · Seed {view.seed} · Player: {view.controllers.player} · Opponent: {view
-            .controllers.opponent}
+            .controllers.opponent}{#if view.origin}
+            · {view.origin}{/if}
         </p>
         <Button variant="quiet" onclick={() => battle.forget()}>
           New battle
@@ -267,6 +296,8 @@
             outcome={view.state.outcome}
             objectives={view.state.objectives}
             onrestart={() => void battle.restart()}
+            onsave={() => (saving = true)}
+            onchanges={() => onchanges({ battle: view.id })}
           />
         {:else if commands && turnUnit}
           <CommandBar
@@ -290,6 +321,7 @@
           onpause={() => battle.pause()}
           onspeed={(speed) => (battle.speed = speed)}
           onrestart={() => void battle.restart()}
+          onsave={() => (saving = true)}
         />
         <TimeBar
           cursor={view.cursor}
@@ -313,17 +345,40 @@
       />
       {#if shown}<DetailsPanel {view} selection={shown} />{/if}
     </aside>
-    <section class="bottom" aria-label="Log">
-      <BattleLog
-        log={view.log}
-        cursor={view.cursor}
-        units={view.state.units}
-        ongoto={(index) => void battle.goto(index)}
-        onunit={selectUnit}
-      />
+    <section class="bottom" aria-label="Log, replays and batch">
+      <BottomPanel mode="play" bind:selected={bottomTab}>
+        {#snippet children(id)}
+          {#if id === "log"}
+            <BattleLog
+              log={view.log}
+              cursor={view.cursor}
+              units={view.state.units}
+              ongoto={(index) => void battle.goto(index)}
+              onunit={selectUnit}
+            />
+          {:else if id === "replays"}
+            {#key savedCount}
+              {#await import("../replays/ReplaysPanel.svelte") then panel}
+                <panel.default {onchanges} />
+              {/await}
+            {/key}
+          {/if}
+        {/snippet}
+      </BottomPanel>
     </section>
   {/if}
 </div>
+
+{#if saving && view}
+  <SaveReplayDialog
+    battle={view}
+    onsaved={(name) => {
+      saved = name;
+      savedCount++;
+    }}
+    onclose={() => (saving = false)}
+  />
+{/if}
 
 <style>
   .play {

@@ -10,9 +10,13 @@
     /** The objectives of the scenario; the ones that held are marked. */
     objectives: Objective[];
     onrestart: () => void;
+    /** Save the battle as a replay. */
+    onsave: () => void;
+    /** Play the battle again on the current content, to see what differs. */
+    onchanges: () => void;
   }
 
-  let { outcome, objectives, onrestart }: Props = $props();
+  let { outcome, objectives, onrestart, onsave, onchanges }: Props = $props();
 
   const RESULTS: Record<Outcome["result"], string> = {
     victory: "Victory",
@@ -49,7 +53,11 @@
       {/each}
     </ul>
   {/if}
-  <Button onclick={onrestart}>Restart battle</Button>
+  <div class="actions">
+    <Button onclick={onrestart}>Restart battle</Button>
+    <Button onclick={onsave}>Save replay</Button>
+    <Button onclick={onchanges}>Replay with changes</Button>
+  </div>
 </div>
 
 <style>
@@ -59,6 +67,10 @@
     align-items: center;
     gap: var(--space-4);
     padding: var(--space-2) var(--space-3);
+  }
+  .actions {
+    display: flex;
+    gap: var(--space-2);
   }
   h3 {
     margin: 0;

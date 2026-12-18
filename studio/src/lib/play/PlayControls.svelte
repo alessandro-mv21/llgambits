@@ -14,10 +14,20 @@
     onspeed: (speed: Speed) => void;
     /** Start the same battle again, with the contents the project has now. */
     onrestart: () => void;
+    /** Save the battle, up to its cursor, as a replay. */
+    onsave: () => void;
   }
 
-  let { running, canPlay, speed, onplay, onpause, onspeed, onrestart }: Props =
-    $props();
+  let {
+    running,
+    canPlay,
+    speed,
+    onplay,
+    onpause,
+    onspeed,
+    onrestart,
+    onsave,
+  }: Props = $props();
 
   const SPEEDS: { value: Speed; label: string }[] = [
     { value: "off", label: "Off" },
@@ -46,6 +56,7 @@
     onchange={(event) => onspeed(event.currentTarget.value as Speed)}
   />
   <Button variant="quiet" onclick={onrestart}>Restart</Button>
+  <Button variant="quiet" onclick={onsave}>Save replay</Button>
 </div>
 
 <style>

@@ -14,6 +14,7 @@ import PlayScreen from "./PlayScreen.svelte";
 const calls = vi.hoisted(() => ({
   GET: vi.fn(),
   POST: vi.fn(),
+  PUT: vi.fn(),
   DELETE: vi.fn(),
 }));
 vi.mock("../api/client", async (original) => ({
@@ -22,6 +23,14 @@ vi.mock("../api/client", async (original) => ({
 }));
 
 const ok = (data: unknown) => ({ data, response: new Response(null) });
+
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
 
 // jsdom lacks what the board measures itself with.
 globalThis.ResizeObserver ??= class {
@@ -70,14 +79,14 @@ beforeEach(() => {
 
 describe("PlayScreen", () => {
   it("asks how to set up a battle while there is none", () => {
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     expect(screen.getByRole("heading", { name: "New battle" })).toBeTruthy();
     expect(screen.queryByRole("grid", { name: "Board" })).toBeNull();
   });
 
   it("shows the turn strip and the battle board once it has started", async () => {
     await begin();
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     expect(screen.getByRole("list", { name: "Turn order" })).toBeTruthy();
     const board = screen.getByRole("grid", { name: "Board" });
     expect(within(board).getAllByRole("gridcell")).toHaveLength(12);
@@ -102,7 +111,7 @@ describe("PlayScreen", () => {
       position: null,
     });
     await begin(view);
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     const board = screen.getByRole("grid", { name: "Board" });
     expect(
       within(board).getByRole("img", {
@@ -126,7 +135,7 @@ describe("PlayScreen", () => {
       { zone: "lava", name: "Lava", cell: [1, 1], turns: 2, source: "goblin" },
     ];
     await begin(view);
-    const { container } = render(PlayScreen);
+    const { container } = render(PlayScreen, { onchanges: vi.fn() });
     const zones = [...container.querySelectorAll("[data-part='zone']")];
     expect(zones.map((zone) => zone.getAttribute("data-zone"))).toEqual([
       "lava",
@@ -138,7 +147,7 @@ describe("PlayScreen", () => {
     view.state.board = null;
     for (const unit of view.state.units) unit.position = null;
     await begin(view);
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     expect(screen.queryByRole("grid", { name: "Board" })).toBeNull();
     expect(screen.getByRole("list", { name: "Player" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Opponent" })).toBeTruthy();
@@ -146,7 +155,7 @@ describe("PlayScreen", () => {
 
   it("goes back to the setup, and deletes the battle, on New battle", async () => {
     await begin();
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     await fireEvent.click(screen.getByRole("button", { name: "New battle" }));
     expect(screen.getByRole("heading", { name: "New battle" })).toBeTruthy();
     expect(battle.view).toBeNull();
@@ -155,7 +164,7 @@ describe("PlayScreen", () => {
 
   it("keeps the battle when the screen is left, and stops it playing", async () => {
     await begin(battleView({ due: "controller" }));
-    const { unmount } = render(PlayScreen);
+    const { unmount } = render(PlayScreen, { onchanges: vi.fn() });
     battle.play();
     unmount();
     expect(battle.running).toBe(false);
@@ -169,7 +178,7 @@ describe("PlayScreen", () => {
       error: { error: { message: "It is not the unit's turn" } },
       response: new Response(null, { status: 422 }),
     });
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     await battle.step();
     expect(await screen.findByText("It is not the unit's turn")).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
@@ -188,7 +197,7 @@ describe("PlayScreen", () => {
       },
       response: new Response(null, { status: 500 }),
     });
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     await battle.step();
     expect(await screen.findByText("controllers/mine.py")).toBeTruthy();
     expect(screen.getByText(/ZeroDivisionError/)).toBeTruthy();
@@ -213,7 +222,7 @@ const sent = (end: string) =>
 describe("PlayScreen commands", () => {
   async function commanding(view = battleView({ commands: legalCommands() })) {
     await begin(view);
-    return render(PlayScreen);
+    return render(PlayScreen, { onchanges: vi.fn() });
   }
 
   it("offers the commands of the unit in turn", async () => {
@@ -411,7 +420,7 @@ describe("PlayScreen log and playback", () => {
 
   it("goes to the state after a command when its group in the log is clicked", async () => {
     await begin(played());
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     calls.POST.mockResolvedValue(ok(played({ cursor: 1 })));
     await fireEvent.click(screen.getByRole("button", { name: /Moves to/ }));
     const [, request] = calls.POST.mock.calls.find(([url]) =>
@@ -422,7 +431,7 @@ describe("PlayScreen log and playback", () => {
 
   it("goes back one command on Z", async () => {
     await begin(played());
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     calls.POST.mockResolvedValue(ok(played({ cursor: 1 })));
     await fireEvent.keyDown(window, { key: "z" });
     const [, request] = calls.POST.mock.calls.find(([url]) =>
@@ -433,7 +442,7 @@ describe("PlayScreen log and playback", () => {
 
   it("shows the dialogue of the last command until it is clicked", async () => {
     await begin(played());
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     const line = screen.getByRole("button", { name: /Run\./ });
     await fireEvent.click(line);
     expect(screen.queryByRole("button", { name: /Run\./ })).toBeNull();
@@ -449,7 +458,7 @@ describe("PlayScreen log and playback", () => {
       objectives: [],
     };
     await begin(view);
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     expect(screen.getByRole("heading", { name: "Defeat" })).toBeTruthy();
     calls.POST.mockResolvedValueOnce(ok(battleView({ id: "b2" })));
     await fireEvent.click(
@@ -458,9 +467,69 @@ describe("PlayScreen log and playback", () => {
     await vi.waitFor(() => expect(battle.view?.id).toBe("b2"));
   });
 
+  it("names where the battle comes from in its header", async () => {
+    await begin(battleView({ origin: "Replay close_quarters_7" }));
+    render(PlayScreen, { onchanges: vi.fn() });
+    expect(screen.getByText(/Replay close_quarters_7/)).toBeTruthy();
+  });
+
+  it("saves the battle as a replay from the controls, and says so", async () => {
+    await begin(played());
+    render(PlayScreen, { onchanges: vi.fn() });
+    calls.PUT.mockResolvedValue(ok({ name: "close_quarters_7" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Save replay" }));
+    const name = (await screen.findByLabelText("Name")) as HTMLInputElement;
+    expect(name.value).toBe("close_quarters_7");
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("Saved replay close_quarters_7"),
+    ).toBeTruthy();
+    expect(calls.PUT).toHaveBeenCalledWith(
+      "/api/replays/{name}",
+      expect.objectContaining({ body: { battle: "b1" } }),
+    );
+  });
+
+  it("asks for replay with changes from the stale notice and from the summary", async () => {
+    const onchanges = vi.fn();
+    await begin(played({ stale: true }));
+    const { unmount } = render(PlayScreen, { onchanges });
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Replay with changes" }),
+    );
+    expect(onchanges).toHaveBeenLastCalledWith({ battle: "b1" });
+    unmount();
+    const over = played({ due: "over" });
+    over.state.turn = null;
+    over.state.outcome = {
+      result: "draw",
+      reason: "turn_limit",
+      turns: 9,
+      objectives: [],
+    };
+    await begin(over);
+    render(PlayScreen, { onchanges });
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Replay with changes" }),
+    );
+    expect(onchanges).toHaveBeenCalledTimes(2);
+  });
+
+  it("has the Log, Replays and Batch tabs below the battle", async () => {
+    await begin(played());
+    render(PlayScreen, { onchanges: vi.fn() });
+    const tabs = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent?.trim());
+    expect(tabs).toEqual(["Log", "Replays", "Batch"]);
+    calls.GET.mockResolvedValue(ok([]));
+    await fireEvent.click(screen.getByRole("tab", { name: "Replays" }));
+    expect(await screen.findByText(/No replays yet/)).toBeTruthy();
+  });
+
   it("steps on Space and pauses a battle that plays itself", async () => {
     await begin(played());
-    render(PlayScreen);
+    render(PlayScreen, { onchanges: vi.fn() });
     calls.POST.mockResolvedValue(ok(played({ cursor: 3 })));
     await fireEvent.keyDown(window, { key: " " });
     expect(sent("/step")).toHaveLength(1);
@@ -497,7 +566,7 @@ describe("PlayScreen animation", () => {
 
   it("floats the number of the command just carried out, until a click skips it", async () => {
     await begin(battleView({ cursor: 0, total: 2 }));
-    const { container } = render(PlayScreen);
+    const { container } = render(PlayScreen, { onchanges: vi.fn() });
     calls.POST.mockResolvedValue(ok(after(1)));
     await battle.step();
     await vi.waitFor(() => expect(floats(container)).toEqual(["+5"]));
@@ -507,7 +576,7 @@ describe("PlayScreen animation", () => {
 
   it("shows nothing at speed off, nor when going back in the history", async () => {
     await begin(battleView({ cursor: 0, total: 2 }));
-    const { container } = render(PlayScreen);
+    const { container } = render(PlayScreen, { onchanges: vi.fn() });
     battle.speed = "off";
     calls.POST.mockResolvedValue(ok(after(1)));
     await battle.step();

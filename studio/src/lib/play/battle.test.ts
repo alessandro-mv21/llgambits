@@ -376,6 +376,26 @@ describe("automatic play", () => {
   });
 });
 
+describe("adopt", () => {
+  it("holds a view the server made and deletes the battle there was", async () => {
+    calls.POST.mockResolvedValue(ok(battleView()));
+    await battle.start(setup);
+    battle.adopt(battleView({ id: "r1", origin: "Replay a" }));
+    expect(battle.view?.id).toBe("r1");
+    expect(calls.DELETE).toHaveBeenCalledWith("/api/battles/{battle_id}", {
+      params: { path: { battle_id: "b1" }, query: { project: "/test" } },
+    });
+    calls.POST.mockResolvedValue(ok(battleView({ id: "r1", cursor: 1 })));
+    await battle.step();
+    expect(calls.POST).toHaveBeenLastCalledWith(
+      "/api/battles/{battle_id}/step",
+      { params: { path: { battle_id: "r1" }, query: { project: "/test" } } },
+    );
+    // Not left for the next test to let go.
+    battle.forget();
+  });
+});
+
 describe("restart", () => {
   it("starts the same setup again, and deletes the old battle", async () => {
     calls.POST.mockResolvedValueOnce(ok(battleView()));

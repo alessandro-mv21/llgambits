@@ -8,6 +8,7 @@
   import DeleteDialog from "../library/DeleteDialog.svelte";
   import LibraryTree from "../library/LibraryTree.svelte";
   import NewDialog from "../library/NewDialog.svelte";
+  import type { ChangesSource } from "../replays/replays";
   import { LibraryOperations } from "../library/operations.svelte";
   import OperationNotice from "../library/OperationNotice.svelte";
   import ProblemsPanel from "../library/ProblemsPanel.svelte";
@@ -19,7 +20,6 @@
   import PresentationEditorView from "../presentation/PresentationEditor.svelte";
   import { sectionOf, type LookAddress } from "../presentation/rows";
   import ScenarioOutline from "../scenario/ScenarioOutline.svelte";
-  import CreditsDialog from "../presentation/CreditsDialog.svelte";
   import { presentation } from "../presentation/presentation.svelte";
   import { browserSessionStorage } from "../storage";
   import { LayoutState } from "../state/layout.svelte";
@@ -49,7 +49,6 @@
   import CloseTabDialog from "./CloseTabDialog.svelte";
   import CommandPalette, { type PaletteItem } from "./CommandPalette.svelte";
   import HelpOverlay from "./HelpOverlay.svelte";
-  import ProjectSettings from "./ProjectSettings.svelte";
   import SplitPane from "./SplitPane.svelte";
   import TabBar from "./TabBar.svelte";
   import TopBar, { type Mode } from "./TopBar.svelte";
@@ -77,6 +76,8 @@
   let helpOpen = $state(false);
   let settingsOpen = $state(false);
   let bottomTab = $state("problems");
+  // Replay with changes, asked from Design or from Play: what it plays again.
+  let changesOf: ChangesSource | null = $state(null);
   // One editor per open tab: switching tabs keeps its undo history, and
   // closing the tab saves what it has pending.
   const editors = new EditorSet();
@@ -381,7 +382,7 @@
     {#await import("../play/PlayScreen.svelte")}
       <p class="empty">Loading…</p>
     {:then play}
-      <play.default />
+      <play.default onchanges={(source) => (changesOf = source)} />
     {/await}
   {:else}
     <SplitPane {layout}>
@@ -487,6 +488,7 @@
 
       {#snippet bottom()}
         <BottomPanel
+          mode="design"
           problems={project.problems.length}
           bind:selected={bottomTab}
         >
@@ -497,7 +499,14 @@
                 onrestore={(item) =>
                   void ops.restore(item.entry, item.name ?? item.id)}
               />
-            {:else}
+            {:else if id === "replays"}
+              {#await import("../replays/ReplaysPanel.svelte") then panel}
+                <panel.default
+                  onchanges={(source) => (changesOf = source)}
+                  onplay={() => (mode = "play")}
+                />
+              {/await}
+            {:else if id === "problems"}
               <ProblemsPanel
                 problems={project.problems}
                 error={project.problemsError}
@@ -509,6 +518,16 @@
         </BottomPanel>
       {/snippet}
     </SplitPane>
+  {/if}
+
+  {#if changesOf}
+    {#await import("../replays/ChangesView.svelte") then view}
+      <view.default
+        source={changesOf}
+        onplay={() => (mode = "play")}
+        onclose={() => (changesOf = null)}
+      />
+    {/await}
   {/if}
 
   {#if closing && closingEditor}
@@ -580,11 +599,15 @@
   />
 
   {#if settingsOpen}
-    <ProjectSettings onclose={() => (settingsOpen = false)} />
+    {#await import("./ProjectSettings.svelte") then settings}
+      <settings.default onclose={() => (settingsOpen = false)} />
+    {/await}
   {/if}
 
   {#if creditsOpen}
-    <CreditsDialog onclose={() => (creditsOpen = false)} />
+    {#await import("../presentation/CreditsDialog.svelte") then credits}
+      <credits.default onclose={() => (creditsOpen = false)} />
+    {/await}
   {/if}
 
   <CommandPalette bind:open={paletteOpen} {items} />

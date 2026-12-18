@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { battleView } from "../play/battle.fixture";
+import { battleView, eventView } from "../play/battle.fixture";
 import { battle } from "../play/battle.svelte";
 import { presentation } from "../presentation/presentation.svelte";
 import { project } from "../state/project.svelte";
@@ -10,6 +10,7 @@ import Workspace from "./Workspace.svelte";
 const calls = vi.hoisted(() => ({
   GET: vi.fn(),
   POST: vi.fn(),
+  PUT: vi.fn(),
   DELETE: vi.fn(),
 }));
 vi.mock("../api/client", async (original) => ({
@@ -168,5 +169,141 @@ describe("the Play mode of the workspace", () => {
     await fireEvent.keyDown(document.body, { code: "KeyW", altKey: true });
     await press("Design");
     expect(screen.getAllByRole("tab", { name: /fireball/i })).toHaveLength(1);
+  });
+
+  it("has the Problems, Replays, Batch and Trash tabs in Design and the Log, Replays and Batch tabs in Play", async () => {
+    render(Workspace, { summary });
+    const names = () =>
+      screen.getAllByRole("tab").map((tab) => tab.textContent?.trim());
+    expect(names().slice(-4)).toEqual([
+      "Problems (0)",
+      "Replays",
+      "Batch",
+      "Trash",
+    ]);
+    await openPlay();
+    await press("Start battle");
+    await screen.findByRole("list", { name: "Turn order" });
+    expect(names()).toEqual(["Log", "Replays", "Batch"]);
+  });
+
+  it("opens a replay of the Replays tab in Play, with its origin", async () => {
+    const replay = {
+      name: "a",
+      scenario: "close_quarters",
+      scenario_name: "Close quarters",
+      seed: 3,
+      commands: 4,
+      outcome: null,
+      problem: null,
+    };
+    calls.GET.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === "/api/replays"
+          ? ok([replay])
+          : url === "/api/presentation"
+            ? ok({ data: { format: 1 }, hash: "h", problems: [], revision: 1 })
+            : ok([]),
+      ),
+    );
+    render(Workspace, { summary });
+    await fireEvent.click(screen.getByRole("tab", { name: "Replays" }));
+    calls.POST.mockResolvedValue(
+      ok(battleView({ id: "r1", origin: "Replay a" })),
+    );
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Open a" }),
+    );
+    expect(await screen.findByText(/Replay a/)).toBeTruthy();
+    expect(screen.queryByRole("tree", { name: "Library" })).toBeNull();
+    expect(battle.view?.id).toBe("r1");
+  });
+
+  it("replays the stale battle with the changes, and keeps playing on the new battle", async () => {
+    render(Workspace, { summary });
+    await openPlay();
+    await press("Start battle");
+    await screen.findByRole("list", { name: "Turn order" });
+    await press("Design");
+    project.summary = { ...summary, revision: 2 };
+    await press("Play");
+    await screen.findByText("The content changed since this battle started");
+    calls.POST.mockResolvedValue(
+      ok({
+        index: 1,
+        refused: null,
+        old_events: [eventView(3, { text: "Old hit" })],
+        new_events: [eventView(3, { text: "New hit" })],
+        battle: battleView({ id: "c1", origin: "Battle b1, with changes" }),
+      }),
+    );
+    await press("Replay with changes");
+    expect(await screen.findByText("Old hit")).toBeTruthy();
+    expect(screen.getByText("New hit")).toBeTruthy();
+    expect(calls.POST).toHaveBeenLastCalledWith(
+      "/api/battles/{battle_id}/changes",
+      { params: { path: { battle_id: "b1" }, query: { project: "/test" } } },
+    );
+    await press("Keep playing");
+    await waitFor(() => expect(battle.view?.id).toBe("c1"));
+    expect(screen.queryByText("Old hit")).toBeNull();
+    expect(screen.getByText(/Battle b1, with changes/)).toBeTruthy();
+  });
+
+  it("takes the battle of a replay's changes to Play when kept from Design", async () => {
+    const replay = {
+      name: "a",
+      scenario: "close_quarters",
+      scenario_name: "Close quarters",
+      seed: 3,
+      commands: 4,
+      outcome: null,
+      problem: null,
+    };
+    calls.GET.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === "/api/replays"
+          ? ok([replay])
+          : url === "/api/presentation"
+            ? ok({ data: { format: 1 }, hash: "h", problems: [], revision: 1 })
+            : ok([]),
+      ),
+    );
+    render(Workspace, { summary });
+    await fireEvent.click(screen.getByRole("tab", { name: "Replays" }));
+    calls.POST.mockResolvedValueOnce(
+      ok([
+        {
+          name: "a",
+          own: { status: "same", index: null, reason: null, message: null },
+          current: {
+            status: "diverges",
+            index: 1,
+            reason: "events",
+            message: null,
+          },
+        },
+      ]),
+    );
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Check all" }),
+    );
+    calls.POST.mockResolvedValue(
+      ok({
+        index: 1,
+        refused: null,
+        old_events: [],
+        new_events: [],
+        battle: battleView({ id: "c2" }),
+      }),
+    );
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Replay with changes" }),
+    );
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Keep playing" }),
+    );
+    await waitFor(() => expect(battle.view?.id).toBe("c2"));
+    expect(screen.queryByRole("tree", { name: "Library" })).toBeNull();
   });
 });

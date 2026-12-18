@@ -9,6 +9,7 @@ function show(over: Record<string, unknown> = {}) {
     onpause: vi.fn(),
     onspeed: vi.fn(),
     onrestart: vi.fn(),
+    onsave: vi.fn(),
   };
   render(PlayControls, {
     running: false,
@@ -57,5 +58,11 @@ describe("PlayControls", () => {
     const { onrestart } = show();
     await fireEvent.click(screen.getByRole("button", { name: "Restart" }));
     expect(onrestart).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a replay", async () => {
+    const { onsave } = show();
+    await fireEvent.click(screen.getByRole("button", { name: "Save replay" }));
+    expect(onsave).toHaveBeenCalledTimes(1);
   });
 });
