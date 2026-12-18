@@ -7,9 +7,19 @@ const studioApi = process.env.STUDIO_API ?? "http://127.0.0.1:8765";
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
   build: {
-    // A local tool served from localhost: the icon set is in the main chunk on
-    // purpose, as `Icon` is needed synchronously everywhere.
-    chunkSizeWarningLimit: 600,
+    rolldownOptions: {
+      output: {
+        // The two big JSON files (the content schemas, the icon set) are
+        // needed at start-up, so they stay static imports; in chunks of their
+        // own they keep the entry chunk well under the size limit.
+        codeSplitting: {
+          groups: [
+            { name: "schemas", test: /content\/schemas\.json/ },
+            { name: "icons", test: /presentation\/icons\.json/ },
+          ],
+        },
+      },
+    },
   },
   server: {
     proxy: { "/api": studioApi },
