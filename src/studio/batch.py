@@ -366,10 +366,15 @@ class Batch:
             return self._pool
 
     def _run(self) -> None:
-        """Submits a task per seed, then waits until all are settled."""
-        workers = min(max(1, (os.cpu_count() or 2) - 1), self.count)
-        pool = ProcessPoolExecutor(workers, mp_context=get_context("spawn"))
+        """Submits a task per seed, then waits until all are settled.
+
+        Whatever goes wrong, the batch ends up not running, so that whoever
+        follows it is not left waiting.
+        """
+        pool = None
         try:
+            workers = min(max(1, (os.cpu_count() or 2) - 1), self.count)
+            pool = ProcessPoolExecutor(workers, mp_context=get_context("spawn"))
             with self._changed:
                 self._pool = pool
             for seed in range(self.first, self.first + self.count):
@@ -386,8 +391,13 @@ class Batch:
                 if self._running:
                     self._running = False
                     self._changed.notify_all()
+        except Exception as error:  # noqa: BLE001 - any failure must end the stream
+            # Nothing is recorded if the batch was stopped already: a pool shut
+            # down by `cancel` refuses the next task.
+            self._stop(f"The batch could not run: {error!r}")
         finally:
-            pool.shutdown(wait=True, cancel_futures=True)
+            if pool is not None:
+                pool.shutdown(wait=True, cancel_futures=True)
 
     def _collect(self, seed: int, future: Future[BattleResult]) -> None:
         """Keeps the result of a battle that has settled, if the batch still wants it."""

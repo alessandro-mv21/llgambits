@@ -1,5 +1,7 @@
 """The FastAPI application of the studio."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 
 from fastapi import FastAPI, Request
@@ -35,6 +37,17 @@ NOT_BUILT_PAGE = """<!doctype html>
 """
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Cancels the running batches when the server stops.
+
+    Their worker processes would otherwise keep the server from exiting until
+    the pending battles were played.
+    """
+    yield
+    app.state.workspace.batches.clear()
+
+
 def create_app(settings: Settings) -> FastAPI:
     """Builds the studio application.
 
@@ -56,6 +69,7 @@ def create_app(settings: Settings) -> FastAPI:
         The application, ready to be served by uvicorn or a test client.
     """
     app = FastAPI(
+        lifespan=_lifespan,
         title="llgambits studio",
         docs_url=f"{API_PREFIX}/docs",
         redoc_url=None,

@@ -2,8 +2,10 @@
 
 import json
 import multiprocessing
+import threading
 import time
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -12,8 +14,11 @@ from src.engine.content.loading import DEFAULT_ROOTS, load_catalog
 from src.engine.controller import controller_named, play_out
 from src.engine.events import EventKind
 from src.engine.replay import Recorder, content_of
-from src.studio.batch import run_battle
-from tests.studio.helpers import BASIC, MANUAL, open_sampler
+from src.studio import batch as batch_module
+from src.studio.app import create_app
+from src.studio.batch import Batch, run_battle
+from src.studio.config import Settings
+from tests.studio.helpers import BASIC, MANUAL, local_client, open_sampler
 
 SCENARIO = "two_vs_two"
 
@@ -228,3 +233,69 @@ def test_batch_dropped_on_close(client: TestClient) -> None:
     while multiprocessing.active_children() and time.monotonic() < deadline:
         time.sleep(0.1)
     assert multiprocessing.active_children() == []
+
+
+def new_batch(count: int = 3, controllers: dict[str, str] = BASIC) -> Batch:
+    catalog = load_catalog(DEFAULT_ROOTS)
+    return Batch(
+        content_of(catalog, SCENARIO), SCENARIO, 1, count, controllers, {"a": "A"}
+    )
+
+
+def follow(batch: Batch) -> list[tuple[str, dict]]:
+    """Reads the events of a batch to the end, from a thread that cannot hang the test."""
+    events: list[tuple[str, dict]] = []
+    thread = threading.Thread(target=lambda: events.extend(batch.events()), daemon=True)
+    thread.start()
+    thread.join(30)
+    assert not thread.is_alive(), "the stream of events did not end"
+    return events
+
+
+def test_failing_battle_stops_the_batch() -> None:
+    batch = new_batch(controllers={"player": "nobody", "opponent": "basic"})
+    batch.start()
+    events = follow(batch)
+    assert events[-1] == ("finished", {"cancelled": True})
+    assert batch.error is not None
+    assert "failed" in batch.error
+    assert batch.done == 0
+    assert not batch.running
+
+
+def test_pool_that_cannot_start_ends_the_stream(monkeypatch) -> None:
+    def broken(*args, **kwargs):
+        raise OSError("no processes")
+
+    monkeypatch.setattr(batch_module, "ProcessPoolExecutor", broken)
+    batch = new_batch()
+    batch.start()
+    assert follow(batch)[-1] == ("finished", {"cancelled": True})
+    assert batch.error is not None
+    assert "no processes" in batch.error
+
+
+def test_cancel_while_submitting(monkeypatch) -> None:
+    batch = new_batch()
+
+    class CancellingPool(ProcessPoolExecutor):
+        def submit(self, *args, **kwargs):
+            batch.cancel()
+            return super().submit(*args, **kwargs)
+
+    monkeypatch.setattr(batch_module, "ProcessPoolExecutor", CancellingPool)
+    batch.start()
+    assert follow(batch)[-1] == ("finished", {"cancelled": True})
+    assert batch.error is None
+    assert batch.done == 0
+
+
+def test_batches_cancelled_when_the_server_stops(settings: Settings) -> None:
+    app = create_app(settings)
+    with local_client(app) as client:
+        folder = open_sampler(client)
+        batch_id = started(client, folder, count=1000)
+        batch = app.state.workspace.batches.get(batch_id)
+        assert batch.running
+    assert batch.cancelled
+    assert not batch.running
