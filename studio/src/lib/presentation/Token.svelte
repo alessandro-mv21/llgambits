@@ -9,6 +9,7 @@
     type ResolvedToken,
     type TokenBadge,
     type TokenHp,
+    type TokenResource,
   } from "./look";
 
   interface Props {
@@ -26,6 +27,12 @@
     label: string;
     /** The hit points to draw as a bar over the foot of the token. Without them, no bar. */
     hp?: TokenHp | null;
+    /**
+     * The unit's resources, drawn under the hit points one row each: pips for a
+     * resource that holds six at most, a thin bar for a bigger one. One that
+     * holds nothing is not drawn.
+     */
+    resources?: TokenResource[];
     /** The statuses of the unit, drawn along the top; the first few, then how many more there are. */
     badges?: TokenBadge[];
     /** The unit is out of the fight: the token is drawn grey and faded. */
@@ -44,6 +51,7 @@
     size,
     label,
     hp = null,
+    resources = [],
     badges = [],
     ko = false,
     charging = false,
@@ -126,6 +134,14 @@
   const HP_Y = 84;
   const HP_WIDTH = 60;
   const HP_HEIGHT = 9;
+  /** Resource rows: where the first lies under the bar of the hit points, and the step between rows. */
+  const ROW_Y = 96;
+  const ROW_STEP = 8;
+  /** Up to this many a resource is drawn as pips. */
+  const MAX_PIPS = 6;
+  const PIP_RADIUS = 3.5;
+  const PIP_STEP = 9;
+  const RESOURCE_COLOUR = "#6aa8e8";
   /** How many badges a token shows before it only counts the rest. */
   const MAX_BADGES = 3;
 
@@ -148,6 +164,7 @@
   const hpColour = $derived(
     share > 0.5 ? "#5cc27a" : share > 0.25 ? "#e5b13a" : "#e0584a",
   );
+  const rows = $derived(resources.filter((resource) => resource.max > 0));
   const shownBadges = $derived(badges.slice(0, MAX_BADGES));
   const hidden = $derived(badges.length - shownBadges.length);
 </script>
@@ -237,6 +254,47 @@
         fill={hpColour}
       />
     {/if}
+    {#each rows as resource, row (row)}
+      {@const top = ROW_Y + row * ROW_STEP}
+      {#if resource.max <= MAX_PIPS}
+        {#each Array.from({ length: resource.max }, (_, i) => i) as i (i)}
+          <circle
+            data-part="pip"
+            data-full={i < resource.value ? "true" : "false"}
+            cx={50 + (i - (resource.max - 1) / 2) * PIP_STEP}
+            cy={top + PIP_RADIUS}
+            r={PIP_RADIUS}
+            fill={i < resource.value ? RESOURCE_COLOUR : "#000"}
+            fill-opacity={i < resource.value ? 1 : 0.7}
+            stroke="#fff"
+            stroke-width="1"
+          />
+        {/each}
+      {:else}
+        <rect
+          data-part="resource-bar"
+          x={HP_X}
+          y={top + 1}
+          width={HP_WIDTH}
+          height="4"
+          rx="2"
+          fill="#000"
+          fill-opacity="0.7"
+          stroke="#fff"
+          stroke-width="1"
+        />
+        <rect
+          data-part="resource-bar-fill"
+          x={HP_X}
+          y={top + 1}
+          width={HP_WIDTH *
+            Math.min(1, Math.max(0, resource.value / resource.max))}
+          height="4"
+          rx="2"
+          fill={RESOURCE_COLOUR}
+        />
+      {/if}
+    {/each}
   </svg>
   {#if !look.sprite}
     <span class="content" style:color={ink} data-part="content">

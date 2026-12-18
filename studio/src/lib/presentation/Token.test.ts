@@ -165,7 +165,14 @@ describe("Token", () => {
 
     it("draws nothing more than before when the battle's props are absent", () => {
       const { container } = render(Token, base);
-      for (const name of ["hp", "hp-fill", "active", "charge"]) {
+      for (const name of [
+        "hp",
+        "hp-fill",
+        "active",
+        "charge",
+        "pip",
+        "resource-bar",
+      ]) {
         expect(part(container, name)).toBeNull();
       }
       expect(container.querySelector("[data-part='badges']")).toBeNull();
@@ -196,6 +203,57 @@ describe("Token", () => {
       expect(width(0, 40)).toBe(0);
       expect(width(-5, 40)).toBe(0);
       expect(width(50, 40)).toBe(width(40, 40));
+    });
+
+    it("draws a resource of six at most as pips, the full ones filled", () => {
+      const { container } = render(Token, {
+        ...base,
+        resources: [{ value: 2, max: 3 }],
+      });
+      const pips = [...container.querySelectorAll("[data-part='pip']")];
+      expect(pips).toHaveLength(3);
+      expect(pips.map((pip) => pip.getAttribute("data-full"))).toEqual([
+        "true",
+        "true",
+        "false",
+      ]);
+      expect(part(container, "resource-bar")).toBeNull();
+    });
+
+    it("draws a bigger resource as a thin bar as wide as the share that is left", () => {
+      const { container } = render(Token, {
+        ...base,
+        resources: [{ value: 5, max: 20 }],
+      });
+      expect(container.querySelectorAll("[data-part='pip']")).toHaveLength(0);
+      const track = Number(
+        part(container, "resource-bar")?.getAttribute("width"),
+      );
+      const fill = Number(
+        part(container, "resource-bar-fill")?.getAttribute("width"),
+      );
+      expect(fill / track).toBeCloseTo(5 / 20);
+    });
+
+    it("stacks the resources below the hit points and skips one without a maximum", () => {
+      const { container } = render(Token, {
+        ...base,
+        hp: { value: 15, max: 40 },
+        resources: [
+          { value: 1, max: 2 },
+          { value: 0, max: 0 },
+          { value: 9, max: 12 },
+        ],
+      });
+      expect(container.querySelectorAll("[data-part='pip']")).toHaveLength(2);
+      const bar = part(container, "resource-bar");
+      const [pipY, barY, hpY] = [
+        Number(part(container, "pip")?.getAttribute("cy")),
+        Number(bar?.getAttribute("y")),
+        Number(part(container, "hp")?.getAttribute("y")),
+      ];
+      expect(pipY).toBeGreaterThan(hpY);
+      expect(barY).toBeGreaterThan(pipY);
     });
 
     it("greys a KO unit", () => {

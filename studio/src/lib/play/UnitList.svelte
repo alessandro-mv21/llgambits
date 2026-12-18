@@ -7,9 +7,24 @@
   interface Props {
     units: DrawnUnit[];
     teamColours: Record<Team, string>;
+    /** Ids of the units a chosen skill can be aimed at: their rows are marked. */
+    aims?: string[];
+    /** Id of the unit selected for the details. */
+    selected?: string | null;
+    /** The name of a unit is pressed: it is selected, or aimed at. Without it, names are plain text. */
+    onpick?: (unit: string) => void;
+    /** The pointer or the focus is on the name of a unit, or leaves it. */
+    onhover?: (unit: string | null) => void;
   }
 
-  let { units, teamColours }: Props = $props();
+  let {
+    units,
+    teamColours,
+    aims = [],
+    selected = null,
+    onpick,
+    onhover,
+  }: Props = $props();
 
   const TEAMS: { team: Team; title: string }[] = [
     { team: "player", title: "Player" },
@@ -39,6 +54,8 @@
               aria-label={drawn.label}
               aria-current={drawn.active ? "true" : undefined}
               class:active={drawn.active}
+              class:aim={aims.includes(unit.id)}
+              class:selected={selected === unit.id}
             >
               <span aria-hidden="true">
                 <Token
@@ -55,7 +72,22 @@
               </span>
               <div class="body">
                 <div class="head">
-                  <strong>{unit.name}</strong>
+                  {#if onpick}
+                    <button
+                      type="button"
+                      class="pick"
+                      aria-pressed={selected === unit.id}
+                      onclick={() => onpick(unit.id)}
+                      onpointerenter={() => onhover?.(unit.id)}
+                      onpointerleave={() => onhover?.(null)}
+                      onfocus={() => onhover?.(unit.id)}
+                      onblur={() => onhover?.(null)}
+                    >
+                      {unit.name}
+                    </button>
+                  {:else}
+                    <strong>{unit.name}</strong>
+                  {/if}
                   {#if OUT[unit.status]}
                     <span class="out">{OUT[unit.status]}</span>
                   {/if}
@@ -150,6 +182,25 @@
   li.active {
     border-color: var(--accent);
     box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  li.aim {
+    border-color: var(--accent);
+    border-style: dashed;
+  }
+  li.selected {
+    background: var(--sunken);
+  }
+  .pick {
+    padding: 0;
+    font: inherit;
+    font-weight: 700;
+    color: inherit;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+  }
+  .pick:hover {
+    text-decoration: underline;
   }
   .body {
     display: flex;

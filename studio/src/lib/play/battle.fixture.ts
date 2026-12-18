@@ -1,4 +1,4 @@
-import type { BattleView, UnitInBattle } from "./battle.svelte";
+import type { BattleView, LegalCommands, UnitInBattle } from "./battle.svelte";
 
 /** A unit of a battle: a player's knight at full health unless `over` says otherwise. */
 export function unitInBattle(over: Partial<UnitInBattle> = {}): UnitInBattle {
@@ -79,6 +79,60 @@ export function battleView(over: Partial<BattleView> = {}): BattleView {
     commands: { moves: [], skills: [], end_turn: [] },
     stale: false,
     log: [],
+    ...over,
+  };
+}
+
+/**
+ * What the knight can do in `battleView`'s battle: walk to (1, 1) or (2, 1),
+ * strike (1, 1) or the goblin's cell, not cast the fireball for want of
+ * action points, and end the turn facing any way.
+ */
+export function legalCommands(
+  over: Partial<LegalCommands> = {},
+): LegalCommands {
+  return {
+    moves: [
+      {
+        path: [
+          [0, 1],
+          [1, 1],
+        ],
+      },
+      {
+        path: [
+          [0, 1],
+          [1, 1],
+          [2, 1],
+        ],
+      },
+    ],
+    skills: [
+      {
+        skill: "strike",
+        name: "Strike",
+        problem: null,
+        aims: [
+          { aim: [1, 1], target: null, area: [[1, 1]], recipients: [] },
+          {
+            aim: [3, 1],
+            target: null,
+            area: [
+              [3, 1],
+              [3, 0],
+            ],
+            recipients: [{ unit: "goblin", direction: "back" }],
+          },
+        ],
+      },
+      {
+        skill: "fireball",
+        name: "Fireball",
+        problem: "Not enough AP",
+        aims: [],
+      },
+    ],
+    end_turn: ["right", "up", "down", "left"],
     ...over,
   };
 }

@@ -175,6 +175,82 @@ describe("the calls of a battle", () => {
   });
 });
 
+describe("preview and statistics", () => {
+  const command = { type: "end_turn", unit: "knight", facing: null } as const;
+
+  beforeEach(async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    calls.POST.mockReset();
+  });
+
+  it("asks what a command would do, and changes nothing", async () => {
+    const preview = { events: [], units: battleView().state.units };
+    calls.POST.mockResolvedValue(ok(preview));
+    expect(await battle.preview(command)).toEqual(preview);
+    expect(calls.POST).toHaveBeenCalledWith(
+      "/api/battles/{battle_id}/preview",
+      {
+        params: { path: { battle_id: "b1" }, query: { project: "/test" } },
+        body: { command },
+      },
+    );
+    expect(battle.view?.cursor).toBe(0);
+  });
+
+  it("does not wait for the calls in the queue, and does not queue behind them", async () => {
+    const slow = deferred<unknown>();
+    calls.POST.mockReturnValueOnce(slow.promise);
+    const stepping = battle.step();
+    await Promise.resolve();
+    await Promise.resolve();
+    calls.POST.mockResolvedValueOnce(ok({ events: [], units: [] }));
+    expect(await battle.preview(command)).toEqual({ events: [], units: [] });
+    expect(battle.busy).toBe(true);
+    slow.resolve(ok(battleView({ cursor: 1 })));
+    await stepping;
+  });
+
+  it("answers nothing, and keeps the error as it was, when the server refuses", async () => {
+    calls.POST.mockResolvedValue(refused("It is not the unit's turn"));
+    expect(await battle.preview(command)).toBeUndefined();
+    expect(battle.error).toBeNull();
+  });
+
+  it("answers nothing when the battle was forgotten meanwhile", async () => {
+    const answer = deferred<unknown>();
+    calls.POST.mockReturnValue(answer.promise);
+    const asking = battle.preview(command);
+    battle.forget();
+    answer.resolve(ok({ events: [], units: [] }));
+    expect(await asking).toBeUndefined();
+  });
+
+  it("breaks down the statistics of a unit", async () => {
+    const stats = [
+      { name: "defence", base: 5, parts: [], unlimited: 5, value: 5 },
+    ];
+    calls.GET.mockResolvedValue(ok(stats));
+    expect(await battle.stats("knight")).toEqual(stats);
+    expect(calls.GET).toHaveBeenCalledWith(
+      "/api/battles/{battle_id}/units/{unit_id}/stats",
+      {
+        params: {
+          path: { battle_id: "b1", unit_id: "knight" },
+          query: { project: "/test" },
+        },
+      },
+    );
+  });
+
+  it("answers nothing without a battle", async () => {
+    battle.forget();
+    expect(await battle.preview(command)).toBeUndefined();
+    expect(await battle.stats("knight")).toBeUndefined();
+    expect(calls.POST).not.toHaveBeenCalled();
+  });
+});
+
 describe("loadControllers", () => {
   it("lists the controllers of the server", async () => {
     calls.GET.mockResolvedValue(ok(["basic"]));

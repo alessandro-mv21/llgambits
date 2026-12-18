@@ -24,6 +24,11 @@ describe("drawUnits", () => {
     expect(drawn[0].label).toBe("Iron Knight, player");
   });
 
+  it("gives the resources a token draws", () => {
+    expect(drawn[0].resources).toEqual([{ value: 2, max: 3 }]);
+    expect(drawn[1].resources).toEqual([]);
+  });
+
   it("marks only the unit in turn as active", () => {
     expect(drawn.map((d) => d.active)).toEqual([true, false]);
     const over = battleView();

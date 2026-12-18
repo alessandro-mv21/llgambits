@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { openExampleCopy } from "./helpers.js";
 
 test("a designer starts a battle on a board and on a scenario without a grid", async ({
@@ -47,4 +47,64 @@ test("a designer starts a battle on a board and on a scenario without a grid", a
   await expect(page.getByRole("tree", { name: "Library" })).toBeVisible();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New battle" })).toBeVisible();
+});
+
+test("a designer commands both teams: moves, previews a skill, uses it and ends the turn", async ({
+  page,
+}) => {
+  await openExampleCopy(page, "command");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Close quarters" }).check();
+  await page.getByLabel("Opponent").selectOption("manual");
+  await page.getByRole("button", { name: "Start battle" }).click();
+
+  const bar = page.getByRole("toolbar", { name: "Unit commands" });
+  await expect(bar).toBeVisible();
+  const board = page.getByRole("grid", { name: "Board" });
+  const reach = board.locator("[data-part='highlight'][data-kind='reach']");
+  // A mark does not take the pointer, so the pointer goes to its middle.
+  const pointAt = async (mark: Locator, press: boolean) => {
+    const box = (await mark.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    if (press) await page.mouse.down();
+    if (press) await page.mouse.up();
+  };
+
+  // Move shows the reachable cells; a click on one walks there.
+  await bar.getByRole("button", { name: /^Move/ }).click();
+  await expect(reach.first()).toBeVisible();
+  const walked = page.waitForResponse((r) => r.url().includes("/commands"));
+  await pointAt(reach.first(), true);
+  await walked;
+  await expect(reach).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: /^Move/ })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+
+  // Heal (4) is aimed at the unit itself, wherever it stands: hovering the aim
+  // asks for a preview, and a click uses it.
+  await page.keyboard.press("4");
+  await expect(reach.first()).toBeVisible();
+  await pointAt(reach.first(), false);
+  const preview = page.getByRole("region", { name: "Preview" });
+  await expect(
+    preview.getByRole("heading", { name: "Hit points" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reach).toHaveCount(0);
+  await page.keyboard.press("4");
+  const used = page.waitForResponse((r) => r.url().includes("/commands"));
+  await pointAt(reach.first(), true);
+  await used;
+
+  // Ending the turn asks for a facing; Enter keeps the current one.
+  await page.keyboard.press("e");
+  const facing = page.getByRole("group", { name: "Facing" });
+  await expect(facing).toBeVisible();
+  await expect(facing.getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(facing).toBeHidden();
+  // The turn went to the next unit: its commands are on the bar again.
+  await expect(bar.getByRole("button", { name: /^Move/ })).toBeEnabled();
 });

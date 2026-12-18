@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { project } from "../state/project.svelte";
-import { battleView } from "./battle.fixture";
+import { battleView, legalCommands } from "./battle.fixture";
 import { battle } from "./battle.svelte";
 import PlayScreen from "./PlayScreen.svelte";
 
@@ -168,5 +168,143 @@ describe("PlayScreen", () => {
     expect(await screen.findByText("It is not the unit's turn")).toBeTruthy();
     await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("It is not the unit's turn")).toBeNull();
+  });
+});
+
+/** The point at the middle of a cell, in client coordinates: jsdom's cells are 24 px. */
+const middle = ([x, y]: [number, number]) => ({
+  clientX: x * 24 + 12,
+  clientY: y * 24 + 12,
+});
+
+const kinds = (container: HTMLElement, kind: string) =>
+  container.querySelectorAll(`[data-part='highlight'][data-kind='${kind}']`);
+
+describe("PlayScreen commands", () => {
+  async function commanding(view = battleView({ commands: legalCommands() })) {
+    await begin(view);
+    return render(PlayScreen);
+  }
+
+  it("offers the commands of the unit in turn", async () => {
+    await commanding();
+    const bar = screen.getByRole("toolbar", { name: "Unit commands" });
+    expect(within(bar).getByRole("button", { name: /^Move/ })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: /^Fireball/ })).toBeTruthy();
+  });
+
+  it("offers none while a controller is due, and says who commands", async () => {
+    await commanding(battleView({ due: "controller" }));
+    expect(screen.queryByRole("toolbar", { name: "Unit commands" })).toBeNull();
+    expect(screen.getByText(/controller commands/)).toBeTruthy();
+  });
+
+  it("moves to the cell clicked after Move, and shows the path while it is hovered", async () => {
+    const { container } = await commanding();
+    await fireEvent.click(screen.getByRole("button", { name: /^Move/ }));
+    expect(kinds(container, "reach")).toHaveLength(2);
+    const board = screen.getByRole("grid", { name: "Board" });
+    await fireEvent.pointerMove(board, middle([2, 1]));
+    expect(kinds(container, "selection")).toHaveLength(4);
+    calls.POST.mockResolvedValue(ok(battleView({ cursor: 1 })));
+    await fireEvent.pointerDown(board, middle([2, 1]));
+    await fireEvent.pointerUp(board, middle([2, 1]));
+    expect(calls.POST).toHaveBeenCalledWith(
+      "/api/battles/{battle_id}/commands",
+      expect.objectContaining({
+        body: {
+          command: {
+            type: "move",
+            unit: "knight",
+            path: [
+              [0, 1],
+              [1, 1],
+              [2, 1],
+            ],
+          },
+        },
+      }),
+    );
+  });
+
+  it("shows the area and the recipients of an aim, and uses the skill on a click", async () => {
+    const { container } = await commanding();
+    await fireEvent.click(screen.getByRole("button", { name: /^Strike/ }));
+    const board = screen.getByRole("grid", { name: "Board" });
+    await fireEvent.pointerMove(board, middle([3, 1]));
+    expect(kinds(container, "area")).toHaveLength(2);
+    expect(screen.getByText("Goblin (back)")).toBeTruthy();
+    calls.POST.mockResolvedValue(ok(battleView({ cursor: 1 })));
+    await fireEvent.pointerDown(board, middle([3, 1]));
+    await fireEvent.pointerUp(board, middle([3, 1]));
+    const [, request] = calls.POST.mock.calls.find(
+      ([url]) => url === "/api/battles/{battle_id}/commands",
+    )!;
+    expect(request.body.command).toEqual({
+      type: "skill",
+      unit: "knight",
+      skill: "strike",
+      aim: [3, 1],
+    });
+  });
+
+  it("drops the choice on Escape, and marks nothing then", async () => {
+    const { container } = await commanding();
+    await fireEvent.keyDown(window, { key: "m" });
+    expect(kinds(container, "reach")).toHaveLength(2);
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(kinds(container, "reach")).toHaveLength(0);
+  });
+
+  it("selects the unit clicked for the details when nothing is being aimed", async () => {
+    await commanding();
+    expect(screen.getByRole("heading", { name: "Iron Knight" })).toBeTruthy();
+    const board = screen.getByRole("grid", { name: "Board" });
+    await fireEvent.pointerDown(board, middle([3, 1]));
+    await fireEvent.pointerUp(board, middle([3, 1]));
+    expect(screen.getByRole("heading", { name: "Goblin" })).toBeTruthy();
+    await fireEvent.pointerDown(board, middle([2, 2]));
+    await fireEvent.pointerUp(board, middle([2, 2]));
+    expect(screen.getByRole("heading", { name: "Cell 2, 2" })).toBeTruthy();
+  });
+
+  it("aims at the unit named in the list when there is no grid", async () => {
+    const view = battleView({
+      commands: legalCommands({
+        moves: [],
+        skills: [
+          {
+            skill: "strike",
+            name: "Strike",
+            problem: null,
+            aims: [
+              {
+                aim: null,
+                target: "goblin",
+                area: [],
+                recipients: [{ unit: "goblin", direction: null }],
+              },
+            ],
+          },
+        ],
+        end_turn: [null],
+      }),
+    });
+    view.state.board = null;
+    for (const unit of view.state.units) unit.position = null;
+    await commanding(view);
+    expect(screen.queryByRole("button", { name: /^Move/ })).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: /^Strike/ }));
+    calls.POST.mockResolvedValue(ok(battleView({ cursor: 1 })));
+    await fireEvent.click(screen.getByRole("button", { name: "Goblin" }));
+    const [, request] = calls.POST.mock.calls.find(
+      ([url]) => url === "/api/battles/{battle_id}/commands",
+    )!;
+    expect(request.body.command).toEqual({
+      type: "skill",
+      unit: "knight",
+      skill: "strike",
+      target: "goblin",
+    });
   });
 });

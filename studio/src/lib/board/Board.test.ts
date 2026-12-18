@@ -279,6 +279,7 @@ describe("Board tokens and highlights", () => {
   it("passes the state of a unit on to its token, and draws nothing of it otherwise", () => {
     const plain = render(Board, base);
     expect(plain.container.querySelector("[data-part='hp']")).toBeNull();
+    expect(plain.container.querySelector("[data-part='pip']")).toBeNull();
     plain.unmount();
     const { container } = render(Board, {
       ...base,
@@ -286,6 +287,7 @@ describe("Board tokens and highlights", () => {
         {
           ...knight,
           hp: { value: 10, max: 20 },
+          resources: [{ value: 1, max: 2 }],
           ko: true,
           active: true,
           charging: true,
@@ -293,6 +295,7 @@ describe("Board tokens and highlights", () => {
       ],
     });
     expect(container.querySelector("[data-part='hp']")).not.toBeNull();
+    expect(container.querySelectorAll("[data-part='pip']")).toHaveLength(2);
     expect(container.querySelector("[data-part='active']")).not.toBeNull();
     expect(container.querySelector("[data-part='charge']")).not.toBeNull();
     expect(container.querySelector<HTMLElement>(".token")?.style.filter).toBe(
@@ -409,6 +412,19 @@ describe("Board keyboard", () => {
     });
     grid().dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("tells the cell the pointer is over, once for each cell, and when it leaves", async () => {
+    const onhover = vi.fn();
+    render(Board, { ...base, onhover });
+    await fireEvent.pointerMove(grid(), middle([2, 1]));
+    await fireEvent.pointerMove(grid(), {
+      clientX: 2 * CELL + 3,
+      clientY: CELL + 3,
+    });
+    await fireEvent.pointerMove(grid(), middle([3, 1]));
+    await fireEvent.pointerLeave(grid());
+    expect(onhover.mock.calls).toEqual([[[2, 1]], [[3, 1]], [null]]);
   });
 
   it.each(["Enter", " "])("acts on the cursor cell with %j", async (key) => {

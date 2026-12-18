@@ -51,6 +51,12 @@ export interface TokenHp {
   max: number;
 }
 
+/** A resource of a unit to draw on its token: what is left and the most it holds. */
+export interface TokenResource {
+  value: number;
+  max: number;
+}
+
 /** A zone's look with every field decided; `icon` may be none. */
 export type ResolvedZone = Required<ZoneLook> & {
   colour: string;

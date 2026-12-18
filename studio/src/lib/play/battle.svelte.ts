@@ -22,6 +22,14 @@ async function viewOf(
   return (await unwrap(call)) as BattleView;
 }
 
+/** What a command would do: the events it adds and the units after it. */
+export type Preview = components["schemas"]["Preview"];
+export type EventView = components["schemas"]["EventView"];
+/** A statistic of a unit and the parts it is made of. */
+export type StatView = components["schemas"]["StatView"];
+/** What the unit in turn can be told to do. */
+export type LegalCommands = components["schemas"]["LegalCommands"];
+
 /** The controller that waits for the user, in place of a registered one. */
 export const MANUAL = "manual";
 
@@ -137,6 +145,35 @@ class BattleState {
     );
   }
 
+  /**
+   * Asks what a command would do. The call does not go through the queue: a
+   * preview does not wait for the commands before it, and none waits for it.
+   * It answers `undefined`, without setting `error`, when the server refuses
+   * (a preview is a hint), has nothing to ask or the battle is forgotten
+   * meanwhile.
+   */
+  async preview(command: BattleCommand): Promise<Preview | undefined> {
+    return this.#ask((id, query) =>
+      unwrap(
+        api.POST("/api/battles/{battle_id}/preview", {
+          params: { path: { battle_id: id }, query },
+          body: { command },
+        }),
+      ).then((preview) => preview as Preview),
+    );
+  }
+
+  /** Breaks down the statistics of a unit; answers like `preview`. */
+  stats(unit: string): Promise<StatView[] | undefined> {
+    return this.#ask((id, query) =>
+      unwrap(
+        api.GET("/api/battles/{battle_id}/units/{unit_id}/stats", {
+          params: { path: { battle_id: id, unit_id: unit }, query },
+        }),
+      ),
+    );
+  }
+
   /** Hides the last error. */
   dismissError(): void {
     this.error = null;
@@ -165,6 +202,22 @@ class BattleState {
       });
     } catch {
       // The session is gone or will be: nothing to tell the user.
+    }
+  }
+
+  /** Makes a query outside the queue; its answer, if it still means something. */
+  async #ask<T>(
+    call: (id: string, query: { project: string }) => Promise<T>,
+  ): Promise<T | undefined> {
+    const epoch = this.#epoch;
+    const id = this.view?.id;
+    const path = this.#project;
+    if (id === undefined || path === null) return undefined;
+    try {
+      const answer = await call(id, { project: path });
+      return epoch === this.#epoch ? answer : undefined;
+    } catch {
+      return undefined;
     }
   }
 

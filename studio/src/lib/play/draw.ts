@@ -3,6 +3,7 @@ import type {
   ResolvedToken,
   TokenBadge,
   TokenHp,
+  TokenResource,
 } from "../presentation/look";
 import type { BattleView, StatusView, UnitInBattle } from "./battle.svelte";
 
@@ -19,6 +20,8 @@ export interface DrawnUnit {
   /** What a screen reader says of it: "Goblin, opponent, charging Fireball". */
   label: string;
   hp: TokenHp;
+  /** One for each resource of the unit, in the order of its model. */
+  resources: TokenResource[];
   /** One for each status of the unit, in the same order. */
   badges: TokenBadge[];
   ko: boolean;
@@ -43,6 +46,7 @@ export function drawUnits(view: BattleView, looks: Looks): DrawnUnit[] {
         .filter((part) => part !== null)
         .join(", "),
       hp: { value: unit.hp, max: unit.max_hp },
+      resources: Object.values(unit.resources),
       badges: unit.statuses.map((status) => ({
         look: looks.badge(status),
         count: status.charges,

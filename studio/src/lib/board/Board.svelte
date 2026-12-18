@@ -4,6 +4,7 @@
     ResolvedToken,
     TokenBadge,
     TokenHp,
+    TokenResource,
   } from "../presentation/look";
   import type { Cell } from "./geometry";
 
@@ -20,6 +21,8 @@
     label: string;
     /** Hit points, drawn as a bar on the token; none without it. */
     hp?: TokenHp | null;
+    /** The unit's resources, drawn under the hit points; none without them. */
+    resources?: TokenResource[];
     /** The unit's statuses, drawn along the top of the token. */
     badges?: TokenBadge[];
     /** The unit is KO: its token is drawn grey. */
@@ -106,6 +109,11 @@
      * that caused it. Not called while painting.
      */
     oncell?: (cell: Cell, event: PointerEvent | KeyboardEvent) => void;
+    /**
+     * The pointer moves onto another cell, or off the board (`null`). Called
+     * once for each cell it goes over, never for the same one twice in a row.
+     */
+    onhover?: (cell: Cell | null) => void;
     /** A token has been pressed and dragged: the drag starts. */
     ondragstart?: (key: string) => void;
     /** A dragged token is let go on another cell. */
@@ -145,6 +153,7 @@
     handle = null,
     onhandle,
     oncell,
+    onhover,
     ondragstart,
     ondrop,
     ondragend,
@@ -177,6 +186,8 @@
     last: Cell;
   } | null>(null);
   let pointer = $state<Point | null>(null);
+  /** The cell last reported to `onhover`. */
+  let hovered: Cell | null = null;
 
   /** The cursor if it is on the board. */
   const live = $derived(
@@ -251,6 +262,17 @@
     press.last = target;
   }
 
+  /** Reports the cell under the pointer when it is not the one reported last. */
+  function hover(target: Cell | null) {
+    const same =
+      target === null || hovered === null
+        ? target === hovered
+        : cellKey(target) === cellKey(hovered);
+    if (same) return;
+    hovered = target;
+    onhover?.(target);
+  }
+
   function onpointerdown(event: PointerEvent) {
     if (event.button !== 0 || press) return;
     const start = pointOf(event);
@@ -289,6 +311,10 @@
       press.dragging = true;
       ondragstart?.(press.key);
     }
+  }
+
+  function onsvgpointermove(event: PointerEvent) {
+    hover(cellAt(pointOf(event), layout));
   }
 
   function onpointerup(event: PointerEvent) {
@@ -358,6 +384,8 @@
     width={layout.width}
     height={layout.height}
     {onpointerdown}
+    onpointermove={onsvgpointermove}
+    onpointerleave={() => hover(null)}
     {onkeydown}
   >
     <defs>
@@ -481,6 +509,7 @@
               size={tokenSize}
               label={token.label}
               hp={token.hp}
+              resources={token.resources}
               badges={token.badges}
               ko={token.ko}
               charging={token.charging}

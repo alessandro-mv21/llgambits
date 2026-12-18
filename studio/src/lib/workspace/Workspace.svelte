@@ -42,6 +42,7 @@
   } from "../state/tabs.svelte";
   import { theme } from "../state/theme.svelte";
   import Kbd from "../ui/Kbd.svelte";
+  import { dialogIsOpen, isEditable } from "../ui/keys";
   import Panel from "../ui/Panel.svelte";
   import BottomPanel from "./BottomPanel.svelte";
   import CloseProjectDialog from "./CloseProjectDialog.svelte";
@@ -311,26 +312,6 @@
     if (tabs.active) void closeTab(tabs.active);
   }
 
-  // Inputs that are not for typing text; Alt+W is fine on them.
-  const NOT_TEXT = [
-    "checkbox",
-    "radio",
-    "button",
-    "submit",
-    "reset",
-    "image",
-    "file",
-    "range",
-    "color",
-  ];
-
-  // Controls that take text: Alt+W is not for them.
-  const isEditable = (target: EventTarget | null) =>
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.closest("textarea, select") !== null ||
-      (target instanceof HTMLInputElement && !NOT_TEXT.includes(target.type)));
-
   function onkeydown(event: KeyboardEvent) {
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       // `code`, not `key`: Option changes the character on macOS. Ctrl+W is
@@ -359,8 +340,6 @@
       paletteOpen = !paletteOpen;
     }
   }
-
-  const dialogIsOpen = () => document.querySelector("dialog[open]") !== null;
 </script>
 
 <svelte:window {onkeydown} />
