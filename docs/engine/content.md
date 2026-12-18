@@ -247,6 +247,19 @@ a command whose events differ, or at a command that the rules now refuse
 (`illegal: ` and the reason). Only the fingerprints are compared; the recorded
 outcome is not checked on its own.
 
+**On another catalog.** `check_replay(replay, catalog)` plays the replay on
+the definitions of a catalog instead of its own copy: the scenario is looked up
+in the catalog by the id it has in the replay (`replay_scenario`), and the seed
+and the commands are the recorded ones. If the catalog has no such scenario the
+check fails with `unknown scenario: <id>`. No divergence means that the battle,
+played on the current contents, still goes as it was recorded. A divergence
+tells that the contents changed in a way that matters to that battle, and where
+the change first shows: at the start (no command index), at a command whose
+events differ, or at a command that the rules now refuse. A change that the
+battle never reaches (a skill nobody uses, a number never rolled) does not
+show. The catalog comes from `catalog_of(content)` (the replay's own `content`,
+or a copy of it with some definitions edited), or from loading the files.
+
 The copy of the contents holds every definition that the scenario refers to,
 directly or through another one, also those that the battle can never use: a
 skill that is only named (by the filter of a trigger, by the condition about a

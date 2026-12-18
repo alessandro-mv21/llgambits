@@ -18,8 +18,8 @@ the battle the way it was recorded:
   fields included.
 - `outcome`: how the battle ended; None for a battle still going on.
 
-`check_replay` plays a replay again on a fresh battle and says where it first
-differs from the recording.
+`check_replay` plays a replay again on a fresh battle, on its own contents or
+on another catalog, and says where it first differs from the recording.
 
 Example of the start of a saved replay:
 
@@ -154,7 +154,7 @@ def content_of(catalog: Catalog, scenario_id: str) -> dict[str, Any]:
     return content
 
 
-def _catalog_of(content: dict[str, Any]) -> Catalog:
+def catalog_of(content: dict[str, Any]) -> Catalog:
     """Loads the contents of a replay into a catalog.
 
     The content of a replay comes from a file that anybody can edit, so nothing
@@ -290,26 +290,52 @@ class Recorder:
         )
 
 
-def check_replay(replay: Replay) -> Divergence | None:
+def replay_scenario(replay: Replay) -> str:
+    """Names the scenario a replay was recorded on.
+
+    Args:
+        replay: The replay.
+
+    Returns:
+        The id of the scenario held in its content.
+
+    Raises:
+        KeyError: If the content has no scenario with an id (a replay edited by
+            hand).
+    """
+    return replay.content[SCENARIO]["id"]
+
+
+def check_replay(replay: Replay, catalog: Catalog | None = None) -> Divergence | None:
     """Plays a replay again and compares it with the recording.
 
-    The battle is built from the contents of the replay, started with its seed,
+    The battle is built from the scenario of the replay, started with its seed,
     and the commands are carried out in order, each followed by the comparison
-    of the fingerprint of the events it produced.
+    of the fingerprint of the events it produced. By default the definitions
+    are the ones the replay holds; given a catalog, they are the catalog's, so
+    a difference tells that the replay no longer plays the same there.
 
     Args:
         replay: The replay to play again.
+        catalog: Where to play it, or None for the contents of the replay.
 
     Returns:
         The first difference, or None if the battle goes as recorded. A command
         that the rules now refuse is a difference at its index.
 
     Raises:
-        ContentErrors: If the contents of the replay are not valid: a kind
-            missing or not held as a list, or a document that loading refuses.
+        ContentErrors: If no catalog is given and the contents of the replay are
+            not valid: a kind missing or not held as a list, or a document that
+            loading refuses.
+        KeyError: If a catalog is given and has no scenario with the id of the
+            one of the replay (`unknown scenario: <id>`).
     """
-    catalog = _catalog_of(replay.content)
-    battle = Battle.create(catalog, next(iter(catalog.scenarios)), replay.seed)
+    if catalog is None:
+        catalog = catalog_of(replay.content)
+    scenario_id = replay_scenario(replay)
+    if scenario_id not in catalog.scenarios:
+        raise KeyError(f"unknown scenario: {scenario_id}")
+    battle = Battle.create(catalog, scenario_id, replay.seed)
     battle.start()
     actual = fingerprint(battle.state.log)
     if actual != replay.start_fingerprint:

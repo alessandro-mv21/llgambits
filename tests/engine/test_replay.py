@@ -14,9 +14,11 @@ from src.engine.replay import (
     Divergence,
     Recorder,
     ReplayOutcome,
+    catalog_of,
     check_replay,
     content_of,
     load_replay,
+    replay_scenario,
     save_replay,
 )
 from tests.engine.helpers import (
@@ -103,6 +105,57 @@ def test_a_rule_that_matters_later_is_found_at_its_command():
     divergence = check_replay(replay)
     assert divergence is not None and divergence.index == 2
     assert divergence.expected == replay.commands[2].fingerprint != divergence.actual
+
+
+def test_check_on_own_content_unchanged():
+    replay = recorded()
+    assert check_replay(replay) is None
+    assert check_replay(replay, None) is None
+    replay.content["skills"][0]["effects"][0]["effect"]["power"] = 150
+    assert check_replay(replay) is not None
+
+
+def test_catalog_of_public():
+    replay = recorded()
+    catalog = catalog_of(replay.content)
+    assert set(catalog.scenarios) == {"test"}
+    assert set(catalog.skills) == {"attack"}
+    assert replay_scenario(replay) == "test"
+
+
+def test_check_on_same_catalog():
+    recorder = duel()
+    play_out(recorder)
+    replay = recorder.replay()
+    assert check_replay(replay, catalog_of(replay.content)) is None
+
+
+def test_check_on_changed_catalog():
+    recorder = duel()
+    play_out(recorder)
+    replay = recorder.replay()
+    content = content_of(catalog_of(replay.content), "test")
+    strike = next(s for s in content["skills"] if s["id"] == "strike")
+    strike["effects"][0]["effect"]["power"] = 300
+    divergence = check_replay(replay, catalog_of(content))
+    assert divergence is not None and divergence.index == 2
+    assert divergence.expected == replay.commands[2].fingerprint != divergence.actual
+    assert check_replay(replay) is None
+
+
+def test_check_on_a_catalog_ignores_the_content_of_the_replay():
+    replay = recorded()
+    other = catalog_of(recorded().content)
+    replay.content["skills"][0]["effects"][0]["effect"]["power"] = 150
+    assert check_replay(replay, other) is None
+
+
+def test_check_unknown_scenario():
+    replay = recorded()
+    content = content_of(catalog_of(replay.content), "test")
+    content["scenario"]["id"] = "other"
+    with pytest.raises(KeyError, match="unknown scenario: test"):
+        check_replay(replay, catalog_of(content))
 
 
 def test_a_change_at_the_start_has_no_command_index():

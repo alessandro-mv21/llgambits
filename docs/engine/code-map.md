@@ -71,12 +71,17 @@ commands excepted; `commands` lists the accepted ones; `simulate(command)` plays
 a command on a copy, as `Battle.simulate` does; `replay()` returns a snapshot (`Replay`), which
 `save_replay`, `load_replay` and `check_replay` write, read and verify. A
 `Recorder` can be driven by `play_out` like a `Battle`. `content_of` copies the
-contents a scenario refers to, as a replay holds them. The file format, with
+contents a scenario refers to, as a replay holds them; `catalog_of` loads such
+a copy back into a catalog; `replay_scenario` gives the scenario id of a
+replay. The file format, with
 an example, is in [content](content.md#bozza-del-formato): a copy of the
 contents used, the seed, the fingerprint of the start, each command with the
 fingerprint of its events, and the outcome. `check_replay` compares
 fingerprints only, and reports a command the rules now refuse as a
-divergence.
+divergence. By default it plays on the contents the replay holds; given a
+catalog, it plays the same scenario, seed and commands on that catalog's
+definitions, so a divergence says that they changed in a way that matters to
+the battle ([content](content.md#replay)).
 
 ### Telling events
 
@@ -235,7 +240,7 @@ Tests are under `tests/engine/`.
 | Loading, unit models, the three levels of validation | `content/loading.py`: `read_documents`, `check_documents` (the catalog of what loads and every error), `build_catalog`, `load_catalog`; `content/units.py`: `resolve_unit`, `merge_unit`, `explain_unit` (the layer each value of a unit comes from); `content/validate.py`: `check_catalog`; `content/refs.py`: `used_in`, `referenced_content` | `content/test_loading.py`, `content/test_validate.py`, `content/test_units.py` |
 | Error paths | `content/errors.py`: `ContentError`, `field_path`, `validation_problems` | `content/test_loading.py`, `content/test_validate.py` |
 | Dice | `dice.py`: `Pcg32`, `BattleDice` | `test_dice.py` |
-| Replay | `replay.py`: `Recorder` (`execute`, `simulate`, `commands`, `replay`), `content_of`, `check_replay`, `save_replay`, `load_replay` | `test_replay.py` |
+| Replay | `replay.py`: `Recorder` (`execute`, `simulate`, `commands`, `replay`), `content_of`, `catalog_of`, `replay_scenario`, `check_replay`, `save_replay`, `load_replay` | `test_replay.py` |
 | Outcome, turn limit, effect and command caps | `battle.py`: `Battle.consequences`, `Battle.execute`, `Battle.drain` | `test_turns.py`, `test_cycle.py`, `test_moves.py`, `test_skill_use.py` |
 | 64-bit checks | `numbers.py`: `note_overflow`, `percent_of` | `test_numbers.py`, `test_simulate.py` |
 | Schemas and command line | `content/schema.py`: `schema_for`, `all_schemas`, `REFERS_TO`, `FREE_IDS` (descriptions, `x-refers-to`, `x-unit`); `defs/reactions.py`: `EVENT_FILTERS`; `cli.py`: `main` | `content/test_schema.py`, `test_cli.py` |
