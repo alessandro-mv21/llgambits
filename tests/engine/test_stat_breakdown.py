@@ -75,7 +75,7 @@ def test_breakdown_matches_stat():
                     battle, unit_id, name
                 )
                 checked += 1
-    assert len(catalog.scenarios) == 4
+    assert len(catalog.scenarios) == 5
     assert checked > 100
 
 

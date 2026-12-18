@@ -442,6 +442,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/controllers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Controllers
+         * @description Lists the names of the controllers that can play a team, besides `manual`.
+         */
+        get: operations["list_controllers_api_controllers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Battle
+         * @description Starts a battle of a playable scenario and answers its view.
+         *
+         *     A scenario that cannot be played is refused (422) with the reason its
+         *     library entry gives, and a controller that does not exist (422) with the
+         *     field `controllers.<team>`.
+         */
+        post: operations["start_battle_api_battles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles/{battle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Battle
+         * @description Answers the view of a battle.
+         */
+        get: operations["get_battle_api_battles__battle_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Battle
+         * @description Forgets a battle.
+         */
+        delete: operations["delete_battle_api_battles__battle_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles/{battle_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Command
+         * @description Carries out a command of the unit in turn.
+         *
+         *     A command the rules refuse is answered with 422 and the rules' reason as
+         *     the message. Commands after the cursor are discarded.
+         */
+        post: operations["give_command_api_battles__battle_id__commands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles/{battle_id}/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Step Battle
+         * @description Carries out one command: the next of the history, else a controller's.
+         *
+         *     Refused (409) when the battle is over or the team in turn is manual and the
+         *     history has nothing left.
+         */
+        post: operations["step_battle_api_battles__battle_id__step_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles/{battle_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Battle
+         * @description Steps until the battle is over or a manual team has to command.
+         */
+        post: operations["run_battle_api_battles__battle_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles/{battle_id}/goto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Goto Battle
+         * @description Moves the battle to a point of its history, which is kept.
+         */
+        post: operations["goto_battle_api_battles__battle_id__goto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -466,6 +620,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AimOption
+         * @description A place a skill can be aimed at.
+         *
+         *     Attributes:
+         *         aim: The cell, on a grid; None without one.
+         *         target: The unit aimed at, without a grid; None on one.
+         *         area: Cells the skill covers aimed there; empty without a grid.
+         *         recipients: The units it would act on.
+         */
+        AimOption: {
+            /** Aim */
+            aim: [
+                number,
+                number
+            ] | null;
+            /** Target */
+            target: string | null;
+            /** Area */
+            area: [
+                number,
+                number
+            ][];
+            /** Recipients */
+            recipients: components["schemas"]["Recipient"][];
+        };
         /**
          * AssetInfo
          * @description An image of the project.
@@ -494,6 +674,112 @@ export interface components {
             size: number;
             /** Revision */
             revision: number;
+        };
+        /**
+         * BattleView
+         * @description A battle at its cursor.
+         *
+         *     Attributes:
+         *         id: Id of the session.
+         *         scenario: Id of the scenario.
+         *         seed: Seed of the dice.
+         *         controllers: Who plays each team.
+         *         cursor: Commands carried out.
+         *         total: Commands of the history, those after the cursor included.
+         *         due: Who gives the next command: the user, a controller or no one.
+         *         state: The state of the battle.
+         *         forecast: The entries of the timeline after the turn in progress,
+         *             the next one first; empty when the battle is over.
+         *         commands: What the user can do; empty unless `due` is `manual`.
+         */
+        BattleView: {
+            /** Id */
+            id: string;
+            /** Scenario */
+            scenario: string;
+            /** Seed */
+            seed: number;
+            controllers: components["schemas"]["Controllers"];
+            /** Cursor */
+            cursor: number;
+            /** Total */
+            total: number;
+            /**
+             * Due
+             * @enum {string}
+             */
+            due: "manual" | "controller" | "over";
+            state: components["schemas"]["StateView"];
+            /** Forecast */
+            forecast: components["schemas"]["ForecastEntry"][];
+            commands: components["schemas"]["LegalCommands"];
+        };
+        /**
+         * BoardDef
+         * @description Grid a battle is fought on.
+         *
+         *     A cell is `(x, y)`, with x growing to the right from 0 to `width` - 1 and y
+         *     growing downwards from 0 to `height` - 1.
+         *
+         *     Attributes:
+         *         width: Number of columns.
+         *         height: Number of rows.
+         *         obstacles: Cells nobody can enter.
+         *         elevation: Elevation of every cell, one row for each y, so that the
+         *             elevation of `(x, y)` is `elevation[y][x]`; None if every cell is
+         *             at 0.
+         *         zones: Zones present when the battle starts, at most one on each
+         *             cell.
+         */
+        BoardDef: {
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Obstacles */
+            obstacles?: [
+                number,
+                number
+            ][];
+            /** Elevation */
+            elevation?: number[][] | null;
+            /** Zones */
+            zones?: components["schemas"]["BoardZone"][];
+        };
+        /**
+         * BoardZone
+         * @description Zone that is already on the board when the battle starts.
+         *
+         *     Attributes:
+         *         zone: Id of the zone.
+         *         cell: Cell it lies on.
+         *         turns: How many turns it lasts; null for a zone that stays. It has to
+         *             be written.
+         */
+        BoardZone: {
+            /** Zone */
+            zone: string;
+            /** Cell */
+            cell: [
+                number,
+                number
+            ];
+            /** Turns */
+            turns: number | null;
+        };
+        /**
+         * Charging
+         * @description A skill a unit is charging.
+         *
+         *     Attributes:
+         *         skill: Id of the skill.
+         *         name: Its name.
+         */
+        Charging: {
+            /** Skill */
+            skill: string;
+            /** Name */
+            name: string;
         };
         /**
          * ContentFile
@@ -581,6 +867,20 @@ export interface components {
             used_by: components["schemas"]["ContentRef"][];
         };
         /**
+         * Controllers
+         * @description The controller of each team: `manual` or the name of a registered one.
+         *
+         *     Attributes:
+         *         player: Controller of the player's team.
+         *         opponent: Controller of the opponents.
+         */
+        Controllers: {
+            /** Player */
+            player: string;
+            /** Opponent */
+            opponent: string;
+        };
+        /**
          * CreateContent
          * @description Body of the route that creates a content.
          *
@@ -609,6 +909,32 @@ export interface components {
             entry: string;
             /** Revision */
             revision: number;
+        };
+        /**
+         * Direction
+         * @description Where a hit comes from, relative to the way its target is facing.
+         * @enum {string}
+         */
+        Direction: "front" | "side" | "back";
+        /**
+         * EndTurnCommand
+         * @description Ends the turn of a unit.
+         *
+         *     Attributes:
+         *         type: Always `end_turn`.
+         *         unit: Id of the unit whose turn ends.
+         *         facing: Way the unit turns to before ending; None to stay as it is.
+         */
+        EndTurnCommand: {
+            /**
+             * Type
+             * @default end_turn
+             * @constant
+             */
+            type: "end_turn";
+            /** Unit */
+            unit: string;
+            facing?: components["schemas"]["Facing"] | null;
         };
         /**
          * Entry
@@ -673,6 +999,106 @@ export interface components {
          */
         Facing: "up" | "down" | "left" | "right";
         /**
+         * ForecastEntry
+         * @description An entry of the timeline to come.
+         *
+         *     Attributes:
+         *         key: The unit's id, or `charge:<number>` for a skill being charged.
+         *         unit: Id of the unit whose turn it is, or that charges the skill.
+         *         charge_skill: Id of the skill being charged; None for a turn.
+         */
+        ForecastEntry: {
+            /** Key */
+            key: string;
+            /** Unit */
+            unit: string;
+            /** Charge Skill */
+            charge_skill: string | null;
+        };
+        /**
+         * GoTo
+         * @description Body of the route that moves the cursor.
+         *
+         *     Attributes:
+         *         index: Number of commands to have carried out, from 0 to the total.
+         */
+        GoTo: {
+            /** Index */
+            index: number;
+        };
+        /**
+         * LegalCommands
+         * @description What the unit in turn can be told to do; empty when no user is due.
+         *
+         *     Attributes:
+         *         moves: Each cell it can reach, with its path.
+         *         skills: Every skill it has, usable or not.
+         *         end_turn: The facings it can end the turn with, the current one
+         *             first; one `None` without a grid.
+         */
+        LegalCommands: {
+            /** Moves */
+            moves: components["schemas"]["MoveOption"][];
+            /** Skills */
+            skills: components["schemas"]["SkillOption"][];
+            /** End Turn */
+            end_turn: (components["schemas"]["Facing"] | null)[];
+        };
+        /**
+         * MoveCommand
+         * @description Moves a unit along a path.
+         *
+         *     Attributes:
+         *         type: Always `move`.
+         *         unit: Id of the unit that moves.
+         *         path: Cells it steps on, in order, without the one it starts from.
+         */
+        MoveCommand: {
+            /**
+             * Type
+             * @default move
+             * @constant
+             */
+            type: "move";
+            /** Unit */
+            unit: string;
+            /** Path */
+            path: [
+                number,
+                number
+            ][];
+        };
+        /**
+         * MoveOption
+         * @description A move the unit in turn can make.
+         *
+         *     Attributes:
+         *         path: Cells it steps on, without the one it starts from.
+         */
+        MoveOption: {
+            /** Path */
+            path: [
+                number,
+                number
+            ][];
+        };
+        /**
+         * NewBattle
+         * @description Body of the route that starts a battle.
+         *
+         *     Attributes:
+         *         scenario: Id of the scenario to fight.
+         *         seed: Seed of the dice.
+         *         controllers: Who plays each team.
+         */
+        NewBattle: {
+            /** Scenario */
+            scenario: string;
+            /** Seed */
+            seed: number;
+            controllers: components["schemas"]["Controllers"];
+        };
+        /**
          * NewProject
          * @description Body of the routes that create a project.
          *
@@ -682,6 +1108,23 @@ export interface components {
         NewProject: {
             /** Name */
             name: string;
+        };
+        /**
+         * ObjectiveView
+         * @description An objective of the scenario.
+         *
+         *     Attributes:
+         *         id: Id of the objective.
+         *         text: What it asks, as a sentence.
+         *         active: Whether it counts now.
+         */
+        ObjectiveView: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /** Active */
+            active: boolean;
         };
         /**
          * OnProject
@@ -704,6 +1147,36 @@ export interface components {
         OpenProject: {
             /** Path */
             path: string;
+        };
+        /**
+         * OutcomeView
+         * @description How the battle ended.
+         *
+         *     Attributes:
+         *         result: Result from the point of view of the player.
+         *         reason: Why the battle ended.
+         *         turns: Turns started in the battle.
+         *         objectives: Ids of the objectives that held.
+         */
+        OutcomeView: {
+            result: components["schemas"]["Result"];
+            /** Reason */
+            reason: string;
+            /** Turns */
+            turns: number;
+            /** Objectives */
+            objectives: string[];
+        };
+        /**
+         * PlayCommand
+         * @description Body of the route that gives a command.
+         *
+         *     Attributes:
+         *         command: The command of the unit in turn, as a replay stores it.
+         */
+        PlayCommand: {
+            /** Command */
+            command: components["schemas"]["MoveCommand"] | components["schemas"]["SkillCommand"] | components["schemas"]["EndTurnCommand"];
         };
         /**
          * PresentationView
@@ -822,6 +1295,20 @@ export interface components {
             problems: number;
         };
         /**
+         * Recipient
+         * @description A unit that a skill aimed somewhere would act on.
+         *
+         *     Attributes:
+         *         unit: Id of the unit.
+         *         direction: Where the hit comes from relative to its facing; None
+         *             without a grid, or when it has no cell.
+         */
+        Recipient: {
+            /** Unit */
+            unit: string;
+            direction: components["schemas"]["Direction"] | null;
+        };
+        /**
          * RenameContent
          * @description Body of the route that renames a content.
          *
@@ -867,6 +1354,26 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /**
+         * ResourceView
+         * @description What a unit has of a resource.
+         *
+         *     Attributes:
+         *         value: How much it has now.
+         *         max: Most it can have.
+         */
+        ResourceView: {
+            /** Value */
+            value: number;
+            /** Max */
+            max: number;
+        };
+        /**
+         * Result
+         * @description How a battle ends, from the point of view of the player.
+         * @enum {string}
+         */
+        Result: "victory" | "defeat" | "draw" | "interrupted";
         /**
          * RevisionView
          * @description What a client polls to know whether to reload.
@@ -1015,6 +1522,117 @@ export interface components {
             revision: number;
         };
         /**
+         * SkillCommand
+         * @description Makes a unit use a skill.
+         *
+         *     The skill is aimed at a cell on a grid and at a unit without one, so at
+         *     most one of `aim` and `target` is given. A skill that covers the whole
+         *     battle needs neither.
+         *
+         *     Attributes:
+         *         type: Always `skill`.
+         *         unit: Id of the unit that uses the skill.
+         *         skill: Id of the skill.
+         *         aim: Cell it is aimed at.
+         *         target: Id of the unit it is aimed at.
+         */
+        SkillCommand: {
+            /**
+             * Type
+             * @default skill
+             * @constant
+             */
+            type: "skill";
+            /** Unit */
+            unit: string;
+            /** Skill */
+            skill: string;
+            /** Aim */
+            aim?: [
+                number,
+                number
+            ] | null;
+            /** Target */
+            target?: string | null;
+        };
+        /**
+         * SkillOption
+         * @description A skill of the unit in turn.
+         *
+         *     Attributes:
+         *         skill: Id of the skill.
+         *         name: Its name.
+         *         problem: Why the unit cannot use it now; None when it can.
+         *         aims: Where it can be aimed; empty when it has a problem.
+         */
+        SkillOption: {
+            /** Skill */
+            skill: string;
+            /** Name */
+            name: string;
+            /** Problem */
+            problem: string | null;
+            /** Aims */
+            aims: components["schemas"]["AimOption"][];
+        };
+        /**
+         * StateView
+         * @description The state of the battle at the cursor.
+         *
+         *     Attributes:
+         *         board: The board of the scenario; None for a battle without a grid.
+         *         units: Every unit, in the order of the scenario, the reserve last.
+         *         zones: The zones on the board.
+         *         turn: The turn being played; None when the battle is over.
+         *         battle_turns: Turns started in the battle.
+         *         turn_limit: Turns after which the battle ends in a draw.
+         *         objectives: The objectives of the scenario.
+         *         variables: The numbers of the battle, by name.
+         *         outcome: How the battle ended; None while it goes on.
+         */
+        StateView: {
+            board: components["schemas"]["BoardDef"] | null;
+            /** Units */
+            units: components["schemas"]["UnitInBattle"][];
+            /** Zones */
+            zones: components["schemas"]["ZoneView"][];
+            turn: components["schemas"]["TurnView"] | null;
+            /** Battle Turns */
+            battle_turns: number;
+            /** Turn Limit */
+            turn_limit: number;
+            /** Objectives */
+            objectives: components["schemas"]["ObjectiveView"][];
+            /** Variables */
+            variables: {
+                [key: string]: number;
+            };
+            outcome: components["schemas"]["OutcomeView"] | null;
+        };
+        /**
+         * StatusView
+         * @description A status on a unit.
+         *
+         *     Attributes:
+         *         status: Id of the status.
+         *         name: Its name.
+         *         turns: Turns left; None for a status that stays.
+         *         charges: Charges left; None for a status without charges.
+         *         source: Id of the unit that applied it, if any.
+         */
+        StatusView: {
+            /** Status */
+            status: string;
+            /** Name */
+            name: string;
+            /** Turns */
+            turns: number | null;
+            /** Charges */
+            charges: number | null;
+            /** Source */
+            source: string | null;
+        };
+        /**
          * Team
          * @description Side a unit fights for.
          * @enum {string}
@@ -1067,6 +1685,80 @@ export interface components {
             deleted_at: string;
         };
         /**
+         * TurnView
+         * @description The turn being played.
+         *
+         *     Attributes:
+         *         unit: Id of the unit playing it.
+         *         number: Number of the turn, counted over the battle.
+         *         extra: Whether it is an extra turn.
+         *         moved: Whether the unit has used its move.
+         *         acted: Whether the unit has used its action.
+         */
+        TurnView: {
+            /** Unit */
+            unit: string;
+            /** Number */
+            number: number;
+            /** Extra */
+            extra: boolean;
+            /** Moved */
+            moved: boolean;
+            /** Acted */
+            acted: boolean;
+        };
+        /**
+         * UnitInBattle
+         * @description A unit of the battle.
+         *
+         *     Attributes:
+         *         id: Id of the unit in the scenario.
+         *         name: Name shown to people.
+         *         team: Side it fights for.
+         *         model: Id of its unit model, None for a unit written in full.
+         *         position: Cell it stands on; None off the field and without a grid.
+         *         facing: Way it is turned; None without a grid.
+         *         hp: Hit points it has.
+         *         max_hp: Most hit points it can have now (modifiers included).
+         *         status: Whether it is on the field, KO, exited or in the reserve.
+         *         resources: Its resources, by id.
+         *         statuses: Its statuses, in the order they were applied.
+         *         charging: The skill it is charging, if any.
+         */
+        UnitInBattle: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            team: components["schemas"]["Team"];
+            /** Model */
+            model: string | null;
+            /** Position */
+            position: [
+                number,
+                number
+            ] | null;
+            facing: components["schemas"]["Facing"] | null;
+            /** Hp */
+            hp: number;
+            /** Max Hp */
+            max_hp: number;
+            status: components["schemas"]["UnitStatus"];
+            /** Resources */
+            resources: {
+                [key: string]: components["schemas"]["ResourceView"];
+            };
+            /** Statuses */
+            statuses: components["schemas"]["StatusView"][];
+            charging: components["schemas"]["Charging"] | null;
+        };
+        /**
+         * UnitStatus
+         * @description Whether a unit takes part in the battle, and if not why.
+         * @enum {string}
+         */
+        UnitStatus: "on_field" | "ko" | "exited" | "reserve";
+        /**
          * UnitView
          * @description A unit of a scenario, as written and as it is once merged.
          *
@@ -1115,6 +1807,32 @@ export interface components {
             };
             /** Problems */
             problems: string[];
+        };
+        /**
+         * ZoneView
+         * @description A zone on the board.
+         *
+         *     Attributes:
+         *         zone: Id of the zone.
+         *         name: Its name.
+         *         cell: Cell it lies on.
+         *         turns: Turns left; None for a zone that stays.
+         *         source: Id of the unit that created it; None for a zone of the board.
+         */
+        ZoneView: {
+            /** Zone */
+            zone: string;
+            /** Name */
+            name: string;
+            /** Cell */
+            cell: [
+                number,
+                number
+            ];
+            /** Turns */
+            turns: number | null;
+            /** Source */
+            source: string | null;
         };
     };
     responses: never;
@@ -1859,6 +2577,274 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PresentationView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_controllers_api_controllers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_battle_api_battles_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBattle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_battle_api_battles__battle_id__get: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_battle_api_battles__battle_id__delete: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    give_command_api_battles__battle_id__commands_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    step_battle_api_battles__battle_id__step_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_battle_api_battles__battle_id__run_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    goto_battle_api_battles__battle_id__goto_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoTo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleView"];
                 };
             };
             /** @description Default Response */

@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "duel",
+  "name": "Duel without a grid",
+  "units": [
+    {
+      "id": "pippo",
+      "unit": "fighter",
+      "name": "Pippo",
+      "team": "player",
+      "skills": ["attack", "poison_dart", "guard", "heal_half"]
+    },
+    {
+      "id": "paperino",
+      "unit": "fighter",
+      "name": "Paperino",
+      "team": "opponent",
+      "skills": ["attack", "mark", "focus", "heal_half"]
+    }
+  ]
+}

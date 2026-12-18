@@ -1067,6 +1067,418 @@
         }
       }
     },
+    "/api/controllers": {
+      "get": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "List Controllers",
+        "description": "Lists the names of the controllers that can play a team, besides `manual`.",
+        "operationId": "list_controllers_api_controllers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response List Controllers Api Controllers Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/battles": {
+      "post": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Start Battle",
+        "description": "Starts a battle of a playable scenario and answers its view.\n\nA scenario that cannot be played is refused (422) with the reason its\nlibrary entry gives, and a controller that does not exist (422) with the\nfield `controllers.<team>`.",
+        "operationId": "start_battle_api_battles_post",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBattle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/battles/{battle_id}": {
+      "get": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Get Battle",
+        "description": "Answers the view of a battle.",
+        "operationId": "get_battle_api_battles__battle_id__get",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Delete Battle",
+        "description": "Forgets a battle.",
+        "operationId": "delete_battle_api_battles__battle_id__delete",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/battles/{battle_id}/commands": {
+      "post": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Give Command",
+        "description": "Carries out a command of the unit in turn.\n\nA command the rules refuse is answered with 422 and the rules' reason as\nthe message. Commands after the cursor are discarded.",
+        "operationId": "give_command_api_battles__battle_id__commands_post",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/battles/{battle_id}/step": {
+      "post": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Step Battle",
+        "description": "Carries out one command: the next of the history, else a controller's.\n\nRefused (409) when the battle is over or the team in turn is manual and the\nhistory has nothing left.",
+        "operationId": "step_battle_api_battles__battle_id__step_post",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/battles/{battle_id}/run": {
+      "post": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Run Battle",
+        "description": "Steps until the battle is over or a manual team has to command.",
+        "operationId": "run_battle_api_battles__battle_id__run_post",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/battles/{battle_id}/goto": {
+      "post": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Goto Battle",
+        "description": "Moves the battle to a point of its history, which is kept.",
+        "operationId": "goto_battle_api_battles__battle_id__goto_post",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoTo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -1103,6 +1515,75 @@
   },
   "components": {
     "schemas": {
+      "AimOption": {
+        "properties": {
+          "aim": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aim"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "area": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Area"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/Recipient"
+            },
+            "type": "array",
+            "title": "Recipients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aim",
+          "target",
+          "area",
+          "recipients"
+        ],
+        "title": "AimOption",
+        "description": "A place a skill can be aimed at.\n\nAttributes:\n    aim: The cell, on a grid; None without one.\n    target: The unit aimed at, without a grid; None on one.\n    area: Cells the skill covers aimed there; empty without a grid.\n    recipients: The units it would act on."
+      },
       "AssetInfo": {
         "properties": {
           "name": {
@@ -1145,6 +1626,197 @@
         ],
         "title": "AssetSaved",
         "description": "The answer to an image upload.\n\nAttributes:\n    revision: The project's revision after the image was written."
+      },
+      "BattleView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "controllers": {
+            "$ref": "#/components/schemas/Controllers"
+          },
+          "cursor": {
+            "type": "integer",
+            "title": "Cursor"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "due": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "controller",
+              "over"
+            ],
+            "title": "Due"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StateView"
+          },
+          "forecast": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastEntry"
+            },
+            "type": "array",
+            "title": "Forecast"
+          },
+          "commands": {
+            "$ref": "#/components/schemas/LegalCommands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario",
+          "seed",
+          "controllers",
+          "cursor",
+          "total",
+          "due",
+          "state",
+          "forecast",
+          "commands"
+        ],
+        "title": "BattleView",
+        "description": "A battle at its cursor.\n\nAttributes:\n    id: Id of the session.\n    scenario: Id of the scenario.\n    seed: Seed of the dice.\n    controllers: Who plays each team.\n    cursor: Commands carried out.\n    total: Commands of the history, those after the cursor included.\n    due: Who gives the next command: the user, a controller or no one.\n    state: The state of the battle.\n    forecast: The entries of the timeline after the turn in progress,\n        the next one first; empty when the battle is over.\n    commands: What the user can do; empty unless `due` is `manual`."
+      },
+      "BoardDef": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Height"
+          },
+          "obstacles": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Obstacles"
+          },
+          "elevation": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0.0
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/BoardZone"
+            },
+            "type": "array",
+            "title": "Zones"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "width",
+          "height"
+        ],
+        "title": "BoardDef",
+        "description": "Grid a battle is fought on.\n\nA cell is `(x, y)`, with x growing to the right from 0 to `width` - 1 and y\ngrowing downwards from 0 to `height` - 1.\n\nAttributes:\n    width: Number of columns.\n    height: Number of rows.\n    obstacles: Cells nobody can enter.\n    elevation: Elevation of every cell, one row for each y, so that the\n        elevation of `(x, y)` is `elevation[y][x]`; None if every cell is\n        at 0.\n    zones: Zones present when the battle starts, at most one on each\n        cell."
+      },
+      "BoardZone": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Zone"
+          },
+          "cell": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Cell"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "zone",
+          "cell",
+          "turns"
+        ],
+        "title": "BoardZone",
+        "description": "Zone that is already on the board when the battle starts.\n\nAttributes:\n    zone: Id of the zone.\n    cell: Cell it lies on.\n    turns: How many turns it lasts; null for a zone that stays. It has to\n        be written."
+      },
+      "Charging": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "name"
+        ],
+        "title": "Charging",
+        "description": "A skill a unit is charging.\n\nAttributes:\n    skill: Id of the skill.\n    name: Its name."
       },
       "ContentFile": {
         "properties": {
@@ -1314,6 +1986,25 @@
         "title": "ContentView",
         "description": "A content file with what the studio knows about it.\n\nAttributes:\n    kind: Kind of content.\n    id: Id of the content, the name of its file without `.json`.\n    path: The file, relative to the project folder.\n    text: The file as it is, decoded as UTF-8; bytes that are not valid\n        UTF-8 appear as replacement characters.\n    hash: Names this version of the file: a save says which hash it\n        started from, so that it can tell whether the file changed since.\n    data: The file parsed, None if it is not valid JSON or not valid\n        UTF-8.\n    summary: What the content is and does, in a sentence or two; None when\n        the file does not load as a valid definition.\n    sentences: A sentence for each entry of the content's lists, by the\n        path of the entry (`effects[0]`); None for an entry that is\n        incomplete or invalid. Empty when `data` is not an object.\n    problems: The problems of the file.\n    uses: The contents it names.\n    used_by: The contents that name it."
       },
+      "Controllers": {
+        "properties": {
+          "player": {
+            "type": "string",
+            "title": "Player"
+          },
+          "opponent": {
+            "type": "string",
+            "title": "Opponent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player",
+          "opponent"
+        ],
+        "title": "Controllers",
+        "description": "The controller of each team: `manual` or the name of a registered one.\n\nAttributes:\n    player: Controller of the player's team.\n    opponent: Controller of the opponents."
+      },
       "CreateContent": {
         "properties": {
           "project": {
@@ -1362,6 +2053,48 @@
         ],
         "title": "Deleted",
         "description": "Answer of the route that deletes a content.\n\nAttributes:\n    entry: Name of its file in the trash, to restore it from.\n    revision: The project's revision after the deletion."
+      },
+      "Direction": {
+        "type": "string",
+        "enum": [
+          "front",
+          "side",
+          "back"
+        ],
+        "title": "Direction",
+        "description": "Where a hit comes from, relative to the way its target is facing."
+      },
+      "EndTurnCommand": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "end_turn",
+            "title": "Type",
+            "default": "end_turn"
+          },
+          "unit": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Unit"
+          },
+          "facing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Facing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "unit"
+        ],
+        "title": "EndTurnCommand",
+        "description": "Ends the turn of a unit.\n\nAttributes:\n    type: Always `end_turn`.\n    unit: Id of the unit whose turn ends.\n    facing: Way the unit turns to before ending; None to stay as it is."
       },
       "Entry": {
         "properties": {
@@ -1512,6 +2245,182 @@
         "title": "Facing",
         "description": "Way a unit is turned on the grid."
       },
+      "ForecastEntry": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "charge_skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charge Skill"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "unit",
+          "charge_skill"
+        ],
+        "title": "ForecastEntry",
+        "description": "An entry of the timeline to come.\n\nAttributes:\n    key: The unit's id, or `charge:<number>` for a skill being charged.\n    unit: Id of the unit whose turn it is, or that charges the skill.\n    charge_skill: Id of the skill being charged; None for a turn."
+      },
+      "GoTo": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index"
+        ],
+        "title": "GoTo",
+        "description": "Body of the route that moves the cursor.\n\nAttributes:\n    index: Number of commands to have carried out, from 0 to the total."
+      },
+      "LegalCommands": {
+        "properties": {
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/MoveOption"
+            },
+            "type": "array",
+            "title": "Moves"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillOption"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "end_turn": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Facing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "End Turn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "moves",
+          "skills",
+          "end_turn"
+        ],
+        "title": "LegalCommands",
+        "description": "What the unit in turn can be told to do; empty when no user is due.\n\nAttributes:\n    moves: Each cell it can reach, with its path.\n    skills: Every skill it has, usable or not.\n    end_turn: The facings it can end the turn with, the current one\n        first; one `None` without a grid."
+      },
+      "MoveCommand": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "move",
+            "title": "Type",
+            "default": "move"
+          },
+          "unit": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Unit"
+          },
+          "path": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Path"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "unit",
+          "path"
+        ],
+        "title": "MoveCommand",
+        "description": "Moves a unit along a path.\n\nAttributes:\n    type: Always `move`.\n    unit: Id of the unit that moves.\n    path: Cells it steps on, in order, without the one it starts from."
+      },
+      "MoveOption": {
+        "properties": {
+          "path": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "MoveOption",
+        "description": "A move the unit in turn can make.\n\nAttributes:\n    path: Cells it steps on, without the one it starts from."
+      },
+      "NewBattle": {
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "controllers": {
+            "$ref": "#/components/schemas/Controllers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario",
+          "seed",
+          "controllers"
+        ],
+        "title": "NewBattle",
+        "description": "Body of the route that starts a battle.\n\nAttributes:\n    scenario: Id of the scenario to fight.\n    seed: Seed of the dice.\n    controllers: Who plays each team."
+      },
       "NewProject": {
         "properties": {
           "name": {
@@ -1527,6 +2436,30 @@
         ],
         "title": "NewProject",
         "description": "Body of the routes that create a project.\n\nAttributes:\n    name: Display name, 1 to 80 characters; the folder is its slug."
+      },
+      "ObjectiveView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "active"
+        ],
+        "title": "ObjectiveView",
+        "description": "An objective of the scenario.\n\nAttributes:\n    id: Id of the objective.\n    text: What it asks, as a sentence.\n    active: Whether it counts now."
       },
       "OnProject": {
         "properties": {
@@ -1555,6 +2488,61 @@
         ],
         "title": "OpenProject",
         "description": "Body of the route that opens a project.\n\nAttributes:\n    path: Folder of the project; `~` is expanded."
+      },
+      "OutcomeView": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "objectives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objectives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "reason",
+          "turns",
+          "objectives"
+        ],
+        "title": "OutcomeView",
+        "description": "How the battle ended.\n\nAttributes:\n    result: Result from the point of view of the player.\n    reason: Why the battle ended.\n    turns: Turns started in the battle.\n    objectives: Ids of the objectives that held."
+      },
+      "PlayCommand": {
+        "properties": {
+          "command": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MoveCommand"
+              },
+              {
+                "$ref": "#/components/schemas/SkillCommand"
+              },
+              {
+                "$ref": "#/components/schemas/EndTurnCommand"
+              }
+            ],
+            "title": "Command"
+          }
+        },
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "title": "PlayCommand",
+        "description": "Body of the route that gives a command.\n\nAttributes:\n    command: The command of the unit in turn, as a replay stores it."
       },
       "PresentationView": {
         "properties": {
@@ -1742,6 +2730,31 @@
         "title": "ProjectSummary",
         "description": "The open project at a glance.\n\nAttributes:\n    name: Display name from its `project.json`.\n    path: Absolute path of its folder.\n    seed: Seed of the random numbers of its simulations.\n    team_colours: Colours of the two teams on the board.\n    revision: Grows by one each time the files on disk change.\n    counts: Number of content files of each kind, every kind present.\n    problems: Number of problems in all the files."
       },
+      "Recipient": {
+        "properties": {
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Direction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit",
+          "direction"
+        ],
+        "title": "Recipient",
+        "description": "A unit that a skill aimed somewhere would act on.\n\nAttributes:\n    unit: Id of the unit.\n    direction: Where the hit comes from relative to its facing; None\n        without a grid, or when it has no cell."
+      },
       "RenameContent": {
         "properties": {
           "project": {
@@ -1805,6 +2818,36 @@
         ],
         "title": "RenameResult",
         "description": "What a rename changes, or changed.\n\nAttributes:\n    files: The content files whose references to the content change,\n        besides the file of the content itself.\n    presentation: Whether `presentation.json` changes: it has a look for\n        the content, which moves to the new id.\n    unreadable: The content files that do not load as a valid content and\n        have the content's id in their text, so their references cannot be\n        followed and are not changed; they probably name the content.\n    unreadable_presentation: Whether `presentation.json` is not valid JSON\n        and has the content's id in its text, so that its look for the\n        content, if it has one, is not moved.\n    revision: The project's revision after the rename (the current one for\n        a rename that is not applied)."
+      },
+      "ResourceView": {
+        "properties": {
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "max": {
+            "type": "integer",
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "max"
+        ],
+        "title": "ResourceView",
+        "description": "What a unit has of a resource.\n\nAttributes:\n    value: How much it has now.\n    max: Most it can have."
+      },
+      "Result": {
+        "type": "string",
+        "enum": [
+          "victory",
+          "defeat",
+          "draw",
+          "interrupted"
+        ],
+        "title": "Result",
+        "description": "How a battle ends, from the point of view of the player."
       },
       "RevisionView": {
         "properties": {
@@ -2055,6 +3098,245 @@
         "title": "ScenarioUnits",
         "description": "The units of a scenario, as the file has them now.\n\nAttributes:\n    units: The units on the field, in the order of the file.\n    reserve: The units of the reserve, in the order of the file.\n    revision: The revision of the project they were read from."
       },
+      "SkillCommand": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "skill",
+            "title": "Type",
+            "default": "skill"
+          },
+          "unit": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Unit"
+          },
+          "skill": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Skill"
+          },
+          "aim": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aim"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "unit",
+          "skill"
+        ],
+        "title": "SkillCommand",
+        "description": "Makes a unit use a skill.\n\nThe skill is aimed at a cell on a grid and at a unit without one, so at\nmost one of `aim` and `target` is given. A skill that covers the whole\nbattle needs neither.\n\nAttributes:\n    type: Always `skill`.\n    unit: Id of the unit that uses the skill.\n    skill: Id of the skill.\n    aim: Cell it is aimed at.\n    target: Id of the unit it is aimed at."
+      },
+      "SkillOption": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "aims": {
+            "items": {
+              "$ref": "#/components/schemas/AimOption"
+            },
+            "type": "array",
+            "title": "Aims"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "name",
+          "problem",
+          "aims"
+        ],
+        "title": "SkillOption",
+        "description": "A skill of the unit in turn.\n\nAttributes:\n    skill: Id of the skill.\n    name: Its name.\n    problem: Why the unit cannot use it now; None when it can.\n    aims: Where it can be aimed; empty when it has a problem."
+      },
+      "StateView": {
+        "properties": {
+          "board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardDef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitInBattle"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneView"
+            },
+            "type": "array",
+            "title": "Zones"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "battle_turns": {
+            "type": "integer",
+            "title": "Battle Turns"
+          },
+          "turn_limit": {
+            "type": "integer",
+            "title": "Turn Limit"
+          },
+          "objectives": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveView"
+            },
+            "type": "array",
+            "title": "Objectives"
+          },
+          "variables": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Variables"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "board",
+          "units",
+          "zones",
+          "turn",
+          "battle_turns",
+          "turn_limit",
+          "objectives",
+          "variables",
+          "outcome"
+        ],
+        "title": "StateView",
+        "description": "The state of the battle at the cursor.\n\nAttributes:\n    board: The board of the scenario; None for a battle without a grid.\n    units: Every unit, in the order of the scenario, the reserve last.\n    zones: The zones on the board.\n    turn: The turn being played; None when the battle is over.\n    battle_turns: Turns started in the battle.\n    turn_limit: Turns after which the battle ends in a draw.\n    objectives: The objectives of the scenario.\n    variables: The numbers of the battle, by name.\n    outcome: How the battle ended; None while it goes on."
+      },
+      "StatusView": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
+          },
+          "charges": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charges"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "name",
+          "turns",
+          "charges",
+          "source"
+        ],
+        "title": "StatusView",
+        "description": "A status on a unit.\n\nAttributes:\n    status: Id of the status.\n    name: Its name.\n    turns: Turns left; None for a status that stays.\n    charges: Charges left; None for a status without charges.\n    source: Id of the unit that applied it, if any."
+      },
       "Team": {
         "type": "string",
         "enum": [
@@ -2137,6 +3419,160 @@
         ],
         "title": "TrashEntry",
         "description": "A deleted content in the trash.\n\nAttributes:\n    entry: Name of its file in the trash (`<id>--<time>.json`).\n    kind: Kind of content.\n    id: The id it had.\n    name: The name the file gives; None if it has none.\n    deleted_at: When it was deleted, in UTC."
+      },
+      "TurnView": {
+        "properties": {
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "extra": {
+            "type": "boolean",
+            "title": "Extra"
+          },
+          "moved": {
+            "type": "boolean",
+            "title": "Moved"
+          },
+          "acted": {
+            "type": "boolean",
+            "title": "Acted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit",
+          "number",
+          "extra",
+          "moved",
+          "acted"
+        ],
+        "title": "TurnView",
+        "description": "The turn being played.\n\nAttributes:\n    unit: Id of the unit playing it.\n    number: Number of the turn, counted over the battle.\n    extra: Whether it is an extra turn.\n    moved: Whether the unit has used its move.\n    acted: Whether the unit has used its action."
+      },
+      "UnitInBattle": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "team": {
+            "$ref": "#/components/schemas/Team"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "facing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Facing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hp": {
+            "type": "integer",
+            "title": "Hp"
+          },
+          "max_hp": {
+            "type": "integer",
+            "title": "Max Hp"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UnitStatus"
+          },
+          "resources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResourceView"
+            },
+            "type": "object",
+            "title": "Resources"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/StatusView"
+            },
+            "type": "array",
+            "title": "Statuses"
+          },
+          "charging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Charging"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "team",
+          "model",
+          "position",
+          "facing",
+          "hp",
+          "max_hp",
+          "status",
+          "resources",
+          "statuses",
+          "charging"
+        ],
+        "title": "UnitInBattle",
+        "description": "A unit of the battle.\n\nAttributes:\n    id: Id of the unit in the scenario.\n    name: Name shown to people.\n    team: Side it fights for.\n    model: Id of its unit model, None for a unit written in full.\n    position: Cell it stands on; None off the field and without a grid.\n    facing: Way it is turned; None without a grid.\n    hp: Hit points it has.\n    max_hp: Most hit points it can have now (modifiers included).\n    status: Whether it is on the field, KO, exited or in the reserve.\n    resources: Its resources, by id.\n    statuses: Its statuses, in the order they were applied.\n    charging: The skill it is charging, if any."
+      },
+      "UnitStatus": {
+        "type": "string",
+        "enum": [
+          "on_field",
+          "ko",
+          "exited",
+          "reserve"
+        ],
+        "title": "UnitStatus",
+        "description": "Whether a unit takes part in the battle, and if not why."
       },
       "UnitView": {
         "properties": {
@@ -2266,6 +3702,64 @@
         ],
         "title": "UnitView",
         "description": "A unit of a scenario, as written and as it is once merged.\n\nAttributes:\n    index: Position of the unit in its list (`units` or `reserve`).\n    id: Id of the unit in the scenario; empty when the entry has none.\n    name: Name shown to people: the resolved one, else what the entry\n        gives, else its id.\n    team: Side it fights for; None when the entry does not give a valid one.\n    model: Id of its unit model, None for a unit written in full.\n    position: Cell it starts on, None when it has none or it is not valid.\n    facing: Way it is turned at the start, None for the nearest enemy.\n    values: The value of every field of the merged unit, by path: `name`,\n        `stats.<stat>`, `stats.resistances.<element>`, `skills`,\n        `passives`, `resources.<id>.max|start|per_turn`, `hp` (the\n        starting hit points), `readiness`, `facing` and `boss`. Empty when\n        the unit cannot be merged.\n    sources: The layer each of the paths of `values` comes from.\n    problems: What is wrong with the entry, as `field: reason` (just the\n        reason when it is about the whole entry), the field relative to\n        the unit; empty when it is right."
+      },
+      "ZoneView": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cell": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Cell"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "name",
+          "cell",
+          "turns",
+          "source"
+        ],
+        "title": "ZoneView",
+        "description": "A zone on the board.\n\nAttributes:\n    zone: Id of the zone.\n    name: Its name.\n    cell: Cell it lies on.\n    turns: Turns left; None for a zone that stays.\n    source: Id of the unit that created it; None for a zone of the board."
       }
     }
   }

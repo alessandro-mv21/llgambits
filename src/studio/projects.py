@@ -12,6 +12,7 @@ import shutil
 import unicodedata
 from pathlib import Path
 
+from src.studio.battles import BattleSessions
 from src.studio.config import Settings
 from src.studio.errors import StudioError
 from src.studio.project import Project, ProjectFile
@@ -48,11 +49,14 @@ class Workspace:
 
     Attributes:
         project: The open project, None while none is open.
+        battles: The battles being played from the open project; they are
+            forgotten when another project is opened.
     """
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self.project: Project | None = None
+        self.battles = BattleSessions()
 
     @property
     def projects_dir(self) -> Path:
@@ -83,6 +87,7 @@ class Workspace:
             raise StudioError(f"No folder at {folder}", status=404, path=str(folder))
         project_file = ProjectFile.read(folder)
         self.project = Project(folder, project_file)
+        self.battles.clear()
         self._remember(folder)
         return self.project
 
