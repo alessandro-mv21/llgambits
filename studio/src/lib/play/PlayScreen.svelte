@@ -65,7 +65,12 @@
   // The commands the bar offers are the manual unit's, when it is its turn.
   const commands = $derived(view?.due === "manual" ? view.commands : null);
   const turnUnit = $derived(view?.state.turn?.unit ?? null);
-  const nothing: Plan = { highlights: [], command: null, recipients: [] };
+  const nothing: Plan = {
+    highlights: [],
+    command: null,
+    hovered: false,
+    recipients: [],
+  };
   const planFor = (hover: {
     cell?: Cell | null;
     unit?: string | null;
@@ -112,15 +117,15 @@
 
   /** A click on a cell carries out the hovered command if it is one, else selects. */
   function pickCell(cell: Cell) {
-    const { command } = planFor({ cell });
-    if (command) return run(command);
+    const { command, hovered } = planFor({ cell });
+    if (command && hovered) return run(command);
     const unit = view ? unitAt(view.state.units, cell) : undefined;
     selection = unit ? { kind: "unit", unit: unit.id } : { kind: "cell", cell };
   }
 
   function pickUnit(id: string) {
-    const { command } = planFor({ unit: id });
-    if (command) return run(command);
+    const { command, hovered } = planFor({ unit: id });
+    if (command && hovered) return run(command);
     selectUnit(id);
   }
 

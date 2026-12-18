@@ -31,8 +31,14 @@ export interface Hover {
 export interface Plan {
   /** Marks over the board: the reach, then the area and the path of what is hovered. */
   highlights: Highlight[];
-  /** What a click would carry out; null while nothing legal is hovered. */
+  /**
+   * What a click would carry out; null while nothing legal is hovered. A
+   * skill with nothing to aim has its command without a hover, for the
+   * preview and its Use button.
+   */
   command: BattleCommand | null;
+  /** Whether `command` is there because the hover is on a cell or a unit that is legal. */
+  hovered: boolean;
   /** The units the hovered aim would act on. */
   recipients: Recipient[];
 }
@@ -97,7 +103,12 @@ export function planOf(
   unit: string,
   hover: Hover,
 ): Plan {
-  const plan: Plan = { highlights: [], command: null, recipients: [] };
+  const plan: Plan = {
+    highlights: [],
+    command: null,
+    hovered: false,
+    recipients: [],
+  };
   if (choice?.kind === "move") {
     const reach = reachOf(commands, choice);
     if (reach.length > 0) plan.highlights.push({ cells: reach, kind: "reach" });
@@ -107,6 +118,7 @@ export function planOf(
     if (option) {
       plan.highlights.push({ cells: option.path, kind: "selection" });
       plan.command = { type: "move", unit, path: option.path };
+      plan.hovered = true;
     }
     return plan;
   }
@@ -130,6 +142,7 @@ export function planOf(
     );
   }
   plan.recipients = aim.recipients;
+  plan.hovered = !aimless;
   plan.command = {
     type: "skill",
     unit,

@@ -180,6 +180,10 @@ const middle = ([x, y]: [number, number]) => ({
 const kinds = (container: HTMLElement, kind: string) =>
   container.querySelectorAll(`[data-part='highlight'][data-kind='${kind}']`);
 
+/** The requests sent so far to an address ending so. */
+const sent = (end: string) =>
+  calls.POST.mock.calls.filter(([url]) => String(url).endsWith(end));
+
 describe("PlayScreen commands", () => {
   async function commanding(view = battleView({ commands: legalCommands() })) {
     await begin(view);
@@ -306,5 +310,52 @@ describe("PlayScreen commands", () => {
       skill: "strike",
       target: "goblin",
     });
+  });
+
+  it("does not use a skill with nothing to aim when a cell or a unit is clicked to look at it", async () => {
+    const roar = {
+      skill: "roar",
+      name: "Roar",
+      problem: null,
+      aims: [
+        {
+          aim: null,
+          target: null,
+          area: [],
+          recipients: [{ unit: "goblin", direction: null }],
+        },
+      ],
+    };
+    await commanding(
+      battleView({ commands: legalCommands({ skills: [roar] }) }),
+    );
+    await fireEvent.click(screen.getByRole("button", { name: /^Roar/ }));
+    const board = screen.getByRole("grid", { name: "Board" });
+    await fireEvent.pointerDown(board, middle([3, 1]));
+    await fireEvent.pointerUp(board, middle([3, 1]));
+    expect(screen.getByRole("heading", { name: "Goblin" })).toBeTruthy();
+    await fireEvent.pointerDown(board, middle([2, 2]));
+    await fireEvent.pointerUp(board, middle([2, 2]));
+    expect(screen.getByRole("heading", { name: "Cell 2, 2" })).toBeTruthy();
+    expect(sent("/commands")).toHaveLength(0);
+  });
+
+  it("does not use it either when the name of a unit in the list is clicked", async () => {
+    const roar = {
+      skill: "roar",
+      name: "Roar",
+      problem: null,
+      aims: [{ aim: null, target: null, area: [], recipients: [] }],
+    };
+    const view = battleView({
+      commands: legalCommands({ moves: [], skills: [roar], end_turn: [null] }),
+    });
+    view.state.board = null;
+    for (const unit of view.state.units) unit.position = null;
+    await commanding(view);
+    await fireEvent.click(screen.getByRole("button", { name: /^Roar/ }));
+    await fireEvent.click(screen.getByRole("button", { name: "Goblin" }));
+    expect(screen.getByRole("heading", { name: "Goblin" })).toBeTruthy();
+    expect(sent("/commands")).toHaveLength(0);
   });
 });

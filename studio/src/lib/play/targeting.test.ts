@@ -174,6 +174,19 @@ describe("planOf for a skill", () => {
       skill: "roar",
     });
     expect(plan.recipients).toHaveLength(1);
+    expect(plan.hovered).toBe(false);
+  });
+
+  it("is hovered only for an aim the hover is on", () => {
+    expect(planOf(commands, strike, "knight", { cell: [3, 1] }).hovered).toBe(
+      true,
+    );
+    expect(planOf(commands, strike, "knight", { cell: [2, 2] }).hovered).toBe(
+      false,
+    );
+    expect(planOf(commands, move, "knight", { cell: [2, 1] }).hovered).toBe(
+      true,
+    );
   });
 });
 
@@ -183,6 +196,7 @@ describe("planOf without a choice", () => {
       expect(planOf(commands, choice, "knight", { cell: [1, 1] })).toEqual({
         highlights: [],
         command: null,
+        hovered: false,
         recipients: [],
       });
     }
