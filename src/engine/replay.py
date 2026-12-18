@@ -36,7 +36,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from src.engine.battle import Battle
+from src.engine.battle import Battle, Simulation
 from src.engine.catalog import KINDS, Catalog
 from src.engine.commands import IllegalCommand
 from src.engine.constants import FORMAT_VERSION
@@ -134,7 +134,7 @@ def _dump(content: object) -> Any:
     return content.model_dump(mode="json", by_alias=True, exclude_defaults=True)
 
 
-def _content_of(catalog: Catalog, scenario_id: str) -> dict[str, Any]:
+def content_of(catalog: Catalog, scenario_id: str) -> dict[str, Any]:
     """Copies the contents a scenario refers to, as a replay holds them.
 
     Args:
@@ -243,6 +243,28 @@ class Recorder:
             )
         )
 
+    def simulate(self, command: Command) -> Simulation:
+        """Plays a command on a copy of the battle, to see what it would do.
+
+        Nothing is recorded and the battle is left as it was; see
+        `Battle.simulate`.
+
+        Args:
+            command: The command to simulate.
+
+        Returns:
+            The copy after the command and the events it added to its log.
+
+        Raises:
+            IllegalCommand: If `execute` would refuse the command.
+        """
+        return self._battle.simulate(command)
+
+    @property
+    def commands(self) -> list[Command]:
+        """The commands accepted so far, in order, as a new list."""
+        return [recorded.command for recorded in self._commands]
+
     def replay(self) -> Replay:
         """Takes the replay of the battle so far.
 
@@ -254,7 +276,7 @@ class Recorder:
         return Replay(
             format=FORMAT_VERSION,
             seed=self._seed,
-            content=_content_of(self._catalog, self._scenario_id),
+            content=content_of(self._catalog, self._scenario_id),
             start_fingerprint=self._start,
             commands=list(self._commands),
             outcome=None

@@ -3,7 +3,7 @@ import pytest
 from src.engine.battle import Battle
 from src.engine.commands import IllegalCommand, legal_commands
 from src.engine.constants import COMMAND_CAP
-from src.engine.controller import choose, play_out
+from src.engine.controller import CONTROLLERS, choose, controller_named, play_out
 from src.engine.defs.base import Facing, Result, UnitStatus
 from src.engine.defs.commands import Command, EndTurnCommand, MoveCommand, SkillCommand
 from src.engine.events import fingerprint
@@ -590,3 +590,13 @@ def test_play_out_gives_up_after_the_most_commands_a_battle_can_take():
     with pytest.raises(RuntimeError, match="did not end after 202 commands"):
         play_out(runner, lambda s: EndTurnCommand(unit="a"))
     assert runner.executed == 2 * (COMMAND_CAP + 1)
+
+
+def test_controller_named_basic():
+    assert controller_named("basic") is choose
+    assert CONTROLLERS["basic"] is choose
+
+
+def test_controller_named_unknown():
+    with pytest.raises(KeyError, match="unknown controller: wise"):
+        controller_named("wise")

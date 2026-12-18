@@ -81,6 +81,32 @@ ridotto dalla difesa e senza resistenza, come deciso nel [colpo](hits.md).
 E33 ne ha otto, FF Tactics altri ancora: si aggiungono senza toccare il
 motore.
 
+### Breaking a statistic down
+
+`stat_breakdown` (in `stats.py`) walks the modifiers once and gives back, with
+the effective value, everything it is made of; `stat` is its `value`, so the
+two cannot disagree. It is a read-only query: a game can use it to show *why*
+a statistic is what it is.
+
+- `base`: the value before any modifier (0 if the unit has none).
+- `parts`: the modifiers of that statistic whose condition holds in this
+  context, in the order they are applied (passives, then statuses in the order
+  they were applied). Each part has its `source` (`passive:<id>` or
+  `status:<id>`), its `op`, its `value` and the modifier itself. For an `add`
+  the value is the one the modifier contributes: `value` times the quantity it
+  reads (`per`), 0 if the quantity is missing. For a `mul` it is the percentage.
+- `unlimited`: the result of the calculation before the limits of the
+  statistic; `value` is `unlimited` kept between those limits.
+
+Modifiers whose condition does not hold are not parts: they do not count. The
+same unit can therefore have different parts for different `other` and `hit`.
+
+Example: attack 20 (base), a passive `mul` 150, a status `add` 5 and a status
+`mul` 80. The parts are `passive:<id> mul 150`, `status:<id> add 5` and
+`status:<id> mul 80`; the calculation is (20 + 5) * 150 * 80 / 100^2, so
+`unlimited` and `value` are 30. For `dodge_chance` 90 with an `add` 200 the
+`unlimited` is 290 and the `value` 100.
+
 ### Valori a scalini
 
 Un modificatore di tipo *somma* può avere un valore **per** una quantità

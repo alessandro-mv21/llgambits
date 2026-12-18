@@ -15,6 +15,7 @@ from src.engine.replay import (
     Recorder,
     ReplayOutcome,
     check_replay,
+    content_of,
     load_replay,
     save_replay,
 )
@@ -559,3 +560,42 @@ def test_contents_edited_by_hand_are_content_errors(edit, expected):
     with pytest.raises(ContentErrors) as raised:
         check_replay(replay)
     assert list(raised.value.errors) == expected
+
+
+def test_recorder_simulate_leaves_battle():
+    recorder = duel()
+    command = choose(recorder.state)
+    log = len(recorder.state.log)
+    before = fingerprint(recorder.state.log)
+    simulation = recorder.simulate(command)
+    assert simulation.events
+    assert len(recorder.state.log) == log
+    assert fingerprint(recorder.state.log) == before
+    assert recorder.commands == []
+    assert recorder.replay().commands == []
+
+
+def test_recorder_simulate_refuses_what_execute_refuses():
+    recorder = duel()
+    with pytest.raises(IllegalCommand):
+        recorder.simulate(SkillCommand(unit="froggit", skill="strike", target="frisk"))
+
+
+def test_recorder_commands():
+    recorder = duel()
+    assert recorder.commands == []
+    first = choose(recorder.state)
+    recorder.execute(first)
+    with pytest.raises(IllegalCommand):
+        recorder.execute(SkillCommand(unit="froggit", skill="strike", target="frisk"))
+    second = choose(recorder.state)
+    recorder.execute(second)
+    assert recorder.commands == [first, second]
+    taken = recorder.commands
+    taken.clear()
+    assert len(recorder.commands) == 2
+
+
+def test_the_content_of_a_battle_is_what_a_replay_holds():
+    recorder = duel()
+    assert content_of(recorder.state.catalog, "test") == recorder.replay().content

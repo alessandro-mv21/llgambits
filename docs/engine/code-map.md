@@ -67,9 +67,11 @@ uv run python -m src.engine.cli replay /tmp/wiegraf.json
 
 `Recorder(catalog, scenario_id, seed)` in `replay.py` creates and starts a
 battle; `execute(command)` carries a command out and records it, refused
-commands excepted; `replay()` returns a snapshot (`Replay`), which
+commands excepted; `commands` lists the accepted ones; `simulate(command)` plays
+a command on a copy, as `Battle.simulate` does; `replay()` returns a snapshot (`Replay`), which
 `save_replay`, `load_replay` and `check_replay` write, read and verify. A
-`Recorder` can be driven by `play_out` like a `Battle`. The file format, with
+`Recorder` can be driven by `play_out` like a `Battle`. `content_of` copies the
+contents a scenario refers to, as a replay holds them. The file format, with
 an example, is in [content](content.md#bozza-del-formato): a copy of the
 contents used, the seed, the fingerprint of the start, each command with the
 fingerprint of its events, and the outcome. `check_replay` compares
@@ -209,7 +211,7 @@ Tests are under `tests/engine/`.
 
 | Part | Modules and main functions | Tests |
 |---|---|---|
-| Effective statistics | `stats.py`: `stat`; `defs/stats.py`: `stat_limits` | `test_conditions.py`, `defs/test_stats.py` |
+| Effective statistics | `stats.py`: `stat`, `stat_breakdown` (`StatBreakdown`, `StatPart`); `defs/stats.py`: `stat_limits` | `test_conditions.py`, `test_stat_breakdown.py`, `defs/test_stats.py` |
 | Conditions, quantities, "I" and "the other" | `conditions.py`: `holds`, `amount`, `Context`, `event_context`, `who`, `other_of` | `test_conditions.py` |
 
 ### Commands
@@ -221,7 +223,7 @@ Tests are under `tests/engine/`.
 | Validation and reasons | `commands.py`: `validate`, `skill_problem` | `test_moves.py`, `test_skill_use.py` |
 | Legal commands, hypothetical questions | `commands.py`: `legal_commands`, `aims_for`, `recipients_for`, `command_effects` | `test_moves.py`, `test_skill_use.py` |
 | Simulation with neutral dice | `battle.py`: `Battle.simulate` | `test_simulate.py` |
-| Minimal controller, automatic battle | `controller.py`: `choose`, `play_out` | `test_controller.py` |
+| Minimal controller, automatic battle | `controller.py`: `choose`, `play_out`, `CONTROLLERS`, `controller_named` | `test_controller.py` |
 
 ### Content, replay and end of the battle
 
@@ -233,7 +235,7 @@ Tests are under `tests/engine/`.
 | Loading, unit models, the three levels of validation | `content/loading.py`: `read_documents`, `check_documents` (the catalog of what loads and every error), `build_catalog`, `load_catalog`; `content/units.py`: `resolve_unit`, `merge_unit`, `explain_unit` (the layer each value of a unit comes from); `content/validate.py`: `check_catalog`; `content/refs.py`: `used_in`, `referenced_content` | `content/test_loading.py`, `content/test_validate.py`, `content/test_units.py` |
 | Error paths | `content/errors.py`: `ContentError`, `field_path`, `validation_problems` | `content/test_loading.py`, `content/test_validate.py` |
 | Dice | `dice.py`: `Pcg32`, `BattleDice` | `test_dice.py` |
-| Replay | `replay.py`: `Recorder`, `check_replay`, `save_replay`, `load_replay` | `test_replay.py` |
+| Replay | `replay.py`: `Recorder` (`execute`, `simulate`, `commands`, `replay`), `content_of`, `check_replay`, `save_replay`, `load_replay` | `test_replay.py` |
 | Outcome, turn limit, effect and command caps | `battle.py`: `Battle.consequences`, `Battle.execute`, `Battle.drain` | `test_turns.py`, `test_cycle.py`, `test_moves.py`, `test_skill_use.py` |
 | 64-bit checks | `numbers.py`: `note_overflow`, `percent_of` | `test_numbers.py`, `test_simulate.py` |
 | Schemas and command line | `content/schema.py`: `schema_for`, `all_schemas`, `REFERS_TO`, `FREE_IDS` (descriptions, `x-refers-to`, `x-unit`); `defs/reactions.py`: `EVENT_FILTERS`; `cli.py`: `main` | `content/test_schema.py`, `test_cli.py` |

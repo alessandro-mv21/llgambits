@@ -193,6 +193,29 @@ def choose(state: BattleState) -> Command:
     )
 
 
+CONTROLLERS: dict[str, Callable[[BattleState], Command]] = {"basic": choose}
+"""The controllers that can be picked by name, with the name each goes by."""
+
+
+def controller_named(name: str) -> Callable[[BattleState], Command]:
+    """Gives the controller that goes by a name.
+
+    Args:
+        name: A key of `CONTROLLERS`.
+
+    Returns:
+        The controller: a function that decides the next command from the state.
+
+    Raises:
+        KeyError: If no controller goes by that name; the message is
+            `unknown controller: <name>`.
+    """
+    try:
+        return CONTROLLERS[name]
+    except KeyError:
+        raise KeyError(f"unknown controller: {name}") from None
+
+
 def play_out(
     runner: Runner, controller: Callable[[BattleState], Command] = choose
 ) -> Outcome:

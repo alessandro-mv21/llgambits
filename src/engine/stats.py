@@ -7,7 +7,9 @@ count, so a statistic can change in the middle of a chain of hits.
 """
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from math import prod
+from typing import Literal
 
 from src.engine.conditions import Context, amount, holds
 from src.engine.defs.reactions import ModifierDef
@@ -31,15 +33,61 @@ def _base(unit: UnitState, name: str) -> int:
     return unit.stats.resistances.get(name.removeprefix("resistance."), 0)
 
 
-def _modifiers(state: BattleState, unit: UnitState) -> Iterator[ModifierDef]:
-    """Lists the modifiers of a unit: its passives, then its statuses.
+@dataclass(frozen=True)
+class StatPart:
+    """One modifier that counts toward a statistic.
 
-    The statuses come in the order they were applied.
+    Attributes:
+        source: Where the modifier comes from: `"passive:<id>"` or
+            `"status:<id>"`.
+        op: `add` or `mul`, as in the modifier.
+        value: For `add`, the value of the modifier times the quantity it reads
+            (`per`), or the value itself if it has none; 0 if the quantity is
+            missing. For `mul`, the percentage.
+        modifier: The modifier itself, so that it can be put into words
+            (`describe_modifier`).
+    """
+
+    source: str
+    op: Literal["add", "mul"]
+    value: int
+    modifier: ModifierDef
+
+
+@dataclass(frozen=True)
+class StatBreakdown:
+    """The effective value of a statistic and what it is made of.
+
+    Attributes:
+        name: Name of the statistic.
+        base: The base value, before any modifier.
+        parts: The modifiers of this statistic whose condition holds, in the
+            order they are applied: passives, then statuses.
+        unlimited: The value before the limits of the statistic.
+        value: The effective value, the one `stat` gives.
+    """
+
+    name: str
+    base: int
+    parts: list[StatPart]
+    unlimited: int
+    value: int
+
+
+def _modifiers(
+    state: BattleState, unit: UnitState
+) -> Iterator[tuple[str, ModifierDef]]:
+    """Lists the modifiers of a unit with their source: passives, then statuses.
+
+    The source is `"passive:<id>"` or `"status:<id>"`. The statuses come in the
+    order they were applied.
     """
     for passive in unit.passives:
-        yield from state.catalog.passives[passive].modifiers
+        for modifier in state.catalog.passives[passive].modifiers:
+            yield f"passive:{passive}", modifier
     for status in unit.statuses:
-        yield from state.catalog.statuses[status.status].modifiers
+        for modifier in state.catalog.statuses[status.status].modifiers:
+            yield f"status:{status.status}", modifier
 
 
 def stat(
@@ -51,6 +99,34 @@ def stat(
     hit: HitSnapshot | None = None,
 ) -> int:
     """Computes the effective value of a statistic of a unit.
+
+    See `stat_breakdown` for the rules and what the value is made of.
+
+    Args:
+        state: The battle.
+        unit_id: Id of the unit.
+        name: Name of the statistic, as accepted by `stat_limits`.
+        other: Id of the other unit the value is read against, if any.
+        hit: The hit the value is read for, if any.
+
+    Returns:
+        The effective value.
+
+    Raises:
+        ValueError: If `name` is not a statistic.
+    """
+    return stat_breakdown(state, unit_id, name, other=other, hit=hit).value
+
+
+def stat_breakdown(
+    state: BattleState,
+    unit_id: str,
+    name: str,
+    *,
+    other: str | None = None,
+    hit: HitSnapshot | None = None,
+) -> StatBreakdown:
+    """Computes the effective value of a statistic of a unit, and its parts.
 
     The modifiers that count are those of its passives and statuses whose
     condition, if any, holds for `Context(me=unit_id, other=other, hit=hit)`.
@@ -84,6 +160,11 @@ def stat(
     Its modifiers have neither condition nor `per`, so computing it never
     evaluates a condition and a statistic never depends on itself.
 
+    The parts are the modifiers that count, in the order they are applied, with
+    the value each one contributes: they are what a player needs to see why a
+    statistic is what it is. `unlimited` is the result of step 3 below
+    without the limits, `value` with them.
+
     Args:
         state: The battle.
         unit_id: Id of the unit.
@@ -92,7 +173,7 @@ def stat(
         hit: The hit the value is read for, if any.
 
     Returns:
-        The effective value.
+        The breakdown; its `value` is the effective value.
 
     Raises:
         ValueError: If `name` is not a statistic.
@@ -100,26 +181,32 @@ def stat(
     low, high = stat_limits(name)
     unit = state.units[unit_id]
     context = Context(me=unit_id, other=other, hit=hit)
-    total = _base(unit, name)
+    base = _base(unit, name)
+    total = base
     where = f"{name} of {unit_id}"
     percentages: list[int] = []
-    for modifier in _modifiers(state, unit):
+    parts: list[StatPart] = []
+    for source, modifier in _modifiers(state, unit):
         if modifier.stat != name:
             continue
         if modifier.if_ is not None and not holds(state, modifier.if_, context):
             continue
         if modifier.op == "mul":
             percentages.append(modifier.value)
+            parts.append(StatPart(source, "mul", modifier.value, modifier))
         elif modifier.per is None:
             total += modifier.value
+            parts.append(StatPart(source, "add", modifier.value, modifier))
         else:
             read = amount(state, modifier.per, context)
             term = modifier.value * (read.value if read is not None else 0)
             note_overflow(state, where, term)
             total += term
+            parts.append(StatPart(source, "add", term, modifier))
     product = total * prod(percentages)
     divisor = _PERCENT ** len(percentages)
     note_overflow(state, where, product, divisor)
-    value = product // divisor
-    value = max(value, low)
-    return value if high is None else min(value, high)
+    unlimited = product // divisor
+    value = max(unlimited, low)
+    value = value if high is None else min(value, high)
+    return StatBreakdown(name, base, parts, unlimited, value)
