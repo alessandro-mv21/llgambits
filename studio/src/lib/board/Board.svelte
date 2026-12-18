@@ -1,6 +1,10 @@
 <script lang="ts" module>
   import type { Facing, Team } from "../content/types";
-  import type { ResolvedToken } from "../presentation/look";
+  import type {
+    ResolvedToken,
+    TokenBadge,
+    TokenHp,
+  } from "../presentation/look";
   import type { Cell } from "./geometry";
 
   /** A token on the board: a unit, drawn on its cell. */
@@ -14,6 +18,16 @@
     facing?: Facing | null;
     /** The accessible name of the unit, such as "Iron Knight, player". */
     label: string;
+    /** Hit points, drawn as a bar on the token; none without it. */
+    hp?: TokenHp | null;
+    /** The unit's statuses, drawn along the top of the token. */
+    badges?: TokenBadge[];
+    /** The unit is KO: its token is drawn grey. */
+    ko?: boolean;
+    /** The unit is charging a skill. */
+    charging?: boolean;
+    /** The unit is the one whose turn it is. */
+    active?: boolean;
   }
 
   /** The handle that turns a unit, drawn at the corner of its cell. */
@@ -466,6 +480,11 @@
               facing={token.facing}
               size={tokenSize}
               label={token.label}
+              hp={token.hp}
+              badges={token.badges}
+              ko={token.ko}
+              charging={token.charging}
+              active={token.active}
             />
           </div>
         </foreignObject>
@@ -580,6 +599,10 @@
     display: block;
     user-select: none;
     touch-action: none;
+  }
+  /* The rings and badges of a token reach past its box. */
+  foreignObject {
+    overflow: visible;
   }
   .hover {
     line-height: 0;

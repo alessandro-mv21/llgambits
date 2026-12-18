@@ -20,10 +20,6 @@ test("a new project opens in the workspace, which the palette and the dividers d
   await expect(
     page.getByRole("heading", { level: 1, name: "E2E project" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
 
   // The command palette opens with Ctrl+K and closes with Escape.
   await page.keyboard.press("Control+k");

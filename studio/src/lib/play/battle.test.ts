@@ -1,0 +1,191 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
+import { project } from "../state/project.svelte";
+import { battleView } from "./battle.fixture";
+import { battle } from "./battle.svelte";
+
+const calls = vi.hoisted(() => ({
+  GET: vi.fn(),
+  POST: vi.fn(),
+  DELETE: vi.fn(),
+}));
+vi.mock("../api/client", async (original) => ({
+  ...(await original<typeof import("../api/client")>()),
+  api: calls,
+}));
+
+const ok = (data: unknown) => ({ data, response: new Response(null) });
+const refused = (message: string, status = 422) => ({
+  error: { error: { message } },
+  response: new Response(null, { status }),
+});
+
+/** A call that answers when the test says so. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+const setup = {
+  scenario: "close_quarters",
+  seed: 7,
+  controllers: { player: "manual", opponent: "basic" },
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  calls.DELETE.mockResolvedValue(ok(undefined));
+  battle.forget();
+  project.summary = {
+    name: "Test",
+    path: "/test",
+    revision: 1,
+    seed: 1,
+    team_colours: { player: "#2f7fd0", opponent: "#d4552f" },
+    counts: {},
+    problems: 0,
+  };
+});
+
+describe("start", () => {
+  it("posts the setup of the open project and holds the view", async () => {
+    calls.POST.mockResolvedValue(ok(battleView()));
+    await battle.start(setup);
+    expect(calls.POST).toHaveBeenCalledWith("/api/battles", {
+      params: { query: { project: "/test" } },
+      body: setup,
+    });
+    expect(battle.view?.id).toBe("b1");
+    expect(battle.error).toBeNull();
+  });
+
+  it("keeps the reason a battle was refused for and holds no view", async () => {
+    calls.POST.mockResolvedValue(refused("The scenario cannot be played"));
+    await battle.start(setup);
+    expect(battle.view).toBeNull();
+    expect(battle.error?.message).toBe("The scenario cannot be played");
+  });
+
+  it("deletes the battle it replaces", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    calls.POST.mockResolvedValueOnce(ok(battleView({ id: "b2" })));
+    await battle.start(setup);
+    expect(battle.view?.id).toBe("b2");
+    expect(calls.DELETE).toHaveBeenCalledWith("/api/battles/{battle_id}", {
+      params: { path: { battle_id: "b1" }, query: { project: "/test" } },
+    });
+  });
+
+  it("forgets a battle that was started when the screen had already left", async () => {
+    const answer = deferred<unknown>();
+    calls.POST.mockReturnValue(answer.promise);
+    const starting = battle.start(setup);
+    battle.forget();
+    answer.resolve(ok(battleView()));
+    await starting;
+    expect(battle.view).toBeNull();
+    expect(calls.DELETE).toHaveBeenCalledWith("/api/battles/{battle_id}", {
+      params: { path: { battle_id: "b1" }, query: { project: "/test" } },
+    });
+  });
+});
+
+describe("the calls of a battle", () => {
+  beforeEach(async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    calls.POST.mockReset();
+  });
+
+  it("gives a command and holds the view that answers", async () => {
+    calls.POST.mockResolvedValue(ok(battleView({ cursor: 1, total: 1 })));
+    await battle.command({ type: "end_turn", unit: "knight", facing: null });
+    expect(calls.POST).toHaveBeenCalledWith(
+      "/api/battles/{battle_id}/commands",
+      {
+        params: { path: { battle_id: "b1" }, query: { project: "/test" } },
+        body: { command: { type: "end_turn", unit: "knight", facing: null } },
+      },
+    );
+    expect(battle.view?.cursor).toBe(1);
+  });
+
+  it("steps, runs and goes to a point of the history", async () => {
+    calls.POST.mockResolvedValue(ok(battleView({ cursor: 2, total: 2 })));
+    await battle.step();
+    await battle.run();
+    await battle.goto(1);
+    expect(calls.POST.mock.calls.map(([url]) => url)).toEqual([
+      "/api/battles/{battle_id}/step",
+      "/api/battles/{battle_id}/run",
+      "/api/battles/{battle_id}/goto",
+    ]);
+    expect(calls.POST.mock.calls[2][1].body).toEqual({ index: 1 });
+  });
+
+  it("keeps the battle when a command is refused, and says why", async () => {
+    calls.POST.mockResolvedValue(refused("It is not the unit's turn"));
+    await battle.step();
+    expect(battle.view?.id).toBe("b1");
+    expect(battle.error?.message).toBe("It is not the unit's turn");
+    battle.dismissError();
+    expect(battle.error).toBeNull();
+  });
+
+  it("sends one request at a time: a later call waits for the one before", async () => {
+    const first = deferred<unknown>();
+    calls.POST.mockReturnValueOnce(first.promise);
+    calls.POST.mockResolvedValueOnce(ok(battleView({ cursor: 2 })));
+    const one = battle.step();
+    const two = battle.step();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls.POST).toHaveBeenCalledTimes(1);
+    expect(battle.busy).toBe(true);
+    first.resolve(ok(battleView({ cursor: 1 })));
+    await Promise.all([one, two]);
+    expect(calls.POST).toHaveBeenCalledTimes(2);
+    expect(battle.view?.cursor).toBe(2);
+    expect(battle.busy).toBe(false);
+  });
+
+  it("goes on with the next call after one that failed", async () => {
+    calls.POST.mockResolvedValueOnce(refused("No"));
+    calls.POST.mockResolvedValueOnce(ok(battleView({ cursor: 1 })));
+    await Promise.all([battle.step(), battle.step()]);
+    expect(battle.view?.cursor).toBe(1);
+  });
+
+  it("deletes the session when forgotten, even if the server refuses", async () => {
+    calls.DELETE.mockReset();
+    calls.DELETE.mockResolvedValue(refused("Another project is open", 409));
+    battle.forget();
+    expect(battle.view).toBeNull();
+    expect(calls.DELETE).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(battle.error).toBeNull();
+  });
+
+  it("does nothing without a battle", async () => {
+    battle.forget();
+    await battle.step();
+    expect(calls.POST).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadControllers", () => {
+  it("lists the controllers of the server", async () => {
+    calls.GET.mockResolvedValue(ok(["basic"]));
+    await battle.loadControllers();
+    expect(calls.GET).toHaveBeenCalledWith("/api/controllers");
+    expect(battle.controllers).toEqual(["basic"]);
+  });
+
+  it("says why it could not", async () => {
+    calls.GET.mockResolvedValue(refused("Broken", 500));
+    await battle.loadControllers();
+    expect(battle.error).toBeInstanceOf(ApiError);
+  });
+});

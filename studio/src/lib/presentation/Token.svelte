@@ -1,9 +1,15 @@
 <script lang="ts">
   import { TURN } from "../board/geometry";
   import type { Facing, Team } from "../content/types";
+  import Badge from "./Badge.svelte";
   import Icon from "./Icon.svelte";
   import { presentation } from "./presentation.svelte";
-  import { inkOn, type ResolvedToken } from "./look";
+  import {
+    inkOn,
+    type ResolvedToken,
+    type TokenBadge,
+    type TokenHp,
+  } from "./look";
 
   interface Props {
     /** What to draw: shape, fill, and the sprite, the icon or the initials. */
@@ -18,9 +24,31 @@
     size: number;
     /** The accessible name, such as "Iron Knight, player". */
     label: string;
+    /** The hit points to draw as a bar over the foot of the token. Without them, no bar. */
+    hp?: TokenHp | null;
+    /** The statuses of the unit, drawn along the top; the first few, then how many more there are. */
+    badges?: TokenBadge[];
+    /** The unit is out of the fight: the token is drawn grey and faded. */
+    ko?: boolean;
+    /** The unit is charging a skill: a dotted ring around the token. */
+    charging?: boolean;
+    /** The unit whose turn it is: a bold ring in the accent colour around the token. */
+    active?: boolean;
   }
 
-  let { look, team, teamColours, facing = null, size, label }: Props = $props();
+  let {
+    look,
+    team,
+    teamColours,
+    facing = null,
+    size,
+    label,
+    hp = null,
+    badges = [],
+    ko = false,
+    charging = false,
+    active = false,
+  }: Props = $props();
 
   const id = $props.id();
 
@@ -90,6 +118,16 @@
 
   const BODY = 33;
   const RING = 41;
+  /** Radius of the ring of the acting unit, and of the one that charges: outside the team's. */
+  const ACTIVE = 48;
+  const CHARGE = 53;
+  /** The bar of the hit points: where its track lies in the 100 by 100 box. */
+  const HP_X = 20;
+  const HP_Y = 84;
+  const HP_WIDTH = 60;
+  const HP_HEIGHT = 9;
+  /** How many badges a token shows before it only counts the rest. */
+  const MAX_BADGES = 3;
 
   const body = $derived(outline(look.shape, BODY));
   const box = $derived(bounds(look.shape, BODY));
@@ -102,6 +140,16 @@
   );
   const ink = $derived(inkOn(look.colour));
   const colour = $derived(teamColours[team]);
+
+  const share = $derived(
+    hp && hp.max > 0 ? Math.min(1, Math.max(0, hp.value / hp.max)) : 0,
+  );
+  /** Green while it is healthy, amber below half, red below a quarter. */
+  const hpColour = $derived(
+    share > 0.5 ? "#5cc27a" : share > 0.25 ? "#e5b13a" : "#e0584a",
+  );
+  const shownBadges = $derived(badges.slice(0, MAX_BADGES));
+  const hidden = $derived(badges.length - shownBadges.length);
 </script>
 
 <span
@@ -110,6 +158,8 @@
   aria-label={label}
   style:width="{size}px"
   style:height="{size}px"
+  style:filter={ko ? "grayscale(1)" : undefined}
+  style:opacity={ko ? 0.55 : undefined}
 >
   <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
     <path data-part="body" d={body} fill={look.colour} />
@@ -135,12 +185,56 @@
       stroke-dasharray={team === "opponent" ? "12 7" : undefined}
       stroke-linejoin="round"
     />
+    {#if active}
+      <path
+        data-part="active"
+        d={outline(look.shape, ACTIVE)}
+        fill="none"
+        stroke="var(--accent)"
+        stroke-width="5"
+        stroke-linejoin="round"
+      />
+    {/if}
+    {#if charging}
+      <path
+        data-part="charge"
+        d={outline(look.shape, CHARGE)}
+        fill="none"
+        stroke="var(--ink)"
+        stroke-width="3"
+        stroke-dasharray="3 6"
+        stroke-linejoin="round"
+      />
+    {/if}
     {#if notch}
       <path
         data-part="notch"
         d="M-7 0 L7 0 L0 -9 Z"
         fill={colour}
         transform={notch}
+      />
+    {/if}
+    {#if hp}
+      <rect
+        data-part="hp"
+        x={HP_X}
+        y={HP_Y}
+        width={HP_WIDTH}
+        height={HP_HEIGHT}
+        rx="3"
+        fill="#000"
+        fill-opacity="0.7"
+        stroke="#fff"
+        stroke-width="1.5"
+      />
+      <rect
+        data-part="hp-fill"
+        x={HP_X}
+        y={HP_Y}
+        width={HP_WIDTH * share}
+        height={HP_HEIGHT}
+        rx="3"
+        fill={hpColour}
       />
     {/if}
   </svg>
@@ -155,6 +249,20 @@
           {look.initials}
         </span>
       {/if}
+    </span>
+  {/if}
+  {#if shownBadges.length > 0}
+    <span class="badges" data-part="badges">
+      {#each shownBadges as badge, i (i)}
+        <span title={badge.label}>
+          <Badge
+            look={badge.look}
+            text={badge.count === null ? undefined : String(badge.count)}
+            size={Math.max(8, size * 0.24)}
+          />
+        </span>
+      {/each}
+      {#if hidden > 0}<span class="more">+{hidden}</span>{/if}
     </span>
   {/if}
 </span>
@@ -175,6 +283,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .badges {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    display: flex;
+    gap: 1px;
+    line-height: normal;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, -45%);
+  }
+  .more {
+    padding: 0 2px;
+    font-family: var(--font-sans);
+    font-size: 8px;
+    font-weight: 700;
+    color: var(--paper);
+    background: var(--ink);
+    border-radius: var(--radius-sm);
   }
   .initials {
     font-family: var(--font-sans);

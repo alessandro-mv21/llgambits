@@ -276,6 +276,30 @@ describe("Board tokens and highlights", () => {
     expect(container.querySelector("[data-part='notch']")).not.toBeNull();
   });
 
+  it("passes the state of a unit on to its token, and draws nothing of it otherwise", () => {
+    const plain = render(Board, base);
+    expect(plain.container.querySelector("[data-part='hp']")).toBeNull();
+    plain.unmount();
+    const { container } = render(Board, {
+      ...base,
+      tokens: [
+        {
+          ...knight,
+          hp: { value: 10, max: 20 },
+          ko: true,
+          active: true,
+          charging: true,
+        },
+      ],
+    });
+    expect(container.querySelector("[data-part='hp']")).not.toBeNull();
+    expect(container.querySelector("[data-part='active']")).not.toBeNull();
+    expect(container.querySelector("[data-part='charge']")).not.toBeNull();
+    expect(container.querySelector<HTMLElement>(".token")?.style.filter).toBe(
+      "grayscale(1)",
+    );
+  });
+
   it("keeps the tokens out of the way of assistive technology: the cell names them", () => {
     render(Board, base);
     expect(

@@ -1,0 +1,209 @@
+<script lang="ts">
+  import type { Team } from "../content/types";
+  import Badge from "../presentation/Badge.svelte";
+  import Token from "../presentation/Token.svelte";
+  import type { DrawnUnit } from "./draw";
+
+  interface Props {
+    units: DrawnUnit[];
+    teamColours: Record<Team, string>;
+  }
+
+  let { units, teamColours }: Props = $props();
+
+  const TEAMS: { team: Team; title: string }[] = [
+    { team: "player", title: "Player" },
+    { team: "opponent", title: "Opponent" },
+  ];
+
+  const OUT: Record<string, string> = {
+    ko: "KO",
+    exited: "Left the battle",
+    reserve: "In reserve",
+  };
+
+  const plural = (n: number, word: string) =>
+    `${n} ${word}${n === 1 ? "" : "s"}`;
+</script>
+
+<div class="units">
+  {#each TEAMS as { team, title } (team)}
+    {@const members = units.filter((drawn) => drawn.unit.team === team)}
+    {#if members.length > 0}
+      <section>
+        <h3>{title}</h3>
+        <ul aria-label={title}>
+          {#each members as drawn (drawn.unit.id)}
+            {@const unit = drawn.unit}
+            <li
+              aria-label={drawn.label}
+              aria-current={drawn.active ? "true" : undefined}
+              class:active={drawn.active}
+            >
+              <span aria-hidden="true">
+                <Token
+                  look={drawn.look}
+                  team={unit.team}
+                  {teamColours}
+                  facing={unit.facing}
+                  size={36}
+                  label={drawn.label}
+                  ko={drawn.ko}
+                  charging={drawn.charging}
+                  active={drawn.active}
+                />
+              </span>
+              <div class="body">
+                <div class="head">
+                  <strong>{unit.name}</strong>
+                  {#if OUT[unit.status]}
+                    <span class="out">{OUT[unit.status]}</span>
+                  {/if}
+                </div>
+                <div class="hp">
+                  <div
+                    class="bar"
+                    role="meter"
+                    aria-label="Hit points"
+                    aria-valuemin={0}
+                    aria-valuemax={drawn.hp.max}
+                    aria-valuenow={drawn.hp.value}
+                  >
+                    <span
+                      style:width="{drawn.hp.max > 0
+                        ? Math.min(100, (100 * drawn.hp.value) / drawn.hp.max)
+                        : 0}%"
+                    ></span>
+                  </div>
+                  <span>{drawn.hp.value}/{drawn.hp.max}</span>
+                </div>
+                {#if Object.keys(unit.resources).length > 0}
+                  <ul class="resources" aria-label="Resources">
+                    {#each Object.entries(unit.resources) as [id, resource] (id)}
+                      <li>{id} {resource.value}/{resource.max}</li>
+                    {/each}
+                  </ul>
+                {/if}
+                {#if unit.statuses.length > 0}
+                  <ul class="statuses" aria-label="Statuses">
+                    {#each unit.statuses as status, i (i)}
+                      <li>
+                        <Badge look={drawn.badges[i].look} />
+                        <span>{status.name}</span>
+                        {#if status.turns !== null}
+                          <span class="note">
+                            {plural(status.turns, "turn")}
+                          </span>
+                        {/if}
+                        {#if status.charges !== null}
+                          <span class="note">
+                            {plural(status.charges, "charge")}
+                          </span>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+                {#if unit.charging}
+                  <p class="charging">Charging {unit.charging.name}</p>
+                {/if}
+              </div>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+  {/each}
+</div>
+
+<style>
+  .units {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: var(--space-4);
+    align-content: start;
+    padding: var(--space-3);
+    overflow: auto;
+  }
+  h3 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-md);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  section > ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  section > ul > li {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    border: var(--rule-width) solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  li.active {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--text-sm);
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+  .out {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--danger);
+  }
+  .hp {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .bar {
+    flex: 1;
+    height: 8px;
+    overflow: hidden;
+    background: var(--sunken);
+    border: var(--rule-width) solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--positive);
+  }
+  .resources,
+  .statuses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+  .statuses li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .note,
+  .resources {
+    color: var(--ink-muted);
+  }
+  .charging {
+    margin: 0;
+  }
+</style>

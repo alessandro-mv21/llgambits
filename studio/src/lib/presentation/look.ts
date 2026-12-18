@@ -36,6 +36,21 @@ export type ResolvedBadge = Required<BadgeLook> & {
   label: string;
 };
 
+/** A badge on a token: a status of the unit, with the charges it has left. */
+export interface TokenBadge {
+  look: ResolvedBadge;
+  /** Charges left; null for a status without charges. */
+  count: number | null;
+  /** What it is, for the tooltip: the name of the status. */
+  label: string;
+}
+
+/** Hit points to draw on a token. */
+export interface TokenHp {
+  value: number;
+  max: number;
+}
+
 /** A zone's look with every field decided; `icon` may be none. */
 export type ResolvedZone = Required<ZoneLook> & {
   colour: string;

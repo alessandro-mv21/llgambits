@@ -6,14 +6,18 @@ import { accent } from "../state/theme.svelte";
 import TopBar from "./TopBar.svelte";
 
 const onsettings = vi.fn();
+const onmode = vi.fn();
 
 beforeEach(() => {
   onsettings.mockReset();
+  onmode.mockReset();
   localStorage.clear();
   accent.set("vermilion");
   localStorage.clear();
   render(TopBar, {
     projectName: "demo",
+    mode: "design",
+    onmode,
     onsettings,
     onpalette: vi.fn(),
     onclose: vi.fn(),
@@ -86,5 +90,21 @@ describe("TopBar project name", () => {
       screen.getByRole("button", { name: "Project settings, demo" }),
     );
     expect(onsettings).toHaveBeenCalledOnce();
+  });
+});
+
+describe("TopBar mode switch", () => {
+  it("marks the mode the workspace is in", () => {
+    const design = screen.getByRole("button", { name: "Design" });
+    const play = screen.getByRole("button", { name: "Play" });
+    expect(design.getAttribute("aria-pressed")).toBe("true");
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("asks for the other mode when Play or Design is pressed", async () => {
+    await fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(onmode).toHaveBeenLastCalledWith("play");
+    await fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    expect(onmode).toHaveBeenLastCalledWith("design");
   });
 });

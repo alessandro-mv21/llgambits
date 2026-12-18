@@ -15,6 +15,7 @@
   import TrashPanel from "../library/TrashPanel.svelte";
   import UsesPanel from "../library/UsesPanel.svelte";
   import { isMac } from "../platform";
+  import PlayScreen from "../play/PlayScreen.svelte";
   import PresentationEditorView from "../presentation/PresentationEditor.svelte";
   import { sectionOf, type LookAddress } from "../presentation/rows";
   import ScenarioOutline from "../scenario/ScenarioOutline.svelte";
@@ -49,7 +50,7 @@
   import ProjectSettings from "./ProjectSettings.svelte";
   import SplitPane from "./SplitPane.svelte";
   import TabBar from "./TabBar.svelte";
-  import TopBar from "./TopBar.svelte";
+  import TopBar, { type Mode } from "./TopBar.svelte";
 
   interface Props {
     /** The open project. `App` re-creates the workspace for another project. */
@@ -68,6 +69,7 @@
 
   let tabBar: TabBar | undefined = $state();
   let centreArea: HTMLElement | undefined = $state();
+  let mode: Mode = $state("design");
   let paletteOpen = $state(false);
   let creditsOpen = $state(false);
   let settingsOpen = $state(false);
@@ -358,133 +360,142 @@
 <div class="workspace">
   <TopBar
     projectName={summary.name}
+    {mode}
+    onmode={(next) => (mode = next)}
     onsettings={() => (settingsOpen = true)}
     onpalette={() => (paletteOpen = true)}
     onclose={() => void leaveProject()}
   />
 
-  <SplitPane {layout}>
-    {#snippet left()}
-      <LibraryTree
-        bind:this={libraryTree}
-        entries={project.library}
-        error={project.libraryError}
-        onretry={() => void project.refreshLibrary()}
-        selected={selection.current}
-        onselect={(ref) => selection.set(ref)}
-        onopen={open}
-        onnew={(kind) => ops.newContent(kind)}
-        onduplicate={(ref) => void ops.duplicate(ref).then(keepFocus)}
-        onrename={(ref) => ops.rename(ref)}
-        ondelete={(ref) => ops.remove(ref)}
-      />
-      {#if activeEditor?.ref.kind === "scenarios"}
-        <ScenarioOutline editor={activeEditor} {entries} onopen={open} />
-      {/if}
-    {/snippet}
-
-    {#snippet centre()}
-      <div class="centre" tabindex="-1" bind:this={centreArea}>
-        <TabBar
-          bind:this={tabBar}
-          tabs={tabs.list}
-          activeKey={tabs.activeKey}
-          label={tabLabel}
-          describe={(tab) =>
-            isDefinition(tab)
-              ? `${kindLabel(tab.kind)} ${tab.id}`
-              : "Presentation"}
-          onfocus={(tab) => {
-            tabs.focus(tab);
-            selection.set(isDefinition(tab) ? tab : null);
-          }}
-          onclose={(tab) => void closeTab(tab)}
-          onempty={() => centreArea?.focus()}
+  {#if mode === "play"}
+    <PlayScreen />
+  {:else}
+    <SplitPane {layout}>
+      {#snippet left()}
+        <LibraryTree
+          bind:this={libraryTree}
+          entries={project.library}
+          error={project.libraryError}
+          onretry={() => void project.refreshLibrary()}
+          selected={selection.current}
+          onselect={(ref) => selection.set(ref)}
+          onopen={open}
+          onnew={(kind) => ops.newContent(kind)}
+          onduplicate={(ref) => void ops.duplicate(ref).then(keepFocus)}
+          onrename={(ref) => ops.rename(ref)}
+          ondelete={(ref) => ops.remove(ref)}
         />
-        {#if tabs.active}
-          {@const tab = tabs.active}
-          <div
-            class="content"
-            role="tabpanel"
-            id="{tabDomId(tab)}-panel"
-            aria-labelledby={tabDomId(tab)}
-            tabindex="0"
-          >
-            {#key tabKey(tab)}
-              {#if !isDefinition(tab)}
-                {#if editors.presentation}
-                  <PresentationEditorView editor={editors.presentation} />
-                {/if}
-              {:else}
-                {@const editor = editors.get(tab)}
-                {#if editor}
-                  <Editor
-                    {editor}
-                    onopen={open}
-                    onrename={() => ops.rename(tab)}
-                    oneditlook={sectionOf(tab.kind) === null
-                      ? undefined
-                      : () => openDefinitionLook(tab)}
-                  />
-                {/if}
-              {/if}
-            {/key}
-          </div>
-        {:else}
-          <p class="empty">
-            Nothing is open. Open a definition from the library, or press
-            <Kbd>{isMac ? "Cmd+K" : "Ctrl+K"}</Kbd> to search.
-          </p>
+        {#if activeEditor?.ref.kind === "scenarios"}
+          <ScenarioOutline editor={activeEditor} {entries} onopen={open} />
         {/if}
-      </div>
-    {/snippet}
+      {/snippet}
 
-    {#snippet right()}
-      <aside aria-label="Properties">
-        <Panel label="Properties">
-          {#if propertiesEditor}
-            <EditorProperties
-              editor={propertiesEditor}
-              oneditlook={(unit) =>
-                openLook({
-                  section: "scenario_units",
-                  scenario: propertiesEditor.ref.id,
-                  id: unit.id,
-                })}
-            />
+      {#snippet centre()}
+        <div class="centre" tabindex="-1" bind:this={centreArea}>
+          <TabBar
+            bind:this={tabBar}
+            tabs={tabs.list}
+            activeKey={tabs.activeKey}
+            label={tabLabel}
+            describe={(tab) =>
+              isDefinition(tab)
+                ? `${kindLabel(tab.kind)} ${tab.id}`
+                : "Presentation"}
+            onfocus={(tab) => {
+              tabs.focus(tab);
+              selection.set(isDefinition(tab) ? tab : null);
+            }}
+            onclose={(tab) => void closeTab(tab)}
+            onempty={() => centreArea?.focus()}
+          />
+          {#if tabs.active}
+            {@const tab = tabs.active}
+            <div
+              class="content"
+              role="tabpanel"
+              id="{tabDomId(tab)}-panel"
+              aria-labelledby={tabDomId(tab)}
+              tabindex="0"
+            >
+              {#key tabKey(tab)}
+                {#if !isDefinition(tab)}
+                  {#if editors.presentation}
+                    <PresentationEditorView editor={editors.presentation} />
+                  {/if}
+                {:else}
+                  {@const editor = editors.get(tab)}
+                  {#if editor}
+                    <Editor
+                      {editor}
+                      onopen={open}
+                      onrename={() => ops.rename(tab)}
+                      oneditlook={sectionOf(tab.kind) === null
+                        ? undefined
+                        : () => openDefinitionLook(tab)}
+                    />
+                  {/if}
+                {/if}
+              {/key}
+            </div>
           {:else}
-            <UsesPanel
-              selected={selection.current}
-              {entries}
-              revision={summary.revision}
-              onopen={open}
-            />
+            <p class="empty">
+              Nothing is open. Open a definition from the library, or press
+              <Kbd>{isMac ? "Cmd+K" : "Ctrl+K"}</Kbd> to search.
+            </p>
           {/if}
-        </Panel>
-      </aside>
-    {/snippet}
+        </div>
+      {/snippet}
 
-    {#snippet bottom()}
-      <BottomPanel problems={project.problems.length} bind:selected={bottomTab}>
-        {#snippet children(id)}
-          {#if id === "trash"}
-            <TrashPanel
-              revision={summary.revision}
-              onrestore={(item) =>
-                void ops.restore(item.entry, item.name ?? item.id)}
-            />
-          {:else}
-            <ProblemsPanel
-              problems={project.problems}
-              error={project.problemsError}
-              onretry={() => void project.refreshProblems()}
-              onopen={openProblem}
-            />
-          {/if}
-        {/snippet}
-      </BottomPanel>
-    {/snippet}
-  </SplitPane>
+      {#snippet right()}
+        <aside aria-label="Properties">
+          <Panel label="Properties">
+            {#if propertiesEditor}
+              <EditorProperties
+                editor={propertiesEditor}
+                oneditlook={(unit) =>
+                  openLook({
+                    section: "scenario_units",
+                    scenario: propertiesEditor.ref.id,
+                    id: unit.id,
+                  })}
+              />
+            {:else}
+              <UsesPanel
+                selected={selection.current}
+                {entries}
+                revision={summary.revision}
+                onopen={open}
+              />
+            {/if}
+          </Panel>
+        </aside>
+      {/snippet}
+
+      {#snippet bottom()}
+        <BottomPanel
+          problems={project.problems.length}
+          bind:selected={bottomTab}
+        >
+          {#snippet children(id)}
+            {#if id === "trash"}
+              <TrashPanel
+                revision={summary.revision}
+                onrestore={(item) =>
+                  void ops.restore(item.entry, item.name ?? item.id)}
+              />
+            {:else}
+              <ProblemsPanel
+                problems={project.problems}
+                error={project.problemsError}
+                onretry={() => void project.refreshProblems()}
+                onopen={openProblem}
+              />
+            {/if}
+          {/snippet}
+        </BottomPanel>
+      {/snippet}
+    </SplitPane>
+  {/if}
 
   {#if closing && closingEditor}
     <CloseTabDialog

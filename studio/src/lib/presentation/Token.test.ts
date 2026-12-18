@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import icons from "./icons.json";
 import Token from "./Token.svelte";
-import type { TokenModel } from "./look";
+import type { ResolvedBadge, TokenModel } from "./look";
 import { defaultToken } from "./look";
 
 const model: TokenModel = { id: "knight", name: "Iron Knight" };
@@ -158,5 +158,87 @@ describe("Token", () => {
       return d;
     });
     expect(new Set(outlines).size).toBe(5);
+  });
+
+  describe("in a battle", () => {
+    const burn: ResolvedBadge = { colour: "#d4552f", label: "BUR", icon: null };
+
+    it("draws nothing more than before when the battle's props are absent", () => {
+      const { container } = render(Token, base);
+      for (const name of ["hp", "hp-fill", "active", "charge"]) {
+        expect(part(container, name)).toBeNull();
+      }
+      expect(container.querySelector("[data-part='badges']")).toBeNull();
+      expect(screen.getByRole("img").style.filter).toBe("");
+    });
+
+    it("draws the hit points as a bar as wide as the share that is left", () => {
+      const { container } = render(Token, {
+        ...base,
+        hp: { value: 15, max: 40 },
+      });
+      const track = Number(part(container, "hp")?.getAttribute("width"));
+      const fill = Number(part(container, "hp-fill")?.getAttribute("width"));
+      expect(track).toBeGreaterThan(0);
+      expect(fill / track).toBeCloseTo(15 / 40);
+    });
+
+    it("keeps the bar inside its track whatever the hit points are", () => {
+      const width = (value: number, max: number) => {
+        const { container, unmount } = render(Token, {
+          ...base,
+          hp: { value, max },
+        });
+        const w = Number(part(container, "hp-fill")?.getAttribute("width"));
+        unmount();
+        return w;
+      };
+      expect(width(0, 40)).toBe(0);
+      expect(width(-5, 40)).toBe(0);
+      expect(width(50, 40)).toBe(width(40, 40));
+    });
+
+    it("greys a KO unit", () => {
+      render(Token, { ...base, ko: true });
+      expect(screen.getByRole("img").style.filter).toBe("grayscale(1)");
+    });
+
+    it("highlights the acting unit and rings the one that is charging", () => {
+      const { container } = render(Token, {
+        ...base,
+        active: true,
+        charging: true,
+      });
+      expect(part(container, "active")).not.toBeNull();
+      expect(part(container, "charge")).not.toBeNull();
+    });
+
+    it("shows the status badges with their charges", () => {
+      const { container } = render(Token, {
+        ...base,
+        badges: [
+          { look: burn, count: 2, label: "Burn" },
+          { look: { ...burn, label: "FOC" }, count: null, label: "Focus" },
+        ],
+      });
+      const badges = container.querySelector("[data-part='badges']");
+      expect(badges?.textContent).toContain("BUR");
+      expect(badges?.textContent).toContain("2");
+      expect(badges?.textContent).toContain("FOC");
+      expect(badges?.querySelector("[title='Burn']")).not.toBeNull();
+    });
+
+    it("shows only the first badges and counts the rest", () => {
+      const badges = Array.from({ length: 5 }, (_, i) => ({
+        look: { ...burn, label: `S${i}` },
+        count: null,
+        label: `Status ${i}`,
+      }));
+      const { container } = render(Token, { ...base, badges });
+      const shown = container.querySelector("[data-part='badges']");
+      expect(shown?.textContent).toContain("S2");
+      expect(shown?.textContent).not.toContain("S3");
+      expect(shown?.textContent).toContain("+2");
+    });
   });
 });

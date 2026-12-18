@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** What the workspace is for: editing the project, or playing a battle on it. */
+  export type Mode = "design" | "play";
+</script>
+
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
   import Monitor from "@lucide/svelte/icons/monitor";
@@ -12,13 +17,16 @@
 
   interface Props {
     projectName: string;
+    mode: Mode;
+    onmode: (mode: Mode) => void;
     /** Opens the project's settings; the name is the button for it. */
     onsettings: () => void;
     onpalette: () => void;
     onclose: () => void;
   }
 
-  let { projectName, onsettings, onpalette, onclose }: Props = $props();
+  let { projectName, mode, onmode, onsettings, onpalette, onclose }: Props =
+    $props();
 
   const names = Object.keys(ACCENTS) as AccentName[];
   let swatches: HTMLButtonElement[] = $state([]);
@@ -52,12 +60,17 @@
     </button>
   </h1>
   <div class="mode" role="group" aria-label="Mode">
-    <Button variant="quiet" aria-pressed="true">Design</Button>
     <Button
       variant="quiet"
-      disabled
-      disabledReason="Play mode comes in a later version"
-      aria-pressed="false"
+      aria-pressed={mode === "design"}
+      onclick={() => onmode("design")}
+    >
+      Design
+    </Button>
+    <Button
+      variant="quiet"
+      aria-pressed={mode === "play"}
+      onclick={() => onmode("play")}
     >
       Play
     </Button>

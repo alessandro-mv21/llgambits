@@ -2,7 +2,8 @@
 
 Opening a project shows the workspace. The **top bar** has the project name
 (a button: it opens the [project settings](presentation.md#project-settings)),
-the Design / Play switch (Play is disabled until a later version), the
+the Design / Play switch (Play swaps the four areas below for the battle screen,
+and leaving it ends the battle), the
 command palette button, the theme (system, light, dark), the accent colour
 and Close project, which goes back to the picker. The server keeps the project
 open; closing only leaves the page.
