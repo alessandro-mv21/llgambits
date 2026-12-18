@@ -1,60 +1,24 @@
 """Tests of the battle sessions and their routes."""
 
 import json
+import threading
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from src.engine.battle import Battle
 from src.engine.controller import CONTROLLERS
-from tests.studio.helpers import open_sampler
-
-MANUAL = {"player": "manual", "opponent": "manual"}
-BASIC = {"player": "basic", "opponent": "basic"}
-
-
-def start(
-    client: TestClient,
-    folder: Path,
-    scenario: str = "two_vs_two",
-    controllers: dict[str, str] = MANUAL,
-    seed: int = 7,
-) -> dict:
-    response = client.post(
-        "/api/battles",
-        params={"project": str(folder)},
-        json={"scenario": scenario, "seed": seed, "controllers": controllers},
-    )
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
-def call(client: TestClient, folder: Path, method: str, path: str, **body):
-    return client.request(
-        method, f"/api/battles{path}", params={"project": str(folder)}, **body
-    )
-
-
-def view(client: TestClient, folder: Path, battle: dict) -> dict:
-    response = call(client, folder, "GET", f"/{battle['id']}")
-    assert response.status_code == 200
-    return response.json()
-
-
-def end_turn(battle: dict) -> dict:
-    """An end-of-turn command of the unit in turn, from the legal ones of the view."""
-    unit = battle["state"]["turn"]["unit"]
-    return {
-        "type": "end_turn",
-        "unit": unit,
-        "facing": battle["commands"]["end_turn"][0],
-    }
-
-
-def play(client: TestClient, folder: Path, battle: dict, command: dict):
-    return call(
-        client, folder, "POST", f"/{battle['id']}/commands", json={"command": command}
-    )
+from tests.studio.helpers import (
+    BASIC,
+    MANUAL,
+    call,
+    end_turn,
+    open_sampler,
+    play,
+    start,
+    view,
+)
 
 
 def test_controllers(client: TestClient) -> None:
@@ -391,3 +355,172 @@ def test_every_example_scenario_can_be_played_out(
     assert battle["state"]["outcome"] is not None
     assert all(o["text"] for o in battle["state"]["objectives"])
     assert battle["total"] == battle["cursor"]
+
+
+def add_content(folder: Path, kind: str, data: dict) -> None:
+    path = folder / "content" / kind / f"{data['id']}.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({"format": 2, **data}))
+
+
+def give_pippo(folder: Path, skills: list[str]) -> None:
+    path = folder / "content" / "scenarios" / "two_vs_two.json"
+    data = json.loads(path.read_text())
+    data["units"][0]["skills"] = skills
+    path.write_text(json.dumps(data))
+
+
+def unit_of(battle: dict, unit: str = "pippo") -> dict:
+    return next(u for u in battle["state"]["units"] if u["id"] == unit)
+
+
+def use(battle: dict, skill: str) -> dict:
+    """The skill of the unit in turn, aimed at the first aim the view offers."""
+    option = next(s for s in battle["commands"]["skills"] if s["skill"] == skill)
+    return {
+        "type": "skill",
+        "unit": battle["state"]["turn"]["unit"],
+        "skill": skill,
+        "aim": option["aims"][0]["aim"],
+    }
+
+
+def test_view_model_max_hp_and_statuses(client: TestClient) -> None:
+    folder = open_sampler(client)
+    battle = start(client, folder)
+    pippo = unit_of(battle)
+    assert pippo["model"] == "fighter" and pippo["max_hp"] == 100
+    assert pippo["statuses"] == [] and pippo["charging"] is None
+    battle = play(client, folder, battle, use(battle, "guard")).json()
+    assert unit_of(battle)["statuses"] == [
+        {
+            "status": "guard",
+            "name": "Guard",
+            "turns": 1,
+            "charges": None,
+            "source": "pippo",
+        }
+    ]
+    duel = start(client, folder, scenario="incendiario")
+    assert unit_of(duel, "boss")["model"] is None
+    assert unit_of(duel, "boss")["statuses"] == [
+        {
+            "status": "mark",
+            "name": "Mark",
+            "turns": None,
+            "charges": None,
+            "source": None,
+        }
+    ]
+
+
+def test_view_zones(client: TestClient) -> None:
+    folder = open_sampler(client)
+    add_content(folder, "zones", {"id": "mud", "name": "Mud"})
+    add_content(
+        folder,
+        "skills",
+        {
+            "id": "mudslide",
+            "name": "Mudslide",
+            "max_distance": 3,
+            "effects": [
+                {
+                    "to": "cells",
+                    "effect": {"type": "create_zone", "zone": "mud", "turns": 2},
+                }
+            ],
+        },
+    )
+    give_pippo(folder, ["attack", "mudslide"])
+    battle = start(client, folder)
+    assert battle["state"]["zones"] == []
+    mud = next(s for s in battle["commands"]["skills"] if s["skill"] == "mudslide")
+    cell = mud["aims"][0]["aim"]
+    battle = play(client, folder, battle, use(battle, "mudslide")).json()
+    assert battle["state"]["zones"] == [
+        {"zone": "mud", "name": "Mud", "cell": cell, "turns": 2, "source": "pippo"}
+    ]
+
+
+def test_view_charging_and_forecast(client: TestClient) -> None:
+    folder = open_sampler(client)
+    add_content(
+        folder,
+        "skills",
+        {
+            "id": "bolt",
+            "name": "Bolt",
+            "max_distance": 5,
+            "charge_speed": 400,
+            "effects": [
+                {"effect": {"type": "damage", "power": 100}, "sides": ["enemy"]}
+            ],
+        },
+    )
+    give_pippo(folder, ["attack", "bolt"])
+    battle = start(client, folder)
+    battle = play(client, folder, battle, use(battle, "bolt")).json()
+    assert unit_of(battle)["charging"] == {"skill": "bolt", "name": "Bolt"}
+    charges = [e for e in battle["forecast"] if e["charge_skill"] is not None]
+    assert charges
+    assert charges[0]["key"].startswith("charge:")
+    assert charges[0]["unit"] == "pippo" and charges[0]["charge_skill"] == "bolt"
+
+
+def break_the_engine_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Makes the next command change a unit and then fail, as an engine bug could."""
+    working = Battle.consequences
+
+    def broken(self: Battle) -> None:
+        monkeypatch.setattr(Battle, "consequences", working)
+        self.state.units["pluto"].hp = 1
+        raise RuntimeError("engine bug")
+
+    monkeypatch.setattr(Battle, "consequences", broken)
+
+
+def test_an_engine_error_leaves_the_session_as_it_was(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = open_sampler(client)
+    battle = start(client, folder)
+    battle = play(client, folder, battle, end_turn(battle)).json()
+    expected = view(client, folder, battle)
+    break_the_engine_once(monkeypatch)
+    with pytest.raises(RuntimeError, match="engine bug"):
+        play(client, folder, battle, end_turn(battle))
+    assert view(client, folder, battle) == expected
+    assert play(client, folder, battle, end_turn(battle)).status_code == 200
+
+
+def test_a_controller_hitting_an_engine_error_leaves_the_session_as_it_was(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = open_sampler(client)
+    battle = start(client, folder, controllers=BASIC)
+    call(client, folder, "POST", f"/{battle['id']}/step")
+    expected = view(client, folder, battle)
+    break_the_engine_once(monkeypatch)
+    response = call(client, folder, "POST", f"/{battle['id']}/step")
+    assert response.status_code == 500
+    assert view(client, folder, battle) == expected
+    assert call(client, folder, "POST", f"/{battle['id']}/step").status_code == 200
+
+
+def test_a_session_is_used_by_one_request_at_a_time(client: TestClient) -> None:
+    folder = open_sampler(client)
+    battle = start(client, folder)
+    session = client.app.state.workspace.battles.get(battle["id"])
+    answers: list[int] = []
+
+    def ask() -> None:
+        answers.append(call(client, folder, "GET", f"/{battle['id']}").status_code)
+
+    with session.lock:
+        thread = threading.Thread(target=ask)
+        thread.start()
+        thread.join(timeout=0.3)
+        assert thread.is_alive() and answers == []
+    thread.join(timeout=5)
+    assert answers == [200]

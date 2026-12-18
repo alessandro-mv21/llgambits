@@ -14,24 +14,45 @@ the name of a controller of `src.engine.controller.CONTROLLERS`, which decides
 for the unit in turn each time it is asked.
 """
 
+import threading
 import uuid
+from dataclasses import dataclass
 from typing import Literal
 
+from src.engine.battle import Simulation
 from src.engine.catalog import Catalog
 from src.engine.commands import IllegalCommand
 from src.engine.constants import COMMAND_CAP
 from src.engine.controller import CONTROLLERS, controller_named
 from src.engine.defs.base import Team
 from src.engine.defs.commands import Command
-from src.engine.replay import Recorder
+from src.engine.events import Event
+from src.engine.replay import Recorder, content_of
 from src.engine.state import BattleState
 from src.studio.errors import StudioError
+from src.studio.project import ProjectState
 
 MANUAL = "manual"
 """The controller of a team whose commands the user gives."""
 
 Due = Literal["manual", "controller", "over"]
 """Who gives the next command: the user, a controller, or no one (battle over)."""
+
+
+@dataclass(frozen=True)
+class LoggedCommand:
+    """The events that one command of the history added to the battle's log.
+
+    Attributes:
+        command: The command; None for the start of the battle.
+        first: Index in the log of the first of `events`.
+        events: The events, in order; the start of the battle holds the ones
+            before the first command.
+    """
+
+    command: Command | None
+    first: int
+    events: list[Event]
 
 
 class BattleSession:
@@ -43,6 +64,8 @@ class BattleSession:
         seed: Seed of the dice.
         controllers: The controller of each team: `MANUAL` or a name of
             `CONTROLLERS`.
+        lock: Held by whoever reads or changes the session, so that requests
+            handled at the same time do not meet it half changed.
     """
 
     def __init__(
@@ -76,9 +99,11 @@ class BattleSession:
         self.scenario = scenario
         self.seed = seed
         self.controllers = controllers
+        self.lock = threading.Lock()
         self._catalog = catalog
-        self._recorder = Recorder(catalog, scenario, seed)
+        self._content = content_of(catalog, scenario)
         self._commands: list[Command] = []
+        self._rebuild(0)
 
     @property
     def state(self) -> BattleState:
@@ -104,6 +129,55 @@ class BattleSession:
         team = self.state.units[turn.unit].team
         return "manual" if self.controllers[team] == MANUAL else "controller"
 
+    def is_stale(self, project: ProjectState) -> bool:
+        """Tells whether the project no longer holds what the battle is made of.
+
+        Args:
+            project: The state of the open project.
+
+        Returns:
+            True if the scenario can no longer be played, or if it or anything
+            it refers to differs from what the battle started with. The battle
+            itself keeps its own contents and goes on.
+        """
+        entry = project.entry("scenarios", self.scenario)
+        if entry is None or not entry.playable:
+            return True
+        return content_of(project.catalog, self.scenario) != self._content
+
+    def log(self) -> list[LoggedCommand]:
+        """Splits the log of the battle at the cursor by the command that wrote it.
+
+        Returns:
+            The start of the battle, then each command carried out, with its
+            events.
+        """
+        log = self.state.log
+        groups = [LoggedCommand(None, 0, log[: self._marks[0]])]
+        for index, command in enumerate(self._recorder.commands):
+            first, last = self._marks[index], self._marks[index + 1]
+            groups.append(LoggedCommand(command, first, log[first:last]))
+        return groups
+
+    def simulate(self, command: Command) -> Simulation:
+        """Plays a command on a copy of the battle, which stays as it was.
+
+        Args:
+            command: The command of the unit in turn.
+
+        Returns:
+            The copy after the command, played with neutral dice, and the
+            events the command added to its log.
+
+        Raises:
+            StudioError: If the rules refuse it (status 422, the reason as the
+                message).
+        """
+        try:
+            return self._recorder.simulate(command)
+        except IllegalCommand as refused:
+            raise StudioError(refused.reason, status=422) from refused
+
     def execute(self, command: Command) -> None:
         """Carries out a command given by the user; it becomes the end of the history.
 
@@ -119,7 +193,7 @@ class BattleSession:
                 message); the session is left as it was.
         """
         try:
-            self._recorder.execute(command)
+            self._carry_out(command)
         except IllegalCommand as refused:
             raise StudioError(refused.reason, status=422) from refused
         self._commands = self._recorder.commands
@@ -136,7 +210,7 @@ class BattleSession:
         if self.due == "over":
             raise StudioError("The battle is over", status=409)
         if self.cursor < self.total:
-            self._recorder.execute(self._commands[self.cursor])
+            self._carry_out(self._commands[self.cursor])
         elif self.due == "manual":
             raise StudioError("It is a manual team's turn", status=409)
         else:
@@ -180,10 +254,37 @@ class BattleSession:
                 status=422,
                 field="index",
             )
+        self._rebuild(index)
+
+    def _rebuild(self, index: int) -> None:
+        """Builds the battle again from the seed up to a point of the history."""
         recorder = Recorder(self._catalog, self.scenario, self.seed)
+        marks = [len(recorder.state.log)]
         for command in self._commands[:index]:
             recorder.execute(command)
+            marks.append(len(recorder.state.log))
         self._recorder = recorder
+        self._marks = marks
+
+    def _carry_out(self, command: Command) -> None:
+        """Carries out a command at the cursor and marks where its events end.
+
+        The rules refuse a command before changing anything, but an unexpected
+        error can come after the battle has changed, and then the battle is
+        built again at the cursor so that the session is as it was.
+
+        Raises:
+            IllegalCommand: If the rules refuse the command.
+        """
+        cursor = self.cursor
+        try:
+            self._recorder.execute(command)
+        except IllegalCommand:
+            raise
+        except Exception:
+            self._rebuild(cursor)
+            raise
+        self._marks.append(len(self.state.log))
 
     def _waits_for_the_user(self) -> bool:
         """Tells whether `run` has nothing to do: over, or a manual team to command."""
@@ -198,7 +299,7 @@ class BattleSession:
         name = self.controllers[self.state.units[turn.unit].team]
         try:
             command = controller_named(name)(self.state)
-            self._recorder.execute(command)
+            self._carry_out(command)
         except Exception as error:
             raise StudioError(
                 f'Something went wrong: the controller "{name}" failed',

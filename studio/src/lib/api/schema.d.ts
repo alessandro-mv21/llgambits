@@ -533,6 +533,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/battles/{battle_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Command
+         * @description Shows what a command of the unit in turn would do, and does nothing.
+         *
+         *     The dice are neutral: a chance below 100 percent fails, one of 100
+         *     succeeds, and a hit carries the chances it read. A command the rules refuse
+         *     is answered with 422 and the rules' reason as the message.
+         */
+        post: operations["preview_command_api_battles__battle_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/battles/{battle_id}/units/{unit_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unit Stats
+         * @description Breaks down the statistics of a unit at the cursor into their parts.
+         *
+         *     There is one entry for each base statistic and each resistance, with the
+         *     passives and statuses that count now.
+         */
+        get: operations["unit_stats_api_battles__battle_id__units__unit_id__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/battles/{battle_id}/step": {
         parameters: {
             query?: never;
@@ -691,6 +738,11 @@ export interface components {
          *         forecast: The entries of the timeline after the turn in progress,
          *             the next one first; empty when the battle is over.
          *         commands: What the user can do; empty unless `due` is `manual`.
+         *         stale: Whether the project no longer holds what the battle is made of:
+         *             something it uses changed, or the scenario cannot be played now.
+         *             The battle goes on with the contents it started with.
+         *         log: The events of the battle up to the cursor, by command: the start,
+         *             then one group for each command carried out.
          */
         BattleView: {
             /** Id */
@@ -713,6 +765,10 @@ export interface components {
             /** Forecast */
             forecast: components["schemas"]["ForecastEntry"][];
             commands: components["schemas"]["LegalCommands"];
+            /** Stale */
+            stale: boolean;
+            /** Log */
+            log: components["schemas"]["LogGroup"][];
         };
         /**
          * BoardDef
@@ -993,6 +1049,55 @@ export interface components {
             error: components["schemas"]["ErrorBody"];
         };
         /**
+         * EventKind
+         * @description What happened. The value is the name used in files, logs and fingerprints.
+         *
+         *     Next to each kind, the cause, the subject and the keys of `Event.data`.
+         *     Where a hit is written, the event carries `Event.hit`. "Unit" and "bearer"
+         *     are unit ids; a cell is `(x, y)`; `null` is `None`. Kinds of the same line
+         *     of the specification table share the same layout.
+         * @enum {string}
+         */
+        EventKind: "battle_started" | "turn_started" | "turn_skipped" | "turn_closing" | "turn_ended" | "battle_ended" | "skill_used" | "charge_started" | "charge_canceled" | "unit_turned" | "step" | "hit_evaded" | "hit_incoming" | "hit_absorbed" | "hit_concluded" | "damage" | "heal" | "hp_lost" | "hp_capped" | "knocked_out" | "revived" | "status_applied" | "status_removed" | "charges_changed" | "zone_created" | "zone_removed" | "resource_changed" | "readiness_changed" | "extra_turn" | "dialogue" | "variable_changed" | "objective_changed" | "unit_entered" | "unit_exited" | "reaction_fired" | "reaction_blocked" | "effect_skipped" | "numeric_overflow" | "entry_failed";
+        /**
+         * EventView
+         * @description A fact of the battle.
+         *
+         *     Attributes:
+         *         n: Index of the event in the log of the battle.
+         *         kind: What happened.
+         *         text: The event told in one line.
+         *         cause: Id of the unit that provoked it, if any.
+         *         subject: Id of the unit it happens to, if any.
+         *         reaction: `n` of the `reaction_fired` event of the nearest reaction it
+         *             descends from; None if it descends from none.
+         *         log_only: Whether the event is one that only the log keeps, and that
+         *             nothing in the battle can react to.
+         *         data: What the event says besides the above; the keys depend on the
+         *             kind.
+         *         hit: The hit it belongs to, if any.
+         */
+        EventView: {
+            /** N */
+            n: number;
+            kind: components["schemas"]["EventKind"];
+            /** Text */
+            text: string;
+            /** Cause */
+            cause: string | null;
+            /** Subject */
+            subject: string | null;
+            /** Reaction */
+            reaction: number | null;
+            /** Log Only */
+            log_only: boolean;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            hit: components["schemas"]["HitView"] | null;
+        };
+        /**
          * Facing
          * @description Way a unit is turned on the grid.
          * @enum {string}
@@ -1027,6 +1132,39 @@ export interface components {
             index: number;
         };
         /**
+         * HitView
+         * @description The hit an event belongs to.
+         *
+         *     Attributes:
+         *         source: Id of the unit that makes the hit.
+         *         target: Id of the unit that receives it.
+         *         skill: Id of the skill that made it.
+         *         direction: Where the hit comes from, relative to the target.
+         *         critical: Whether it is a critical hit.
+         *         element: Id of the element of the damage.
+         *         crit_chance: The critical chance of the source that the hit read, in
+         *             percent; None while it is not read yet.
+         *         dodge_chance: The dodge chance of the target that the hit read, in
+         *             percent; None until it is read.
+         */
+        HitView: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Skill */
+            skill: string;
+            direction: components["schemas"]["Direction"];
+            /** Critical */
+            critical: boolean;
+            /** Element */
+            element: string;
+            /** Crit Chance */
+            crit_chance: number | null;
+            /** Dodge Chance */
+            dodge_chance: number | null;
+        };
+        /**
          * LegalCommands
          * @description What the unit in turn can be told to do; empty when no user is due.
          *
@@ -1043,6 +1181,27 @@ export interface components {
             skills: components["schemas"]["SkillOption"][];
             /** End Turn */
             end_turn: (components["schemas"]["Facing"] | null)[];
+        };
+        /**
+         * LogGroup
+         * @description The events one command caused.
+         *
+         *     Attributes:
+         *         index: Position of the command in the history; None for the start of
+         *             the battle.
+         *         label: The command in words, `Start` for the start.
+         *         unit: Id of the unit that gave the command; None for the start.
+         *         events: The events, in order.
+         */
+        LogGroup: {
+            /** Index */
+            index: number | null;
+            /** Label */
+            label: string;
+            /** Unit */
+            unit: string | null;
+            /** Events */
+            events: components["schemas"]["EventView"][];
         };
         /**
          * MoveCommand
@@ -1204,6 +1363,21 @@ export interface components {
             problems: components["schemas"]["Problem"][];
             /** Revision */
             revision: number;
+        };
+        /**
+         * Preview
+         * @description What a command would do, without doing it.
+         *
+         *     Attributes:
+         *         events: The events it would add to the log, with the dice neutral:
+         *             chances below 100 percent fail and those of 100 succeed.
+         *         units: The units after it.
+         */
+        Preview: {
+            /** Events */
+            events: components["schemas"]["EventView"][];
+            /** Units */
+            units: components["schemas"]["UnitInBattle"][];
         };
         /**
          * Problem
@@ -1574,6 +1748,55 @@ export interface components {
             problem: string | null;
             /** Aims */
             aims: components["schemas"]["AimOption"][];
+        };
+        /**
+         * StatPartView
+         * @description A modifier that counts toward a statistic.
+         *
+         *     Attributes:
+         *         source: `passive:<id>` or `status:<id>`.
+         *         name: Name of that passive or status.
+         *         op: `add` or `mul`.
+         *         value: What it adds, or the percentage it multiplies by.
+         *         text: The modifier as a sentence.
+         */
+        StatPartView: {
+            /** Source */
+            source: string;
+            /** Name */
+            name: string;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "add" | "mul";
+            /** Value */
+            value: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * StatView
+         * @description A statistic of a unit and what it is made of.
+         *
+         *     Attributes:
+         *         name: Name of the statistic.
+         *         base: Its value before any modifier.
+         *         parts: The modifiers that count now, in the order they apply.
+         *         unlimited: The value before the limits of the statistic.
+         *         value: The effective value.
+         */
+        StatView: {
+            /** Name */
+            name: string;
+            /** Base */
+            base: number;
+            /** Parts */
+            parts: components["schemas"]["StatPartView"][];
+            /** Unlimited */
+            unlimited: number;
+            /** Value */
+            value: number;
         };
         /**
          * StateView
@@ -2742,6 +2965,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BattleView"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_command_api_battles__battle_id__preview_post: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unit_stats_api_battles__battle_id__units__unit_id__stats_get: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: never;
+            path: {
+                battle_id: string;
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatView"][];
                 };
             };
             /** @description Default Response */

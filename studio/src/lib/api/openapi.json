@@ -1313,6 +1313,133 @@
         }
       }
     },
+    "/api/battles/{battle_id}/preview": {
+      "post": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Preview Command",
+        "description": "Shows what a command of the unit in turn would do, and does nothing.\n\nThe dice are neutral: a chance below 100 percent fails, one of 100\nsucceeds, and a hit carries the chances it read. A command the rules refuse\nis answered with 422 and the rules' reason as the message.",
+        "operationId": "preview_command_api_battles__battle_id__preview_post",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/battles/{battle_id}/units/{unit_id}/stats": {
+      "get": {
+        "tags": [
+          "battles"
+        ],
+        "summary": "Unit Stats",
+        "description": "Breaks down the statistics of a unit at the cursor into their parts.\n\nThere is one entry for each base statistic and each resistance, with the\npassives and statuses that count now.",
+        "operationId": "unit_stats_api_battles__battle_id__units__unit_id__stats_get",
+        "parameters": [
+          {
+            "name": "battle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Battle Id"
+            }
+          },
+          {
+            "name": "unit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Unit Id"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatView"
+                  },
+                  "title": "Response Unit Stats Api Battles  Battle Id  Units  Unit Id  Stats Get"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/battles/{battle_id}/step": {
       "post": {
         "tags": [
@@ -1673,6 +1800,17 @@
           },
           "commands": {
             "$ref": "#/components/schemas/LegalCommands"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "log": {
+            "items": {
+              "$ref": "#/components/schemas/LogGroup"
+            },
+            "type": "array",
+            "title": "Log"
           }
         },
         "type": "object",
@@ -1686,10 +1824,12 @@
           "due",
           "state",
           "forecast",
-          "commands"
+          "commands",
+          "stale",
+          "log"
         ],
         "title": "BattleView",
-        "description": "A battle at its cursor.\n\nAttributes:\n    id: Id of the session.\n    scenario: Id of the scenario.\n    seed: Seed of the dice.\n    controllers: Who plays each team.\n    cursor: Commands carried out.\n    total: Commands of the history, those after the cursor included.\n    due: Who gives the next command: the user, a controller or no one.\n    state: The state of the battle.\n    forecast: The entries of the timeline after the turn in progress,\n        the next one first; empty when the battle is over.\n    commands: What the user can do; empty unless `due` is `manual`."
+        "description": "A battle at its cursor.\n\nAttributes:\n    id: Id of the session.\n    scenario: Id of the scenario.\n    seed: Seed of the dice.\n    controllers: Who plays each team.\n    cursor: Commands carried out.\n    total: Commands of the history, those after the cursor included.\n    due: Who gives the next command: the user, a controller or no one.\n    state: The state of the battle.\n    forecast: The entries of the timeline after the turn in progress,\n        the next one first; empty when the battle is over.\n    commands: What the user can do; empty unless `due` is `manual`.\n    stale: Whether the project no longer holds what the battle is made of:\n        something it uses changed, or the scenario cannot be played now.\n        The battle goes on with the contents it started with.\n    log: The events of the battle up to the cursor, by command: the start,\n        then one group for each command carried out."
       },
       "BoardDef": {
         "properties": {
@@ -2234,6 +2374,133 @@
         "title": "ErrorResponse",
         "description": "The JSON body of every error response; declared in the OpenAPI description."
       },
+      "EventKind": {
+        "type": "string",
+        "enum": [
+          "battle_started",
+          "turn_started",
+          "turn_skipped",
+          "turn_closing",
+          "turn_ended",
+          "battle_ended",
+          "skill_used",
+          "charge_started",
+          "charge_canceled",
+          "unit_turned",
+          "step",
+          "hit_evaded",
+          "hit_incoming",
+          "hit_absorbed",
+          "hit_concluded",
+          "damage",
+          "heal",
+          "hp_lost",
+          "hp_capped",
+          "knocked_out",
+          "revived",
+          "status_applied",
+          "status_removed",
+          "charges_changed",
+          "zone_created",
+          "zone_removed",
+          "resource_changed",
+          "readiness_changed",
+          "extra_turn",
+          "dialogue",
+          "variable_changed",
+          "objective_changed",
+          "unit_entered",
+          "unit_exited",
+          "reaction_fired",
+          "reaction_blocked",
+          "effect_skipped",
+          "numeric_overflow",
+          "entry_failed"
+        ],
+        "title": "EventKind",
+        "description": "What happened. The value is the name used in files, logs and fingerprints.\n\nNext to each kind, the cause, the subject and the keys of `Event.data`.\nWhere a hit is written, the event carries `Event.hit`. \"Unit\" and \"bearer\"\nare unit ids; a cell is `(x, y)`; `null` is `None`. Kinds of the same line\nof the specification table share the same layout."
+      },
+      "EventView": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EventKind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction"
+          },
+          "log_only": {
+            "type": "boolean",
+            "title": "Log Only"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "hit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HitView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "kind",
+          "text",
+          "cause",
+          "subject",
+          "reaction",
+          "log_only",
+          "data",
+          "hit"
+        ],
+        "title": "EventView",
+        "description": "A fact of the battle.\n\nAttributes:\n    n: Index of the event in the log of the battle.\n    kind: What happened.\n    text: The event told in one line.\n    cause: Id of the unit that provoked it, if any.\n    subject: Id of the unit it happens to, if any.\n    reaction: `n` of the `reaction_fired` event of the nearest reaction it\n        descends from; None if it descends from none.\n    log_only: Whether the event is one that only the log keeps, and that\n        nothing in the battle can react to.\n    data: What the event says besides the above; the keys depend on the\n        kind.\n    hit: The hit it belongs to, if any."
+      },
       "Facing": {
         "type": "string",
         "enum": [
@@ -2290,6 +2557,68 @@
         "title": "GoTo",
         "description": "Body of the route that moves the cursor.\n\nAttributes:\n    index: Number of commands to have carried out, from 0 to the total."
       },
+      "HitView": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "critical": {
+            "type": "boolean",
+            "title": "Critical"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "crit_chance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crit Chance"
+          },
+          "dodge_chance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dodge Chance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "skill",
+          "direction",
+          "critical",
+          "element",
+          "crit_chance",
+          "dodge_chance"
+        ],
+        "title": "HitView",
+        "description": "The hit an event belongs to.\n\nAttributes:\n    source: Id of the unit that makes the hit.\n    target: Id of the unit that receives it.\n    skill: Id of the skill that made it.\n    direction: Where the hit comes from, relative to the target.\n    critical: Whether it is a critical hit.\n    element: Id of the element of the damage.\n    crit_chance: The critical chance of the source that the hit read, in\n        percent; None while it is not read yet.\n    dodge_chance: The dodge chance of the target that the hit read, in\n        percent; None until it is read."
+      },
       "LegalCommands": {
         "properties": {
           "moves": {
@@ -2329,6 +2658,52 @@
         ],
         "title": "LegalCommands",
         "description": "What the unit in turn can be told to do; empty when no user is due.\n\nAttributes:\n    moves: Each cell it can reach, with its path.\n    skills: Every skill it has, usable or not.\n    end_turn: The facings it can end the turn with, the current one\n        first; one `None` without a grid."
+      },
+      "LogGroup": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventView"
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "label",
+          "unit",
+          "events"
+        ],
+        "title": "LogGroup",
+        "description": "The events one command caused.\n\nAttributes:\n    index: Position of the command in the history; None for the start of\n        the battle.\n    label: The command in words, `Start` for the start.\n    unit: Id of the unit that gave the command; None for the start.\n    events: The events, in order."
       },
       "MoveCommand": {
         "properties": {
@@ -2576,6 +2951,31 @@
         ],
         "title": "PresentationView",
         "description": "The presentation of the project with what the studio knows about it.\n\nAttributes:\n    data: What could be read of the file, shaped as `PresentationFile`\n        (its schema is in the schemas file): the entries that validate (see\n        `read_presentation`), an empty presentation when there is no file.\n        A value that is not set is left out.\n    hash: Names this version of the file's text: a save says which hash it\n        started from, so that it can tell whether the file changed since.\n    problems: The problems of the file, each with the path of its entry in\n        `field`; also listed among the project's problems.\n    revision: The project's revision this view comes from."
+      },
+      "Preview": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventView"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitInBattle"
+            },
+            "type": "array",
+            "title": "Units"
+          }
+        },
+        "type": "object",
+        "required": [
+          "events",
+          "units"
+        ],
+        "title": "Preview",
+        "description": "What a command would do, without doing it.\n\nAttributes:\n    events: The events it would add to the log, with the dice neutral:\n        chances below 100 percent fail and those of 100 succeed.\n    units: The units after it."
       },
       "Problem": {
         "properties": {
@@ -3197,6 +3597,81 @@
         ],
         "title": "SkillOption",
         "description": "A skill of the unit in turn.\n\nAttributes:\n    skill: Id of the skill.\n    name: Its name.\n    problem: Why the unit cannot use it now; None when it can.\n    aims: Where it can be aimed; empty when it has a problem."
+      },
+      "StatPartView": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "add",
+              "mul"
+            ],
+            "title": "Op"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "op",
+          "value",
+          "text"
+        ],
+        "title": "StatPartView",
+        "description": "A modifier that counts toward a statistic.\n\nAttributes:\n    source: `passive:<id>` or `status:<id>`.\n    name: Name of that passive or status.\n    op: `add` or `mul`.\n    value: What it adds, or the percentage it multiplies by.\n    text: The modifier as a sentence."
+      },
+      "StatView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "base": {
+            "type": "integer",
+            "title": "Base"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/StatPartView"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "unlimited": {
+            "type": "integer",
+            "title": "Unlimited"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "base",
+          "parts",
+          "unlimited",
+          "value"
+        ],
+        "title": "StatView",
+        "description": "A statistic of a unit and what it is made of.\n\nAttributes:\n    name: Name of the statistic.\n    base: Its value before any modifier.\n    parts: The modifiers that count now, in the order they apply.\n    unlimited: The value before the limits of the statistic.\n    value: The effective value."
       },
       "StateView": {
         "properties": {

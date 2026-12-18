@@ -8,25 +8,39 @@ The studio shows what these routes say and decides nothing: legality, reasons,
 areas, recipients and directions all come from the engine.
 """
 
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
 
 from src.engine.commands import aims_for, legal_commands, recipients_for, skill_problem
-from src.engine.content.sentences import catalog_namer, describe_objective, with_units
+from src.engine.content.sentences import (
+    Namer,
+    catalog_namer,
+    describe_modifier,
+    describe_objective,
+    with_units,
+)
 from src.engine.controller import CONTROLLERS
 from src.engine.defs.base import Cell, Direction, Facing, Result, Team, UnitStatus
-from src.engine.defs.commands import Command, EndTurnCommand, MoveCommand
+from src.engine.defs.commands import (
+    Command,
+    EndTurnCommand,
+    MoveCommand,
+    SkillCommand,
+)
 from src.engine.defs.scenario import BoardDef
+from src.engine.defs.stats import BASE_STATS
+from src.engine.describe import cell_text, describe
+from src.engine.events import LOG_ONLY, Event, EventKind
 from src.engine.space import hit_direction
 from src.engine.state import BattleState, UnitState
-from src.engine.stats import stat
+from src.engine.stats import StatBreakdown, stat, stat_breakdown
 from src.engine.targeting import area_cells, split_aim
 from src.engine.timeline import turn_order
 from src.studio.battles import BattleSession, BattleSessions, Due
 from src.studio.errors import StudioError
-from src.studio.project import Project
+from src.studio.project import Project, ProjectState
 from src.studio.routes.content import find_entry
 from src.studio.routes.deps import CurrentProject, workspace
 from src.studio.writes import require_open
@@ -333,6 +347,127 @@ class LegalCommands(BaseModel):
     end_turn: list[Facing | None]
 
 
+class HitView(BaseModel):
+    """The hit an event belongs to.
+
+    Attributes:
+        source: Id of the unit that makes the hit.
+        target: Id of the unit that receives it.
+        skill: Id of the skill that made it.
+        direction: Where the hit comes from, relative to the target.
+        critical: Whether it is a critical hit.
+        element: Id of the element of the damage.
+        crit_chance: The critical chance of the source that the hit read, in
+            percent; None while it is not read yet.
+        dodge_chance: The dodge chance of the target that the hit read, in
+            percent; None until it is read.
+    """
+
+    source: str
+    target: str
+    skill: str
+    direction: Direction
+    critical: bool
+    element: str
+    crit_chance: int | None
+    dodge_chance: int | None
+
+
+class EventView(BaseModel):
+    """A fact of the battle.
+
+    Attributes:
+        n: Index of the event in the log of the battle.
+        kind: What happened.
+        text: The event told in one line.
+        cause: Id of the unit that provoked it, if any.
+        subject: Id of the unit it happens to, if any.
+        reaction: `n` of the `reaction_fired` event of the nearest reaction it
+            descends from; None if it descends from none.
+        log_only: Whether the event is one that only the log keeps, and that
+            nothing in the battle can react to.
+        data: What the event says besides the above; the keys depend on the
+            kind.
+        hit: The hit it belongs to, if any.
+    """
+
+    n: int
+    kind: EventKind
+    text: str
+    cause: str | None
+    subject: str | None
+    reaction: int | None
+    log_only: bool
+    data: dict[str, Any]
+    hit: HitView | None
+
+
+class LogGroup(BaseModel):
+    """The events one command caused.
+
+    Attributes:
+        index: Position of the command in the history; None for the start of
+            the battle.
+        label: The command in words, `Start` for the start.
+        unit: Id of the unit that gave the command; None for the start.
+        events: The events, in order.
+    """
+
+    index: int | None
+    label: str
+    unit: str | None
+    events: list[EventView]
+
+
+class Preview(BaseModel):
+    """What a command would do, without doing it.
+
+    Attributes:
+        events: The events it would add to the log, with the dice neutral:
+            chances below 100 percent fail and those of 100 succeed.
+        units: The units after it.
+    """
+
+    events: list[EventView]
+    units: list[UnitInBattle]
+
+
+class StatPartView(BaseModel):
+    """A modifier that counts toward a statistic.
+
+    Attributes:
+        source: `passive:<id>` or `status:<id>`.
+        name: Name of that passive or status.
+        op: `add` or `mul`.
+        value: What it adds, or the percentage it multiplies by.
+        text: The modifier as a sentence.
+    """
+
+    source: str
+    name: str
+    op: Literal["add", "mul"]
+    value: int
+    text: str
+
+
+class StatView(BaseModel):
+    """A statistic of a unit and what it is made of.
+
+    Attributes:
+        name: Name of the statistic.
+        base: Its value before any modifier.
+        parts: The modifiers that count now, in the order they apply.
+        unlimited: The value before the limits of the statistic.
+        value: The effective value.
+    """
+
+    name: str
+    base: int
+    parts: list[StatPartView]
+    unlimited: int
+    value: int
+
+
 class BattleView(BaseModel):
     """A battle at its cursor.
 
@@ -348,6 +483,11 @@ class BattleView(BaseModel):
         forecast: The entries of the timeline after the turn in progress,
             the next one first; empty when the battle is over.
         commands: What the user can do; empty unless `due` is `manual`.
+        stale: Whether the project no longer holds what the battle is made of:
+            something it uses changed, or the scenario cannot be played now.
+            The battle goes on with the contents it started with.
+        log: The events of the battle up to the cursor, by command: the start,
+            then one group for each command carried out.
     """
 
     id: str
@@ -360,6 +500,8 @@ class BattleView(BaseModel):
     state: StateView
     forecast: list[ForecastEntry]
     commands: LegalCommands
+    stale: bool
+    log: list[LogGroup]
 
 
 def checked_project(
@@ -517,8 +659,7 @@ def _aim_option(
 
 def _legal_commands(state: BattleState) -> LegalCommands:
     turn = state.turn
-    if turn is None:
-        return LegalCommands(moves=[], skills=[], end_turn=[])
+    assert turn is not None, "commands are asked for only during a turn"
     legal = legal_commands(state)
     skills = []
     for skill in state.units[turn.unit].skills:
@@ -539,8 +680,108 @@ def _legal_commands(state: BattleState) -> LegalCommands:
     )
 
 
-def battle_view(session: BattleSession) -> BattleView:
-    """Describes a battle at its cursor."""
+def _unit_names(state: BattleState) -> dict[str, str]:
+    return {unit.id: unit.name for unit in state.units.values()}
+
+
+def _event_view(n: int, event: Event, names: dict[str, str]) -> EventView:
+    hit = event.hit
+    data = event.to_json()["data"]
+    assert isinstance(data, dict)
+    return EventView(
+        n=n,
+        kind=event.kind,
+        text=describe(event, names),
+        cause=event.cause,
+        subject=event.subject,
+        reaction=event.reaction,
+        log_only=event.kind in LOG_ONLY,
+        data=data,
+        hit=None
+        if hit is None
+        else HitView(
+            source=hit.source,
+            target=hit.target,
+            skill=hit.skill,
+            direction=hit.direction,
+            critical=hit.critical,
+            element=hit.element,
+            crit_chance=hit.crit_chance,
+            dodge_chance=hit.dodge_chance,
+        ),
+    )
+
+
+def _event_views(
+    first: int, events: list[Event], names: dict[str, str]
+) -> list[EventView]:
+    return [_event_view(first + i, event, names) for i, event in enumerate(events)]
+
+
+def _label(command: Command | None, state: BattleState, names: dict[str, str]) -> str:
+    """Tells a command in words: `Moves to (3, 2)`, `Fireball on Lune`."""
+    if command is None:
+        return "Start"
+    if isinstance(command, MoveCommand):
+        return f"Moves to {cell_text(command.path[-1])}"
+    if isinstance(command, EndTurnCommand):
+        if command.facing is None:
+            return "Ends the turn"
+        return f"Ends the turn facing {command.facing.value}"
+    assert isinstance(command, SkillCommand)
+    label = state.catalog.skills[command.skill].name
+    if command.aim is not None:
+        return f"{label} at {cell_text(command.aim)}"
+    if command.target is not None:
+        return f"{label} on {names.get(command.target, command.target)}"
+    return label
+
+
+def _log(session: BattleSession) -> list[LogGroup]:
+    state = session.state
+    names = _unit_names(state)
+    return [
+        LogGroup(
+            index=None if logged.command is None else i - 1,
+            label=_label(logged.command, state, names),
+            unit=None if logged.command is None else logged.command.unit,
+            events=_event_views(logged.first, logged.events, names),
+        )
+        for i, logged in enumerate(session.log())
+    ]
+
+
+def _stat_view(breakdown: StatBreakdown, state: BattleState, name: Namer) -> StatView:
+    sources = {"passive": state.catalog.passives, "status": state.catalog.statuses}
+    parts = []
+    for part in breakdown.parts:
+        kind, _, content_id = part.source.partition(":")
+        parts.append(
+            StatPartView(
+                source=part.source,
+                name=sources[kind][content_id].name,
+                op=part.op,
+                value=part.value,
+                text=describe_modifier(part.modifier, name),
+            )
+        )
+    return StatView(
+        name=breakdown.name,
+        base=breakdown.base,
+        parts=parts,
+        unlimited=breakdown.unlimited,
+        value=breakdown.value,
+    )
+
+
+def battle_view(session: BattleSession, project: ProjectState) -> BattleView:
+    """Describes a battle at its cursor.
+
+    Args:
+        session: The battle.
+        project: The state of the open project, to tell whether the battle is
+            stale.
+    """
     state = session.state
     controllers = session.controllers
     return BattleView(
@@ -558,6 +799,8 @@ def battle_view(session: BattleSession) -> BattleView:
         commands=_legal_commands(state)
         if session.due == "manual"
         else LegalCommands(moves=[], skills=[], end_turn=[]),
+        stale=session.is_stale(project),
+        log=_log(session),
     )
 
 
@@ -593,57 +836,108 @@ def start_battle(
         },
     )
     sessions.add(session)
-    return battle_view(session)
+    return battle_view(session, state)
 
 
 @router.get("/battles/{battle_id}")
-def get_battle(battle_id: str, sessions: Sessions) -> BattleView:
+def get_battle(battle_id: str, project: OpenProject, sessions: Sessions) -> BattleView:
     """Answers the view of a battle."""
-    return battle_view(sessions.get(battle_id))
+    session = sessions.get(battle_id)
+    with session.lock:
+        return battle_view(session, project.state())
 
 
 @router.post("/battles/{battle_id}/commands")
-def give_command(battle_id: str, body: PlayCommand, sessions: Sessions) -> BattleView:
+def give_command(
+    battle_id: str, body: PlayCommand, project: OpenProject, sessions: Sessions
+) -> BattleView:
     """Carries out a command of the unit in turn.
 
     A command the rules refuse is answered with 422 and the rules' reason as
     the message. Commands after the cursor are discarded.
     """
     session = sessions.get(battle_id)
-    session.execute(body.command)
-    return battle_view(session)
+    with session.lock:
+        session.execute(body.command)
+        return battle_view(session, project.state())
+
+
+@router.post("/battles/{battle_id}/preview")
+def preview_command(battle_id: str, body: PlayCommand, sessions: Sessions) -> Preview:
+    """Shows what a command of the unit in turn would do, and does nothing.
+
+    The dice are neutral: a chance below 100 percent fails, one of 100
+    succeeds, and a hit carries the chances it read. A command the rules refuse
+    is answered with 422 and the rules' reason as the message.
+    """
+    session = sessions.get(battle_id)
+    with session.lock:
+        simulation = session.simulate(body.command)
+    state = simulation.state
+    first = len(state.log) - len(simulation.events)
+    return Preview(
+        events=_event_views(first, simulation.events, _unit_names(state)),
+        units=[_unit_view(state, unit) for unit in state.units.values()],
+    )
+
+
+@router.get("/battles/{battle_id}/units/{unit_id}/stats")
+def unit_stats(battle_id: str, unit_id: str, sessions: Sessions) -> list[StatView]:
+    """Breaks down the statistics of a unit at the cursor into their parts.
+
+    There is one entry for each base statistic and each resistance, with the
+    passives and statuses that count now.
+    """
+    session = sessions.get(battle_id)
+    with session.lock:
+        state = session.state
+        if unit_id not in state.units:
+            raise StudioError(f'No unit "{unit_id}" in the battle', status=404)
+        name = with_units(catalog_namer(state.catalog), state.scenario)
+        names = [*BASE_STATS, *(f"resistance.{e}" for e in state.catalog.elements)]
+        return [
+            _stat_view(stat_breakdown(state, unit_id, stat_name), state, name)
+            for stat_name in names
+        ]
 
 
 @router.post("/battles/{battle_id}/step")
-def step_battle(battle_id: str, sessions: Sessions) -> BattleView:
+def step_battle(battle_id: str, project: OpenProject, sessions: Sessions) -> BattleView:
     """Carries out one command: the next of the history, else a controller's.
 
     Refused (409) when the battle is over or the team in turn is manual and the
     history has nothing left.
     """
     session = sessions.get(battle_id)
-    session.step()
-    return battle_view(session)
+    with session.lock:
+        session.step()
+        return battle_view(session, project.state())
 
 
 @router.post("/battles/{battle_id}/run")
-def run_battle(battle_id: str, sessions: Sessions) -> BattleView:
+def run_battle(battle_id: str, project: OpenProject, sessions: Sessions) -> BattleView:
     """Steps until the battle is over or a manual team has to command."""
     session = sessions.get(battle_id)
-    session.run()
-    return battle_view(session)
+    with session.lock:
+        session.run()
+        return battle_view(session, project.state())
 
 
 @router.post("/battles/{battle_id}/goto")
-def goto_battle(battle_id: str, body: GoTo, sessions: Sessions) -> BattleView:
+def goto_battle(
+    battle_id: str, body: GoTo, project: OpenProject, sessions: Sessions
+) -> BattleView:
     """Moves the battle to a point of its history, which is kept."""
     session = sessions.get(battle_id)
-    session.goto(body.index)
-    return battle_view(session)
+    with session.lock:
+        session.goto(body.index)
+        return battle_view(session, project.state())
 
 
 @router.delete("/battles/{battle_id}", status_code=204)
 def delete_battle(battle_id: str, sessions: Sessions) -> Response:
     """Forgets a battle."""
-    sessions.drop(battle_id)
+    session = sessions.get(battle_id)
+    with session.lock:
+        sessions.drop(battle_id)
     return Response(status_code=204)

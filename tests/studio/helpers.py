@@ -28,3 +28,51 @@ def open_sampler(client: TestClient) -> Path:
     response = client.post("/api/projects/example", json={"name": "Copy"})
     assert response.status_code == 200
     return Path(response.json()["path"])
+
+
+MANUAL = {"player": "manual", "opponent": "manual"}
+BASIC = {"player": "basic", "opponent": "basic"}
+
+
+def start(
+    client: TestClient,
+    folder: Path,
+    scenario: str = "two_vs_two",
+    controllers: dict[str, str] = MANUAL,
+    seed: int = 7,
+) -> dict:
+    response = client.post(
+        "/api/battles",
+        params={"project": str(folder)},
+        json={"scenario": scenario, "seed": seed, "controllers": controllers},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def call(client: TestClient, folder: Path, method: str, path: str, **body):
+    return client.request(
+        method, f"/api/battles{path}", params={"project": str(folder)}, **body
+    )
+
+
+def view(client: TestClient, folder: Path, battle: dict) -> dict:
+    response = call(client, folder, "GET", f"/{battle['id']}")
+    assert response.status_code == 200
+    return response.json()
+
+
+def end_turn(battle: dict) -> dict:
+    """An end-of-turn command of the unit in turn, from the legal ones of the view."""
+    unit = battle["state"]["turn"]["unit"]
+    return {
+        "type": "end_turn",
+        "unit": unit,
+        "facing": battle["commands"]["end_turn"][0],
+    }
+
+
+def play(client: TestClient, folder: Path, battle: dict, command: dict):
+    return call(
+        client, folder, "POST", f"/{battle['id']}/commands", json={"command": command}
+    )
