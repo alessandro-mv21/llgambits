@@ -1,0 +1,84 @@
+{
+  "format": 2,
+  "id": "undertale_froggit",
+  "name": "Froggit (Undertale)",
+  "units": [
+    {"id": "frisk", "unit": "frisk", "team": "player"},
+    {"id": "froggit", "unit": "froggit", "team": "opponent"}
+  ],
+  "objectives": [
+    {
+      "id": "no_enemies",
+      "result": "victory",
+      "text": "Win the encounter",
+      "condition": {
+        "compare": {"quantity": "count", "team": "opponent"},
+        "op": "=",
+        "value": 0
+      }
+    },
+    {
+      "id": "frisk_down",
+      "result": "defeat",
+      "text": "Frisk must not fall",
+      "condition": {"unit_state": "ko", "of": "frisk"}
+    }
+  ],
+  "direction": [
+    {
+      "trigger": {"event": "skill_used", "target": "froggit", "skill": "compliment"},
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "froggit_compliment",
+            "lines": [
+              {
+                "speaker": "Narrator",
+                "text": "Froggit didn't understand what you said, but was flattered anyway."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {"event": "skill_used", "target": "froggit", "skill": "spare"},
+      "condition": {
+        "compare": {"quantity": "resource", "resource": "mood", "of": "froggit"},
+        "op": "=",
+        "value": 0
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "froggit_stays",
+            "lines": [
+              {"speaker": "Narrator", "text": "Froggit doesn't seem to want to leave."}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {"event": "turn_started", "subject": {"unit": "frisk"}},
+      "condition": {
+        "compare": {"quantity": "resource", "resource": "mood", "of": "froggit"},
+        "op": ">=",
+        "value": 1
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "froggit_reluctant",
+            "lines": [
+              {"speaker": "Narrator", "text": "Froggit seems reluctant to fight you."}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "id": "compliment",
+  "name": "Compliment",
+  "max_distance": 1,
+  "effects": [
+    {
+      "effect": {"type": "gain_resource", "resource": "mood", "amount": 1},
+      "sides": ["enemy"]
+    }
+  ]
+}

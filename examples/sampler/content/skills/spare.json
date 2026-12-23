@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "id": "spare",
+  "name": "Spare",
+  "max_distance": 1,
+  "effects": [
+    {
+      "effect": {"type": "exit", "reason": "spared"},
+      "if": {
+        "compare": {"quantity": "resource", "resource": "mood", "of": "other"},
+        "op": ">=",
+        "value": 1
+      },
+      "sides": ["enemy"]
+    }
+  ]
+}

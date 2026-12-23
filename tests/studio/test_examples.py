@@ -28,7 +28,7 @@ from tests.studio.test_batches import batches, started, wait_finished
 
 REPLAYS = ROOT / "examples" / "sampler" / "replays"
 
-REFERENCE = ["lampmaster", "e33_advanced", "fft_story"]
+REFERENCE = ["lampmaster", "e33_advanced", "fft_story", "undertale_froggit"]
 """The reference battles: each is a scenario of the example project with a
 shipped replay of the same name."""
 
@@ -622,3 +622,73 @@ def test_fft_story_wiegraf_changes_phase_under_half_of_his_hp() -> None:
     assert state.log.index(sword) > state.log.index(phase)
     [blow] = [e for e in events(state, EventKind.DAMAGE) if e.hit.skill == "holy_sword"]
     assert blow.data["steps"][0] == ("base", 31 * 150 // 100)
+
+
+def spoken(state: BattleState) -> list[tuple[object, str]]:
+    """The dialogues of the log in order, each as its id and its first line."""
+    return [
+        (event.data["id"], event.data["lines"][0]["text"])
+        for event in events(state, EventKind.DIALOGUE)
+    ]
+
+
+def test_undertale_froggit_is_won_without_a_ko() -> None:
+    state = played("undertale_froggit")
+    assert state.outcome is not None
+    assert state.outcome.result == Result.VICTORY
+    assert state.outcome.objectives == ("no_enemies",)
+    assert not events(state, EventKind.KNOCKED_OUT)
+    [exit_] = events(state, EventKind.UNIT_EXITED)
+    assert (exit_.subject, exit_.cause, exit_.data["reason"]) == (
+        "froggit",
+        "frisk",
+        "spared",
+    )
+    assert state.units["froggit"].hp > 0
+
+
+def test_undertale_froggit_compliment_raises_mood_and_deals_no_damage() -> None:
+    state = played("undertale_froggit")
+    [compliment] = events(state, EventKind.SKILL_USED, skill="compliment")
+    [mood] = events(state, EventKind.RESOURCE_CHANGED, resource="mood")
+    assert (mood.subject, mood.cause) == ("froggit", "frisk")
+    assert (mood.data["before"], mood.data["after"]) == (0, 1)
+    assert state.log.index(compliment) < state.log.index(mood)
+    assert not [e for e in events(state, EventKind.DAMAGE, subject="froggit")], (
+        "Frisk never hurts Froggit"
+    )
+
+
+def test_undertale_froggit_the_direction_answers_in_the_order_of_the_table() -> None:
+    state = played("undertale_froggit")
+    assert spoken(state) == [
+        ("froggit_stays", "Froggit doesn't seem to want to leave."),
+        (
+            "froggit_compliment",
+            "Froggit didn't understand what you said, but was flattered anyway.",
+        ),
+        ("froggit_reluctant", "Froggit seems reluctant to fight you."),
+    ]
+    refused, flattered, reluctant = events(state, EventKind.DIALOGUE)
+    # The refusal comes with Spare skipping its exit, while the mood is 0.
+    [skipped] = events(state, EventKind.EFFECT_SKIPPED, effect="exit")
+    assert state.log.index(refused) < state.log.index(skipped)
+    # The compliment is answered before the mood changes.
+    [mood] = events(state, EventKind.RESOURCE_CHANGED, resource="mood")
+    assert state.log.index(flattered) < state.log.index(mood)
+    # The reluctance is said when Frisk's third turn starts, with the mood at
+    # 1; his second turn started with the mood at 0 and said nothing.
+    starts = events(state, EventKind.TURN_STARTED, subject="frisk")
+    assert len(starts) == 3
+    assert state.log.index(starts[1]) < state.log.index(flattered)
+    assert state.log.index(starts[2]) < state.log.index(reluctant)
+    assert state.log.index(flattered) < state.log.index(starts[2])
+
+
+def test_undertale_froggit_spare_leaves_only_with_the_mood_at_one() -> None:
+    battle = Battle.create(catalog(), "undertale_froggit", 1)
+    battle.start()
+    battle.execute(SkillCommand(unit="frisk", skill="spare", target="froggit"))
+    assert battle.state.units["froggit"].on_field
+    assert battle.state.outcome is None
+    assert dialogues(battle.state) == ["froggit_stays"]

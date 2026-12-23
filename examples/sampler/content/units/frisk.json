@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "id": "frisk",
+  "name": "Frisk",
+  "stats": {
+    "max_hp": 60,
+    "attack": 12,
+    "defence": 2,
+    "speed": 100,
+    "movement_range": 2
+  },
+  "skills": ["attack", "compliment", "spare"]
+}
