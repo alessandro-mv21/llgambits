@@ -46,10 +46,10 @@ and objectives). Reference battles: `docs/roadmap.md` (*Banco di prova*),
 - Reference battles are adaptations, not copies; no engine change for them:
   a mechanic the engine cannot express is left out and named in the report
   and the examples page. Content ids follow `ID_PATTERN` (`^[a-z0-9_]+$`);
-  names, dialogue and descriptions in English. Existing example scenarios
-  that a reference battle supersedes (`incendiario` by Lampmaster, `wiegraf`
-  by FF Tactics) are replaced, not kept alongside; tests and docs that name
-  them follow.
+  names, dialogue and descriptions in English. The existing small example
+  scenarios (`incendiario`, `wiegraf`, `break_bar`, `duel`, `two_vs_two`) stay:
+  each shows one mechanic in isolation and many tests use them; a reference
+  battle may reuse their definitions.
 - Visible text and docs in English. Start command stays
   `uv run python -m src.studio` with `--host`, `--port`, `--projects-dir`,
   `--allow-host`, `--no-browser`.
