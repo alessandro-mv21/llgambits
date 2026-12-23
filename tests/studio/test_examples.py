@@ -770,7 +770,7 @@ def test_undertale_froggit_compliment_raises_mood_and_deals_no_damage() -> None:
     )
 
 
-def test_undertale_froggit_the_direction_answers_in_the_order_of_the_table() -> None:
+def test_undertale_froggit_the_replies_come_in_the_order_of_the_table() -> None:
     state = played("undertale_froggit")
     assert spoken(state) == [
         ("froggit_stays", "Froggit doesn't seem to want to leave."),
@@ -794,6 +794,41 @@ def test_undertale_froggit_the_direction_answers_in_the_order_of_the_table() -> 
     assert state.log.index(starts[1]) < state.log.index(flattered)
     assert state.log.index(starts[2]) < state.log.index(reluctant)
     assert state.log.index(flattered) < state.log.index(starts[2])
+
+
+FROGGITS = ("froggit", "froggit_2")
+
+
+def test_undertale_froggit_two_froggits_answer_each_for_itself() -> None:
+    real = catalog().scenarios["undertale_froggit"]
+    [twin] = [unit for unit in real.units if unit.id == "froggit"]
+    both = real.model_copy(
+        update={"units": [*real.units, twin.model_copy(update={"id": "froggit_2"})]}
+    )
+    current = catalog()
+    battle = Battle.create(
+        replace(current, scenarios={**current.scenarios, "undertale_froggit": both}),
+        "undertale_froggit",
+        1,
+    )
+    battle.start()
+    battle.execute(SkillCommand(unit="frisk", skill="compliment", target="froggit_2"))
+    assert dialogues(battle.state) == ["froggit_compliment"]
+    assert [
+        (e.subject, e.data["after"])
+        for e in events(battle.state, EventKind.RESOURCE_CHANGED, resource="mood")
+    ] == [("froggit_2", 1)]
+    moods = {u: battle.state.units[u].resources["mood"].value for u in FROGGITS}
+    assert moods == {"froggit": 0, "froggit_2": 1}
+    battle.execute(EndTurnCommand(unit="frisk"))
+    battle.execute(SkillCommand(unit="froggit", skill="attack", target="frisk"))
+    battle.execute(EndTurnCommand(unit="froggit"))
+    battle.execute(SkillCommand(unit="froggit_2", skill="attack", target="frisk"))
+    battle.execute(EndTurnCommand(unit="froggit_2"))
+    battle.execute(SkillCommand(unit="frisk", skill="spare", target="froggit"))
+    assert dialogues(battle.state) == ["froggit_compliment", "froggit_stays"]
+    assert battle.state.units["froggit"].on_field
+    assert battle.state.units["froggit_2"].on_field
 
 
 def test_undertale_froggit_spare_with_the_mood_at_zero_changes_nothing() -> None:

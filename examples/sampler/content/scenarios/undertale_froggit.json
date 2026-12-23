@@ -26,50 +26,6 @@
   ],
   "direction": [
     {
-      "trigger": {
-        "event": "skill_used",
-        "recipient": {"unit": "froggit"},
-        "skill": "compliment"
-      },
-      "effects": [
-        {
-          "effect": {
-            "type": "dialogue",
-            "id": "froggit_compliment",
-            "lines": [
-              {
-                "speaker": "Narrator",
-                "text": "Froggit didn't understand what you said, but was flattered anyway."
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "trigger": {
-        "event": "skill_used",
-        "recipient": {"unit": "froggit"},
-        "skill": "spare"
-      },
-      "condition": {
-        "compare": {"quantity": "resource", "resource": "mood", "of": "froggit"},
-        "op": "=",
-        "value": 0
-      },
-      "effects": [
-        {
-          "effect": {
-            "type": "dialogue",
-            "id": "froggit_stays",
-            "lines": [
-              {"speaker": "Narrator", "text": "Froggit doesn't seem to want to leave."}
-            ]
-          }
-        }
-      ]
-    },
-    {
       "trigger": {"event": "turn_started", "subject": {"unit": "frisk"}},
       "condition": {
         "compare": {"quantity": "resource", "resource": "mood", "of": "froggit"},

@@ -45,61 +45,6 @@
       "direction": [
         {
           "trigger": {
-            "event": "skill_used",
-            "recipient": {
-              "unit": "froggit"
-            },
-            "skill": "compliment"
-          },
-          "effects": [
-            {
-              "effect": {
-                "type": "dialogue",
-                "id": "froggit_compliment",
-                "lines": [
-                  {
-                    "speaker": "Narrator",
-                    "text": "Froggit didn't understand what you said, but was flattered anyway."
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "trigger": {
-            "event": "skill_used",
-            "recipient": {
-              "unit": "froggit"
-            },
-            "skill": "spare"
-          },
-          "condition": {
-            "compare": {
-              "quantity": "resource",
-              "resource": "mood",
-              "of": "froggit"
-            },
-            "op": "=",
-            "value": 0
-          },
-          "effects": [
-            {
-              "effect": {
-                "type": "dialogue",
-                "id": "froggit_stays",
-                "lines": [
-                  {
-                    "speaker": "Narrator",
-                    "text": "Froggit doesn't seem to want to leave."
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "trigger": {
             "event": "turn_started",
             "subject": {
               "unit": "frisk"
@@ -154,7 +99,75 @@
       }
     ],
     "statuses": [],
-    "passives": [],
+    "passives": [
+      {
+        "format": 2,
+        "id": "froggit_replies",
+        "name": "Froggit's replies",
+        "description": "The narrator says how the bearer takes a Compliment, and that it will not leave when spared in a bad mood.",
+        "reactions": [
+          {
+            "trigger": {
+              "event": "skill_used",
+              "recipient": {
+                "relation": [
+                  "self"
+                ]
+              },
+              "skill": "compliment"
+            },
+            "effects": [
+              {
+                "effect": {
+                  "type": "dialogue",
+                  "id": "froggit_compliment",
+                  "lines": [
+                    {
+                      "speaker": "Narrator",
+                      "text": "Froggit didn't understand what you said, but was flattered anyway."
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "trigger": {
+              "event": "skill_used",
+              "recipient": {
+                "relation": [
+                  "self"
+                ]
+              },
+              "skill": "spare"
+            },
+            "condition": {
+              "compare": {
+                "quantity": "resource",
+                "resource": "mood",
+                "of": "bearer"
+              },
+              "op": "=",
+              "value": 0
+            },
+            "effects": [
+              {
+                "effect": {
+                  "type": "dialogue",
+                  "id": "froggit_stays",
+                  "lines": [
+                    {
+                      "speaker": "Narrator",
+                      "text": "Froggit doesn't seem to want to leave."
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
     "skills": [
       {
         "format": 2,
@@ -251,6 +264,9 @@
         "skills": [
           "attack"
         ],
+        "passives": [
+          "froggit_replies"
+        ],
         "resources": {
           "mood": {}
         }
@@ -267,7 +283,7 @@
         "aim": null,
         "target": "froggit"
       },
-      "fingerprint": "3cf961d20d6a"
+      "fingerprint": "70f2de4c2dc2"
     },
     {
       "command": {
@@ -303,7 +319,7 @@
         "aim": null,
         "target": "froggit"
       },
-      "fingerprint": "ab229a671978"
+      "fingerprint": "2a32501c03d4"
     },
     {
       "command": {
@@ -329,7 +345,7 @@
         "unit": "froggit",
         "facing": null
       },
-      "fingerprint": "31e707ea562b"
+      "fingerprint": "51f2a6f9ebde"
     },
     {
       "command": {

@@ -157,24 +157,26 @@ it).
 Frisk against Froggit. Frisk can Attack, Compliment or Spare. Froggit has a
 `mood` resource from 0 to 3; Compliment raises it by 1, and Spare makes Froggit
 leave the battle (reason `spared`) only if its mood is at least 1. Three
-reactions of the direction speak when a Compliment is paid, when a Spare is
-tried too early, and on Frisk's turn after the mood has risen. The victory is
-that no opponent is left on the field, killed or spared.
+reactions speak when a Compliment is paid, when a Spare is tried too early, and
+on Frisk's turn after the mood has risen. The first two live in a passive of
+Froggit's model (`froggit_replies`): its trigger asks that the bearer itself is
+among the recipients of the skill (`recipient` with `relation: ["self"]`), so
+each Froggit answers only for itself, and the condition of the second reads the
+bearer's mood. The third stays in the direction of the scenario, because it
+watches Frisk's turn and one named Froggit. The victory is that no opponent is
+left on the field, killed or spared.
 
 The replay (seed 1, 9 commands, victory on turn 5, nobody is KO) is the table
 of the direction document's first example: Spare too early (the narrator says
 so, Froggit stays), Compliment, Spare (Froggit leaves).
 
-Left out: the first two reactions as a passive of Froggit's model, so that two
-Froggits would each answer for themselves. The engine has no trigger or
-condition for "the bearer is among the skill's recipients" (a `skill_used`
-trigger names its target by literal id), a passive on the mood change would
-fire after the change, and a Spare that does nothing has no event to react to.
-The reactions live in the scenario's direction, with Froggit's id.
+The replay has a single Froggit. Two of them in one battle are a test, not a
+replay (`tests/studio/test_examples.py`): Compliment on one gives one answer and
+raises only that one's mood, and Spare on the other one, still at mood 0, is
+refused by that one alone.
 
-Not shown: two Froggits in one scenario; Froggit killed instead of spared; the
-`frisk_down` defeat firing. Out of scope by agreement: the minigame of dodging
-bullets.
+Not shown: Froggit killed instead of spared; the `frisk_down` defeat firing.
+Out of scope by agreement: the minigame of dodging bullets.
 
 ## A regression suite
 

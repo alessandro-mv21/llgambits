@@ -1,0 +1,52 @@
+{
+  "format": 2,
+  "id": "froggit_replies",
+  "name": "Froggit's replies",
+  "description": "The narrator says how the bearer takes a Compliment, and that it will not leave when spared in a bad mood.",
+  "reactions": [
+    {
+      "trigger": {
+        "event": "skill_used",
+        "recipient": {"relation": ["self"]},
+        "skill": "compliment"
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "froggit_compliment",
+            "lines": [
+              {
+                "speaker": "Narrator",
+                "text": "Froggit didn't understand what you said, but was flattered anyway."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {
+        "event": "skill_used",
+        "recipient": {"relation": ["self"]},
+        "skill": "spare"
+      },
+      "condition": {
+        "compare": {"quantity": "resource", "resource": "mood", "of": "bearer"},
+        "op": "=",
+        "value": 0
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "froggit_stays",
+            "lines": [
+              {"speaker": "Narrator", "text": "Froggit doesn't seem to want to leave."}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
