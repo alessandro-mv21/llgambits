@@ -57,6 +57,31 @@
   const board = $derived(view.state.board);
 </script>
 
+<!-- What a definition does, told by the engine, then its author's note. -->
+{#snippet about(entry: { summary: string; description: string })}
+  {#if entry.summary}<p class="about">{entry.summary}</p>{/if}
+  {#if entry.description}<p class="about note-of-author">
+      {entry.description}
+    </p>{/if}
+{/snippet}
+
+{#snippet described(
+  title: string,
+  entries: { id: string; name: string; summary: string; description: string }[],
+)}
+  {#if entries.length > 0}
+    <h3>{title}</h3>
+    <ul aria-label={title}>
+      {#each entries as entry, i (i)}
+        <li aria-label={entry.name}>
+          <strong>{entry.name}</strong>
+          {@render about(entry)}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
+
 <section aria-label="Details">
   {#if unit}
     <h2>{unit.name}</h2>
@@ -90,10 +115,13 @@
                 .filter((part) => part !== null)
                 .join(", ")}
             </span>
+            {@render about(status)}
           </li>
         {/each}
       </ul>
     {/if}
+    {@render described("Skills", unit.skills)}
+    {@render described("Passives", unit.passives)}
     {#if stats.length > 0}
       <h3>Statistics</h3>
       <ul aria-label="Statistics">
@@ -173,6 +201,15 @@
   }
   .note {
     color: var(--ink-muted);
+  }
+  .about {
+    color: var(--ink-muted);
+  }
+  li:has(.about) {
+    margin-bottom: var(--space-1);
+  }
+  .note-of-author {
+    font-style: italic;
   }
   .stat {
     display: flex;

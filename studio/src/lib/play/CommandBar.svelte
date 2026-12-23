@@ -110,6 +110,8 @@
       aria-keyshortcuts={i < SKILL_KEYS ? String(i + 1) : undefined}
       disabled={skill.problem !== null}
       disabledReason={skill.problem ?? undefined}
+      title={[skill.summary, skill.description].filter(Boolean).join(" ") ||
+        undefined}
       onclick={() => chooseSkill(i)}
     >
       {skill.name}

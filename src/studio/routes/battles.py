@@ -19,6 +19,7 @@ from src.engine.content.sentences import (
     catalog_namer,
     describe_modifier,
     describe_objective,
+    summarize,
     with_units,
 )
 from src.engine.controller import CONTROLLERS
@@ -108,12 +109,32 @@ class ResourceView(BaseModel):
     max: int
 
 
+class Described(BaseModel):
+    """A skill or a passive of a unit, as people read it.
+
+    Attributes:
+        id: Id of the definition.
+        name: Its name.
+        summary: What it does, told from the definition itself (the sentence
+            the editor shows; see `src.engine.content.sentences.summarize`).
+        description: The note its author wrote in the definition; empty when
+            there is none.
+    """
+
+    id: str
+    name: str
+    summary: str
+    description: str
+
+
 class StatusView(BaseModel):
     """A status on a unit.
 
     Attributes:
         status: Id of the status.
         name: Its name.
+        summary: What the status is, told from its definition.
+        description: The note its author wrote in the definition; may be empty.
         turns: Turns left; None for a status that stays.
         charges: Charges left; None for a status without charges.
         source: Id of the unit that applied it, if any.
@@ -121,6 +142,8 @@ class StatusView(BaseModel):
 
     status: str
     name: str
+    summary: str
+    description: str
     turns: int | None
     charges: int | None
     source: str | None
@@ -154,6 +177,8 @@ class UnitInBattle(BaseModel):
         resources: Its resources, by id.
         statuses: Its statuses, in the order they were applied.
         charging: The skill it is charging, if any.
+        skills: Its skills now, in their order.
+        passives: Its passives.
     """
 
     id: str
@@ -168,6 +193,8 @@ class UnitInBattle(BaseModel):
     resources: dict[str, ResourceView]
     statuses: list[StatusView]
     charging: Charging | None
+    skills: list[Described]
+    passives: list[Described]
 
 
 class ZoneView(BaseModel):
@@ -321,12 +348,16 @@ class SkillOption(BaseModel):
     Attributes:
         skill: Id of the skill.
         name: Its name.
+        summary: What it does, told from its definition.
+        description: The note its author wrote in the definition; may be empty.
         problem: Why the unit cannot use it now; None when it can.
         aims: Where it can be aimed; empty when it has a problem.
     """
 
     skill: str
     name: str
+    summary: str
+    description: str
     problem: str | None
     aims: list[AimOption]
 
@@ -523,6 +554,7 @@ Sessions = Annotated[BattleSessions, Depends(battle_sessions)]
 
 def _unit_view(state: BattleState, unit: UnitState) -> UnitInBattle:
     catalog = state.catalog
+    name = with_units(catalog_namer(catalog), state.scenario)
     charge = next((c for c in state.timeline.charges if c.unit == unit.id), None)
     definition = next(
         (
@@ -550,6 +582,8 @@ def _unit_view(state: BattleState, unit: UnitState) -> UnitInBattle:
             StatusView(
                 status=s.status,
                 name=catalog.statuses[s.status].name,
+                summary=summarize(catalog.statuses[s.status], name),
+                description=catalog.statuses[s.status].description,
                 turns=s.turns,
                 charges=s.charges,
                 source=s.source,
@@ -559,6 +593,24 @@ def _unit_view(state: BattleState, unit: UnitState) -> UnitInBattle:
         charging=None
         if charge is None
         else Charging(skill=charge.skill, name=catalog.skills[charge.skill].name),
+        skills=[
+            Described(
+                id=skill,
+                name=catalog.skills[skill].name,
+                summary=summarize(catalog.skills[skill], name),
+                description=catalog.skills[skill].description,
+            )
+            for skill in unit.skills
+        ],
+        passives=[
+            Described(
+                id=passive,
+                name=catalog.passives[passive].name,
+                summary=summarize(catalog.passives[passive], name),
+                description=catalog.passives[passive].description,
+            )
+            for passive in unit.passives
+        ],
     )
 
 
@@ -658,6 +710,7 @@ def _legal_commands(state: BattleState) -> LegalCommands:
     turn = state.turn
     assert turn is not None, "commands are asked for only during a turn"
     legal = legal_commands(state)
+    name = with_units(catalog_namer(state.catalog), state.scenario)
     skills = []
     for skill in state.units[turn.unit].skills:
         problem = skill_problem(state, turn.unit, skill)
@@ -666,6 +719,8 @@ def _legal_commands(state: BattleState) -> LegalCommands:
             SkillOption(
                 skill=skill,
                 name=state.catalog.skills[skill].name,
+                summary=summarize(state.catalog.skills[skill], name),
+                description=state.catalog.skills[skill].description,
                 problem=problem,
                 aims=[_aim_option(state, turn.unit, skill, aim) for aim in aims],
             )

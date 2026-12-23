@@ -55,6 +55,8 @@ export function unitInBattle(over: Partial<UnitInBattle> = {}): UnitInBattle {
     resources: {},
     statuses: [],
     charging: null,
+    skills: [],
+    passives: [],
     ...over,
   };
 }
@@ -89,6 +91,8 @@ export function battleView(over: Partial<BattleView> = {}): BattleView {
             {
               status: "burn",
               name: "Burn",
+              summary: "A temporary condition with 1 reaction.",
+              description: "Loses 2 HP at the start of each turn.",
               turns: 3,
               charges: 2,
               source: null,
@@ -152,6 +156,9 @@ export function legalCommands(
       {
         skill: "strike",
         name: "Strike",
+        summary:
+          "Deals physical damage at 100% of attack to an enemy within 1 cell.",
+        description: "",
         problem: null,
         aims: [
           { aim: [1, 1], target: null, area: [[1, 1]], recipients: [] },
@@ -169,6 +176,8 @@ export function legalCommands(
       {
         skill: "fireball",
         name: "Fireball",
+        summary: "",
+        description: "",
         problem: "Not enough AP",
         aims: [],
       },

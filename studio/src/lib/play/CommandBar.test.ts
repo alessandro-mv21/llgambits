@@ -30,6 +30,14 @@ describe("CommandBar", () => {
     }
   });
 
+  it("tells what a usable skill does as its tooltip", () => {
+    show();
+    const strike = screen.getByRole("button", { name: /^Strike/ });
+    expect(strike.getAttribute("title")).toBe(
+      "Deals physical damage at 100% of attack to an enemy within 1 cell.",
+    );
+  });
+
   it("has no Move without a grid", () => {
     show({ grid: false });
     expect(screen.queryByRole("button", { name: /^Move/ })).toBeNull();
@@ -144,6 +152,8 @@ describe("CommandBar", () => {
     const roar = {
       skill: "roar",
       name: "Roar",
+      summary: "",
+      description: "",
       problem: null,
       aims: [{ aim: null, target: null, area: [], recipients: [] }],
     };

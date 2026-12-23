@@ -1368,6 +1368,28 @@ export interface components {
             revision: number;
         };
         /**
+         * Described
+         * @description A skill or a passive of a unit, as people read it.
+         *
+         *     Attributes:
+         *         id: Id of the definition.
+         *         name: Its name.
+         *         summary: What it does, told from the definition itself (the sentence
+         *             the editor shows; see `src.engine.content.sentences.summarize`).
+         *         description: The note its author wrote in the definition; empty when
+         *             there is none.
+         */
+        Described: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Summary */
+            summary: string;
+            /** Description */
+            description: string;
+        };
+        /**
          * Direction
          * @description Where a hit comes from, relative to the way its target is facing.
          * @enum {string}
@@ -2274,6 +2296,8 @@ export interface components {
          *     Attributes:
          *         skill: Id of the skill.
          *         name: Its name.
+         *         summary: What it does, told from its definition.
+         *         description: The note its author wrote in the definition; may be empty.
          *         problem: Why the unit cannot use it now; None when it can.
          *         aims: Where it can be aimed; empty when it has a problem.
          */
@@ -2282,6 +2306,10 @@ export interface components {
             skill: string;
             /** Name */
             name: string;
+            /** Summary */
+            summary: string;
+            /** Description */
+            description: string;
             /** Problem */
             problem: string | null;
             /** Aims */
@@ -2377,6 +2405,8 @@ export interface components {
          *     Attributes:
          *         status: Id of the status.
          *         name: Its name.
+         *         summary: What the status is, told from its definition.
+         *         description: The note its author wrote in the definition; may be empty.
          *         turns: Turns left; None for a status that stays.
          *         charges: Charges left; None for a status without charges.
          *         source: Id of the unit that applied it, if any.
@@ -2386,6 +2416,10 @@ export interface components {
             status: string;
             /** Name */
             name: string;
+            /** Summary */
+            summary: string;
+            /** Description */
+            description: string;
             /** Turns */
             turns: number | null;
             /** Charges */
@@ -2547,6 +2581,8 @@ export interface components {
          *         resources: Its resources, by id.
          *         statuses: Its statuses, in the order they were applied.
          *         charging: The skill it is charging, if any.
+         *         skills: Its skills now, in their order.
+         *         passives: Its passives.
          */
         UnitInBattle: {
             /** Id */
@@ -2574,6 +2610,10 @@ export interface components {
             /** Statuses */
             statuses: components["schemas"]["StatusView"][];
             charging: components["schemas"]["Charging"] | null;
+            /** Skills */
+            skills: components["schemas"]["Described"][];
+            /** Passives */
+            passives: components["schemas"]["Described"][];
         };
         /**
          * UnitStatus

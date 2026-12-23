@@ -3164,6 +3164,35 @@
         "title": "Deleted",
         "description": "Answer of the route that deletes a content.\n\nAttributes:\n    entry: Name of its file in the trash, to restore it from.\n    revision: The project's revision after the deletion."
       },
+      "Described": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "description"
+        ],
+        "title": "Described",
+        "description": "A skill or a passive of a unit, as people read it.\n\nAttributes:\n    id: Id of the definition.\n    name: Its name.\n    summary: What it does, told from the definition itself (the sentence\n        the editor shows; see `src.engine.content.sentences.summarize`).\n    description: The note its author wrote in the definition; empty when\n        there is none."
+      },
       "Direction": {
         "type": "string",
         "enum": [
@@ -4780,6 +4809,14 @@
             "type": "string",
             "title": "Name"
           },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
           "problem": {
             "anyOf": [
               {
@@ -4803,11 +4840,13 @@
         "required": [
           "skill",
           "name",
+          "summary",
+          "description",
           "problem",
           "aims"
         ],
         "title": "SkillOption",
-        "description": "A skill of the unit in turn.\n\nAttributes:\n    skill: Id of the skill.\n    name: Its name.\n    problem: Why the unit cannot use it now; None when it can.\n    aims: Where it can be aimed; empty when it has a problem."
+        "description": "A skill of the unit in turn.\n\nAttributes:\n    skill: Id of the skill.\n    name: Its name.\n    summary: What it does, told from its definition.\n    description: The note its author wrote in the definition; may be empty.\n    problem: Why the unit cannot use it now; None when it can.\n    aims: Where it can be aimed; empty when it has a problem."
       },
       "StatPartView": {
         "properties": {
@@ -4978,6 +5017,14 @@
             "type": "string",
             "title": "Name"
           },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
           "turns": {
             "anyOf": [
               {
@@ -5016,12 +5063,14 @@
         "required": [
           "status",
           "name",
+          "summary",
+          "description",
           "turns",
           "charges",
           "source"
         ],
         "title": "StatusView",
-        "description": "A status on a unit.\n\nAttributes:\n    status: Id of the status.\n    name: Its name.\n    turns: Turns left; None for a status that stays.\n    charges: Charges left; None for a status without charges.\n    source: Id of the unit that applied it, if any."
+        "description": "A status on a unit.\n\nAttributes:\n    status: Id of the status.\n    name: Its name.\n    summary: What the status is, told from its definition.\n    description: The note its author wrote in the definition; may be empty.\n    turns: Turns left; None for a status that stays.\n    charges: Charges left; None for a status without charges.\n    source: Id of the unit that applied it, if any."
       },
       "Summary": {
         "properties": {
@@ -5316,6 +5365,20 @@
                 "type": "null"
               }
             ]
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/Described"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "passives": {
+            "items": {
+              "$ref": "#/components/schemas/Described"
+            },
+            "type": "array",
+            "title": "Passives"
           }
         },
         "type": "object",
@@ -5331,10 +5394,12 @@
           "status",
           "resources",
           "statuses",
-          "charging"
+          "charging",
+          "skills",
+          "passives"
         ],
         "title": "UnitInBattle",
-        "description": "A unit of the battle.\n\nAttributes:\n    id: Id of the unit in the scenario.\n    name: Name shown to people.\n    team: Side it fights for.\n    model: Id of its unit model, None for a unit written in full.\n    position: Cell it stands on; None off the field and without a grid.\n    facing: Way it is turned; None without a grid.\n    hp: Hit points it has.\n    max_hp: Most hit points it can have now (modifiers included).\n    status: Whether it is on the field, KO, exited or in the reserve.\n    resources: Its resources, by id.\n    statuses: Its statuses, in the order they were applied.\n    charging: The skill it is charging, if any."
+        "description": "A unit of the battle.\n\nAttributes:\n    id: Id of the unit in the scenario.\n    name: Name shown to people.\n    team: Side it fights for.\n    model: Id of its unit model, None for a unit written in full.\n    position: Cell it stands on; None off the field and without a grid.\n    facing: Way it is turned; None without a grid.\n    hp: Hit points it has.\n    max_hp: Most hit points it can have now (modifiers included).\n    status: Whether it is on the field, KO, exited or in the reserve.\n    resources: Its resources, by id.\n    statuses: Its statuses, in the order they were applied.\n    charging: The skill it is charging, if any.\n    skills: Its skills now, in their order.\n    passives: Its passives."
       },
       "UnitStatus": {
         "type": "string",

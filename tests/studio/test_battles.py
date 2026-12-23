@@ -396,6 +396,8 @@ def test_view_model_max_hp_and_statuses(client: TestClient) -> None:
         {
             "status": "guard",
             "name": "Guard",
+            "summary": "A temporary condition with 1 modifier.",
+            "description": "Damage taken is halved.",
             "turns": 1,
             "charges": None,
             "source": "pippo",
@@ -407,11 +409,37 @@ def test_view_model_max_hp_and_statuses(client: TestClient) -> None:
         {
             "status": "mark",
             "name": "Mark",
+            "summary": "A temporary condition with 1 modifier and 1 reaction.",
+            "description": "Damage taken is doubled; the first hit taken consumes the mark.",
             "turns": None,
             "charges": None,
             "source": None,
         }
     ]
+
+
+def test_view_tells_what_skills_and_passives_do(client: TestClient) -> None:
+    folder = open_sampler(client)
+    battle = start(client, folder, scenario="undertale_froggit")
+    frisk = unit_of(battle, "frisk")
+    compliment = next(s for s in frisk["skills"] if s["id"] == "compliment")
+    assert compliment == {
+        "id": "compliment",
+        "name": "Compliment",
+        "summary": "Gives an enemy 1 Mood within 1 cell.",
+        "description": "",
+    }
+    assert frisk["passives"] == []
+    option = next(s for s in battle["commands"]["skills"] if s["skill"] == "compliment")
+    assert option["summary"] == compliment["summary"]
+    froggit = unit_of(battle, "froggit")
+    assert [p["id"] for p in froggit["passives"]] == ["froggit_replies"]
+    assert froggit["passives"][0]["summary"] == "A permanent trait with 2 reactions."
+    lamps = start(client, folder, scenario="lampmaster")
+    free_aim = next(
+        s for u in lamps["state"]["units"] for s in u["skills"] if s["id"] == "free_aim"
+    )
+    assert free_aim["description"].startswith("Shoots any cell of the board")
 
 
 def test_view_zones(client: TestClient) -> None:

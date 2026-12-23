@@ -61,8 +61,11 @@ The unit in turn, when its team is manual, is commanded from the bar:
 | A **skill** | `1` to `9` | Shows the cells (or units) the skill can be aimed at. Hover one: the whole **area** and the units it will reach are marked, and the Preview fills in. Click to use it |
 | **End turn** | `E` | Asks which way the unit will face when the turn ends (arrow keys or buttons; `Enter` keeps the current facing), unless only one facing is possible |
 
-A skill that cannot be used is disabled and says why on hover (for example
-"Not enough AP"): the reason is the engine's, the studio does not compute it.
+Hovering a skill shows what it does: the sentence the editor shows for it,
+told from the definition, then the `description` its author wrote, if any.
+A skill that cannot be used is disabled and says why on hover instead (for
+example "Not enough AP"): the reason is the engine's, the studio does not
+compute it.
 `Esc` drops the choice.
 
 Without a chosen command, clicking a unit or a cell only **selects** it for the
@@ -83,8 +86,13 @@ dice: if the attack has a 10% chance of a critical hit, the preview shows the
 ordinary damage and lists the 10%, and the real command may well do more. The
 chances are the reason to read the Hits section.
 
-The **Details** panel shows the selected unit: hit points, resources, statuses
-(with turns and charges left), and every statistic. Click a statistic to open
+The **Details** panel shows the selected unit, the unit in turn when nothing
+is selected: hit points, resources, statuses (with turns and charges left),
+its **skills** and **passives**, and every statistic. Each status, skill and
+passive comes with the sentence the editor shows for it, told from its
+definition ("Gives an enemy 1 Mood within 1 cell."), and below it, in italics,
+the `description` its author wrote, if any: what a unit can do, the enemy's
+included, is read here. Click a statistic to open
 its **breakdown**: the base value and each modifier that changed it, in order,
 and the limit that clamped it if there was one. A selected cell shows its
 elevation, obstacle and the zones on it.

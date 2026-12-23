@@ -89,6 +89,54 @@ describe("DetailsPanel for a unit", () => {
     expect(burn.textContent).toMatch(/from Iron Knight/);
   });
 
+  it("tells what each of its skills, passives and statuses does", () => {
+    const view = battle.view!;
+    view.state.units[0].skills = [
+      {
+        id: "strike",
+        name: "Strike",
+        summary: "Deals damage to an enemy within 1 cell.",
+        description: "The knight's sword.",
+      },
+      { id: "wait", name: "Wait", summary: "", description: "" },
+    ];
+    view.state.units[0].passives = [
+      {
+        id: "riposte",
+        name: "Riposte",
+        summary: "A permanent trait with 1 reaction.",
+        description: "",
+      },
+    ];
+    show({ kind: "unit", unit: "knight" });
+    expect(screen.getByRole("list", { name: "Skills" }).children.length).toBe(
+      2,
+    );
+    const strike = screen.getByRole("listitem", { name: "Strike" });
+    expect(
+      [...strike.querySelectorAll("p")].map((p) => p.textContent?.trim()),
+    ).toEqual([
+      "Deals damage to an enemy within 1 cell.",
+      "The knight's sword.",
+    ]);
+    expect(
+      screen.getByRole("listitem", { name: "Wait" }).querySelector("p"),
+    ).toBeNull();
+    expect(
+      screen.getByRole("listitem", { name: "Riposte" }).textContent,
+    ).toMatch(/A permanent trait with 1 reaction\./);
+    show({ kind: "unit", unit: "goblin" });
+    const burn = screen.getByRole("listitem", { name: /Burn/ });
+    expect(burn.textContent).toMatch(/A temporary condition with 1 reaction\./);
+    expect(burn.textContent).toMatch(/Loses 2 HP at the start of each turn\./);
+  });
+
+  it("has no Skills or Passives heading for a unit without them", () => {
+    show({ kind: "unit", unit: "goblin" });
+    expect(screen.queryByRole("heading", { name: "Skills" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Passives" })).toBeNull();
+  });
+
   it("lists its resources and the skill it is charging", () => {
     show({ kind: "unit", unit: "knight" });
     expect(screen.getByText("ap 2/3")).toBeTruthy();

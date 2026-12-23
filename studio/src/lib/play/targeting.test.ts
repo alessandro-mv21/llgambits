@@ -122,6 +122,8 @@ describe("planOf for a skill", () => {
         {
           skill: "strike",
           name: "Strike",
+          summary: "",
+          description: "",
           problem: null,
           aims: [
             {
@@ -155,6 +157,8 @@ describe("planOf for a skill", () => {
         {
           skill: "roar",
           name: "Roar",
+          summary: "",
+          description: "",
           problem: null,
           aims: [
             {

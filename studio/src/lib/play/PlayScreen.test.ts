@@ -321,6 +321,8 @@ describe("PlayScreen commands", () => {
           {
             skill: "strike",
             name: "Strike",
+            summary: "",
+            description: "",
             problem: null,
             aims: [
               {
@@ -357,6 +359,8 @@ describe("PlayScreen commands", () => {
     const roar = {
       skill: "roar",
       name: "Roar",
+      summary: "",
+      description: "",
       problem: null,
       aims: [
         {
@@ -385,6 +389,8 @@ describe("PlayScreen commands", () => {
     const roar = {
       skill: "roar",
       name: "Roar",
+      summary: "",
+      description: "",
       problem: null,
       aims: [{ aim: null, target: null, area: [], recipients: [] }],
     };
