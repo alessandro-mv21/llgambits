@@ -38,13 +38,13 @@
     ),
   );
 
-  let chosen = $state(batch.view?.scenario ?? "");
+  let chosen = $state(batch.setup?.scenario ?? "");
   let firstText = $state(
-    String(batch.view?.seeds.first ?? project.summary?.seed ?? 0),
+    String(batch.setup?.seeds.first ?? project.summary?.seed ?? 0),
   );
-  let countText = $state(String(batch.view?.seeds.count ?? 100));
-  let player = $state(batch.view?.controllers.player ?? "");
-  let opponent = $state(batch.view?.controllers.opponent ?? "");
+  let countText = $state(String(batch.setup?.seeds.count ?? 100));
+  let player = $state(batch.setup?.controllers.player ?? "");
+  let opponent = $state(batch.setup?.controllers.opponent ?? "");
   let openError: ApiError | null = $state(null);
 
   const scenario = $derived(

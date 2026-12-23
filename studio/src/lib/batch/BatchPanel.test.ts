@@ -216,6 +216,86 @@ describe("BatchPanel", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
+  it("follows the batch again when the cancelling is refused", async () => {
+    calls.DELETE.mockResolvedValue({
+      error: { error: { message: "Gone" } },
+      response: new Response(null, { status: 500 }),
+    });
+    render(BatchPanel, {});
+    await run();
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText("Gone")).toBeTruthy();
+    expect(FakeSource.all).toHaveLength(2);
+    expect(source().closed).toBe(false);
+    source().emit("progress", { done: 12, total: 100 });
+    expect(await screen.findByText("12 of 100 battles")).toBeTruthy();
+  });
+
+  it("keeps the last setup in the form while the batch runs, across tabs", async () => {
+    project.library = [
+      scenario("duel", { name: "Duel" }),
+      scenario("siege", { name: "Siege" }),
+    ];
+    const first = render(BatchPanel, {});
+    await screen.findAllByRole("option", { name: "basic" });
+    await fireEvent.change(screen.getByRole("combobox", { name: "Scenario" }), {
+      target: { value: "siege" },
+    });
+    await fireEvent.input(screen.getByLabelText("Battles"), {
+      target: { value: "5" },
+    });
+    await fireEvent.input(screen.getByLabelText("First seed"), {
+      target: { value: "9" },
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Run batch" }));
+    await waitFor(() => expect(FakeSource.all.length).toBe(1));
+    first.unmount();
+    render(BatchPanel, {});
+    expect(
+      (screen.getByRole("combobox", { name: "Scenario" }) as HTMLSelectElement)
+        .value,
+    ).toBe("siege");
+    expect((screen.getByLabelText("Battles") as HTMLInputElement).value).toBe(
+      "5",
+    );
+    expect(
+      (screen.getByLabelText("First seed") as HTMLInputElement).value,
+    ).toBe("9");
+  });
+
+  it("draws the turns of a wide range in a bounded number of bars", async () => {
+    calls.GET.mockImplementation(async (path: string) =>
+      path === "/api/controllers"
+        ? ok(["basic"])
+        : ok(
+            view({
+              summary: {
+                ...view().summary,
+                turns: { mean: 300, counts: { 10: 7, 11: 2, 1000: 3 } },
+              },
+            }),
+          ),
+    );
+    render(BatchPanel, {});
+    await run();
+    source().emit("finished", { cancelled: false });
+    const chart = await screen.findByRole("img", {
+      name: /Battles by number of turns/,
+    });
+    const bars = chart.querySelectorAll("rect");
+    expect(bars.length).toBeLessThanOrEqual(24);
+    expect(bars.length).toBeGreaterThan(1);
+    expect(Number(chart.getAttribute("width"))).toBeLessThan(500);
+    expect(chart.getAttribute("viewBox")).not.toBeNull();
+    const text = [...chart.querySelectorAll("title")].map((t) =>
+      t.textContent?.replace(/\s+/g, " ").trim(),
+    );
+    expect(text).toContain("9 battles of 10 to 59 turns");
+    expect(text.at(-1)).toMatch(/^3 battles of 960 to 1000 turns$/);
+    expect(chart.textContent).toContain("10");
+    expect(chart.textContent).toContain("1000");
+  });
+
   it("shows the error of a batch that stopped on a failing battle", async () => {
     calls.GET.mockImplementation(async (path: string) =>
       path === "/api/controllers"

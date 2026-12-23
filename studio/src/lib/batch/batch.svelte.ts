@@ -30,6 +30,8 @@ function projectPath(): string {
 class BatchState {
   /** The batch at its last full view; null before the first one finishes. */
   view: BatchView | null = $state.raw(null);
+  /** What the batch started last was set up with; null before one is started. */
+  setup: BatchSetup | null = $state.raw(null);
   /** Id of the batch started last; null before one is started. */
   id: string | null = $state(null);
   /** Battles finished, as the stream last said. */
@@ -57,6 +59,7 @@ class BatchState {
         }),
       );
       this.view = null;
+      this.setup = setup;
       this.#project = path;
       this.id = id;
       this.done = 0;
@@ -109,7 +112,10 @@ class BatchState {
     this.#source = null;
   }
 
-  /** Stops the batch: the battles not started are not played. */
+  /**
+   * Stops the batch: the battles not started are not played. If the server
+   * refuses, the batch goes on and is followed again.
+   */
   async cancel(): Promise<void> {
     const id = this.id;
     if (id === null) return;
@@ -128,6 +134,7 @@ class BatchState {
       );
     } catch (failure) {
       this.error = asApiError(failure);
+      this.follow();
     }
   }
 
@@ -187,6 +194,7 @@ class BatchState {
   #forget(): void {
     this.release();
     this.view = null;
+    this.setup = null;
     this.id = null;
     this.done = 0;
     this.total = 0;

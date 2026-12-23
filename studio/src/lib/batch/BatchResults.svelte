@@ -26,21 +26,37 @@
   const skills = $derived(Object.keys(summary.damage_by_skill));
   const objectives = $derived(Object.keys(summary.objectives));
 
-  /** The turn counts as bars: one for every number of turns from the least to the most. */
+  const MAX_BARS = 20;
+  const BAR = 14;
+  const GAP = 3;
+  const HEIGHT = 60;
+
+  /**
+   * The turn counts as bars: one for every number of turns from the least to
+   * the most, or, when that range is wider than `MAX_BARS`, one for every few
+   * numbers of turns, so that a draw at the turn limit does not stretch the chart.
+   */
   const bars = $derived.by(() => {
     const turns = Object.keys(summary.turns.counts).map(Number);
     if (turns.length === 0) return [];
     const first = Math.min(...turns);
     const last = Math.max(...turns);
-    return Array.from({ length: last - first + 1 }, (_, i) => ({
-      turns: first + i,
-      count: summary.turns.counts[first + i] ?? 0,
-    }));
+    const width = Math.ceil((last - first + 1) / MAX_BARS);
+    return Array.from(
+      { length: Math.ceil((last - first + 1) / width) },
+      (_, i) => {
+        const from = first + i * width;
+        const to = Math.min(last, from + width - 1);
+        let count = 0;
+        for (let turn = from; turn <= to; turn++) {
+          count += summary.turns.counts[turn] ?? 0;
+        }
+        return { from, to, count };
+      },
+    );
   });
   const tallest = $derived(Math.max(1, ...bars.map((bar) => bar.count)));
-  const BAR = 14;
-  const GAP = 3;
-  const HEIGHT = 60;
+  const chartWidth = $derived(bars.length * (BAR + GAP));
 
   const amount = (value: number | undefined) => String(value ?? 0);
   const percent = (value: number) => `${value}%`;
@@ -77,10 +93,11 @@
       <svg
         role="img"
         aria-label="Battles by number of turns"
-        width={bars.length * (BAR + GAP)}
+        width={chartWidth}
         height={HEIGHT + 16}
+        viewBox="0 0 {chartWidth} {HEIGHT + 16}"
       >
-        {#each bars as bar, i (bar.turns)}
+        {#each bars as bar, i (bar.from)}
           {@const height = (bar.count / tallest) * HEIGHT}
           <rect
             x={i * (BAR + GAP)}
@@ -91,18 +108,19 @@
           >
             <title>
               {bar.count}
-              {bar.count === 1 ? "battle" : "battles"} of {bar.turns} turns
+              {bar.count === 1 ? "battle" : "battles"} of
+              {bar.from === bar.to ? bar.from : `${bar.from} to ${bar.to}`} turns
             </title>
           </rect>
         {/each}
-        <text x="0" y={HEIGHT + 12} class="axis">{bars[0]?.turns}</text>
+        <text x="0" y={HEIGHT + 12} class="axis">{bars[0]?.from}</text>
         <text
-          x={bars.length * (BAR + GAP) - GAP}
+          x={chartWidth - GAP}
           y={HEIGHT + 12}
           text-anchor="end"
           class="axis"
         >
-          {bars[bars.length - 1]?.turns}
+          {bars[bars.length - 1]?.to}
         </text>
       </svg>
     {/if}
@@ -261,6 +279,10 @@
     margin: 0 0 var(--space-2);
     font-size: var(--text-sm);
     color: var(--ink-muted);
+  }
+  svg {
+    max-width: 100%;
+    height: auto;
   }
   .axis {
     font-size: 10px;
