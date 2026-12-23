@@ -163,18 +163,23 @@ class BatchState {
         }),
       );
     } catch (failure) {
-      // A 404 is also the answer for a seed the batch has no battle for.
-      if (this.#isGone(failure)) await this.#refresh(id);
+      // A 404 is also the answer for a seed the batch has no battle for, so
+      // the batch is read again to tell the two apart. If that fails too the
+      // batch shows its own error and this one is not added to it.
+      if (this.#isGone(failure) && !(await this.#refresh(id))) return;
       if (this.lost) return;
       throw failure;
     }
     battle.adopt(view as BattleView);
   }
 
-  /** The address of the JSON file of the batch; null before one is started. */
+  /**
+   * The address of the JSON file of the batch; null before one is started and
+   * once the server has forgotten it.
+   */
   get exportUrl(): string | null {
     const path = project.summary?.path;
-    if (this.id === null || path === undefined) return null;
+    if (this.id === null || this.lost || path === undefined) return null;
     return `/api/batches/${this.id}/export?project=${encodeURIComponent(path)}`;
   }
 
@@ -185,7 +190,11 @@ class BatchState {
     this.lost = false;
   }
 
-  async #refresh(id: string): Promise<void> {
+  /**
+   * Reads the batch again. Gives false if that failed for a reason other than
+   * the batch being gone, which is then in `error`.
+   */
+  async #refresh(id: string): Promise<boolean> {
     try {
       const view = await unwrap(
         api.GET("/api/batches/{batch_id}", {
@@ -194,11 +203,16 @@ class BatchState {
       );
       if (this.id === id) this.#hold(view);
     } catch (failure) {
-      if (this.id !== id) return;
-      if (this.#isGone(failure)) return this.#lose();
+      if (this.id !== id) return true;
+      if (this.#isGone(failure)) {
+        this.#lose();
+        return true;
+      }
       this.running = false;
       this.error = asApiError(failure);
+      return false;
     }
+    return true;
   }
 
   /** Whether a call failed because the server has no such batch. */

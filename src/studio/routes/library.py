@@ -23,7 +23,7 @@ from src.studio.routes.content import (
     saved_content,
 )
 from src.studio.routes.deps import CurrentProject
-from src.studio.templates import new_id, template
+from src.studio.templates import copy_id, new_id, template
 from src.studio.writes import (
     check_id,
     create_content,
@@ -201,14 +201,14 @@ def post_duplicate(
             path=entry.path,
         )
     taken = {other for entry_kind, other in state.by_key if entry_kind == kind}
-    copy_id = new_id(f"{content_id}_copy", taken)
+    duplicate_id = copy_id(content_id, taken)
     name = data.get("name")
     copy = data | {
-        "id": copy_id,
+        "id": duplicate_id,
         "name": f"{name if isinstance(name, str) else content_id} (copy)",
     }
-    create_content(project, kind, copy_id, format_document(kind, copy))
-    return saved_content(project, kind, copy_id)
+    create_content(project, kind, duplicate_id, format_document(kind, copy))
+    return saved_content(project, kind, duplicate_id)
 
 
 @router.post("/content/{kind}/{content_id}/rename")

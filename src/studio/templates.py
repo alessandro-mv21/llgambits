@@ -21,6 +21,9 @@ DEFAULT_ID = "content"
 _NUMBER_ROOM = 8
 """Characters of an id kept free for the `_2`, `_3`... that makes it unique."""
 
+COPY_SUFFIX = "_copy"
+"""What a duplicate adds to the id of the content it copies."""
+
 _BOARD = {"width": 5, "height": 4}
 """Grid of a new scenario: small, and enough to place its unit on."""
 
@@ -59,6 +62,25 @@ def new_id(name: str, taken: Collection[str]) -> str:
         candidate = f"{base}_{number}"
         number += 1
     return candidate
+
+
+def copy_id(content_id: str, taken: Collection[str]) -> str:
+    """Makes the id of the duplicate of a content.
+
+    It is the original's id plus `_copy`, and `_2`, `_3`... if that is taken.
+    A long id is cut before the suffix is added, so that the copy still says
+    what it is.
+
+    Args:
+        content_id: The id of the content that is copied.
+        taken: The ids of the same kind that already exist.
+
+    Returns:
+        An id of at most `MAX_ID_LENGTH` characters, ending in `_copy` or in
+        a number, that is not in `taken`.
+    """
+    room = MAX_ID_LENGTH - _NUMBER_ROOM - len(COPY_SUFFIX)
+    return new_id(f"{content_id[:room].rstrip('_')}{COPY_SUFFIX}", taken)
 
 
 def template(

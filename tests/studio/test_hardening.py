@@ -202,6 +202,21 @@ def test_every_route_refuses_bad_input(
     assert _snapshot(tmp_path) == before, "bad input changed files"
 
 
+def test_every_session_route_names_its_project() -> None:
+    """The sweep sends a request about another project only to the operations
+    that take a `project` query: every battle, batch and replay route does."""
+    session = [
+        (method, path)
+        for method, path, _ in OPERATIONS.values()
+        if path.startswith(("/api/battles", "/api/batches", "/api/replays"))
+    ]
+    assert len(session) >= 20
+    for method, path, operation in OPERATIONS.values():
+        if (method, path) in session:
+            names = [p["name"] for p in operation.get("parameters", [])]
+            assert "project" in names, f"{method.upper()} {path}"
+
+
 def test_unknown_routes_and_methods_use_the_error_shape(client: TestClient) -> None:
     quiet = local_client(client.app, raise_server_exceptions=False)  # type: ignore[arg-type]
     for method, url in [

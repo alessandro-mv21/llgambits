@@ -77,6 +77,22 @@ describe("SaveReplayDialog", () => {
     ).toBe("true");
   });
 
+  it("refuses a name longer than 64 characters, as the server does", async () => {
+    render(SaveReplayDialog, { battle, onsaved: vi.fn(), onclose: vi.fn() });
+    const name = screen.getByLabelText("Name");
+    await fireEvent.input(name, { target: { value: "a".repeat(65) } });
+    expect(
+      screen.getAllByText("Use at most 64 characters.").length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen
+        .getByRole("button", { name: "Save" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    await fireEvent.input(name, { target: { value: "a".repeat(64) } });
+    expect(screen.queryByText("Use at most 64 characters.")).toBeNull();
+  });
+
   it("offers Replace when the name exists, and replaces", async () => {
     const onsaved = vi.fn();
     calls.PUT.mockResolvedValueOnce({

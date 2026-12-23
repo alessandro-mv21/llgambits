@@ -425,6 +425,39 @@ describe("BatchPanel", () => {
     ).toBeNull();
   });
 
+  it("shows one error when opening a battle fails and so does re-reading the batch", async () => {
+    render(BatchPanel, {});
+    await run();
+    source().emit("finished", { cancelled: false });
+    const open = await screen.findByRole("button", { name: "Open seed 6" });
+    calls.POST.mockResolvedValue({
+      error: { error: { message: "No finished battle with seed 6" } },
+      response: new Response(null, { status: 404 }),
+    });
+    calls.GET.mockImplementation(async (path: string) =>
+      path === "/api/controllers"
+        ? ok(["basic"])
+        : {
+            error: { error: { message: "The server is busy" } },
+            response: new Response(null, { status: 500 }),
+          },
+    );
+    await fireEvent.click(open);
+    await screen.findByText("The server is busy");
+    expect(batch.error?.message).toBe("The server is busy");
+    expect(screen.queryByText("No finished battle with seed 6")).toBeNull();
+  });
+
+  it("has no export address for a batch the server forgot", async () => {
+    render(BatchPanel, {});
+    await run();
+    expect(batch.exportUrl).toBe("/api/batches/b1/export?project=%2Ftest");
+    calls.DELETE.mockResolvedValue(gone);
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByText("This batch is no longer on the server.");
+    expect(batch.exportUrl).toBeNull();
+  });
+
   it("offers Back to Design when it is given a way", async () => {
     const ondesign = vi.fn();
     render(BatchPanel, { ondesign });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { asApiError, type ApiError } from "../api/client";
+  import { shapeProblem } from "../library/ids";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
   import TextField from "../ui/TextField.svelte";
@@ -26,11 +27,7 @@
   /** Whether the server refused the name because a replay of it exists. */
   let clash = $state(false);
 
-  const problem = $derived(
-    /^[a-z0-9_]+$/.test(name)
-      ? null
-      : "Use lowercase letters, digits and underscores.",
-  );
+  const problem = $derived(shapeProblem(name));
 
   async function send(replace: boolean) {
     if (problem !== null || busy) return;

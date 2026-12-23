@@ -12,6 +12,7 @@ import {
   type TabRef,
   type TabsState,
 } from "../state/tabs.svelte";
+import { MAX_ID_LENGTH, NUMBER_ROOM, shapeProblem } from "./ids";
 
 export type SavedContent = components["schemas"]["SavedContent"];
 export type RenamePlan = components["schemas"]["RenameResult"];
@@ -24,8 +25,9 @@ export type TrashEntry = components["schemas"]["TrashEntry"];
  * The id the server gives a new content named `name` (`new_id` in
  * `src/studio/templates.py`), so that the New dialog can show it before the
  * server is asked: lowercase, accents dropped, every run of characters other
- * than letters and digits one underscore with none at the ends, `content`
- * when nothing is left, and `_2`, `_3`... added while the id is taken. The
+ * than letters and digits one underscore with none at the ends, a long one
+ * cut to leave room for the number, `content` when nothing is left, and `_2`,
+ * `_3`... added while the id is taken. The
  * server stays the authority; `operations.test.ts` runs the cases of its own
  * tests through this.
  */
@@ -35,6 +37,7 @@ export function suggestId(name: string, taken: Iterable<string>): string {
     ascii
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")
+      .slice(0, MAX_ID_LENGTH - NUMBER_ROOM)
       .replace(/^_+|_+$/g, "") || "content";
   const used = [...taken];
   let candidate = base;
@@ -47,7 +50,7 @@ export function suggestId(name: string, taken: Iterable<string>): string {
 /**
  * Why a text cannot be the id of a new or renamed content of a kind, in
  * words; null when it can. The rule of the engine: lowercase letters, digits
- * and underscores.
+ * and underscores, and the server's: at most 64 of them.
  *
  * Args:
  *   id: The text.
@@ -60,9 +63,8 @@ export function idProblem(
   taken: Iterable<string>,
 ): string | null {
   if (id === "") return "Give it an id.";
-  if (!/^[a-z0-9_]+$/.test(id)) {
-    return "Use lowercase letters, digits and underscores.";
-  }
+  const shape = shapeProblem(id);
+  if (shape !== null) return shape;
   for (const other of taken) {
     if (other === id)
       return `A ${kindLabel(kind)} with this id exists already.`;

@@ -46,6 +46,9 @@ describe("suggestId", () => {
     expect(suggestId("!!!", [])).toBe("content");
     expect(suggestId("Fire", ["fire"])).toBe("fire_2");
     expect(suggestId("Fire", ["fire", "fire_2", "fire_4"])).toBe("fire_3");
+    const long = suggestId("x".repeat(300), []);
+    expect(long).toBe("x".repeat(56));
+    expect(suggestId("x".repeat(300), [long]).length).toBeLessThanOrEqual(64);
   });
 });
 
@@ -58,6 +61,13 @@ describe("idProblem", () => {
     );
     expect(idProblem("attack", "skills", ["attack"])).toBe(
       "A skill with this id exists already.",
+    );
+  });
+
+  it("allows 64 characters, as the server does, and not 65", () => {
+    expect(idProblem("a".repeat(64), "skills", [])).toBeNull();
+    expect(idProblem("a".repeat(65), "skills", [])).toBe(
+      "Use at most 64 characters.",
     );
   });
 });

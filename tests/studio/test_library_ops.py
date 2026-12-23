@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 
 from src.engine.catalog import KINDS
 from src.engine.content.writing import format_document
-from src.studio.templates import new_id
+from src.studio.errors import StudioError
+from src.studio.templates import MAX_ID_LENGTH, new_id
+from src.studio.writes import check_id
 from tests.studio.helpers import open_sampler
 
 
@@ -155,6 +157,38 @@ def test_duplicate_copies_with_a_new_id_and_name(client: TestClient) -> None:
         "/api/content/skills/nothing/duplicate", json={"project": project_of(client)}
     )
     assert missing.status_code == 404
+
+
+def test_an_id_may_have_64_characters_and_not_65(client: TestClient) -> None:
+    assert MAX_ID_LENGTH == 64
+    check_id("a" * 64, "id")
+    with pytest.raises(StudioError) as refused:
+        check_id("a" * 65, "id")
+    assert refused.value.field == "id"
+    open_sampler(client)
+    assert rename(client, "skills", "fireball", "a" * 65, apply=True).status_code == 400
+    assert rename(client, "skills", "fireball", "a" * 64, apply=True).status_code == 200
+
+
+@pytest.mark.parametrize("length", [56, 57, 60, 64])
+def test_duplicate_of_a_long_id_keeps_the_copy_suffix(
+    client: TestClient, length: int
+) -> None:
+    open_sampler(client)
+    long = "f" * length
+    assert rename(client, "skills", "fireball", long, apply=True).status_code == 200
+    copies = []
+    for _ in range(2):
+        response = client.post(
+            f"/api/content/skills/{long}/duplicate",
+            json={"project": project_of(client)},
+        )
+        assert response.status_code == 200, response.text
+        copies.append(response.json()["id"])
+    first, second = copies
+    assert first.endswith("_copy") and len(first) <= 64
+    assert second == f"{first}_2"
+    assert first.startswith("f" * 40)
 
 
 def test_duplicate_of_a_file_that_is_not_json_is_refused(client: TestClient) -> None:
