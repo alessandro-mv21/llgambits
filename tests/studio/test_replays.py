@@ -350,4 +350,5 @@ def test_other_project_409(client: TestClient) -> None:
             method, f"/api/replays{path}", params={"project": "/elsewhere"}
         )
         assert response.status_code == 409, (method, path)
+        assert response.json()["error"]["path"] == "replays", (method, path)
     assert (folder / "replays" / "first.json").is_file()

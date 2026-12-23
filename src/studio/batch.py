@@ -356,14 +356,18 @@ class Batch:
     def _stop(self, error: str | None = None) -> ProcessPoolExecutor | None:
         """Marks the batch cancelled; gives its pool, None if it was over already."""
         with self._changed:
-            if not self._running:
-                return None
-            self._running = False
-            self._cancelled = True
-            if error is not None:
-                self.error = error
-            self._changed.notify_all()
-            return self._pool
+            return self._stop_locked(error)
+
+    def _stop_locked(self, error: str | None) -> ProcessPoolExecutor | None:
+        """Does what `_stop` says; the caller holds the lock of `_changed`."""
+        if not self._running:
+            return None
+        self._running = False
+        self._cancelled = True
+        if error is not None:
+            self.error = error
+        self._changed.notify_all()
+        return self._pool
 
     def _run(self) -> None:
         """Submits a task per seed, then waits until all are settled.
@@ -412,22 +416,29 @@ class Batch:
             self._settled += 1
             if result is not None and self._running:
                 self._results[seed] = result
+            # The failure is recorded together with the settling: `_run` waits
+            # for the batch to be settled, and must find it stopped by then.
+            if failure is not None:
+                self._stop_locked(failure)
             self._changed.notify_all()
-        if failure is not None:
-            self._stop(failure)
 
 
 class Batches:
     """The batches of the open project, by id; one per scenario."""
 
     def __init__(self) -> None:
+        self._lock = threading.Lock()
         self._batches: dict[str, Batch] = {}
 
     def start(self, batch: Batch) -> None:
         """Keeps a batch and sets it going, replacing the one of its scenario."""
-        for old in [b for b in self._batches.values() if b.scenario == batch.scenario]:
-            self.drop(old.id)
-        self._batches[batch.id] = batch
+        with self._lock:
+            old = [b for b in self._batches.values() if b.scenario == batch.scenario]
+            for replaced in old:
+                del self._batches[replaced.id]
+            self._batches[batch.id] = batch
+        for replaced in old:
+            replaced.cancel()
         batch.start()
 
     def get(self, batch_id: str) -> Batch:
@@ -436,17 +447,24 @@ class Batches:
         Raises:
             StudioError: If there is none with that id (status 404).
         """
-        batch = self._batches.get(batch_id)
+        with self._lock:
+            batch = self._batches.get(batch_id)
         if batch is None:
             raise StudioError("No such batch", status=404)
         return batch
 
     def drop(self, batch_id: str) -> None:
         """Cancels a batch and forgets it, which must exist (see `get`)."""
-        self.get(batch_id).cancel()
-        del self._batches[batch_id]
+        with self._lock:
+            batch = self._batches.pop(batch_id, None)
+        if batch is None:
+            raise StudioError("No such batch", status=404)
+        batch.cancel()
 
     def clear(self) -> None:
         """Cancels and forgets every batch."""
-        for batch_id in list(self._batches):
-            self.drop(batch_id)
+        with self._lock:
+            batches = list(self._batches.values())
+            self._batches.clear()
+        for batch in batches:
+            batch.cancel()

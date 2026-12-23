@@ -4,7 +4,6 @@ import json
 import multiprocessing
 import threading
 import time
-from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from src.engine.content.loading import DEFAULT_ROOTS, load_catalog
 from src.engine.controller import controller_named, play_out
-from src.engine.events import EventKind
+from src.engine.defs.base import Result
 from src.engine.replay import Recorder, content_of
 from src.studio import batch as batch_module
 from src.studio.app import create_app
@@ -59,33 +58,32 @@ def test_run_battle_deterministic_and_counted() -> None:
     assert first == run_battle(content, SCENARIO, 3, BASIC)
     assert first.seed == 3
 
-    # The same battle played here, its log counted by hand.
-    battle = Recorder(load_catalog(DEFAULT_ROOTS), SCENARIO, 3)
-    outcome = play_out(battle, controller_named("basic"))
+    # Figures of seed 3 of `two_vs_two`, counted by hand from its event log.
     assert (first.result, first.reason, first.turns) == (
-        outcome.result,
-        outcome.reason,
-        outcome.turns,
+        Result.VICTORY,
+        "objective",
+        25,
     )
-    assert first.objectives == list(outcome.objectives)
-    dealt: Counter[str] = Counter()
-    taken: Counter[str] = Counter()
-    by_skill: Counter[str] = Counter()
-    knocked_out: Counter[str] = Counter()
-    for event in battle.state.log:
-        if event.kind == EventKind.DAMAGE:
-            amount = event.data["amount"]
-            taken[event.subject] += amount
-            if event.cause is not None:
-                dealt[event.cause] += amount
-            by_skill[event.hit.skill if event.hit else "other"] += amount
-        elif event.kind == EventKind.KNOCKED_OUT:
-            knocked_out[event.subject] += 1
-    assert sum(taken.values()) > 0
-    assert first.damage_taken == dict(taken)
-    assert first.damage_dealt == dict(dealt)
-    assert first.damage_by_skill == dict(by_skill)
-    assert first.kos == dict(knocked_out)
+    assert first.objectives == ["opponents_out"]
+    assert first.damage_dealt == {
+        "pippo": 109,
+        "pluto": 102,
+        "paperino": 89,
+        "paperina": 72,
+    }
+    assert first.damage_taken == {
+        "paperina": 105,
+        "paperino": 106,
+        "pluto": 89,
+        "pippo": 72,
+    }
+    assert first.damage_by_skill == {"attack": 368, "poison_dart": 4}
+    assert sum(first.damage_dealt.values()) == sum(first.damage_taken.values()) == 372
+    assert first.kos == {"paperina": 1, "paperino": 1}
+
+    # The replay is the one the engine records for the same battle.
+    battle = Recorder(load_catalog(DEFAULT_ROOTS), SCENARIO, 3)
+    play_out(battle, controller_named("basic"))
     assert first.replay == battle.replay().model_dump(mode="json")
 
 
@@ -151,10 +149,16 @@ def test_manual_controller_422(client: TestClient) -> None:
 
 def test_other_project_409(client: TestClient) -> None:
     folder = open_sampler(client)
-    response = client.post(
-        "/api/batches", params={"project": str(folder / "x")}, json=body()
-    )
-    assert response.status_code == 409
+    other = {"project": str(folder / "x")}
+    for method, path in [
+        ("POST", ""),
+        ("GET", "/anything"),
+        ("DELETE", "/anything"),
+        ("POST", "/anything/battles/1/open"),
+    ]:
+        response = client.request(method, f"/api/batches{path}", params=other)
+        assert response.status_code == 409, (method, path)
+        assert response.json()["error"]["path"] == "batches", (method, path)
 
 
 def test_cancel_then_restart(client: TestClient) -> None:
@@ -261,6 +265,25 @@ def test_failing_battle_stops_the_batch() -> None:
     assert "failed" in batch.error
     assert batch.done == 0
     assert not batch.running
+
+
+def test_failure_of_the_last_battle_is_not_lost(monkeypatch) -> None:
+    # The batch is one battle long, and whatever is slow after the failure
+    # settles must not let the batch end as if it had finished.
+    stop = Batch._stop
+
+    def slow_stop(self, error=None):
+        time.sleep(0.3)
+        return stop(self, error)
+
+    monkeypatch.setattr(Batch, "_stop", slow_stop)
+    batch = new_batch(count=1, controllers={"player": "nobody", "opponent": "basic"})
+    batch.start()
+    events = follow(batch)
+    assert events[-1] == ("finished", {"cancelled": True})
+    assert batch.cancelled
+    assert batch.error is not None
+    assert "failed" in batch.error
 
 
 def test_pool_that_cannot_start_ends_the_stream(monkeypatch) -> None:

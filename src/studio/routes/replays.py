@@ -7,8 +7,9 @@ the engine's runs say (checks, divergences, events) and decides nothing.
 """
 
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
 
 from src.engine.replay import Replay, ReplayOutcome
@@ -30,14 +31,26 @@ from src.studio.replays import (
 from src.studio.routes.battles import (
     BattleView,
     EventView,
-    OpenProject,
     Sessions,
     battle_view,
     event_views,
 )
-from src.studio.writes import check_id, save_replay_file, trash_file
+from src.studio.routes.deps import CurrentProject
+from src.studio.writes import check_id, require_open, save_replay_file, trash_file
 
 router = APIRouter(tags=["replays"])
+
+
+def checked_project(
+    project: CurrentProject, requested: Annotated[str, Query(alias="project")]
+) -> Project:
+    """Gives the open project once the client has said it is the one it has open."""
+    require_open(project, requested, "replays")
+    return project
+
+
+OpenProject = Annotated[Project, Depends(checked_project)]
+"""The open project, for a request that says it is the one the client has open."""
 
 
 class ReplayInfo(BaseModel):

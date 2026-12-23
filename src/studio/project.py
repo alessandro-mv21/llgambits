@@ -46,8 +46,8 @@ PROJECT_FILE = "project.json"
 CONTENT_DIR = "content"
 TRASH_DIR = ".trash"
 """Folder of the project, next to `content/`, that holds the deleted contents
-(`.trash/<kind>/<id>--<time>.json`). The loader and the snapshot never look in
-it."""
+(`.trash/<kind>/<id>--<time>.json`, and `.trash/replays/` for the replays).
+The loader and the snapshot never look in it."""
 
 REPLAYS_DIR = "replays"
 """Folder of the project, next to `content/`, that holds the saved replays
