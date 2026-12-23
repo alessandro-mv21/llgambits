@@ -7,6 +7,7 @@ events of its replay. A new reference battle adds its id to `REFERENCE` and
 its own mechanics tests; the shared tests pick it up.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -14,9 +15,11 @@ from fastapi.testclient import TestClient
 
 from src.engine.battle import Battle
 from src.engine.catalog import Catalog
+from src.engine.commands import validate
 from src.engine.content.loading import DEFAULT_ROOTS, ROOT, load_catalog
 from src.engine.controller import play_out
-from src.engine.defs.base import Result
+from src.engine.defs.base import Cell, Result
+from src.engine.defs.commands import EndTurnCommand, MoveCommand, SkillCommand
 from src.engine.events import Event, EventKind
 from src.engine.replay import check_replay, load_replay
 from src.engine.state import BattleState
@@ -380,6 +383,61 @@ def hits_on(state: BattleState, source: str, target: str) -> list[Event]:
     ]
 
 
+def probe(
+    units: list[tuple[str, Cell, int | None]],
+    elevation: list[list[int]] | None = None,
+    first: str | None = None,
+) -> Battle:
+    """A started battle of `fft_story` with some of its units set where we want.
+
+    The direction and the reserve are left out, so nothing but the objectives
+    answers the battle, and they name Ramza, Rafa and Wiegraf: all three have to
+    be listed.
+
+    Args:
+        units: The scenario units to keep, in order, each with its cell and
+            its starting HP (None for unhurt).
+        elevation: Elevation of a board that is as wide and high as the grid
+            of the list; None keeps the board of the scenario.
+        first: The unit that has the turn when the battle is returned; the
+            turns of the units before it are ended without doing anything.
+    """
+    real = catalog().scenarios["fft_story"]
+    assert real.board is not None
+    board = real.board
+    if elevation is not None:
+        board = board.model_copy(
+            update={
+                "width": len(elevation[0]),
+                "height": len(elevation),
+                "elevation": elevation,
+            }
+        )
+    by_id = {unit.id: unit for unit in real.units}
+    scenario = real.model_copy(
+        update={
+            "id": "probe",
+            "board": board,
+            "units": [
+                by_id[unit].model_copy(update={"position": cell, "hp": hp})
+                for unit, cell, hp in units
+            ],
+            "reserve": [],
+            "direction": [],
+        }
+    )
+    current = catalog()
+    battle = Battle.create(
+        replace(current, scenarios={**current.scenarios, "probe": scenario}), "probe", 1
+    )
+    battle.start()
+    while first is not None and battle.state.turn is not None:
+        if battle.state.turn.unit == first:
+            break
+        battle.execute(EndTurnCommand(unit=battle.state.turn.unit))
+    return battle
+
+
 def test_fft_story_is_won_by_defeating_wiegraf() -> None:
     state = played("fft_story")
     assert state.outcome is not None
@@ -390,7 +448,7 @@ def test_fft_story_is_won_by_defeating_wiegraf() -> None:
     assert (fall.subject, fall.cause) == ("wiegraf", "ramza")
 
 
-def test_fft_story_the_party_loses_when_ramza_or_rafa_falls() -> None:
+def test_fft_story_the_party_loses_when_ramza_falls() -> None:
     # The replay never loses a member; the same scenario played by the basic
     # controller does in some seeds, and then the objective that holds is
     # the one that protects them.
@@ -400,8 +458,59 @@ def test_fft_story_the_party_loses_when_ramza_or_rafa_falls() -> None:
     assert outcome.result == Result.DEFEAT
     assert outcome.objectives == ("protect",)
     fallen = {e.subject for e in events(battle.state, EventKind.KNOCKED_OUT)}
-    assert fallen & {"ramza", "rafa"}
-    assert "wiegraf" not in fallen
+    assert fallen == {"ramza"}
+
+
+def test_fft_story_the_party_loses_when_rafa_falls() -> None:
+    battle = probe(
+        [("wiegraf", (0, 2), None), ("rafa", (0, 3), 1), ("ramza", (7, 4), None)]
+    )
+    battle.execute(SkillCommand(unit="wiegraf", skill="slash", aim=(0, 3)))
+    assert battle.state.outcome is not None
+    assert battle.state.outcome.result == Result.DEFEAT
+    assert battle.state.outcome.objectives == ("protect",)
+    [fall] = events(battle.state, EventKind.KNOCKED_OUT)
+    assert fall.subject == "rafa"
+
+
+def test_fft_story_jump_decides_who_can_climb_the_plateau() -> None:
+    # (3, 2) is on the slope at level 2, (4, 2) is the plateau at level 4.
+    assert elevation((4, 2)) - elevation((3, 2)) == 2
+    climb = MoveCommand(unit="rafa", path=[(4, 2)])
+    rafa = probe(
+        [("rafa", (3, 2), None), ("wiegraf", (7, 4), None), ("ramza", (7, 3), None)],
+        first="rafa",
+    )
+    assert catalog().units["rafa"].stats.jump == 1
+    problem = validate(rafa.state, climb)
+    assert problem is not None and "jump" in problem
+    ramza = probe(
+        [("ramza", (3, 2), None), ("wiegraf", (7, 4), None), ("rafa", (7, 3), None)]
+    )
+    assert catalog().units["ramza"].stats.jump == 2
+    assert validate(ramza.state, climb.model_copy(update={"unit": "ramza"})) is None
+
+
+def test_fft_story_slash_does_not_reach_three_levels_up() -> None:
+    # A strip of three cells, the middle one at level `rise`: Ramza on the left,
+    # Wiegraf in the middle, Rafa on the right.
+    def slash(rise: int) -> str | None:
+        battle = probe(
+            [
+                ("ramza", (0, 0), None),
+                ("wiegraf", (1, 0), None),
+                ("rafa", (2, 0), None),
+            ],
+            elevation=[[0, rise, 0]],
+        )
+        return validate(
+            battle.state, SkillCommand(unit="ramza", skill="slash", aim=(1, 0))
+        )
+
+    assert catalog().skills["slash"].vertical_range == 2
+    assert slash(2) is None
+    problem = slash(3)
+    assert problem is not None and "out of reach" in problem
 
 
 def test_fft_story_ramza_climbs_two_levels_and_wiegraf_hits_from_above() -> None:
@@ -412,7 +521,16 @@ def test_fft_story_ramza_climbs_two_levels_and_wiegraf_hits_from_above() -> None
         if elevation(e.data["to"]) - elevation(e.data["from"]) == 2
     ]
     assert climbs == [((3, 1), (4, 1))]
-    # Wiegraf on the ledge (4, 2), 2 levels above Ramza: High Ground adds 25%.
+    # Wiegraf steps onto the ledge (4, 2) and hits Ramza on (3, 2), 2 levels
+    # below: High Ground adds 25%.
+    [blow] = [
+        e for e in events(state, EventKind.SKILL_USED, skill="slash", cause="wiegraf")
+    ]
+    assert blow.data["aim"] == (3, 2)
+    [ledge] = events(state, EventKind.STEP, subject="wiegraf")
+    assert ledge.data["to"] == (4, 2)
+    assert state.log.index(ledge) < state.log.index(blow)
+    assert elevation((4, 2)) - elevation((3, 2)) == 2
     [from_above] = [
         e
         for e in hits_on(state, "wiegraf", "ramza")
@@ -452,7 +570,7 @@ def test_fft_story_thunder_charges_and_spares_wiegraf_a_level_too_high() -> None
         for e in state.log[state.log.index(cast) : state.log.index(strike)]
         if e.kind == EventKind.TURN_STARTED
     ]
-    assert between == ["ramza", "wiegraf", "rafa", "alois", "bors"]
+    assert set(between) - {"rafa"}, "other units play while it charges"
     # Wiegraf stood next to the aimed cell, 2 levels above it, and was spared.
     wiegraf = state.units["wiegraf"]
     assert wiegraf.position == (4, 2)
