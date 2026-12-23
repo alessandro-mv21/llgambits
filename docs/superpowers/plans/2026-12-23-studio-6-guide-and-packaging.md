@@ -4,15 +4,19 @@
 
 **Goal:** Make the studio easy to start (one command, or a Docker image),
 robust against the inputs and situations a designer meets, usable at 1024 px,
-and fully documented.
+fully documented, and ship the four reference battles of the roadmap's test
+bench as example scenarios with recorded replays.
 
-**Architecture:** No new features. A start script that builds the interface
+**Architecture:** No new studio features. A start script that builds the interface
 when it is missing or older than its sources, and a multi-stage Docker image
 that builds the frontend inside the image. A sweep over every API route with
 bad input, a lost-session path in the interface, a layout check at 1024 px, one
 end-to-end journey from an empty project to a batch, and the guide completed
-(shortcuts, troubleshooting, Docker), with a test that keeps the shortcuts page
-in step with the code.
+(shortcuts, troubleshooting, Docker, the examples), with a test that keeps the
+shortcuts page in step with the code. The reference battles are content only
+(examples/sampler), built in the studio's format from the mechanics listed in
+`docs/engine/coverage.md` (*Perimetro*) and the worked examples in the engine
+docs; each ships a replay in `examples/sampler/replays/` that a test checks.
 
 **Tech Stack:** Python 3.14, FastAPI, uvicorn; Svelte 5, TypeScript, vitest,
 Playwright; Docker (multi-stage: `node` to build, `python` + `uv` to run).
@@ -20,7 +24,10 @@ Playwright; Docker (multi-stage: `node` to build, `python` + `uv` to run).
 **Spec:** `docs/superpowers/specs/2026-12-16-studio-design.md` (sections
 *Goals* 9, *Non-goals* (Docker: host, port, projects folder configurable, no
 localhost assumptions; 1280 px, usable at 1024 px), *Architecture* (*Start*),
-*Keyboard*, *Errors*, *Tests*, *Documentation*, *Suggested stages* 6).
+*Keyboard*, *Errors*, *Tests*, *Documentation*, *Suggested stages* 6; the
+example project's scenarios cover grid and gridless play, direction, dialogue
+and objectives). Reference battles: `docs/roadmap.md` (*Banco di prova*),
+`docs/engine/coverage.md` (*Perimetro*).
 
 ## Global Constraints
 
@@ -36,6 +43,13 @@ localhost assumptions; 1280 px, usable at 1024 px), *Architecture* (*Start*),
 - Errors use `{"error": {message, path, field, details}}`; the interface never
   shows a traceback; unexpected errors read "Something went wrong" with the
   details behind a toggle (spec *Errors*).
+- Reference battles are adaptations, not copies; no engine change for them:
+  a mechanic the engine cannot express is left out and named in the report
+  and the examples page. Content ids follow `ID_PATTERN` (`^[a-z0-9_]+$`);
+  names, dialogue and descriptions in English. Existing example scenarios
+  that a reference battle supersedes (`incendiario` by Lampmaster, `wiegraf`
+  by FF Tactics) are replaced, not kept alongside; tests and docs that name
+  them follow.
 - Visible text and docs in English. Start command stays
   `uv run python -m src.studio` with `--host`, `--port`, `--projects-dir`,
   `--allow-host`, `--no-browser`.
@@ -163,9 +177,39 @@ overflow.
 - [ ] **Step 3:** all checks. **Commit** `test(studio): a designer's journey
   from an empty project to a batch`.
 
-### Task 5: The guide, completed
+### Tasks 5-8: the reference battles
+
+Same shape for each task: **Files** `examples/sampler/content/**` (new
+definitions and one scenario), `examples/sampler/replays/<scenario>.json`,
+`docs/studio/images/` (one screenshot of the battle in Play); test
+`tests/studio/test_examples.py` (shared, each task adds its cases).
+
+- [ ] **Step 1: Tests** in `test_examples.py`: the scenario loads with no
+  problem; `check_replay` on its shipped replay against the example's current
+  content gives no divergence; the replay reaches the expected outcome and
+  passes through each listed mechanic (assert the events: e.g. a
+  `dialogue` event with the given line, a reinforcement entering, a charge
+  interrupted); a batch of 20 with `basic` on both teams finishes with no
+  error and no `interrupted` result. One parametrised test over every replay
+  in `examples/sampler/replays/` asserts no divergence, so the example
+  project is a regression suite for the engine.
+- [ ] **Step 2:** build the content in the studio's format (by hand or through
+  the studio), play it in the studio to record the replay (manual commands
+  that show every listed mechanic), save it with the Replays tab.
+- [ ] **Step 3:** all checks. **Commit** `feat(examples): <battle> as a
+  reference scenario`.
+
+| Task | Scenario id | Board | Must show |
+|---|---|---|---|
+| 5 | `lampmaster` | grid | three party members with their Pictos as passives (*Cannone*: Glass Cannon, Immaculate, Augmented Attack; *Ultima spiaggia*: At Death's Door, Energising Pain, Defensive Mode; *Incendiario*: Burning Mark, Healing Fire, Energising Turn); Defensive Mode reducing an incoming hit for AP (`docs/engine/hits.md`, numeric example); the boss with lamps hit by free aim (`commands.md`), the order of the lamps in a variable, *Sword of Light* charging and interrupted when the lamps fall in the right order (`timeline.md`); a boss phase under a HP threshold (`direction.md`) |
+| 6 | `e33_advanced` | gridless | characters' own resources (e.g. Lune's stains, Verso's rank, `resources-and-statuses.md`); turn-order manipulation (Rush, Slow, an extra turn, `timeline.md`); shields as a status with charges and the break bar that makes the enemy skip a turn (`hits.md`, `resources-and-statuses.md` break example); dodge as a hit outcome with a counter-attack |
+| 7 | `fft_story` | grid with height | height and facing (side and back dodge modifiers, `hits.md`); spells with a charge time; mid-battle dialogue; reinforcements entering from reserve on turn 4; objectives "Wiegraf KO" to win, "Ramza or Rafa KO" to lose (protect X); the boss phase under 50% (Fury, *Holy Sword*), per `direction.md` example 2 |
+| 8 | `undertale_froggit` | gridless | Frisk vs Froggit per `direction.md` example 1: the *mood* resource, Compliment (ACT, no damage), Spare (leaves when mood ≥ 1), the three contextual dialogue reactions, victory with no enemy in the field without a KO |
+
+### Task 9: The guide, completed
 
 **Files:** Create `docs/studio/shortcuts.md`, `docs/studio/troubleshooting.md`,
+`docs/studio/examples.md`,
 `studio/src/lib/workspace/shortcuts-doc.test.ts`; modify
 `docs/studio/README.md` (stale intro: "in the next versions", the LLM line),
 `docs/studio/getting-started.md` (`scripts/studio.sh`, Docker),
@@ -182,9 +226,12 @@ start section.
   use; "Another project is open"; a broken file in the project; a battle,
   replay or batch lost after a restart; Docker: volume permissions,
   `--allow-host` for a name other than localhost. Each entry: what you see,
-  why, what to do.
+  why, what to do. `examples.md`: every scenario of the example project, what
+  it shows and which mechanic of the engine it exercises, how to open its
+  replay, and the mechanics left out of each reference battle (from the
+  Tasks 5-8 reports).
 - [ ] **Step 3:** read the whole guide once from `README.md` as a new
   designer: fix stale statements, broken links (check every relative link
   resolves), and repeated content.
 - [ ] **Step 4:** all checks. **Commit** `docs(studio): shortcuts,
-  troubleshooting and the start command`.
+  troubleshooting, the examples and the start command`.
