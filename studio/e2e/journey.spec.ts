@@ -60,7 +60,7 @@ test("a designer's journey from an empty project to a batch", async ({
     .getByRole("region", { name: "Units" })
     .getByRole("button", { name: "Add unit" })
     .click();
-  // The unit just added has no model yet: that is a problem, until it has one.
+  // A new unit has an empty id, which is a problem until it has one.
   await expect(problems(1)).toBeVisible();
   await properties.getByLabel("Id", { exact: true }).fill("enemy");
   await properties.getByLabel("Unit", { exact: true }).selectOption("soldier");
