@@ -97,7 +97,7 @@
       "$defs": {
         "ActorFilter": {
           "additionalProperties": false,
-          "description": "What the cause or the subject of an event has to be like.",
+          "description": "What the cause, the subject or a recipient of an event has to be like.",
           "properties": {
             "unit": {
               "anyOf": [
@@ -2017,20 +2017,17 @@
               "default": null,
               "description": "What the subject of the event has to be like."
             },
-            "target": {
+            "recipient": {
               "anyOf": [
                 {
-                  "pattern": "^[a-z0-9_]+$",
-                  "type": "string"
+                  "$ref": "#/$defs/ActorFilter"
                 },
                 {
                   "type": "null"
                 }
               ],
               "default": null,
-              "description": "Id of a unit that has to be among the recipients of the skill. Only for `skill_used`.",
-              "title": "Target",
-              "x-refers-to": "unit"
+              "description": "What at least one of the recipients of the skill has to be like. Only for `skill_used`."
             },
             "skill": {
               "anyOf": [
@@ -2323,7 +2320,7 @@
       "$defs": {
         "ActorFilter": {
           "additionalProperties": false,
-          "description": "What the cause or the subject of an event has to be like.",
+          "description": "What the cause, the subject or a recipient of an event has to be like.",
           "properties": {
             "unit": {
               "anyOf": [
@@ -4243,20 +4240,17 @@
               "default": null,
               "description": "What the subject of the event has to be like."
             },
-            "target": {
+            "recipient": {
               "anyOf": [
                 {
-                  "pattern": "^[a-z0-9_]+$",
-                  "type": "string"
+                  "$ref": "#/$defs/ActorFilter"
                 },
                 {
                   "type": "null"
                 }
               ],
               "default": null,
-              "description": "Id of a unit that has to be among the recipients of the skill. Only for `skill_used`.",
-              "title": "Target",
-              "x-refers-to": "unit"
+              "description": "What at least one of the recipients of the skill has to be like. Only for `skill_used`."
             },
             "skill": {
               "anyOf": [
@@ -6410,7 +6404,7 @@
       "$defs": {
         "ActorFilter": {
           "additionalProperties": false,
-          "description": "What the cause or the subject of an event has to be like.",
+          "description": "What the cause, the subject or a recipient of an event has to be like.",
           "properties": {
             "unit": {
               "anyOf": [
@@ -8221,20 +8215,17 @@
               "default": null,
               "description": "What the subject of the event has to be like."
             },
-            "target": {
+            "recipient": {
               "anyOf": [
                 {
-                  "pattern": "^[a-z0-9_]+$",
-                  "type": "string"
+                  "$ref": "#/$defs/ActorFilter"
                 },
                 {
                   "type": "null"
                 }
               ],
               "default": null,
-              "description": "Id of a unit that has to be among the recipients of the skill. Only for `skill_used`.",
-              "title": "Target",
-              "x-refers-to": "unit"
+              "description": "What at least one of the recipients of the skill has to be like. Only for `skill_used`."
             },
             "skill": {
               "anyOf": [
@@ -8699,7 +8690,7 @@
       "$defs": {
         "ActorFilter": {
           "additionalProperties": false,
-          "description": "What the cause or the subject of an event has to be like.",
+          "description": "What the cause, the subject or a recipient of an event has to be like.",
           "properties": {
             "unit": {
               "anyOf": [
@@ -11095,20 +11086,17 @@
               "default": null,
               "description": "What the subject of the event has to be like."
             },
-            "target": {
+            "recipient": {
               "anyOf": [
                 {
-                  "pattern": "^[a-z0-9_]+$",
-                  "type": "string"
+                  "$ref": "#/$defs/ActorFilter"
                 },
                 {
                   "type": "null"
                 }
               ],
               "default": null,
-              "description": "Id of a unit that has to be among the recipients of the skill. Only for `skill_used`.",
-              "title": "Target",
-              "x-refers-to": "unit"
+              "description": "What at least one of the recipients of the skill has to be like. Only for `skill_used`."
             },
             "skill": {
               "anyOf": [
@@ -11671,9 +11659,9 @@
     ],
     "skill_used": [
       "cause",
+      "recipient",
       "role",
-      "skill",
-      "target"
+      "skill"
     ],
     "charge_started": [
       "cause",

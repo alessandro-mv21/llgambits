@@ -68,12 +68,12 @@ describe("TriggerPicker", () => {
     mount({ event: "hit_concluded" });
     expect(screen.getByLabelText("Outcome")).toBeTruthy();
     expect(screen.getByLabelText("Skill")).toBeTruthy();
-    expect(screen.queryByLabelText("Target")).toBeNull();
+    expect(screen.queryByLabelText("Recipient")).toBeNull();
   });
 
-  it("shows `target` only for skill_used, and no filter an event does not take", () => {
+  it("shows `recipient` only for skill_used, and no filter an event does not take", () => {
     mount({ event: "skill_used" });
-    expect(screen.getByLabelText("Target")).toBeTruthy();
+    expect(screen.getByLabelText("Recipient")).toBeTruthy();
     expect(screen.queryByLabelText("Outcome")).toBeNull();
     expect(screen.queryByLabelText("Resource")).toBeNull();
   });
@@ -86,7 +86,7 @@ describe("TriggerPicker", () => {
   it("drops the fields the new event does not take, and says so", async () => {
     const onchange = mount({
       event: "skill_used",
-      target: "goblin",
+      recipient: { unit: "goblin" },
       skill: "slash",
       role: "any",
     });
@@ -100,14 +100,14 @@ describe("TriggerPicker", () => {
     });
     // The form hands the change back as the new value.
     await onchange.view.rerender({ value: onchange.mock.calls[0][0] });
-    expect(screen.queryByLabelText("Target")).toBeNull();
+    expect(screen.queryByLabelText("Recipient")).toBeNull();
     expect(screen.getByRole("status").textContent).toContain(
-      "Removed Target: Damage does not take it.",
+      "Removed Recipient: Damage does not take it.",
     );
   });
 
   it("drops without a word what said nothing", async () => {
-    const onchange = mount({ event: "skill_used", target: null });
+    const onchange = mount({ event: "skill_used", recipient: null });
     await fireEvent.change(screen.getByLabelText("Event"), {
       target: { value: "hit_dealt" },
     });

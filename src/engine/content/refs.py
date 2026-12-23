@@ -406,12 +406,10 @@ def _trigger_refs(field: str, trigger: TriggerDef) -> Iterator[Ref]:
         The units of its filters and the skill, status and resource it is
         about.
     """
-    for role in ("cause", "subject"):
+    for role in ("cause", "subject", "recipient"):
         actor = getattr(trigger, role)
         if actor is not None and actor.unit is not None:
             yield Ref("unit", actor.unit, join(join(field, role), "unit"))
-    if trigger.target is not None:
-        yield Ref("unit", trigger.target, join(field, "target"))
     if trigger.skill is not None:
         yield Ref("skills", trigger.skill, join(field, "skill"), gives=False)
     if trigger.status is not None:

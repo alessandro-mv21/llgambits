@@ -352,8 +352,8 @@ A schema still says less than the engine checks: which fields a trigger can
 filter on for an event is not in it. `EVENT_FILTERS` in `defs/reactions.py` is
 that table, for each event a trigger can listen to: `role`, `cause` and
 `subject` where the event has a cause or a subject; `skill`, `status`,
-`resource` and `reason` where its data (or its hit) has them; `target` only for
-`skill_used` and `outcome` only for `hit_concluded`. It is documentation for
+`resource` and `reason` where its data (or its hit) has them; `recipient` only
+for `skill_used` and `outcome` only for `hit_concluded`. It is documentation for
 form builders and ports: the validators keep their own checks, and a filter that
 is not listed for an event never matches it.
 

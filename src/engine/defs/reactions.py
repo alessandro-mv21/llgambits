@@ -94,7 +94,7 @@ EVENT_FILTERS: Mapping[str, frozenset[str]] = MappingProxyType(
             "turn_skipped": (*_ABOUT_A_UNIT, "status"),
             "turn_closing": _ABOUT_A_UNIT,
             "turn_ended": _ABOUT_A_UNIT,
-            "skill_used": (*_CAUSED, "skill", "target"),
+            "skill_used": (*_CAUSED, "skill", "recipient"),
             "charge_started": (*_CAUSED, "skill"),
             "charge_canceled": (*_CAUSED, "skill", "reason"),
             "unit_turned": (*_ABOUT_A_UNIT, "reason"),
@@ -134,14 +134,14 @@ EVENT_FILTERS: Mapping[str, frozenset[str]] = MappingProxyType(
 A field is listed when the event carries what it filters: `role`, `cause` and
 `subject` when the event has a cause or a subject; `skill` for the events of a
 hit (`damage` among them, when it comes from one) and those that name a skill;
-`status`, `resource` and `reason` for the events whose data has them; `target`
-only for `skill_used` and `outcome` only for `hit_concluded`. `hit_dealt` and
+`status`, `resource` and `reason` for the events whose data has them;
+`recipient` only for `skill_used` and `outcome` only for `hit_concluded`. `hit_dealt` and
 `hit_taken` have no `role`, since the name says it. `any` lists every field that
-some event can match, except `target` and `outcome`, which only their own event
-accepts.
+some event can match, except `recipient` and `outcome`, which only their own
+event accepts.
 
 The validators of `TriggerDef` check the rules that are errors (`role` with
-`hit_dealt`, `target` and `outcome` with another event); this table is for
+`hit_dealt`, `recipient` and `outcome` with another event); this table is for
 whoever builds a form, or a port, and does not reject anything: a filter that
 the table does not list for an event never matches it.
 """
@@ -191,9 +191,11 @@ class ModifierDef(Def):
 
 
 class ActorFilter(Def):
-    """What the cause or the subject of an event has to be like.
+    """What the cause, the subject or a recipient of an event has to be like.
 
-    Every field that is given has to match.
+    Every field that is given has to match. Asked of a recipient, it matches
+    when at least one of the recipients of the skill does; a `relation` of
+    `self` then means that the bearer is among them.
 
     Attributes:
         unit: It is the unit with this id.
@@ -216,8 +218,8 @@ class TriggerDef(Def):
             by themselves, so they do not take this field.
         cause: What the cause of the event has to be like.
         subject: What the subject of the event has to be like.
-        target: Id of a unit that has to be among the recipients of the skill.
-            Only for `skill_used`.
+        recipient: What at least one of the recipients of the skill has to be
+            like. Only for `skill_used`.
         skill: Id of the skill the event is about.
         status: Id of the status the event is about.
         resource: Id of the resource the event is about.
@@ -229,7 +231,7 @@ class TriggerDef(Def):
     role: Literal["cause", "subject", "any"] = "any"
     cause: ActorFilter | None = None
     subject: ActorFilter | None = None
-    target: Id | None = None
+    recipient: ActorFilter | None = None
     skill: Id | None = None
     status: Id | None = None
     resource: Id | None = None
@@ -247,8 +249,10 @@ class TriggerDef(Def):
     def _fields_that_fit_the_event(self) -> Self:
         if self.event in _EVENTS_WITH_A_ROLE and "role" in self.model_fields_set:
             raise ValueError(f"role cannot be given with event={self.event}")
-        if self.target is not None and self.event != "skill_used":
-            raise ValueError(f"target is only for event=skill_used, not {self.event}")
+        if self.recipient is not None and self.event != "skill_used":
+            raise ValueError(
+                f"recipient is only for event=skill_used, not {self.event}"
+            )
         if self.outcome is not None and self.event != "hit_concluded":
             raise ValueError(
                 f"outcome is only for event=hit_concluded, not {self.event}"

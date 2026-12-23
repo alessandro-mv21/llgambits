@@ -217,7 +217,7 @@ def _filters_of(event) -> set[str]:
         found.add("skill")
     found |= {k for k in ("status", "resource", "reason", "outcome") if k in event.data}
     if event.kind is EventKind.SKILL_USED:
-        found.add("target")
+        found.add("recipient")
     return found
 
 
@@ -234,7 +234,7 @@ def test_event_filters_cover_what_events_carry():
                 if event.kind.value in TRIGGER_EVENTS:
                     seen.add(event.kind.value)
                     assert found <= EVENT_FILTERS[event.kind.value], event
-                    assert found - {"target", "outcome"} <= EVENT_FILTERS["any"]
+                    assert found - {"recipient", "outcome"} <= EVENT_FILTERS["any"]
                 if event.kind is EventKind.DAMAGE and event.hit is not None:
                     assert {"cause", "subject", "skill"} <= EVENT_FILTERS["hit_dealt"]
                     assert {"cause", "subject", "skill"} <= EVENT_FILTERS["hit_taken"]
@@ -245,5 +245,5 @@ def test_event_filters_cover_what_events_carry():
 def test_event_filters_respect_the_rules_of_the_trigger():
     for event in ("hit_dealt", "hit_taken"):
         assert "role" not in EVENT_FILTERS[event]
-    assert {e for e, f in EVENT_FILTERS.items() if "target" in f} == {"skill_used"}
+    assert {e for e, f in EVENT_FILTERS.items() if "recipient" in f} == {"skill_used"}
     assert {e for e, f in EVENT_FILTERS.items() if "outcome" in f} == {"hit_concluded"}

@@ -26,7 +26,11 @@
   ],
   "direction": [
     {
-      "trigger": {"event": "skill_used", "target": "froggit", "skill": "compliment"},
+      "trigger": {
+        "event": "skill_used",
+        "recipient": {"unit": "froggit"},
+        "skill": "compliment"
+      },
       "effects": [
         {
           "effect": {
@@ -43,7 +47,11 @@
       ]
     },
     {
-      "trigger": {"event": "skill_used", "target": "froggit", "skill": "spare"},
+      "trigger": {
+        "event": "skill_used",
+        "recipient": {"unit": "froggit"},
+        "skill": "spare"
+      },
       "condition": {
         "compare": {"quantity": "resource", "resource": "mood", "of": "froggit"},
         "op": "=",

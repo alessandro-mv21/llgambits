@@ -46,7 +46,9 @@
         {
           "trigger": {
             "event": "skill_used",
-            "target": "froggit",
+            "recipient": {
+              "unit": "froggit"
+            },
             "skill": "compliment"
           },
           "effects": [
@@ -67,7 +69,9 @@
         {
           "trigger": {
             "event": "skill_used",
-            "target": "froggit",
+            "recipient": {
+              "unit": "froggit"
+            },
             "skill": "spare"
           },
           "condition": {

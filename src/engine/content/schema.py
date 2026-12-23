@@ -55,7 +55,6 @@ REFERS_TO: dict[tuple[str, str], str] = {
     ("BoardZone", "zone"): "zones",
     ("ModifierDef", "stat"): "stats",
     ("ActorFilter", "unit"): "unit",
-    ("TriggerDef", "target"): "unit",
     ("TriggerDef", "skill"): "skills",
     ("TriggerDef", "status"): "statuses",
     ("TriggerDef", "resource"): "resources",

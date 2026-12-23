@@ -102,12 +102,16 @@ def test_froggit_is_spared():
                         {
                             "event": "skill_used",
                             "skill": "compliment",
-                            "target": "froggit",
+                            "recipient": {"unit": "froggit"},
                         },
                         line("flattered"),
                     ),
                     reaction(
-                        {"event": "skill_used", "skill": "spare", "target": "froggit"},
+                        {
+                            "event": "skill_used",
+                            "skill": "spare",
+                            "recipient": {"unit": "froggit"},
+                        },
                         line("not leaving"),
                         condition={"compare": MOOD_OF_FROGGIT, "op": "=", "value": 0},
                     ),

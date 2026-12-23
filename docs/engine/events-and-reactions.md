@@ -515,8 +515,20 @@ Un trigger è un tipo di evento, oppure **qualsiasi evento**, con:
   Per una zona il ruolo guarda la cella: "il soggetto è sulla mia cella" (per
   *passo*, la cella d'arrivo);
 - **filtri** facoltativi: sugli attori (un'unità per id, una squadra, la
-  relazione con il portatore; per *skill usata* uno dei destinatari) e sui
-  dati (la skill, lo stato, la risorsa, il motivo, l'esito).
+  relazione con il portatore) e sui dati (la skill, lo stato, la risorsa, il
+  motivo, l'esito).
+
+**I destinatari di una skill.** Solo *skill usata* ha un filtro `recipient`,
+dello stesso tipo di quelli su causa e soggetto (unità, squadra, relazione col
+portatore): vale se **almeno uno** dei destinatari lo soddisfa, con tutti i campi
+dati che valgono per lo stesso destinatario. `relation: ["self"]` dice «io sono tra
+i destinatari», quindi una passiva può rispondere a una skill usata sul suo
+portatore, chiunque sia, senza nominarne l'id: due unità con la stessa passiva
+rispondono ognuna per sé. Una relazione ha bisogno di un portatore con un «io»
+(per la regia e per le zone senza creatore non vale mai), e una skill senza
+destinatari non soddisfa nessun filtro `recipient`. Il filtro guarda i
+destinatari fissati dall'annuncio, non il campo `target` dei dati dell'evento,
+che è l'unità indicata dal comando.
 
 **Colpi e danni.** *Colpo inflitto* e *colpo subito* sono il *danno* di un
 colpo, con il portatore come fonte o come bersaglio; *danno subito* è

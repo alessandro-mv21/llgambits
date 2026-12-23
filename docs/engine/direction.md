@@ -207,14 +207,15 @@ risorsa *umore* a 0. Skill di Frisk: *Attacco*; *Complimenta* (umore +1 al
 bersaglio, nessun danno); *Risparmia* (se l'umore del bersaglio è almeno 1, il
 bersaglio esce, risparmiato).
 
-**Regia.**
+**Reazioni.** R1 e R2 stanno in una passiva del modello di Froggit, R3 nella
+regia dello scenario.
 
-- *R1:* skill Complimenta usata su Froggit → dialogo: «Froggit non ha capito
-  cosa hai detto, ma è lusingato comunque.»
-- *R2:* skill Risparmia usata su Froggit, se l'umore di Froggit è 0 → dialogo:
-  «Froggit non sembra intenzionato ad andarsene.»
-- *R3:* inizia il turno di Frisk, se l'umore di Froggit è almeno 1 → dialogo:
-  «Froggit sembra restio a combattere.»
+- *R1* (passiva di Froggit): skill Complimenta usata su di lui → dialogo:
+  «Froggit non ha capito cosa hai detto, ma è lusingato comunque.»
+- *R2* (passiva di Froggit): skill Risparmia usata su di lui, se il suo umore è
+  0 → dialogo: «Froggit non sembra intenzionato ad andarsene.»
+- *R3* (regia): inizia il turno di Frisk, se l'umore di Froggit è almeno 1 →
+  dialogo: «Froggit sembra restio a combattere.»
 
 **Obiettivi.** Vittoria: nessun nemico in campo. Sconfitta: Frisk è KO.
 
@@ -229,18 +230,16 @@ bersaglio esce, risparmiato).
 | Frisk: Risparmia su Froggit | Skill usata → R2 no (umore 1). Froggit esce (unità uscita, risparmiata). Fine catena: obiettivo "nessun nemico in campo" → vittoria |
 
 Nessuna riga di codice specifica di Undertale: sono una risorsa, tre skill,
-tre reazioni e due obiettivi. R1 e R2 stanno nella regia dello scenario, non
-in una passiva del modello di Froggit, perché oggi una passiva non può
-esprimere «io tra i destinatari» della skill: il `target` del trigger
-`skill_used` è l'id letterale di un'unità (quindi la passiva varrebbe per un
-solo Froggit, non per chiunque ne porti il modello), gli `ActorFilter` valgono
-solo per causa e soggetto dell'evento, non c'è una condizione sui destinatari
-e `effect_skipped` (l'uscita di Risparmia saltata), a cui R2 potrebbe
-agganciarsi per «rispondere a me», è un evento solo di registro: non si
-può reagire. Con una passiva sul modello, due Froggit
-nello stesso scenario risponderebbero ognuno per sé; per ora la regia scrive
-l'id di Froggit. Una condizione «il bearer è tra i destinatari» è il pezzo che
-manca.
+tre reazioni e due obiettivi. R1 e R2 stanno in una passiva del modello di
+Froggit, con il trigger `skill_used` e il filtro `recipient` con
+`relation: ["self"]` («io tra i destinatari»): ogni Froggit risponde per sé,
+senza scrivere il suo id, quindi due Froggit nello stesso scenario
+risponderebbero ognuno solo alle skill usate su di lui. R3 guarda l'inizio del
+turno di Frisk e l'umore di un'unità precisa, perciò sta nella regia. La
+condizione di R2 legge l'umore del portatore (`of: bearer`), non di un id.
+Un Risparmia che non fa nulla (l'uscita condizionata saltata) non ha un evento
+a cui reagire: R2 si aggancia alla skill usata, che arriva prima degli effetti
+e quindi vede ancora l'umore di prima.
 
 ## Esempio 2: FF Tactics, schema di una battaglia di storia
 
@@ -272,7 +271,9 @@ A scenario has four fields for the direction: `variables`, `reserve`,
 optional `condition` and `limit`, and `effects`; each entry wraps the effect in
 `effect` and names its recipient in `to` (the effects with no recipient, such as
 `dialogue`, `enter` or `set_variable`, have no `to`), with an optional `if` and
-`chance`. These are the fields of the Froggit example:
+`chance`. These are the fields of the Froggit example (the reactions to the
+skills used on Froggit are not here: they are a passive of its model, shown
+below):
 
 ```json
 {
@@ -285,14 +286,29 @@ optional `condition` and `limit`, and `effects`; each entry wraps the effect in
      "condition": {"unit_state": "ko", "of": "frisk"}}
   ],
   "direction": [
-    {"trigger": {"event": "skill_used", "skill": "compliment", "target": "froggit"},
+    {"trigger": {"event": "turn_started", "subject": {"unit": "frisk"}},
+     "condition": {"compare": {"quantity": "resource", "resource": "mood", "of": "froggit"}, "op": ">=", "value": 1},
      "effects": [
-       {"effect": {"type": "dialogue", "id": "froggit_compliment", "lines": [
-         {"speaker": "Narrator",
-          "text": "Froggit didn't understand what you said, but was flattered anyway."}]}}
+       {"effect": {"type": "dialogue", "id": "froggit_reluctant", "lines": [
+         {"speaker": "Narrator", "text": "Froggit seems reluctant to fight you."}]}}
      ]}
   ]
 }
+```
+
+A passive has `reactions` written the same way. This is the first reaction of
+Froggit's passive: the trigger asks that the bearer itself is among the
+recipients of Compliment (`recipient` is an actor filter, like `cause` and
+`subject`, and holds if at least one recipient matches it), so it answers for
+whoever carries the passive:
+
+```json
+{"trigger": {"event": "skill_used", "skill": "compliment", "recipient": {"relation": ["self"]}},
+ "effects": [
+   {"effect": {"type": "dialogue", "id": "froggit_compliment", "lines": [
+     {"speaker": "Narrator",
+      "text": "Froggit didn't understand what you said, but was flattered anyway."}]}}
+ ]}
 ```
 
 ## Per il porting

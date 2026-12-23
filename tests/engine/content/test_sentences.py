@@ -652,9 +652,35 @@ def test_every_event_a_trigger_can_listen_to_has_a_line():
                 "event": "skill_used",
                 "role": "cause",
                 "skill": "fireball",
-                "target": "boss",
+                "recipient": {"unit": "boss"},
             },
             "When it uses Fireball on boss",
+        ),
+        (
+            {
+                "event": "skill_used",
+                "skill": "fireball",
+                "recipient": {"relation": ["self"]},
+            },
+            "When someone uses Fireball on the bearer itself",
+        ),
+        (
+            {
+                "event": "skill_used",
+                "recipient": {"relation": ["ally", "enemy"]},
+            },
+            "When someone uses a skill on an ally of the bearer or an enemy of the bearer",
+        ),
+        (
+            {
+                "event": "skill_used",
+                "recipient": {"unit": "boss", "team": "opponent"},
+            },
+            "When someone uses a skill on boss of the opponent team",
+        ),
+        (
+            {"event": "skill_used", "recipient": {"team": "player"}},
+            "When someone uses a skill on a unit of the player team",
         ),
         (
             {"event": "knocked_out", "role": "subject", "cause": {"team": "opponent"}},

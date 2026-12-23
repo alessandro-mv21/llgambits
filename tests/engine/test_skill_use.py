@@ -109,7 +109,8 @@ def test_costs_then_announcement_then_effects():
     fight = froggit(
         direction=[
             reaction(
-                {"event": "skill_used", "target": "froggit"}, to(None, say("flattered"))
+                {"event": "skill_used", "recipient": {"unit": "froggit"}},
+                to(None, say("flattered")),
             ),
             reaction({"event": "skill_used", "skill": "ping"}, to(None, say("heard"))),
         ]

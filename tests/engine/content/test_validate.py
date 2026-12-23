@@ -644,7 +644,7 @@ MORE_CASES = [
                     reaction(
                         {
                             "event": "skill_used",
-                            "target": "zz",
+                            "recipient": {"unit": "zz"},
                             "cause": {"unit": "yy"},
                         },
                         to(None, say("x")),
@@ -653,7 +653,7 @@ MORE_CASES = [
             )
         ),
         S,
-        "direction[0].trigger.target",
+        "direction[0].trigger.recipient.unit",
         'unknown unit "zz" in scenario "test"',
     ),
     (

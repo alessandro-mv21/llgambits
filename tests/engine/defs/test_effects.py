@@ -104,7 +104,7 @@ def test_a_reaction_with_every_field_survives_a_round_trip():
             "role": "cause",
             "cause": {"unit": "frisk", "team": "player"},
             "subject": {"relation": ["ally", "enemy"]},
-            "target": "froggit",
+            "recipient": {"unit": "froggit", "team": "opponent", "relation": ["self"]},
             "skill": "compliment",
             "status": "mark",
             "resource": "ap",
@@ -346,6 +346,7 @@ def test_invalid_effects_are_rejected(data, fragment):
         ),
         (TriggerDef, {"event": "hit_dealt", "role": "any"}, "role"),
         (TriggerDef, {"event": "damage", "outcome": "landed"}, "outcome"),
+        (TriggerDef, {"event": "damage", "recipient": {"unit": "a"}}, "recipient"),
         (TriggerDef, {"event": "hit_concluded", "outcome": "dodged"}, "outcome"),
     ],
 )

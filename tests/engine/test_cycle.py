@@ -669,8 +669,17 @@ FILTERS = [
     ({"event": "turn_ended", "cause": {"team": "player"}}, ENDED, False),
     ({"event": "turn_ended", "cause": {"relation": ["self"]}}, ENDED, False),
     # The data of the event.
-    ({"event": "skill_used", "target": "b"}, SKILL_USED, True),
-    ({"event": "skill_used", "target": "a"}, SKILL_USED, False),
+    # The recipients of a skill: one of them has to match (a, the user, a player; b, an opponent; c, a player).
+    ({"event": "skill_used", "recipient": {"unit": "b"}}, SKILL_USED, True),
+    ({"event": "skill_used", "recipient": {"unit": "a"}}, SKILL_USED, False),
+    ({"event": "skill_used", "recipient": {"team": "opponent"}}, SKILL_USED, True),
+    ({"event": "skill_used", "recipient": {"team": "player"}}, SKILL_USED, True),
+    ({"event": "skill_used", "recipient": {"unit": "b", "team": "player"}}, SKILL_USED, False),
+    ({"event": "skill_used", "recipient": {"relation": ["enemy"]}}, SKILL_USED, True),
+    ({"event": "skill_used", "recipient": {"relation": ["ally"]}}, SKILL_USED, True),
+    ({"event": "skill_used", "recipient": {"relation": ["self"]}}, SKILL_USED, False),
+    ({"event": "skill_used", "recipient": {"unit": "c", "relation": ["enemy"]}}, SKILL_USED, False),
+    ({"event": "skill_used", "recipient": {"unit": "c", "relation": ["ally"]}}, SKILL_USED, True),
     ({"event": "skill_used", "skill": "slash"}, SKILL_USED, True),
     ({"event": "skill_used", "skill": "fireball"}, SKILL_USED, False),
     ({"event": "damage", "skill": "slash"}, HIT_DAMAGE, True),
@@ -1073,6 +1082,21 @@ def test_a_relation_to_a_bearer_that_has_no_i_never_matches():
     (heard,) = listeners(fight.state, DAMAGE)
     assert triggered(fight.state, heard, DAMAGE)
     assert not triggered(fight.state, replace(heard, me=None), DAMAGE)
+
+
+def test_a_bearer_hears_a_skill_used_on_it_and_not_one_used_on_others():
+    trigger = {"event": "skill_used", "recipient": {"relation": ["self"]}}
+    for owner, heard in (("a", False), ("b", True), ("c", True)):
+        assert fires(trigger, SKILL_USED, owner) is heard
+    elsewhere = replace(SKILL_USED, data={**SKILL_USED.data, "recipients": ["b"]})
+    assert fires(trigger, elsewhere, "b")
+    assert not fires(trigger, elsewhere, "c")
+
+
+def test_a_skill_with_no_recipients_matches_no_recipient_filter():
+    nobody = replace(SKILL_USED, data={**SKILL_USED.data, "recipients": []})
+    assert not fires({"event": "skill_used", "recipient": {"team": "player"}}, nobody)
+    assert fires({"event": "skill_used"}, nobody)
 
 
 # Limits.

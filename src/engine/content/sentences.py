@@ -169,7 +169,7 @@ _EVENT_LINES = {
     "turn_skipped": "{sp} turn is skipped by {status}",
     "turn_closing": "{sp} turn is about to end",
     "turn_ended": "{sp} turn ends",
-    "skill_used": "{c} uses {skill}{target}",
+    "skill_used": "{c} uses {skill}{on}",
     "charge_started": "{c} starts charging {skill}",
     "charge_canceled": "the charge of {skill} by {c} is canceled",
     "unit_turned": "{s} turns",
@@ -612,6 +612,26 @@ def _actor(here: bool, actor: ActorFilter | None, name: Namer) -> str | None:
     return who
 
 
+def _recipients_asked(recipient: ActorFilter | None, name: Namer) -> str:
+    """Writes who has to be among the recipients of a skill, to go after `on`.
+
+    Args:
+        recipient: What the trigger asks of at least one recipient.
+        name: How to name the units.
+
+    Returns:
+        The description with a leading space (`" on the bearer itself"`), or an
+        empty string if the trigger does not ask.
+    """
+    if recipient is None:
+        return ""
+    if recipient.unit is None and recipient.team is None and recipient.relation:
+        who = _join([_RELATIONS_TO_THE_BEARER[r] for r in recipient.relation], "or")
+    else:
+        who = _actor(False, recipient, name)
+    return f" on {who}"
+
+
 def _trigger_line(trigger: TriggerDef, name: Namer) -> str:
     """Writes what a trigger listens to, to go after `when`."""
     event = trigger.event
@@ -636,7 +656,7 @@ def _trigger_line(trigger: TriggerDef, name: Namer) -> str:
         "resource": (
             name("resources", trigger.resource) if trigger.resource else "a resource"
         ),
-        "target": f" on {name('unit', trigger.target)}" if trigger.target else "",
+        "on": _recipients_asked(trigger.recipient, name),
         "outcome": f" as {trigger.outcome}" if trigger.outcome else "",
     }
     fields["hit"] = f"a hit{fields['by']}{fields['with_skill']}"

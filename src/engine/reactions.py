@@ -230,7 +230,7 @@ def _plays(state: BattleState, listener: Listener, event: Event, role: str) -> b
 def _actor_matches(
     state: BattleState, listener: Listener, actor: str | None, wanted: ActorFilter
 ) -> bool:
-    """Tells whether the cause or the subject of an event is what a filter asks.
+    """Tells whether the cause, the subject or a recipient of an event is what a filter asks.
 
     A filter does not match an event that has no such actor, nor a relation to
     a bearer that has no "I".
@@ -284,8 +284,9 @@ def _trigger_matches(state: BattleState, listener: Listener, event: Event) -> bo
     ):
         if wanted is not None and not _actor_matches(state, listener, actor, wanted):
             return False
-    if trigger.target is not None and trigger.target not in cast(
-        Sequence[str], event.data["recipients"]
+    if trigger.recipient is not None and not any(
+        _actor_matches(state, listener, recipient, trigger.recipient)
+        for recipient in cast(Sequence[str], event.data["recipients"])
     ):
         return False
     skill = event.hit.skill if event.hit is not None else event.data.get("skill")

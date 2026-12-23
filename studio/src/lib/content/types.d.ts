@@ -479,9 +479,9 @@ export interface TriggerDef {
    */
   subject?: ActorFilter | null;
   /**
-   * Id of a unit that has to be among the recipients of the skill. Only for `skill_used`.
+   * What at least one of the recipients of the skill has to be like. Only for `skill_used`.
    */
-  target?: string | null;
+  recipient?: ActorFilter | null;
   /**
    * Id of the skill the event is about.
    */
@@ -504,7 +504,7 @@ export interface TriggerDef {
   outcome?: ("evaded" | "absorbed" | "landed" | "missed") | null;
 }
 /**
- * What the cause or the subject of an event has to be like.
+ * What the cause, the subject or a recipient of an event has to be like.
  */
 export interface ActorFilter {
   /**
