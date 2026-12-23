@@ -35,6 +35,8 @@
   let checking = $state(false);
   let deleting: string | null = $state(null);
   let call = 0;
+  /** Counts the states of the contents that checks were asked for. */
+  let epoch = 0;
 
   async function load() {
     const mine = ++call;
@@ -51,7 +53,9 @@
   // The checks answer for one state of the contents: an edit makes them old.
   $effect(() => {
     void project.summary?.revision;
+    epoch++;
     checks = {};
+    checking = false;
     void load();
   });
 
@@ -66,20 +70,25 @@
   }
 
   async function check(name: string) {
+    const mine = epoch;
     checking = true;
     await attempt(async () => {
-      checks[name] = await checkReplay(name);
+      const got = await checkReplay(name);
+      if (mine === epoch) checks[name] = got;
     });
-    checking = false;
+    if (mine === epoch) checking = false;
   }
 
   async function checkAll() {
+    const mine = epoch;
     checking = true;
     await attempt(async () => {
       const all = await checkAllReplays();
-      checks = Object.fromEntries(all.map((one) => [one.name, one]));
+      if (mine === epoch) {
+        checks = Object.fromEntries(all.map((one) => [one.name, one]));
+      }
     });
-    checking = false;
+    if (mine === epoch) checking = false;
   }
 
   async function open(name: string) {

@@ -151,6 +151,34 @@ describe("ReplaysPanel", () => {
     expect(onchanges).toHaveBeenCalledWith({ replay: "good" });
   });
 
+  it("drops a check that answers after an edit made the checks old", async () => {
+    render(ReplaysPanel, { onchanges: vi.fn() });
+    await rowOf("good");
+    const answers: ((value: unknown) => void)[] = [];
+    calls.POST.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    await fireEvent.click(screen.getByRole("button", { name: "Check all" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Check good" }));
+    project.summary = { ...project.summary!, revision: 2 };
+    await waitFor(() => expect(calls.GET).toHaveBeenCalledTimes(2));
+    expect(answers).toHaveLength(2);
+    answers[0]!(ok([{ name: "good", own: same, current: same }]));
+    answers[1]!(ok({ own: same, current: same }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const good = await rowOf("good");
+    expect(
+      within(good)
+        .getAllByRole("cell")
+        .some((c) => c.textContent?.trim() === "Same"),
+    ).toBe(false);
+    expect(
+      screen
+        .getByRole("button", { name: "Check all" })
+        .getAttribute("aria-disabled"),
+    ).not.toBe("true");
+  });
+
   it("opens a replay as the battle of Play", async () => {
     const onplay = vi.fn();
     render(ReplaysPanel, { onchanges: vi.fn(), onplay });
