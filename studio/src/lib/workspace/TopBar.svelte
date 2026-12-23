@@ -210,7 +210,7 @@
     outline-offset: 2px;
   }
   .spacer {
-    flex: 1 1 auto;
+    flex: 1 1 10rem;
     min-width: 0;
   }
   .mode :global([aria-pressed="true"]),

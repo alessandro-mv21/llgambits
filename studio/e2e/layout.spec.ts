@@ -327,8 +327,10 @@ for (const size of SIZES) {
   }) => {
     await page.setViewportSize(size);
     const directory = await openExampleCopy(page, `bottomheight${size.width}`);
-    writeCrowdedScenario(directory);
+    const mode = page.getByRole("group", { name: "Mode" });
     const before = await page.locator("body header").first().boundingBox();
+    const modeBefore = await mode.boundingBox();
+    writeCrowdedScenario(directory);
     await noteUp(page, directory, 1);
     await page.getByRole("tab", { name: "Batch" }).click();
     const panel = page.getByRole("tabpanel", { name: "Batch" });
@@ -351,6 +353,8 @@ for (const size of SIZES) {
     expect(centre!.height).toBeGreaterThanOrEqual(size.height / 2);
     const after = await page.locator("body header").first().boundingBox();
     expect(after!.height).toBe(before!.height);
+    // Nor did it push the name or the controls sideways.
+    expect((await mode.boundingBox())!.x).toBe(modeBefore!.x);
   });
 }
 
