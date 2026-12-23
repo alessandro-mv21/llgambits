@@ -1,0 +1,11 @@
+{
+  "format": 2,
+  "id": "sword_of_light",
+  "name": "Sword of Light",
+  "description": "A blade of light that charges for a while, then cuts the whole party. Putting out the lamps in the right order breaks it.",
+  "costs": [{"resource": "ap", "amount": 3}],
+  "max_distance": 0,
+  "area": {"shape": "all"},
+  "effects": [{"effect": {"type": "damage", "power": 200}, "sides": ["enemy"]}],
+  "charge_speed": 70
+}

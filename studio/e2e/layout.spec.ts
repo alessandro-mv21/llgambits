@@ -154,7 +154,9 @@ for (const size of SIZES) {
     );
     await expect(page.getByRole("cell", { name: "Same" })).toHaveCount(0);
     await page.getByRole("button", { name: "Check all" }).click();
-    await expect(page.getByRole("row", { name: /Diverges/ })).toBeVisible();
+    await expect(
+      page.getByRole("row", { name: /Diverges/ }).first(),
+    ).toBeVisible();
     await expectFits(page, "play-replays-diverged");
 
     await page.getByRole("tab", { name: "Batch" }).click();

@@ -1,0 +1,8 @@
+{
+  "format": 2,
+  "id": "ultima_spiaggia",
+  "name": "Ultima spiaggia",
+  "stats": {"max_hp": 90, "attack": 18, "defence": 6, "speed": 90, "movement_range": 3},
+  "skills": ["attack", "free_aim"],
+  "passives": ["at_deaths_door", "energising_pain", "defensive_mode"]
+}

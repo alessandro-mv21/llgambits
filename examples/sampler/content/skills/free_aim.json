@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "free_aim",
+  "name": "Free aim",
+  "description": "Shoots any cell of the board for 1 AP, without using the action of the turn. It is how the lamps of the Lampmaster are hit.",
+  "costs": [{"resource": "ap", "amount": 1}],
+  "free": true,
+  "max_distance": 10,
+  "effects": [{"effect": {"type": "damage", "power": 100}, "sides": ["enemy"]}]
+}

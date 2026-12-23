@@ -1,6 +1,7 @@
 """Helpers shared by the studio tests."""
 
 import json
+import shutil
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -29,6 +30,13 @@ def open_sampler(client: TestClient) -> Path:
     response = client.post("/api/projects/example", json={"name": "Copy"})
     assert response.status_code == 200
     return Path(response.json()["path"])
+
+
+def open_sampler_without_replays(client: TestClient) -> Path:
+    """Opens a fresh copy of the example project with its replays taken away."""
+    folder = open_sampler(client)
+    shutil.rmtree(folder / "replays")
+    return folder
 
 
 MANUAL = {"player": "manual", "opponent": "manual"}

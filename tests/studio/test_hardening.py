@@ -12,7 +12,12 @@ from src.studio.app import create_app
 from src.studio.config import Settings
 from src.studio.routes.battles import Sessions
 from src.studio.routes.replays import OpenProject as ReplaysProject
-from tests.studio.helpers import local_client, open_sampler, start
+from tests.studio.helpers import (
+    local_client,
+    open_sampler,
+    open_sampler_without_replays,
+    start,
+)
 
 DESCRIPTION: dict[str, Any] = create_app(Settings()).openapi()
 
@@ -237,7 +242,7 @@ def test_session_routes_name_the_open_project_in_any_parameter_order(
 def test_saving_a_replay_under_a_name_too_long_for_a_file_is_refused(
     client: TestClient,
 ) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     battle = start(client, folder)
     response = client.put(
         f"/api/replays/{'x' * 300}",

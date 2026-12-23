@@ -98,5 +98,7 @@ test("a designer saves a battle as a replay, checks it before and after an edit,
     .getByRole("dialog", { name: "Delete replay" })
     .getByRole("button", { name: "Delete", exact: true })
     .click();
-  await expect(page.getByText(/No replays yet/)).toBeVisible();
+  // The replay that ships with the example stays.
+  await expect(page.getByRole("row", { name: /two_vs_two_1/ })).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /lampmaster/ })).toBeVisible();
 });

@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "id": "lampmaster",
+  "name": "Lampmaster",
+  "stats": {
+    "max_hp": 150,
+    "attack": 22,
+    "defence": 5,
+    "speed": 85,
+    "movement_range": 3
+  },
+  "skills": ["attack", "sword_of_light"]
+}

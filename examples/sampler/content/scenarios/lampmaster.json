@@ -1,0 +1,293 @@
+{
+  "format": 2,
+  "id": "lampmaster",
+  "name": "The Lampmaster",
+  "board": {"width": 8, "height": 3},
+  "units": [
+    {
+      "id": "cannone",
+      "unit": "cannone",
+      "team": "player",
+      "position": [2, 0],
+      "facing": "right"
+    },
+    {
+      "id": "ultima_spiaggia",
+      "unit": "ultima_spiaggia",
+      "team": "player",
+      "position": [2, 1],
+      "facing": "right"
+    },
+    {
+      "id": "incendiario",
+      "unit": "incendiario",
+      "team": "player",
+      "position": [2, 2],
+      "facing": "right"
+    },
+    {
+      "id": "lampmaster",
+      "unit": "lampmaster",
+      "team": "opponent",
+      "position": [5, 1],
+      "facing": "left",
+      "boss": true
+    },
+    {
+      "id": "lamp_sun",
+      "unit": "lamp",
+      "name": "Sun lamp",
+      "team": "opponent",
+      "position": [7, 0],
+      "facing": "left"
+    },
+    {
+      "id": "lamp_moon",
+      "unit": "lamp",
+      "name": "Moon lamp",
+      "team": "opponent",
+      "position": [7, 1],
+      "facing": "left"
+    },
+    {
+      "id": "lamp_star",
+      "unit": "lamp",
+      "name": "Star lamp",
+      "team": "opponent",
+      "position": [7, 2],
+      "facing": "left"
+    }
+  ],
+  "variables": {"lamps": 0},
+  "direction": [
+    {
+      "trigger": {"event": "battle_started"},
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "lampmaster_intro",
+            "lines": [
+              {
+                "speaker": "lampmaster",
+                "text": "My lamps were lit in an order: sun, moon, star. Put them out in that order, and my blade will not fall."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {"event": "charge_started", "skill": "sword_of_light"},
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "blade_rises",
+            "lines": [{"speaker": "lampmaster", "text": "Behold the Sword of Light!"}]
+          }
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_sun"},
+          "to": "lamp_sun"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_moon"},
+          "to": "lamp_moon"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_star"},
+          "to": "lamp_star"
+        },
+        {"effect": {"type": "set_variable", "variable": "lamps", "value": 0}}
+      ]
+    },
+    {
+      "trigger": {"event": "knocked_out", "subject": {"unit": "lamp_sun"}},
+      "condition": {
+        "compare": {"quantity": "variable", "variable": "lamps"},
+        "op": "=",
+        "value": 0
+      },
+      "effects": [
+        {"effect": {"type": "add_variable", "variable": "lamps", "amount": 1}}
+      ]
+    },
+    {
+      "trigger": {"event": "knocked_out", "subject": {"unit": "lamp_moon"}},
+      "condition": {
+        "compare": {"quantity": "variable", "variable": "lamps"},
+        "op": "=",
+        "value": 1
+      },
+      "effects": [
+        {"effect": {"type": "add_variable", "variable": "lamps", "amount": 1}}
+      ]
+    },
+    {
+      "trigger": {"event": "knocked_out", "subject": {"unit": "lamp_star"}},
+      "condition": {
+        "compare": {"quantity": "variable", "variable": "lamps"},
+        "op": "=",
+        "value": 2
+      },
+      "effects": [
+        {"effect": {"type": "add_variable", "variable": "lamps", "amount": 1}},
+        {"effect": {"type": "cancel_charging"}, "to": "lampmaster"},
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "blade_broken",
+            "lines": [
+              {"speaker": "lampmaster", "text": "The last lamp is out... my blade!"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {"event": "knocked_out", "subject": {"unit": "lamp_sun"}},
+      "condition": {
+        "not": {
+          "compare": {"quantity": "variable", "variable": "lamps"},
+          "op": "=",
+          "value": 0
+        }
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "wrong_lamp",
+            "lines": [
+              {"speaker": "lampmaster", "text": "Wrong order. The lamps burn again."}
+            ]
+          }
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_sun"},
+          "to": "lamp_sun"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_moon"},
+          "to": "lamp_moon"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_star"},
+          "to": "lamp_star"
+        },
+        {"effect": {"type": "set_variable", "variable": "lamps", "value": 0}}
+      ]
+    },
+    {
+      "trigger": {"event": "knocked_out", "subject": {"unit": "lamp_moon"}},
+      "condition": {
+        "not": {
+          "compare": {"quantity": "variable", "variable": "lamps"},
+          "op": "=",
+          "value": 1
+        }
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "wrong_lamp",
+            "lines": [
+              {"speaker": "lampmaster", "text": "Wrong order. The lamps burn again."}
+            ]
+          }
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_sun"},
+          "to": "lamp_sun"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_moon"},
+          "to": "lamp_moon"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_star"},
+          "to": "lamp_star"
+        },
+        {"effect": {"type": "set_variable", "variable": "lamps", "value": 0}}
+      ]
+    },
+    {
+      "trigger": {"event": "knocked_out", "subject": {"unit": "lamp_star"}},
+      "condition": {
+        "not": {
+          "compare": {"quantity": "variable", "variable": "lamps"},
+          "op": "=",
+          "value": 2
+        }
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "wrong_lamp",
+            "lines": [
+              {"speaker": "lampmaster", "text": "Wrong order. The lamps burn again."}
+            ]
+          }
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_sun"},
+          "to": "lamp_sun"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_moon"},
+          "to": "lamp_moon"
+        },
+        {
+          "effect": {"type": "revive", "max_hp_percent": 100},
+          "if": {"unit_state": "ko", "of": "lamp_star"},
+          "to": "lamp_star"
+        },
+        {"effect": {"type": "set_variable", "variable": "lamps", "value": 0}}
+      ]
+    },
+    {
+      "trigger": {"event": "any"},
+      "condition": {
+        "all": [
+          {"unit_state": "on_field", "of": "lampmaster"},
+          {"compare": {"quantity": "hp", "of": "lampmaster"}, "op": ">", "value": 0},
+          {
+            "compare": {"quantity": "hp", "of": "lampmaster", "percent": true},
+            "op": "<",
+            "value": 50
+          }
+        ]
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "lampmaster_phase_two",
+            "lines": [
+              {"speaker": "lampmaster", "text": "Enough! The light will burn you all!"}
+            ]
+          }
+        },
+        {
+          "effect": {"type": "apply_status", "status": "fury", "turns": null},
+          "to": "lampmaster"
+        }
+      ],
+      "limit": "once_per_battle"
+    }
+  ]
+}

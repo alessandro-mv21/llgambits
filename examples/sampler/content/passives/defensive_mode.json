@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "id": "defensive_mode",
+  "name": "Defensive Mode",
+  "description": "When a hit is about to land on the bearer, 1 AP is spent to reduce its damage by 30%. Nothing happens with no AP left.",
+  "reactions": [
+    {
+      "trigger": {"event": "hit_incoming", "role": "subject"},
+      "condition": {
+        "compare": {"quantity": "resource", "resource": "ap", "of": "bearer"},
+        "op": ">=",
+        "value": 1
+      },
+      "effects": [
+        {
+          "effect": {"type": "lose_resource", "resource": "ap", "amount": 1},
+          "to": "bearer"
+        },
+        {"effect": {"type": "reduce_hit", "percent": 30}}
+      ]
+    }
+  ]
+}

@@ -22,7 +22,7 @@ test("a designer opens the example and follows a problem", async ({ page }) => {
   await copyForm.getByRole("button", { name: "Copy", exact: true }).click();
 
   const tree = page.getByRole("tree", { name: "Library" });
-  await expect(tree).toContainText(/Scenarios\s*5/);
+  await expect(tree).toContainText(/Scenarios\s*6/);
   await expect(tree).toContainText(/Statuses\s*8/);
 
   // Single click selects: the Properties panel shows what it uses.

@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "cannone",
+  "name": "Cannone",
+  "stats": {
+    "max_hp": 80,
+    "attack": 22,
+    "defence": 3,
+    "speed": 100,
+    "movement_range": 3
+  },
+  "skills": ["attack", "free_aim"],
+  "passives": ["glass_cannon", "immaculate", "augmented_attack"]
+}

@@ -11,7 +11,7 @@ from tests.studio.helpers import (
     call,
     edit_skill,
     end_turn,
-    open_sampler,
+    open_sampler_without_replays,
     play,
     start,
 )
@@ -39,7 +39,7 @@ def record(client: TestClient, folder: Path, name: str = "first") -> dict:
 
 
 def test_save_and_list(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     assert replays(client, folder, "GET").json() == []
     battle = record(client, folder, "second")
     record(client, folder, "first")
@@ -58,7 +58,7 @@ def test_save_and_list(client: TestClient) -> None:
 
 
 def test_save_saves_up_to_the_cursor(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     battle = record(client, folder)
     call(client, folder, "POST", f"/{battle['id']}/goto", json={"index": 0})
     saved = replays(
@@ -68,7 +68,7 @@ def test_save_saves_up_to_the_cursor(client: TestClient) -> None:
 
 
 def test_save_exists_409_and_replace(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     battle = record(client, folder)
     body = {"battle": battle["id"]}
     refused = replays(client, folder, "PUT", "/first", json=body)
@@ -84,7 +84,7 @@ def test_save_exists_409_and_replace(client: TestClient) -> None:
 
 
 def test_bad_name_422(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     battle = start(client, folder)
     response = replays(
         client, folder, "PUT", "/Not%20Ok", json={"battle": battle["id"]}
@@ -97,7 +97,7 @@ def test_bad_name_422(client: TestClient) -> None:
 
 
 def test_broken_replay_listed(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder, "good")
     (folder / "replays" / "garbled.json").write_text("{ nope")
     (folder / "replays" / "old.json").write_text(json.dumps({"format": 1}))
@@ -111,7 +111,7 @@ def test_broken_replay_listed(client: TestClient) -> None:
 
 
 def test_delete_to_trash(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     assert replays(client, folder, "DELETE", "/first").status_code == 204
     assert not (folder / "replays" / "first.json").exists()
@@ -123,7 +123,7 @@ def test_delete_to_trash(client: TestClient) -> None:
 
 
 def test_open_replays_stored_commands(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     battle = start(client, folder, scenario="two_vs_two", controllers=BASIC)
     done = call(client, folder, "POST", f"/{battle['id']}/run").json()
     assert done["state"]["outcome"] is not None
@@ -143,7 +143,7 @@ def test_open_replays_stored_commands(client: TestClient) -> None:
 
 
 def test_open_uses_the_contents_of_the_replay(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     edit_skill(folder, "attack", name="Slash")
     opened = replays(client, folder, "POST", "/first/open").json()
@@ -154,7 +154,7 @@ def test_open_uses_the_contents_of_the_replay(client: TestClient) -> None:
 
 
 def test_open_a_replay_whose_command_is_refused(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     path = folder / "replays" / "first.json"
     data = json.loads(path.read_text())
@@ -170,7 +170,7 @@ def test_open_a_replay_whose_command_is_refused(client: TestClient) -> None:
 
 
 def test_a_broken_replay_cannot_be_opened(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     (folder / "replays").mkdir()
     (folder / "replays" / "bad.json").write_text("{ nope")
     response = replays(client, folder, "POST", "/bad/open")
@@ -179,7 +179,7 @@ def test_a_broken_replay_cannot_be_opened(client: TestClient) -> None:
 
 
 def test_check_same_both(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     same = {"status": "same", "index": None, "reason": None, "message": None}
     checked = replays(client, folder, "POST", "/first/check").json()
@@ -187,7 +187,7 @@ def test_check_same_both(client: TestClient) -> None:
 
 
 def test_check_after_edit(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     edit_skill(folder, "attack", effects=WEAK_ATTACK)
     checked = replays(client, folder, "POST", "/first/check").json()
@@ -201,7 +201,7 @@ def test_check_after_edit(client: TestClient) -> None:
 
 
 def test_check_refused_by_the_current_contents(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     edit_skill(folder, "attack", max_distance=0)
     current = replays(client, folder, "POST", "/first/check").json()["current"]
@@ -211,7 +211,7 @@ def test_check_refused_by_the_current_contents(client: TestClient) -> None:
 
 
 def test_check_without_scenario(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     scenario = folder / "content" / "scenarios" / "incendiario.json"
     scenario.write_text("{ broken")
@@ -227,7 +227,7 @@ def test_check_without_scenario(client: TestClient) -> None:
 
 
 def test_check_all(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder, "kept")
     record(client, folder, "stale")
     (folder / "replays" / "broken.json").write_text("{ nope")
@@ -248,7 +248,7 @@ def test_check_all(client: TestClient) -> None:
 
 
 def test_changes_after_edit(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     edit_skill(folder, "attack", effects=WEAK_ATTACK)
     changes = replays(client, folder, "POST", "/first/changes").json()
@@ -270,7 +270,7 @@ def test_changes_after_edit(client: TestClient) -> None:
 
 
 def test_changes_at_start(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     path = folder / "content" / "scenarios" / "incendiario.json"
     data = json.loads(path.read_text())
@@ -287,7 +287,7 @@ def test_changes_at_start(client: TestClient) -> None:
 
 
 def test_changes_refused(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     edit_skill(folder, "attack", max_distance=0)
     changes = replays(client, folder, "POST", "/first/changes").json()
@@ -297,7 +297,7 @@ def test_changes_refused(client: TestClient) -> None:
 
 
 def test_changes_without_a_difference(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     changes = replays(client, folder, "POST", "/first/changes").json()
     assert changes["index"] is None and changes["refused"] is None
@@ -306,7 +306,7 @@ def test_changes_without_a_difference(client: TestClient) -> None:
 
 
 def test_changes_when_the_project_cannot_play_it(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     (folder / "content" / "scenarios" / "incendiario.json").unlink()
     response = replays(client, folder, "POST", "/first/changes")
@@ -317,7 +317,7 @@ def test_changes_when_the_project_cannot_play_it(client: TestClient) -> None:
 
 
 def test_battle_changes(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     battle = start(client, folder, scenario="incendiario")
     battle = play(client, folder, battle, attack(battle)).json()
     battle = play(client, folder, battle, end_turn(battle)).json()
@@ -337,7 +337,7 @@ def test_battle_changes(client: TestClient) -> None:
 
 
 def test_other_project_409(client: TestClient) -> None:
-    folder = open_sampler(client)
+    folder = open_sampler_without_replays(client)
     record(client, folder)
     for method, path in [
         ("GET", ""),

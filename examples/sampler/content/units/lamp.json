@@ -1,0 +1,6 @@
+{
+  "format": 2,
+  "id": "lamp",
+  "name": "Lamp",
+  "stats": {"max_hp": 10, "attack": 0, "defence": 0, "speed": 0, "movement_range": 0}
+}

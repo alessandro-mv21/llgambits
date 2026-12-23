@@ -1,0 +1,8 @@
+{
+  "format": 2,
+  "id": "incendiario",
+  "name": "Incendiario",
+  "stats": {"max_hp": 70, "attack": 18, "defence": 4, "speed": 95, "movement_range": 3},
+  "skills": ["attack", "mark", "free_aim"],
+  "passives": ["burning_mark", "healing_fire", "energising_turn"]
+}
