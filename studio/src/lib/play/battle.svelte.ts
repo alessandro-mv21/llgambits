@@ -58,13 +58,19 @@ export function canAdvance(view: BattleView): boolean {
  * The server holds the battle and decides everything; this keeps the last
  * view it sent. One request is in flight at a time: a call made meanwhile
  * waits for the ones before it, so that two clicks never race each other. A
- * call the server refuses leaves the view as it was and sets `error`.
+ * call the server refuses leaves the view as it was and sets `error`; one for
+ * a battle the server no longer has sets `lost` instead.
  */
 class BattleState {
   /** The battle at its cursor; null before one is started. */
   view: BattleView | null = $state.raw(null);
   /** Why the last call failed; null when it did not. */
   error: ApiError | null = $state(null);
+  /**
+   * Whether the server no longer has the battle (it restarted or opened the
+   * project again): the view is kept, to start the same battle again.
+   */
+  lost = $state(false);
   /** Names of the registered controllers, besides `manual`. */
   controllers: string[] = $state([]);
   /** How fast automatic play goes. */
@@ -266,6 +272,14 @@ class BattleState {
     this.#wake?.();
   }
 
+  /** Takes the held battle for one the server no longer has. */
+  markLost(): void {
+    if (this.view === null) return;
+    this.pause();
+    this.error = null;
+    this.lost = true;
+  }
+
   /** Hides the last error. */
   dismissError(): void {
     this.error = null;
@@ -282,6 +296,7 @@ class BattleState {
     const view = this.view;
     this.view = null;
     this.error = null;
+    this.lost = false;
     if (view !== null && this.#project !== null) {
       void this.#drop(view.id, this.#project);
     }
@@ -291,6 +306,7 @@ class BattleState {
   /** Holds a view, and the revision of the project it was taken at. */
   #hold(view: BattleView): void {
     this.view = view;
+    this.lost = false;
     this.#revision = project.summary?.revision;
   }
 
@@ -338,7 +354,14 @@ class BattleState {
           return;
         }
         await this.#step();
-        if (!going() || this.error !== null || this.view === null) return;
+        if (
+          !going() ||
+          this.error !== null ||
+          this.lost ||
+          this.view === null
+        ) {
+          return;
+        }
         const speaks = dialogueOf(this.view.log).length > 0;
         await this.#sleep((speaks ? DIALOGUE_MS : STEP_MS)[speed]);
       }
@@ -386,7 +409,10 @@ class BattleState {
         ? Promise.resolve(undefined)
         : call(id, { project: path });
     });
-    if (view !== undefined && epoch === this.#epoch) this.#hold(view);
+    if (epoch !== this.#epoch) return;
+    if (view !== undefined) this.#hold(view);
+    // The calls on the held battle have no other 404 than its session's.
+    else if (this.error?.status === 404) this.markLost();
   }
 
   /**

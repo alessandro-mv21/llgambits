@@ -48,6 +48,7 @@ from src.studio.project import (
     ProjectFile,
     ProjectState,
 )
+from src.studio.templates import MAX_ID_LENGTH
 
 _TRASH_TIME = "%Y%m%dT%H%M%SZ"
 """Time in the name of a trashed file: UTC, sortable, and with no character that a
@@ -89,6 +90,8 @@ def require_open(project: Project, requested: str, path: str) -> None:
 def check_id(content_id: str, field: str, status: int = 400) -> None:
     """Checks that a text is an id: lowercase letters, digits and underscores.
 
+    An id is also at most `MAX_ID_LENGTH` characters long, as it names a file.
+
     Args:
         content_id: The text to check.
         field: The request field it came from, for the error.
@@ -97,10 +100,10 @@ def check_id(content_id: str, field: str, status: int = 400) -> None:
     Raises:
         StudioError: If it is not an id (status as given).
     """
-    if re.fullmatch(ID_PATTERN, content_id) is None:
+    if re.fullmatch(ID_PATTERN, content_id) is None or len(content_id) > MAX_ID_LENGTH:
         raise StudioError(
-            f'"{content_id}" is not an id: use lowercase letters, digits and '
-            "underscores",
+            f'"{content_id}" is not an id: use up to {MAX_ID_LENGTH} lowercase '
+            "letters, digits and underscores",
             status=status,
             field=field,
         )

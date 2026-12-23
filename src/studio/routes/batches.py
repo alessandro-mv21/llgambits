@@ -10,7 +10,7 @@ import json
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.responses import Response
@@ -29,21 +29,12 @@ from src.studio.routes.battles import (
     battle_view,
 )
 from src.studio.routes.content import find_entry
-from src.studio.routes.deps import CurrentProject, workspace
-from src.studio.writes import require_open
+from src.studio.routes.deps import open_project_for, workspace
 
 router = APIRouter(tags=["batches"])
 
 
-def checked_project(
-    project: CurrentProject, requested: Annotated[str, Query(alias="project")]
-) -> Project:
-    """Gives the open project once the client has said it is the one it has open."""
-    require_open(project, requested, "batches")
-    return project
-
-
-OpenProject = Annotated[Project, Depends(checked_project)]
+OpenProject = Annotated[Project, Depends(open_project_for("batches"))]
 """The open project, for a request that says it is the one the client has open."""
 
 MAX_BATTLES = 1000
@@ -134,8 +125,11 @@ class BatchView(BaseModel):
     battles: list[BattleRow]
 
 
-def batches_of(project: OpenProject, request: Request) -> Batches:
-    """Gives the batches of the open project."""
+def batches_of(request: Request) -> Batches:
+    """Gives the batches of the open project.
+
+    A route that uses them also declares `OpenProject`.
+    """
     return workspace(request).batches
 
 

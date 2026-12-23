@@ -10,7 +10,7 @@ areas, recipients and directions all come from the engine.
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 
 from src.engine.commands import aims_for, legal_commands, recipients_for, skill_problem
@@ -42,8 +42,7 @@ from src.studio.battles import BattleSession, BattleSessions, Due
 from src.studio.errors import StudioError
 from src.studio.project import Project, ProjectState
 from src.studio.routes.content import find_entry
-from src.studio.routes.deps import CurrentProject, workspace
-from src.studio.writes import require_open
+from src.studio.routes.deps import open_project_for, workspace
 
 router = APIRouter(tags=["battles"])
 
@@ -507,20 +506,15 @@ class BattleView(BaseModel):
     origin: str | None
 
 
-def checked_project(
-    project: CurrentProject, requested: Annotated[str, Query(alias="project")]
-) -> Project:
-    """Gives the open project once the client has said it is the one it has open."""
-    require_open(project, requested, "battles")
-    return project
-
-
-OpenProject = Annotated[Project, Depends(checked_project)]
+OpenProject = Annotated[Project, Depends(open_project_for("battles"))]
 """The open project, for a request that says it is the one the client has open."""
 
 
-def battle_sessions(project: OpenProject, request: Request) -> BattleSessions:
-    """Gives the sessions of the open project."""
+def battle_sessions(request: Request) -> BattleSessions:
+    """Gives the sessions of the open project.
+
+    A route that uses them also declares `OpenProject`.
+    """
     return workspace(request).battles
 
 
@@ -867,7 +861,9 @@ def give_command(
 
 
 @router.post("/battles/{battle_id}/preview")
-def preview_command(battle_id: str, body: PlayCommand, sessions: Sessions) -> Preview:
+def preview_command(
+    battle_id: str, body: PlayCommand, project: OpenProject, sessions: Sessions
+) -> Preview:
     """Shows what a command of the unit in turn would do, and does nothing.
 
     The dice are neutral: a chance below 100 percent fails, one of 100
@@ -886,7 +882,9 @@ def preview_command(battle_id: str, body: PlayCommand, sessions: Sessions) -> Pr
 
 
 @router.get("/battles/{battle_id}/units/{unit_id}/stats")
-def unit_stats(battle_id: str, unit_id: str, sessions: Sessions) -> list[StatView]:
+def unit_stats(
+    battle_id: str, unit_id: str, project: OpenProject, sessions: Sessions
+) -> list[StatView]:
     """Breaks down the statistics of a unit at the cursor into their parts.
 
     There is one entry for each base statistic and each resistance, with the
@@ -939,7 +937,7 @@ def goto_battle(
 
 
 @router.delete("/battles/{battle_id}", status_code=204)
-def delete_battle(battle_id: str, sessions: Sessions) -> Response:
+def delete_battle(battle_id: str, project: OpenProject, sessions: Sessions) -> Response:
     """Forgets a battle."""
     session = sessions.get(battle_id)
     with session.lock:

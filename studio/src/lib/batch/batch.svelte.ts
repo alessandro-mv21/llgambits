@@ -42,6 +42,11 @@ class BatchState {
   running = $state(false);
   /** Why the last call failed; null when it did not. */
   error: ApiError | null = $state(null);
+  /**
+   * Whether the server no longer has the batch (it restarted or opened the
+   * project again). `setup` is kept, to run the batch again.
+   */
+  lost = $state(false);
   /** The path of the project the batch belongs to. */
   #project: string | null = null;
   #source: EventSource | null = null;
@@ -51,6 +56,7 @@ class BatchState {
     const path = projectPath();
     this.release();
     this.error = null;
+    this.lost = false;
     try {
       const { id } = await unwrap(
         api.POST("/api/batches", {
@@ -133,6 +139,7 @@ class BatchState {
         ),
       );
     } catch (failure) {
+      if (this.#isGone(failure)) return this.#lose();
       this.error = asApiError(failure);
       this.follow();
     }
@@ -143,15 +150,24 @@ class BatchState {
    * the battle of the Play screen. Throws an `ApiError` if the server refuses.
    */
   async open(seed: number): Promise<void> {
-    if (this.id === null) return;
-    const view = await unwrap(
-      api.POST("/api/batches/{batch_id}/battles/{seed}/open", {
-        params: {
-          path: { batch_id: this.id, seed },
-          query: { project: projectPath() },
-        },
-      }),
-    );
+    const id = this.id;
+    if (id === null) return;
+    let view;
+    try {
+      view = await unwrap(
+        api.POST("/api/batches/{batch_id}/battles/{seed}/open", {
+          params: {
+            path: { batch_id: id, seed },
+            query: { project: projectPath() },
+          },
+        }),
+      );
+    } catch (failure) {
+      // A 404 is also the answer for a seed the batch has no battle for.
+      if (this.#isGone(failure)) await this.#refresh(id);
+      if (this.lost) return;
+      throw failure;
+    }
     battle.adopt(view as BattleView);
   }
 
@@ -166,6 +182,7 @@ class BatchState {
   forget(): void {
     this.#forget();
     this.error = null;
+    this.lost = false;
   }
 
   async #refresh(id: string): Promise<void> {
@@ -177,11 +194,24 @@ class BatchState {
       );
       if (this.id === id) this.#hold(view);
     } catch (failure) {
-      if (this.id === id) {
-        this.running = false;
-        this.error = asApiError(failure);
-      }
+      if (this.id !== id) return;
+      if (this.#isGone(failure)) return this.#lose();
+      this.running = false;
+      this.error = asApiError(failure);
     }
+  }
+
+  /** Whether a call failed because the server has no such batch. */
+  #isGone(failure: unknown): boolean {
+    return asApiError(failure).status === 404;
+  }
+
+  /** Takes the batch for one the server no longer has. */
+  #lose(): void {
+    this.release();
+    this.running = false;
+    this.error = null;
+    this.lost = true;
   }
 
   #hold(view: BatchView): void {

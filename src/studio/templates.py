@@ -11,8 +11,15 @@ from collections.abc import Collection
 
 from src.engine.constants import FORMAT_VERSION
 
+MAX_ID_LENGTH = 64
+"""Most characters of an id the studio creates: it names a file, and file
+systems refuse names of a few hundred."""
+
 DEFAULT_ID = "content"
 """Id of a content whose name has nothing an id can keep."""
+
+_NUMBER_ROOM = 8
+"""Characters of an id kept free for the `_2`, `_3`... that makes it unique."""
 
 _BOARD = {"width": 5, "height": 4}
 """Grid of a new scenario: small, and enough to place its unit on."""
@@ -33,17 +40,20 @@ def new_id(name: str, taken: Collection[str]) -> str:
     The name is lowercased, accents are dropped and every run of characters
     other than letters and digits becomes one underscore, with none at the
     ends: "Fire Bolt!" gives `fire_bolt`. A name with nothing left gives
-    `content`. If the id is taken, `_2`, `_3`... is added until it is not.
+    `content`. A longer id is cut to leave room for the number. If the id is
+    taken, `_2`, `_3`... is added until it is not.
 
     Args:
         name: The name of the content, as typed.
         taken: The ids of the same kind that already exist.
 
     Returns:
-        An id made of `[a-z0-9_]` that is not in `taken`.
+        An id of at most `MAX_ID_LENGTH` characters made of `[a-z0-9_]` that is
+        not in `taken`.
     """
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    base = re.sub(r"[^a-z0-9]+", "_", ascii_name.lower()).strip("_") or DEFAULT_ID
+    base = re.sub(r"[^a-z0-9]+", "_", ascii_name.lower())
+    base = base[: MAX_ID_LENGTH - _NUMBER_ROOM].strip("_") or DEFAULT_ID
     candidate, number = base, 2
     while candidate in taken:
         candidate = f"{base}_{number}"

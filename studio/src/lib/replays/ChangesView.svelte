@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { asApiError, type ApiError } from "../api/client";
   import Button from "../ui/Button.svelte";
+  import { battle } from "../play/battle.svelte";
   import Dialog from "../ui/Dialog.svelte";
   import Notice from "../ui/Notice.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
@@ -38,6 +39,11 @@
       else changes = found;
     } catch (error) {
       failure = asApiError(error);
+      // The Play screen says the battle is gone, and offers to start it again.
+      if (failure.status === 404 && "battle" in source) {
+        battle.markLost();
+        open = false;
+      }
     }
   });
 

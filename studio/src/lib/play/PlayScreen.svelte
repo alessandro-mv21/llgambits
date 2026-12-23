@@ -31,6 +31,7 @@
   import PlayControls from "./PlayControls.svelte";
   import PlaySetup from "./PlaySetup.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
+  import SessionLost from "./SessionLost.svelte";
   import {
     aimedUnits,
     planOf,
@@ -47,9 +48,11 @@
   interface Props {
     /** The user asks to replay a battle, or a saved replay, on the current content. */
     onchanges: (source: ChangesSource) => void;
+    /** The user goes back to the Design mode. */
+    ondesign: () => void;
   }
 
-  let { onchanges }: Props = $props();
+  let { onchanges, ondesign }: Props = $props();
 
   // The battle outlives this screen, which the Design mode takes the place of:
   // the workspace ends it with the project. Nothing plays while out of sight.
@@ -187,6 +190,12 @@
     void battle.command(command);
   }
 
+  /** Leaves a battle the server lost, so that Play starts from its setup. */
+  function backToDesign() {
+    battle.forget();
+    ondesign();
+  }
+
   function selectUnit(id: string) {
     selection = { kind: "unit", unit: id };
   }
@@ -239,7 +248,13 @@
         onchanges={() => onchanges({ battle: view.id })}
       />
     {/if}
-    {#if view}
+    {#if view && battle.lost}
+      <SessionLost
+        what="battle"
+        ondesign={backToDesign}
+        onagain={() => void battle.restart()}
+      />
+    {:else if view}
       <header>
         <p>
           <strong>{scenarioName}</strong>
@@ -337,7 +352,7 @@
       <PlaySetup />
     {/if}
   </div>
-  {#if view}
+  {#if view && !battle.lost}
     <aside class="side" aria-label="Preview and details">
       <PreviewPanel
         {view}
@@ -346,6 +361,8 @@
       />
       {#if shown}<DetailsPanel {view} selection={shown} />{/if}
     </aside>
+  {/if}
+  {#if view}
     <section class="bottom" aria-label="Log, replays and batch">
       <BottomPanel mode="play" bind:selected={bottomTab}>
         {#snippet children(id)}
@@ -367,7 +384,7 @@
             {/key}
           {:else if id === "batch"}
             {#await import("../batch/BatchPanel.svelte") then panel}
-              <panel.default />
+              <panel.default {ondesign} />
             {:catch}
               <LoadFailed what="The Batch panel" />
             {/await}

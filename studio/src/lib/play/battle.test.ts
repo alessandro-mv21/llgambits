@@ -428,3 +428,78 @@ describe("followProject", () => {
     expect(calls.GET).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a battle the server no longer has", () => {
+  const gone = refused("No such battle", 404);
+
+  it.each([
+    ["a command", () => battle.command({ type: "end_turn" } as never)],
+    ["a step", () => battle.step()],
+    ["a run", () => battle.run()],
+    ["a goto", () => battle.goto(0)],
+  ])(
+    "is noted, not shown as an error, when %s finds it gone",
+    async (_, act) => {
+      calls.POST.mockResolvedValueOnce(ok(battleView()));
+      await battle.start(setup);
+      calls.POST.mockResolvedValueOnce(gone);
+      await act();
+      expect(battle.lost).toBe(true);
+      expect(battle.error).toBeNull();
+      expect(battle.view?.id).toBe("b1");
+    },
+  );
+
+  it("is noted when following the project finds it gone", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    project.summary = { ...project.summary!, revision: 2 };
+    calls.GET.mockResolvedValueOnce(gone);
+    await battle.followProject();
+    expect(battle.lost).toBe(true);
+    expect(battle.error).toBeNull();
+  });
+
+  it("stays an error when the server refuses for another reason", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    calls.POST.mockResolvedValueOnce(refused("Not your turn"));
+    await battle.step();
+    expect(battle.lost).toBe(false);
+    expect(battle.error?.message).toBe("Not your turn");
+  });
+
+  it("stops automatic play", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView({ due: "controller" })));
+    await battle.start(setup);
+    calls.POST.mockResolvedValue(gone);
+    battle.play();
+    await vi.waitFor(() => expect(battle.lost).toBe(true));
+    await vi.waitFor(() => expect(battle.running).toBe(false));
+    expect(calls.POST).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts again, with the same scenario, seed and controllers", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    calls.POST.mockResolvedValueOnce(gone);
+    await battle.step();
+    calls.POST.mockResolvedValueOnce(ok(battleView({ id: "b2" })));
+    await battle.restart();
+    expect(calls.POST).toHaveBeenLastCalledWith("/api/battles", {
+      params: { query: { project: "/test" } },
+      body: setup,
+    });
+    expect(battle.view?.id).toBe("b2");
+    expect(battle.lost).toBe(false);
+  });
+
+  it("is forgotten with the battle", async () => {
+    calls.POST.mockResolvedValueOnce(ok(battleView()));
+    await battle.start(setup);
+    battle.markLost();
+    expect(battle.lost).toBe(true);
+    battle.forget();
+    expect(battle.lost).toBe(false);
+  });
+});

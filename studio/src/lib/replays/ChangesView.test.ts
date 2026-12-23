@@ -43,6 +43,16 @@ const changes = (over: object = {}) => ({
   ...over,
 });
 
+/** Holds a battle in the store, as the Play screen does. */
+async function begin() {
+  calls.POST.mockResolvedValueOnce(ok(battleView()));
+  await battle.start({
+    scenario: "close_quarters",
+    seed: 7,
+    controllers: { player: "manual", opponent: "manual" },
+  });
+}
+
 beforeEach(() => {
   battle.forget();
   vi.resetAllMocks();
@@ -156,5 +166,33 @@ describe("ChangesView", () => {
       "Scenario x is not playable",
     );
     expect(screen.queryByRole("button", { name: "Keep playing" })).toBeNull();
+  });
+
+  it("marks the battle lost, and closes, when the server no longer has it", async () => {
+    await begin();
+    calls.POST.mockResolvedValue({
+      error: { error: { message: "No such battle" } },
+      response: new Response(null, { status: 404 }),
+    });
+    const onclose = vi.fn();
+    render(ChangesView, { source: { battle: "b1" }, onplay: vi.fn(), onclose });
+    await waitFor(() => expect(battle.lost).toBe(true));
+    await waitFor(() => expect(onclose).toHaveBeenCalled());
+  });
+
+  it("shows a replay the server cannot find as an error, not as a lost battle", async () => {
+    calls.POST.mockResolvedValue({
+      error: { error: { message: 'No replay named "a"' } },
+      response: new Response(null, { status: 404 }),
+    });
+    render(ChangesView, {
+      source: { replay: "a" },
+      onplay: vi.fn(),
+      onclose: vi.fn(),
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      'No replay named "a"',
+    );
+    expect(battle.lost).toBe(false);
   });
 });

@@ -99,6 +99,9 @@ def test_new_ids_avoid_taken_ones(client: TestClient) -> None:
     assert new_id("Fire", {"fire"}) == "fire_2"
     assert new_id("Fire", {"fire", "fire_2", "fire_4"}) == "fire_3"
     assert new_id("", {"content"}) == "content_2"
+    long = new_id("x" * 300, set())
+    assert long == "x" * 56
+    assert len(new_id("x" * 300, {long})) <= 64
 
     open_sampler(client)
     first = create(client, "skills", "Fire Bolt").json()

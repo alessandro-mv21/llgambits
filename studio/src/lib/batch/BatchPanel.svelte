@@ -8,15 +8,18 @@
   import Select from "../ui/Select.svelte";
   import TextField from "../ui/TextField.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
+  import SessionLost from "../play/SessionLost.svelte";
   import { batch } from "./batch.svelte";
   import BatchResults from "./BatchResults.svelte";
 
   interface Props {
     /** A battle of the batch was opened as the battle of Play. */
     onplay?: () => void;
+    /** Offers to go back to the Design mode, when the batch is lost. */
+    ondesign?: () => void;
   }
 
-  let { onplay }: Props = $props();
+  let { onplay, ondesign }: Props = $props();
 
   const MAX_BATTLES = 1000;
 
@@ -155,6 +158,9 @@
 
 {#if batch.error}
   <ErrorNotice error={batch.error} />
+{/if}
+{#if batch.lost}
+  <SessionLost what="batch" {ondesign} />
 {/if}
 {#if openError}
   <ErrorNotice error={openError} ondismiss={() => (openError = null)} />

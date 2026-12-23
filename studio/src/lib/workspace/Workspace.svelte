@@ -383,7 +383,10 @@
     {#await import("../play/PlayScreen.svelte")}
       <p class="empty">Loading…</p>
     {:then play}
-      <play.default onchanges={(source) => (changesOf = source)} />
+      <play.default
+        onchanges={(source) => (changesOf = source)}
+        ondesign={() => (mode = "design")}
+      />
     {:catch}
       <LoadFailed what="The Play screen" />
     {/await}

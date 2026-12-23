@@ -354,4 +354,86 @@ describe("BatchPanel", () => {
     expect(await screen.findByText("No controller named basic")).toBeTruthy();
     expect(FakeSource.all).toHaveLength(0);
   });
+
+  const gone = {
+    error: { error: { message: "No such batch" } },
+    response: new Response(null, { status: 404 }),
+  };
+
+  it("says the batch is gone when the server forgot it, and keeps the setup", async () => {
+    render(BatchPanel, {});
+    await run();
+    calls.GET.mockImplementation(async (path: string) =>
+      path === "/api/controllers" ? ok(["basic"]) : gone,
+    );
+    source().emit("finished", { cancelled: false });
+    expect(
+      await screen.findByText("This batch is no longer on the server."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No such batch/)).toBeNull();
+    expect(batch.setup?.scenario).toBe("duel");
+    expect(
+      (screen.getByLabelText("First seed") as HTMLInputElement).value,
+    ).toBe("5");
+    expect(
+      (screen.getByRole("button", { name: "Run batch" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+  });
+
+  it("says so when a cancel finds the batch gone", async () => {
+    render(BatchPanel, {});
+    await run();
+    calls.DELETE.mockResolvedValue(gone);
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      await screen.findByText("This batch is no longer on the server."),
+    ).toBeTruthy();
+    expect(batch.running).toBe(false);
+  });
+
+  it("says so when opening a battle finds the batch gone", async () => {
+    render(BatchPanel, {});
+    await run();
+    source().emit("finished", { cancelled: false });
+    const open = await screen.findByRole("button", { name: "Open seed 6" });
+    calls.POST.mockResolvedValue(gone);
+    calls.GET.mockImplementation(async (path: string) =>
+      path === "/api/controllers" ? ok(["basic"]) : gone,
+    );
+    await fireEvent.click(open);
+    expect(
+      await screen.findByText("This batch is no longer on the server."),
+    ).toBeTruthy();
+  });
+
+  it("keeps a seed the batch has no battle for as an error", async () => {
+    render(BatchPanel, {});
+    await run();
+    source().emit("finished", { cancelled: false });
+    const open = await screen.findByRole("button", { name: "Open seed 6" });
+    calls.POST.mockResolvedValue({
+      error: { error: { message: "No finished battle with seed 6" } },
+      response: new Response(null, { status: 404 }),
+    });
+    await fireEvent.click(open);
+    expect(
+      await screen.findByText("No finished battle with seed 6"),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("This batch is no longer on the server."),
+    ).toBeNull();
+  });
+
+  it("offers Back to Design when it is given a way", async () => {
+    const ondesign = vi.fn();
+    render(BatchPanel, { ondesign });
+    await run();
+    calls.DELETE.mockResolvedValue(gone);
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await fireEvent.click(
+      await screen.findByRole("button", { name: "Back to Design" }),
+    );
+    expect(ondesign).toHaveBeenCalledTimes(1);
+  });
 });
