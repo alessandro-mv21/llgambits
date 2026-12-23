@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import time
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -102,3 +103,40 @@ def edit_skill(folder: Path, skill: str, **changes: object) -> None:
     path = folder / "content" / "skills" / f"{skill}.json"
     data = json.loads(path.read_text())
     path.write_text(json.dumps({**data, **changes}))
+
+
+SCENARIO = "two_vs_two"
+
+
+def batches(client: TestClient, folder: Path, method: str, path: str = "", **kwargs):
+    """Calls a route of `/api/batches` on the project in `folder`."""
+    return client.request(
+        method, f"/api/batches{path}", params={"project": str(folder)}, **kwargs
+    )
+
+
+def body(count: int = 10, scenario: str = SCENARIO, first: int = 1, **extra) -> dict:
+    """The request that starts a batch, played by `basic` on both teams."""
+    return {
+        "scenario": scenario,
+        "seeds": {"first": first, "count": count},
+        "controllers": BASIC,
+    } | extra
+
+
+def started(client: TestClient, folder: Path, **kwargs) -> str:
+    """Starts a batch with `body(**kwargs)` and gives its id."""
+    response = batches(client, folder, "POST", json=body(**kwargs))
+    assert response.status_code == 200, response.text
+    return response.json()["id"]
+
+
+def wait_finished(client: TestClient, folder: Path, batch: str) -> dict:
+    """Waits for a batch to stop running and gives its view."""
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        view = batches(client, folder, "GET", f"/{batch}").json()
+        if not view["running"]:
+            return view
+        time.sleep(0.05)
+    raise AssertionError("the batch did not finish")

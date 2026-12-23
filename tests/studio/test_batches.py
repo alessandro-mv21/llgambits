@@ -17,39 +17,17 @@ from src.studio import batch as batch_module
 from src.studio.app import create_app
 from src.studio.batch import Batch, run_battle
 from src.studio.config import Settings
-from tests.studio.helpers import BASIC, MANUAL, local_client, open_sampler
-
-SCENARIO = "two_vs_two"
-
-
-def batches(client: TestClient, folder: Path, method: str, path: str = "", **kwargs):
-    return client.request(
-        method, f"/api/batches{path}", params={"project": str(folder)}, **kwargs
-    )
-
-
-def body(count: int = 10, scenario: str = SCENARIO, first: int = 1, **extra) -> dict:
-    return {
-        "scenario": scenario,
-        "seeds": {"first": first, "count": count},
-        "controllers": BASIC,
-    } | extra
-
-
-def started(client: TestClient, folder: Path, **kwargs) -> str:
-    response = batches(client, folder, "POST", json=body(**kwargs))
-    assert response.status_code == 200, response.text
-    return response.json()["id"]
-
-
-def wait_finished(client: TestClient, folder: Path, batch: str) -> dict:
-    deadline = time.monotonic() + 60
-    while time.monotonic() < deadline:
-        view = batches(client, folder, "GET", f"/{batch}").json()
-        if not view["running"]:
-            return view
-        time.sleep(0.05)
-    raise AssertionError("the batch did not finish")
+from tests.studio.helpers import (
+    BASIC,
+    MANUAL,
+    SCENARIO,
+    batches,
+    body,
+    local_client,
+    open_sampler,
+    started,
+    wait_finished,
+)
 
 
 def test_run_battle_deterministic_and_counted() -> None:

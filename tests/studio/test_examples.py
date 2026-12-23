@@ -23,8 +23,13 @@ from src.engine.defs.commands import EndTurnCommand, MoveCommand, SkillCommand
 from src.engine.events import Event, EventKind
 from src.engine.replay import check_replay, load_replay
 from src.engine.state import BattleState
-from tests.studio.helpers import BASIC, open_sampler
-from tests.studio.test_batches import batches, started, wait_finished
+from tests.studio.helpers import (
+    BASIC,
+    batches,
+    open_sampler,
+    started,
+    wait_finished,
+)
 
 REPLAYS = ROOT / "examples" / "sampler" / "replays"
 
@@ -126,6 +131,84 @@ def test_lampmaster_party_has_its_pictos() -> None:
         "healing_fire",
         "energising_turn",
     ]
+
+
+def firings(state: BattleState, instance: str) -> list[tuple[Event, list[Event]]]:
+    """Each time a reaction fired: the event it answered and the events it caused.
+
+    Args:
+        state: The battle.
+        instance: The key of the reaction, as `reaction_fired` writes it
+            (`cannone/passive/immaculate/0`).
+    """
+    result = []
+    for report in events(state, EventKind.REACTION_FIRED, instance=instance):
+        position = state.log.index(report)
+        caused = [e for e in state.log if e.reaction == position]
+        result.append((state.log[report.data["event"]], caused))
+    return result
+
+
+def test_lampmaster_the_pictos_that_react_each_fire_on_their_event() -> None:
+    state = played("lampmaster")
+    [(started, [applied])] = firings(state, "cannone/passive/immaculate/0")
+    assert started.kind == EventKind.BATTLE_STARTED
+    assert (applied.kind, applied.subject, applied.data["status"]) == (
+        EventKind.STATUS_APPLIED,
+        "cannone",
+        "immaculate",
+    )
+
+    [(hit, [burn])] = firings(state, "incendiario/passive/burning_mark/0")
+    assert (hit.kind, hit.subject, hit.cause) == (
+        EventKind.DAMAGE,
+        "lampmaster",
+        "incendiario",
+    )
+    assert (burn.kind, burn.subject, burn.data["status"], burn.data["turns"]) == (
+        EventKind.STATUS_APPLIED,
+        "lampmaster",
+        "burn",
+        3,
+    )
+
+    [(hit, [heal])] = firings(state, "incendiario/passive/healing_fire/0")
+    assert (hit.kind, hit.subject, hit.cause) == (
+        EventKind.DAMAGE,
+        "lampmaster",
+        "incendiario",
+    )
+    assert state.log.index(hit) > state.log.index(burn)
+    assert (heal.kind, heal.subject) == (EventKind.HEAL, "incendiario")
+    assert (
+        heal.data["amount"] == catalog().units["incendiario"].stats.max_hp * 25 // 100
+    )
+
+    turns = firings(state, "incendiario/passive/energising_turn/0")
+    assert len(turns) == 3
+    for turn, [gain] in turns:
+        assert (turn.kind, turn.subject) == (EventKind.TURN_STARTED, "incendiario")
+        assert (gain.data["resource"], gain.data["reason"]) == ("ap", "gain")
+        assert gain.data["after"] - gain.data["before"] == 1
+
+
+def test_lampmaster_cannone_damage_carries_his_pictos() -> None:
+    # The multiplier step is the roll scaled by every modifier that applies,
+    # by whole percentages: Glass Cannon 125, Immaculate 130 and, on the basic
+    # attack only, Augmented Attack 150.
+    state = played("lampmaster")
+    cannone = [
+        e for e in events(state, EventKind.DAMAGE, cause="cannone") if e.hit is not None
+    ]
+    assert {e.hit.skill for e in cannone} == {"attack", "free_aim"}
+    for e in cannone:
+        steps = dict(e.data["steps"])
+        percent = 125 * 130 // 100
+        if e.hit.skill == "attack":
+            percent = 125 * 150 // 100 * 130 // 100
+        assert steps["multiplier"] == steps["roll"] * percent // 100, e.hit.skill
+    # Immaculate lasts until Cannone is hit, which never happens in the replay.
+    assert not events(state, EventKind.STATUS_REMOVED, subject="cannone")
 
 
 def test_lampmaster_is_won_in_thirteen_turns() -> None:
@@ -512,7 +595,8 @@ def test_fft_story_jump_decides_who_can_climb_the_plateau() -> None:
     problem = validate(rafa.state, climb)
     assert problem is not None and "jump" in problem
     ramza = probe(
-        [("ramza", (3, 2), None), ("wiegraf", (7, 4), None), ("rafa", (7, 3), None)]
+        [("ramza", (3, 2), None), ("wiegraf", (7, 4), None), ("rafa", (7, 3), None)],
+        first="ramza",
     )
     assert catalog().units["ramza"].stats.jump == 2
     assert validate(ramza.state, climb.model_copy(update={"unit": "ramza"})) is None
@@ -704,7 +788,7 @@ def test_undertale_froggit_the_direction_answers_in_the_order_of_the_table() -> 
     [mood] = events(state, EventKind.RESOURCE_CHANGED, resource="mood")
     assert state.log.index(flattered) < state.log.index(mood)
     # The reluctance is said when Frisk's third turn starts, with the mood at
-    # 1; his second turn started with the mood at 0 and said nothing.
+    # 1; Frisk's second turn started with the mood at 0 and said nothing.
     starts = events(state, EventKind.TURN_STARTED, subject="frisk")
     assert len(starts) == 3
     assert state.log.index(starts[1]) < state.log.index(flattered)
@@ -712,10 +796,35 @@ def test_undertale_froggit_the_direction_answers_in_the_order_of_the_table() -> 
     assert state.log.index(flattered) < state.log.index(starts[2])
 
 
-def test_undertale_froggit_spare_leaves_only_with_the_mood_at_one() -> None:
+def test_undertale_froggit_spare_with_the_mood_at_zero_changes_nothing() -> None:
     battle = Battle.create(catalog(), "undertale_froggit", 1)
     battle.start()
     battle.execute(SkillCommand(unit="frisk", skill="spare", target="froggit"))
     assert battle.state.units["froggit"].on_field
     assert battle.state.outcome is None
     assert dialogues(battle.state) == ["froggit_stays"]
+
+
+def test_undertale_froggit_the_defeat_holds_when_frisk_falls() -> None:
+    # The replay never lets Frisk fall: with 1 HP, the first hit of Froggit does.
+    real = catalog().scenarios["undertale_froggit"]
+    hurt = real.model_copy(
+        update={
+            "units": [
+                unit.model_copy(update={"hp": 1}) if unit.id == "frisk" else unit
+                for unit in real.units
+            ]
+        }
+    )
+    current = catalog()
+    battle = Battle.create(
+        replace(current, scenarios={**current.scenarios, "undertale_froggit": hurt}),
+        "undertale_froggit",
+        1,
+    )
+    battle.start()
+    battle.execute(EndTurnCommand(unit="frisk"))
+    battle.execute(SkillCommand(unit="froggit", skill="attack", target="frisk"))
+    assert battle.state.outcome is not None
+    assert battle.state.outcome.result == Result.DEFEAT
+    assert battle.state.outcome.objectives == ("frisk_down",)
