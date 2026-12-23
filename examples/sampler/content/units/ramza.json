@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "ramza",
+  "name": "Ramza",
+  "stats": {
+    "max_hp": 130,
+    "attack": 26,
+    "defence": 5,
+    "speed": 100,
+    "movement_range": 4
+  },
+  "skills": ["slash"],
+  "passives": ["high_ground"]
+}

@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "slash",
+  "name": "Slash",
+  "description": "A sword blow on an adjacent cell, as long as it is not more than 2 levels above or below.",
+  "max_distance": 1,
+  "vertical_range": 2,
+  "effects": [{"effect": {"type": "damage", "power": 100}, "sides": ["enemy"]}]
+}

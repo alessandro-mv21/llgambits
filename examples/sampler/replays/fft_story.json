@@ -1,0 +1,873 @@
+{
+  "format": 2,
+  "seed": 7,
+  "content": {
+    "scenario": {
+      "format": 2,
+      "id": "fft_story",
+      "name": "The hill of Zeirchele (FF Tactics)",
+      "board": {
+        "width": 8,
+        "height": 5,
+        "elevation": [
+          [
+            0,
+            0,
+            1,
+            2,
+            2,
+            2,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            2,
+            4,
+            4,
+            2,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            2,
+            4,
+            4,
+            2,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            2,
+            2,
+            2,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "units": [
+        {
+          "id": "ramza",
+          "unit": "ramza",
+          "team": "player",
+          "position": [
+            1,
+            2
+          ],
+          "facing": "right"
+        },
+        {
+          "id": "rafa",
+          "unit": "rafa",
+          "team": "player",
+          "position": [
+            0,
+            3
+          ],
+          "facing": "right"
+        },
+        {
+          "id": "wiegraf",
+          "unit": "wiegraf",
+          "team": "opponent",
+          "position": [
+            5,
+            2
+          ],
+          "facing": "left",
+          "boss": true
+        }
+      ],
+      "reserve": [
+        {
+          "id": "alois",
+          "unit": "squire",
+          "name": "Alois",
+          "team": "opponent",
+          "facing": "left"
+        },
+        {
+          "id": "bors",
+          "unit": "squire",
+          "name": "Bors",
+          "team": "opponent",
+          "facing": "left"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "wiegraf_down",
+          "result": "victory",
+          "text": "Defeat Wiegraf",
+          "condition": {
+            "unit_state": "ko",
+            "of": "wiegraf"
+          }
+        },
+        {
+          "id": "protect",
+          "result": "defeat",
+          "text": "Neither Ramza nor Rafa may fall",
+          "condition": {
+            "any": [
+              {
+                "unit_state": "ko",
+                "of": "ramza"
+              },
+              {
+                "unit_state": "ko",
+                "of": "rafa"
+              }
+            ]
+          }
+        }
+      ],
+      "direction": [
+        {
+          "trigger": {
+            "event": "battle_started"
+          },
+          "effects": [
+            {
+              "effect": {
+                "type": "dialogue",
+                "id": "wiegraf_intro",
+                "lines": [
+                  {
+                    "speaker": "wiegraf",
+                    "text": "Ramza! Step aside and let me have the girl."
+                  },
+                  {
+                    "speaker": "ramza",
+                    "text": "Rafa stays with me. Come down from that hill."
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "trigger": {
+            "event": "turn_started"
+          },
+          "condition": {
+            "compare": {
+              "quantity": "turns"
+            },
+            "op": "=",
+            "value": 4
+          },
+          "effects": [
+            {
+              "effect": {
+                "type": "dialogue",
+                "id": "squires_arrive",
+                "lines": [
+                  {
+                    "speaker": "wiegraf",
+                    "text": "Squires, to me!"
+                  }
+                ]
+              }
+            },
+            {
+              "effect": {
+                "type": "enter",
+                "unit": "alois",
+                "cell": [
+                  7,
+                  1
+                ]
+              }
+            },
+            {
+              "effect": {
+                "type": "enter",
+                "unit": "bors",
+                "cell": [
+                  7,
+                  3
+                ]
+              }
+            }
+          ],
+          "limit": "once_per_battle"
+        },
+        {
+          "trigger": {
+            "event": "damage",
+            "subject": {
+              "unit": "wiegraf"
+            }
+          },
+          "condition": {
+            "all": [
+              {
+                "compare": {
+                  "quantity": "hp",
+                  "of": "wiegraf"
+                },
+                "op": ">",
+                "value": 0
+              },
+              {
+                "compare": {
+                  "quantity": "hp",
+                  "of": "wiegraf",
+                  "percent": true
+                },
+                "op": "<",
+                "value": 50
+              }
+            ]
+          },
+          "effects": [
+            {
+              "effect": {
+                "type": "dialogue",
+                "id": "wiegraf_phase_two",
+                "lines": [
+                  {
+                    "speaker": "wiegraf",
+                    "text": "Enough! The Holy Sword will end this."
+                  }
+                ]
+              }
+            },
+            {
+              "effect": {
+                "type": "apply_status",
+                "status": "fury",
+                "turns": null
+              },
+              "to": "wiegraf"
+            },
+            {
+              "effect": {
+                "skill": "holy_sword",
+                "type": "give_skill"
+              },
+              "to": "wiegraf"
+            }
+          ],
+          "limit": "once_per_battle"
+        }
+      ]
+    },
+    "elements": [],
+    "resources": [
+      {
+        "format": 2,
+        "id": "ap",
+        "name": "AP",
+        "description": "Action points: skills spend them, every unit gets 1 back each turn.",
+        "max": 10,
+        "start": 3,
+        "per_turn": 1,
+        "all_units": true
+      }
+    ],
+    "statuses": [
+      {
+        "format": 2,
+        "id": "fury",
+        "name": "Fury",
+        "description": "Attack is raised by 30%.",
+        "modifiers": [
+          {
+            "stat": "attack",
+            "op": "mul",
+            "value": 130
+          }
+        ]
+      }
+    ],
+    "passives": [
+      {
+        "format": 2,
+        "id": "exposed_flanks",
+        "name": "Exposed Flanks",
+        "description": "Dodge chance is halved against hits from the side and zero against hits from behind.",
+        "modifiers": [
+          {
+            "stat": "dodge_chance",
+            "op": "mul",
+            "value": 50,
+            "if": {
+              "hit": {
+                "from": [
+                  "side"
+                ]
+              }
+            }
+          },
+          {
+            "stat": "dodge_chance",
+            "op": "mul",
+            "value": 0,
+            "if": {
+              "hit": {
+                "from": [
+                  "back"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "high_ground",
+        "name": "High Ground",
+        "description": "Deals 25% more damage to whoever stands at least 2 levels lower.",
+        "modifiers": [
+          {
+            "stat": "outgoing_damage",
+            "op": "mul",
+            "value": 125,
+            "if": {
+              "compare": {
+                "quantity": "elevation_diff"
+              },
+              "op": ">=",
+              "value": 2
+            }
+          }
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "format": 2,
+        "id": "holy_sword",
+        "name": "Holy Sword",
+        "description": "A sweeping blow that reaches two cells away and the cells around the one it hits.",
+        "max_distance": 2,
+        "area": {
+          "shape": "ball",
+          "radius": 1,
+          "vertical": 2
+        },
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 150
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "slash",
+        "name": "Slash",
+        "description": "A sword blow on an adjacent cell, as long as it is not more than 2 levels above or below.",
+        "max_distance": 1,
+        "vertical_range": 2,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 100
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "thunder",
+        "name": "Thunder",
+        "description": "A spell that charges for a while, then strikes the cell it was aimed at and the cells around it, up to 1 level above or below.",
+        "max_distance": 5,
+        "area": {
+          "shape": "ball",
+          "radius": 1,
+          "vertical": 1
+        },
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 190
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ],
+        "charge_speed": 80
+      }
+    ],
+    "zones": [],
+    "units": [
+      {
+        "format": 2,
+        "id": "rafa",
+        "name": "Rafa",
+        "stats": {
+          "max_hp": 70,
+          "attack": 24,
+          "defence": 2,
+          "speed": 95,
+          "movement_range": 3,
+          "jump": 1
+        },
+        "skills": [
+          "thunder"
+        ]
+      },
+      {
+        "format": 2,
+        "id": "ramza",
+        "name": "Ramza",
+        "stats": {
+          "max_hp": 130,
+          "attack": 26,
+          "defence": 5,
+          "speed": 100,
+          "movement_range": 4
+        },
+        "skills": [
+          "slash"
+        ],
+        "passives": [
+          "high_ground"
+        ]
+      },
+      {
+        "format": 2,
+        "id": "squire",
+        "name": "Squire",
+        "stats": {
+          "max_hp": 45,
+          "attack": 18,
+          "defence": 3,
+          "speed": 90,
+          "movement_range": 3,
+          "dodge_chance": 20
+        },
+        "skills": [
+          "slash"
+        ],
+        "passives": [
+          "high_ground",
+          "exposed_flanks"
+        ]
+      },
+      {
+        "format": 2,
+        "id": "wiegraf",
+        "name": "Wiegraf",
+        "stats": {
+          "max_hp": 60,
+          "attack": 24,
+          "defence": 4,
+          "speed": 100,
+          "movement_range": 3,
+          "dodge_chance": 40
+        },
+        "skills": [
+          "slash"
+        ],
+        "passives": [
+          "high_ground",
+          "exposed_flanks"
+        ]
+      }
+    ]
+  },
+  "start_fingerprint": "69b4856b0aa5",
+  "commands": [
+    {
+      "command": {
+        "type": "move",
+        "unit": "ramza",
+        "path": [
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            2
+          ]
+        ]
+      },
+      "fingerprint": "2ca75a78b97a"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "ramza",
+        "facing": "right"
+      },
+      "fingerprint": "f36a84e047f0"
+    },
+    {
+      "command": {
+        "type": "move",
+        "unit": "wiegraf",
+        "path": [
+          [
+            4,
+            2
+          ]
+        ]
+      },
+      "fingerprint": "46dc719042aa"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "wiegraf",
+        "skill": "slash",
+        "aim": [
+          3,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "14485a350dc8"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "wiegraf",
+        "facing": "left"
+      },
+      "fingerprint": "cf0e45cb4ca2"
+    },
+    {
+      "command": {
+        "type": "move",
+        "unit": "rafa",
+        "path": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      "fingerprint": "d0851f055f92"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "rafa",
+        "facing": "right"
+      },
+      "fingerprint": "f0c3fcb5da46"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "ramza",
+        "skill": "slash",
+        "aim": [
+          4,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "a7493404d4b5"
+    },
+    {
+      "command": {
+        "type": "move",
+        "unit": "ramza",
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            4,
+            1
+          ]
+        ]
+      },
+      "fingerprint": "25bd6d5200b9"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "ramza",
+        "facing": "down"
+      },
+      "fingerprint": "19883f8dfeec"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "wiegraf",
+        "facing": "left"
+      },
+      "fingerprint": "1d438a456d81"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "rafa",
+        "facing": "right"
+      },
+      "fingerprint": "21fe01442c83"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "ramza",
+        "skill": "slash",
+        "aim": [
+          4,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "bd448a66ac6b"
+    },
+    {
+      "command": {
+        "type": "move",
+        "unit": "ramza",
+        "path": [
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            2
+          ]
+        ]
+      },
+      "fingerprint": "efcbc261d50b"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "ramza",
+        "facing": "down"
+      },
+      "fingerprint": "03534ff16bed"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "wiegraf",
+        "facing": "left"
+      },
+      "fingerprint": "b44f33081b76"
+    },
+    {
+      "command": {
+        "type": "move",
+        "unit": "alois",
+        "path": [
+          [
+            6,
+            1
+          ],
+          [
+            6,
+            2
+          ]
+        ]
+      },
+      "fingerprint": "66783eb737ea"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "alois",
+        "skill": "slash",
+        "aim": [
+          5,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "6c27ff46281a"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "alois",
+        "facing": "left"
+      },
+      "fingerprint": "092924de8c3a"
+    },
+    {
+      "command": {
+        "type": "move",
+        "unit": "bors",
+        "path": [
+          [
+            6,
+            3
+          ],
+          [
+            5,
+            3
+          ]
+        ]
+      },
+      "fingerprint": "3520cb959deb"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "bors",
+        "skill": "slash",
+        "aim": [
+          5,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "6080dcf09aa6"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "bors",
+        "facing": "left"
+      },
+      "fingerprint": "1ec46ae5f1be"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "rafa",
+        "skill": "thunder",
+        "aim": [
+          4,
+          3
+        ],
+        "target": null
+      },
+      "fingerprint": "61ec09f3d6d3"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "rafa",
+        "facing": "right"
+      },
+      "fingerprint": "3b0a32c0e566"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "ramza",
+        "skill": "slash",
+        "aim": [
+          4,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "195f36a70e4d"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "ramza",
+        "facing": "left"
+      },
+      "fingerprint": "23bc5c897453"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "wiegraf",
+        "skill": "holy_sword",
+        "aim": [
+          5,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "39885b0fe2cd"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "wiegraf",
+        "facing": "left"
+      },
+      "fingerprint": "ef55ecb3121c"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "rafa",
+        "facing": null
+      },
+      "fingerprint": "4f5d5084a32c"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "alois",
+        "facing": null
+      },
+      "fingerprint": "d79c641fefa7"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "bors",
+        "facing": null
+      },
+      "fingerprint": "8a4817694d88"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "ramza",
+        "skill": "slash",
+        "aim": [
+          4,
+          2
+        ],
+        "target": null
+      },
+      "fingerprint": "c82653b36b7f"
+    }
+  ],
+  "outcome": {
+    "result": "victory",
+    "reason": "objective",
+    "turns": 17,
+    "objectives": [
+      "wiegraf_down"
+    ]
+  }
+}

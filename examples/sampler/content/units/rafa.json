@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "rafa",
+  "name": "Rafa",
+  "stats": {
+    "max_hp": 70,
+    "attack": 24,
+    "defence": 2,
+    "speed": 95,
+    "movement_range": 3,
+    "jump": 1
+  },
+  "skills": ["thunder"]
+}

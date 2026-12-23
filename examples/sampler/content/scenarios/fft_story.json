@@ -1,0 +1,141 @@
+{
+  "format": 2,
+  "id": "fft_story",
+  "name": "The hill of Zeirchele (FF Tactics)",
+  "board": {
+    "width": 8,
+    "height": 5,
+    "elevation": [
+      [0, 0, 1, 2, 2, 2, 1, 0],
+      [0, 0, 1, 2, 4, 4, 2, 0],
+      [0, 0, 1, 2, 4, 4, 2, 0],
+      [0, 0, 1, 2, 2, 2, 1, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0]
+    ]
+  },
+  "units": [
+    {
+      "id": "ramza",
+      "unit": "ramza",
+      "team": "player",
+      "position": [1, 2],
+      "facing": "right"
+    },
+    {
+      "id": "rafa",
+      "unit": "rafa",
+      "team": "player",
+      "position": [0, 3],
+      "facing": "right"
+    },
+    {
+      "id": "wiegraf",
+      "unit": "wiegraf",
+      "team": "opponent",
+      "position": [5, 2],
+      "facing": "left",
+      "boss": true
+    }
+  ],
+  "reserve": [
+    {
+      "id": "alois",
+      "unit": "squire",
+      "name": "Alois",
+      "team": "opponent",
+      "facing": "left"
+    },
+    {
+      "id": "bors",
+      "unit": "squire",
+      "name": "Bors",
+      "team": "opponent",
+      "facing": "left"
+    }
+  ],
+  "objectives": [
+    {
+      "id": "wiegraf_down",
+      "result": "victory",
+      "text": "Defeat Wiegraf",
+      "condition": {"unit_state": "ko", "of": "wiegraf"}
+    },
+    {
+      "id": "protect",
+      "result": "defeat",
+      "text": "Neither Ramza nor Rafa may fall",
+      "condition": {
+        "any": [{"unit_state": "ko", "of": "ramza"}, {"unit_state": "ko", "of": "rafa"}]
+      }
+    }
+  ],
+  "direction": [
+    {
+      "trigger": {"event": "battle_started"},
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "wiegraf_intro",
+            "lines": [
+              {
+                "speaker": "wiegraf",
+                "text": "Ramza! Step aside and let me have the girl."
+              },
+              {
+                "speaker": "ramza",
+                "text": "Rafa stays with me. Come down from that hill."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "trigger": {"event": "turn_started"},
+      "condition": {"compare": {"quantity": "turns"}, "op": "=", "value": 4},
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "squires_arrive",
+            "lines": [{"speaker": "wiegraf", "text": "Squires, to me!"}]
+          }
+        },
+        {"effect": {"type": "enter", "unit": "alois", "cell": [7, 1]}},
+        {"effect": {"type": "enter", "unit": "bors", "cell": [7, 3]}}
+      ],
+      "limit": "once_per_battle"
+    },
+    {
+      "trigger": {"event": "damage", "subject": {"unit": "wiegraf"}},
+      "condition": {
+        "all": [
+          {"compare": {"quantity": "hp", "of": "wiegraf"}, "op": ">", "value": 0},
+          {
+            "compare": {"quantity": "hp", "of": "wiegraf", "percent": true},
+            "op": "<",
+            "value": 50
+          }
+        ]
+      },
+      "effects": [
+        {
+          "effect": {
+            "type": "dialogue",
+            "id": "wiegraf_phase_two",
+            "lines": [
+              {"speaker": "wiegraf", "text": "Enough! The Holy Sword will end this."}
+            ]
+          }
+        },
+        {
+          "effect": {"type": "apply_status", "status": "fury", "turns": null},
+          "to": "wiegraf"
+        },
+        {"effect": {"type": "give_skill", "skill": "holy_sword"}, "to": "wiegraf"}
+      ],
+      "limit": "once_per_battle"
+    }
+  ]
+}

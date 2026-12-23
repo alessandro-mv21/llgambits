@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "wiegraf",
+  "name": "Wiegraf",
+  "stats": {
+    "max_hp": 60,
+    "attack": 24,
+    "defence": 4,
+    "speed": 100,
+    "movement_range": 3,
+    "dodge_chance": 40
+  },
+  "skills": ["slash"],
+  "passives": ["high_ground", "exposed_flanks"]
+}

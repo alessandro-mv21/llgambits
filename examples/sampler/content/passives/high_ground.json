@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "high_ground",
+  "name": "High Ground",
+  "description": "Deals 25% more damage to whoever stands at least 2 levels lower.",
+  "modifiers": [
+    {
+      "stat": "outgoing_damage",
+      "op": "mul",
+      "value": 125,
+      "if": {"compare": {"quantity": "elevation_diff"}, "op": ">=", "value": 2}
+    }
+  ]
+}

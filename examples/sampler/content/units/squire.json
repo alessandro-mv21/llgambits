@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "squire",
+  "name": "Squire",
+  "stats": {
+    "max_hp": 45,
+    "attack": 18,
+    "defence": 3,
+    "speed": 90,
+    "movement_range": 3,
+    "dodge_chance": 20
+  },
+  "skills": ["slash"],
+  "passives": ["high_ground", "exposed_flanks"]
+}

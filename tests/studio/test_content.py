@@ -57,7 +57,7 @@ def test_the_library_lists_every_file_with_its_problems(client: TestClient) -> N
         "units",
         "scenarios",
     ]
-    assert summary["counts"]["skills"] == 17 and summary["counts"]["zones"] == 0
+    assert summary["counts"]["skills"] == 20 and summary["counts"]["zones"] == 0
 
     entries = client.get("/api/library").json()
     assert len(entries) == sum(summary["counts"].values())

@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from src.engine.battle import Battle
 from src.engine.catalog import Catalog
 from src.engine.content.loading import DEFAULT_ROOTS, ROOT, load_catalog
+from src.engine.controller import play_out
 from src.engine.defs.base import Result
 from src.engine.events import Event, EventKind
 from src.engine.replay import check_replay, load_replay
@@ -24,7 +25,7 @@ from tests.studio.test_batches import batches, started, wait_finished
 
 REPLAYS = ROOT / "examples" / "sampler" / "replays"
 
-REFERENCE = ["lampmaster", "e33_advanced"]
+REFERENCE = ["lampmaster", "e33_advanced", "fft_story"]
 """The reference battles: each is a scenario of the example project with a
 shipped replay of the same name."""
 
@@ -333,3 +334,148 @@ def test_e33_advanced_a_dodge_is_answered_by_a_counter_attack() -> None:
     # The sweep that Maelle dodged still lands on the rest of the party.
     landed = events(state, EventKind.HIT_CONCLUDED, outcome="landed", cause="sentinel")
     assert {e.subject for e in landed} >= {"verso", "lune"}
+
+
+def elevation(cell: object) -> int:
+    """The elevation of a cell of the board of `fft_story`."""
+    x, y = cell  # type: ignore[misc]
+    board = catalog().scenarios["fft_story"].board
+    assert board is not None and board.elevation is not None
+    return board.elevation[y][x]
+
+
+def hits_on(state: BattleState, source: str, target: str) -> list[Event]:
+    """The hits of a unit on another that were rolled, landed or evaded, in order."""
+    return [
+        event
+        for event in state.log
+        if event.kind in (EventKind.DAMAGE, EventKind.HIT_EVADED)
+        and event.hit is not None
+        and (event.hit.source, event.hit.target) == (source, target)
+    ]
+
+
+def test_fft_story_is_won_by_defeating_wiegraf() -> None:
+    state = played("fft_story")
+    assert state.outcome is not None
+    assert state.outcome.result == Result.VICTORY
+    assert state.outcome.objectives == ("wiegraf_down",)
+    assert state.outcome.turns == 17
+    [fall] = events(state, EventKind.KNOCKED_OUT)
+    assert (fall.subject, fall.cause) == ("wiegraf", "ramza")
+
+
+def test_fft_story_the_party_loses_when_ramza_or_rafa_falls() -> None:
+    # The replay never loses a member; the same scenario played by the basic
+    # controller does in some seeds, and then the objective that holds is
+    # the one that protects them.
+    battle = Battle.create(catalog(), "fft_story", 20)
+    battle.start()
+    outcome = play_out(battle)
+    assert outcome.result == Result.DEFEAT
+    assert outcome.objectives == ("protect",)
+    fallen = {e.subject for e in events(battle.state, EventKind.KNOCKED_OUT)}
+    assert fallen & {"ramza", "rafa"}
+    assert "wiegraf" not in fallen
+
+
+def test_fft_story_ramza_climbs_two_levels_and_wiegraf_hits_from_above() -> None:
+    state = played("fft_story")
+    climbs = [
+        (e.data["from"], e.data["to"])
+        for e in events(state, EventKind.STEP, subject="ramza")
+        if elevation(e.data["to"]) - elevation(e.data["from"]) == 2
+    ]
+    assert climbs == [((3, 1), (4, 1))]
+    # Wiegraf on the ledge (4, 2), 2 levels above Ramza: High Ground adds 25%.
+    [from_above] = [
+        e
+        for e in hits_on(state, "wiegraf", "ramza")
+        if e.kind == EventKind.DAMAGE and e.hit.skill == "slash"
+    ]
+    steps = dict(from_above.data["steps"])
+    assert steps["multiplier"] == steps["roll"] * 125 // 100
+    # Ramza, once on the plateau, hits at the same level: no bonus.
+    for hit in hits_on(state, "ramza", "wiegraf"):
+        if hit.kind == EventKind.DAMAGE:
+            steps = dict(hit.data["steps"])
+            assert steps["multiplier"] == steps["roll"]
+
+
+def test_fft_story_facing_decides_how_much_wiegraf_can_dodge() -> None:
+    state = played("fft_story")
+    seen = [
+        (hit.hit.direction.value, hit.hit.dodge_chance, hit.kind.value)
+        for hit in hits_on(state, "ramza", "wiegraf")
+    ]
+    assert seen == [
+        ("front", 40, "hit_evaded"),
+        ("side", 20, "damage"),
+        ("back", 0, "damage"),
+        ("back", 0, "damage"),
+    ]
+
+
+def test_fft_story_thunder_charges_and_spares_wiegraf_a_level_too_high() -> None:
+    state = played("fft_story")
+    [cast] = events(state, EventKind.CHARGE_STARTED, skill="thunder")
+    [strike] = events(state, EventKind.SKILL_USED, skill="thunder")
+    assert (cast.cause, cast.data["aim"]) == ("rafa", (4, 3))
+    assert strike.data["from_charge"] is True
+    between = [
+        e.subject
+        for e in state.log[state.log.index(cast) : state.log.index(strike)]
+        if e.kind == EventKind.TURN_STARTED
+    ]
+    assert between == ["ramza", "wiegraf", "rafa", "alois", "bors"]
+    # Wiegraf stood next to the aimed cell, 2 levels above it, and was spared.
+    wiegraf = state.units["wiegraf"]
+    assert wiegraf.position == (4, 2)
+    assert elevation(wiegraf.position) - elevation(cast.data["aim"]) == 2
+    assert strike.data["recipients"] == ["bors"]
+
+
+def test_fft_story_dialogues_come_from_the_direction() -> None:
+    state = played("fft_story")
+    assert dialogues(state) == ["wiegraf_intro", "squires_arrive", "wiegraf_phase_two"]
+    [intro] = events(state, EventKind.DIALOGUE, id="wiegraf_intro")
+    assert [line["unit"] for line in intro.data["lines"]] == ["wiegraf", "ramza"]
+
+
+def test_fft_story_squires_enter_from_the_reserve_on_turn_four() -> None:
+    state = played("fft_story")
+    assert state.catalog.scenarios["fft_story"].reserve[0].id == "alois"
+    entered = events(state, EventKind.UNIT_ENTERED)
+    assert [(e.subject, e.data["cell"]) for e in entered] == [
+        ("alois", (7, 1)),
+        ("bors", (7, 3)),
+    ]
+    [fourth] = events(state, EventKind.TURN_STARTED, battle_turns=4)
+    [call] = events(state, EventKind.DIALOGUE, id="squires_arrive")
+    indexes = [state.log.index(e) for e in (fourth, call, *entered)]
+    assert indexes == sorted(indexes)
+    starts = [e.subject for e in events(state, EventKind.TURN_STARTED)]
+    assert starts[:4] == ["ramza", "wiegraf", "rafa", "ramza"]
+    assert "alois" not in starts[:4] and "bors" not in starts[:4]
+
+
+def test_fft_story_wiegraf_changes_phase_under_half_of_his_hp() -> None:
+    state = played("fft_story")
+    [phase] = events(state, EventKind.DIALOGUE, id="wiegraf_phase_two")
+    [fury] = events(state, EventKind.STATUS_APPLIED, status="fury")
+    assert fury.subject == "wiegraf"
+    assert state.log.index(phase) < state.log.index(fury)
+    damage = [
+        e
+        for e in state.log[: state.log.index(phase)]
+        if e.kind == EventKind.DAMAGE and e.subject == "wiegraf"
+    ]
+    assert damage[-1].data["hp"] < 60 // 2 <= damage[-2].data["hp"]
+    # The Holy Sword is given by the phase and used after it, with Fury's 30%
+    # on the attack: 24 -> 31, times 150%.
+    assert "holy_sword" not in catalog().units["wiegraf"].skills
+    assert "holy_sword" in state.units["wiegraf"].skills
+    [sword] = events(state, EventKind.SKILL_USED, skill="holy_sword")
+    assert state.log.index(sword) > state.log.index(phase)
+    [blow] = [e for e in events(state, EventKind.DAMAGE) if e.hit.skill == "holy_sword"]
+    assert blow.data["steps"][0] == ("base", 31 * 150 // 100)

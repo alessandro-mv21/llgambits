@@ -1,0 +1,10 @@
+{
+  "format": 2,
+  "id": "thunder",
+  "name": "Thunder",
+  "description": "A spell that charges for a while, then strikes the cell it was aimed at and the cells around it, up to 1 level above or below.",
+  "max_distance": 5,
+  "area": {"shape": "ball", "radius": 1, "vertical": 1},
+  "effects": [{"effect": {"type": "damage", "power": 190}, "sides": ["enemy"]}],
+  "charge_speed": 80
+}

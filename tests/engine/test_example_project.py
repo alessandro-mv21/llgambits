@@ -12,6 +12,7 @@ SCENARIOS = {
     "duel",
     "lampmaster",
     "e33_advanced",
+    "fft_story",
 }
 
 

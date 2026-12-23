@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "holy_sword",
+  "name": "Holy Sword",
+  "description": "A sweeping blow that reaches two cells away and the cells around the one it hits.",
+  "max_distance": 2,
+  "area": {"shape": "ball", "radius": 1, "vertical": 2},
+  "effects": [{"effect": {"type": "damage", "power": 150}, "sides": ["enemy"]}]
+}
