@@ -9,7 +9,11 @@ interface PageGroup {
   rows: { keys: string[]; does: string }[];
 }
 
-/** Reads the page: one `##` section per group, a `Where:` line, a table of keys and what they do. */
+/**
+ * Reads the page: one `##` section per group, a `Where:` line, a table of keys
+ * and what they do. Every row of a table counts, whatever its first cell
+ * holds, so that a row that is not written as a key in code is a difference.
+ */
 function readPage(text: string): PageGroup[] {
   return text
     .split(/^## /m)
@@ -21,7 +25,8 @@ function readPage(text: string): PageGroup[] {
         ?.slice("Where: ".length)
         .replace(/\.$/, "");
       const rows = lines
-        .filter((line) => line.startsWith("| `"))
+        .filter((line) => line.startsWith("|"))
+        .slice(2) // the header and the rule under it
         .map((line) => {
           const [, cell, does] = line.split(/^\| (.*?) \| (.*) \|$/);
           return {

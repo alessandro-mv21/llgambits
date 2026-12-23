@@ -149,8 +149,7 @@ accent applies, so the accent works the same in every theme mode.
 
 Every shortcut of the studio, those of Design included, is in [Keyboard
 shortcuts](shortcuts.md); `?` outside a text field, or the question mark button
-of the top bar, shows the same list in the studio. A middle click on a tab
-closes it, and a double click on a divider hides or shows the area.
+of the top bar, shows the same list in the studio.
 
 The keys of the scenario board are described in [Editing a
 scenario](scenario-editor.md). Ctrl+Z and Ctrl+Y work there as in every editor,

@@ -1,21 +1,14 @@
 # The studio
 
 The studio is a web interface for the combat engine: a game design tool to
-browse, inspect and edit the content of a project, play its battles and count
-their results. It is a local program: a Python server (`src/studio/`) that
-serves a JSON API and the built interface (`studio/`), used from the browser.
-Nothing leaves your computer.
+edit the content of a project, play its battles and count their results. It is
+a local program: a Python server (`src/studio/`) serves a JSON API and the built
+interface (`studio/`) to your browser, and nothing leaves your computer.
 
 Start with [Getting started](getting-started.md) (`scripts/studio.sh`, or
-Docker), and **Copy the example** for a finished project to look around in.
-This guide describes what exists today: projects, the library, the editors for
-every kind of content with autosave and undo, creating, renaming and deleting
-definitions, uses and problems, the board of a scenario with the values each
-unit inherits, how things look, and playing a battle (by hand, with
-controllers, with time travel and a log that explains every event), saving
-battles as replays and checking them, and playing a scenario many times to count
-the results. The LLM comes in a later plan: nothing in the studio writes
-gambits or calls a model yet.
+Docker), and **Copy the example** for a finished project to look around in. The
+pages below describe what exists today. The LLM comes in a later plan: nothing
+in the studio writes gambits or calls a model yet.
 
 | Page | Content |
 |---|---|

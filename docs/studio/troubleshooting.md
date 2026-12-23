@@ -99,25 +99,21 @@ The commands are in [Getting started](getting-started.md#with-docker).
   `--user "$(id -u):$(id -g)"`. To take back files already written as root:
   `sudo chown -R "$(id -u):$(id -g)" projects`.
 
-### "This server does not answer to <name>"
+### "This server does not answer to <name>", or nothing answers from another computer
 
 - **You see**: the page or a request answered with status 400 and "This server
-  does not answer to `<name>`".
+  does not answer to `<name>`"; or, from another computer, nothing answers at
+  the host's address.
 - **Why**: the studio answers only to `localhost`, `127.0.0.1`, `::1` and the
   address it listens on, to stop other sites from reaching it
   ([Getting started](getting-started.md#the-server-and-its-options)). In a
   container the address is `0.0.0.0`, which names no one address, so any other
   name you open the page with is refused, such as a machine name on your
-  network.
-- **Do**: open it as `http://localhost:8765`, or pass the name after the image
-  name: `docker run ... llgambits-studio --allow-host my-machine`.
-
-### The page does not open from another computer
-
-- **You see**: nothing answers at the host's address.
-- **Why**: `-p 127.0.0.1:8765:8765` publishes the port on this computer only;
-  `-p 8765:8765` publishes it on every interface, and the host's firewall may
-  still block it.
-- **Do**: the studio has no login, so open it to a network only where you trust
-  everyone on it; then publish with `-p 8765:8765` and add `--allow-host` for
-  the name you use.
+  network. And the `-p 127.0.0.1:8765:8765` of the guide publishes the port on
+  this computer only; `-p 8765:8765` publishes it on every interface, and the
+  host's firewall may still block it.
+- **Do**: on the same computer, open it as `http://localhost:8765`. From
+  another one, the studio has no login, so open it to a network only where you
+  trust everyone on it: publish with `-p 8765:8765` and pass the name you use
+  after the image name: `docker run ... llgambits-studio --allow-host
+  my-machine`.

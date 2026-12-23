@@ -6,9 +6,9 @@ of the [first plan](superpowers/plans/2026-12-10-motore.md) is written and the
 old simulator is gone; the studio, a web interface on top of the engine, exists
 and is described in the [studio guide](studio/README.md). The example project,
 `examples/sampler/`, holds content in the current format, four reference
-battles with replays included ([the examples](studio/examples.md)). To understand or rewrite the
-engine, start from the [code map](engine/code-map.md) and the documents under
-`engine/`.
+battles with replays included ([the examples](studio/examples.md)). To
+understand or rewrite the engine, start from the [code map](engine/code-map.md)
+and the documents under `engine/`.
 
 ## Percorso di lettura
 

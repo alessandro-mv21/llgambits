@@ -171,11 +171,9 @@ the header `Batch <scenario>, seed N`. See [Batch simulation](batch.md).
 
 ## Keyboard shortcuts
 
-Play has its own keys: `M` for Move, `1-9` for the skills on the bar, `E` to end
-the turn, `Space` to step, `Z` to go back, the arrows for the facing. They, and
-every other shortcut of the studio, are listed in [Keyboard
-shortcuts](shortcuts.md#playing-a-battle); `?` shows the same list in the
-studio.
+Play has its own keys, for the commands of the bar, the turn, stepping and the
+facing. They are listed with every other shortcut of the studio in [Keyboard
+shortcuts](shortcuts.md#playing-a-battle).
 
 ## Registering a controller
 

@@ -1,8 +1,11 @@
 # The studio: the server and the built interface in one image.
 #
 #   docker build -t llgambits-studio .
-#   docker run --rm -p 8765:8765 --user "$(id -u):$(id -g)" \
+#   docker run --rm -p 127.0.0.1:8765:8765 --user "$(id -u):$(id -g)" \
 #     -v "$PWD/projects:/projects" llgambits-studio
+#
+# The studio has no login: `127.0.0.1:` keeps it on this computer. To open it
+# to a network you trust, publish with `-p 8765:8765` instead.
 #
 # `--user` makes the files the studio writes into the mounted folder belong to
 # you instead of root; the image needs no home folder or write access for it.

@@ -40,7 +40,7 @@ Where: Play mode, outside text fields.
 
 ## Boards
 
-Where: When a board has the focus.
+Where: when a board has the focus.
 
 | Keys | What they do |
 |---|---|
@@ -96,7 +96,7 @@ Where: Design mode, with the focus on a tab.
 
 ## Panels
 
-Where: With the focus on a divider.
+Where: with the focus on a divider.
 
 | Keys | What they do |
 |---|---|
@@ -105,7 +105,7 @@ Where: With the focus on a divider.
 
 ## Top bar
 
-Where: With the focus on an accent square.
+Where: with the focus on an accent square.
 
 | Keys | What they do |
 |---|---|
@@ -113,7 +113,7 @@ Where: With the focus on an accent square.
 
 ## Command palette
 
-Where: While it is open.
+Where: while it is open.
 
 | Keys | What they do |
 |---|---|

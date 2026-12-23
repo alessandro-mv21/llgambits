@@ -9,14 +9,18 @@ export interface Shortcut {
 /** The shortcuts of one part of the studio. */
 export interface ShortcutGroup {
   title: string;
-  /** Where the keys work, when it is not everywhere. */
+  /**
+   * Where the keys work, when it is not everywhere: the end of a sentence that
+   * starts "Where:", so a word that is not a name starts in lower case.
+   */
   where?: string;
   shortcuts: Shortcut[];
 }
 
 /**
- * Every shortcut of the studio, the help overlay's list and the Play guide's
- * table. A shortcut that works on the whole page is left alone by text fields:
+ * Every shortcut of the studio: the help overlay's list and the tables of
+ * `docs/studio/shortcuts.md`, which `shortcuts-doc.test.ts` keeps in step with
+ * this. A shortcut that works on the whole page is left alone by text fields:
  * what is typed there stays typed.
  */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
@@ -48,7 +52,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     title: "Boards",
-    where: "When a board has the focus",
+    where: "when a board has the focus",
     shortcuts: [
       { keys: ["Arrows"], does: "Move the cursor over the cells" },
       { keys: ["Enter", "Space"], does: "Click the cell under the cursor" },
@@ -111,7 +115,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     title: "Panels",
-    where: "With the focus on a divider",
+    where: "with the focus on a divider",
     shortcuts: [
       { keys: ["Arrows"], does: "Resize the panel" },
       { keys: ["Enter"], does: "Hide the panel, or show it again" },
@@ -119,14 +123,14 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     title: "Top bar",
-    where: "With the focus on an accent square",
+    where: "with the focus on an accent square",
     shortcuts: [
       { keys: ["Arrows"], does: "Choose the previous or next accent" },
     ],
   },
   {
     title: "Command palette",
-    where: "While it is open",
+    where: "while it is open",
     shortcuts: [
       { keys: ["Up", "Down"], does: "Move through the results" },
       { keys: ["Enter"], does: "Run the chosen command" },

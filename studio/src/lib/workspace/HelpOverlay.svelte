@@ -15,7 +15,7 @@
     {#each SHORTCUT_GROUPS as group, i (group.title)}
       <section aria-labelledby="help-group-{i}">
         <h3 id="help-group-{i}">{group.title}</h3>
-        {#if group.where}<p class="where">{group.where}</p>{/if}
+        {#if group.where}<p class="where">Where: {group.where}</p>{/if}
         <dl>
           {#each group.shortcuts as shortcut (shortcut.does)}
             <dt>

@@ -78,18 +78,20 @@ first, or Docker creates it owned by root:
 ```sh
 mkdir projects
 docker build -t llgambits-studio .
-docker run --rm -p 8765:8765 --user "$(id -u):$(id -g)" \
+docker run --rm -p 127.0.0.1:8765:8765 --user "$(id -u):$(id -g)" \
   -v "$PWD/projects:/projects" llgambits-studio
 ```
 
-Then open <http://localhost:8765>. The projects folder of the container is
-`/projects`, which the `-v` option ties to `projects/` on the host; `--user`
-makes the files the studio writes there belong to you instead of root. To reach
-the studio under another name, pass `--allow-host NAME` after the image name.
-`-p 8765:8765` publishes the port on every network interface of the host; the
-studio has no login, so use `-p 127.0.0.1:8765:8765` to keep it on this
-computer. Troubleshooting has [the usual Docker
-problems](troubleshooting.md#docker).
+Then open <http://localhost:8765>. The studio has no login, so the
+`127.0.0.1:` in `-p` keeps it on this computer. The projects folder of the
+container is `/projects`, which the `-v` option ties to `projects/` on the
+host; `--user` makes the files the studio writes there belong to you instead of
+root.
+
+To open the studio to a network you trust, publish the port on every interface
+of the host with `-p 8765:8765`, and pass `--allow-host NAME` after the image
+name for the name the page is opened with. Troubleshooting has [the usual
+Docker problems](troubleshooting.md#docker).
 
 ## Projects
 
