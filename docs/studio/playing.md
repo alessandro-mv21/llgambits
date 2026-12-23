@@ -167,7 +167,7 @@ opening one makes it the battle of this screen, with its commands as history
 
 The **Batch** tab plays a scenario for many seeds with controllers on both
 teams and counts the results; **Open** on one of its battles shows it here, with
-the header **Batch <scenario>, seed N**. See [Batch simulation](batch.md).
+the header `Batch <scenario>, seed N`. See [Batch simulation](batch.md).
 
 ## Keyboard shortcuts
 

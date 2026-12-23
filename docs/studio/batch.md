@@ -25,12 +25,18 @@ The **Batch** tab is in the bottom panel, in Design and in Play.
 
 **Run batch** starts it. The battles are played in the background, in several
 worker processes at once (one fewer than the processor has cores, and never more
-than there are battles), so the page stays usable and a batch of a few hundred
-battles takes seconds. A bar shows **12 of 100 battles**, and the results below
-fill in as battles finish. **Cancel** stops it: the battles not yet started are
-not played, the ones that finished are kept, and a notice says "The batch was
-cancelled after 40 of 100 battles". Switching to another tab, or between Design
-and Play, does not stop it.
+than there are battles), so the page stays usable. How long it takes depends on
+the scenario and the machine: on the example project, on 16 cores, 300 battles
+of *Two vs two* took 2.5 seconds and 1000 took 5.4. A bar shows **12 of 100
+battles** while it runs; the results appear when it ends, or when you cancel it.
+**Cancel** stops it: the battles not yet started are not played, the ones that
+finished are kept and shown, and a notice says "The batch was cancelled after 40
+of 100 battles". Switching to another tab, or between Design and Play, does not
+stop it.
+
+Running a batch on a scenario replaces that scenario's previous batch: its
+results are gone, so export them first if you want to keep them. Batches of
+other scenarios are not touched.
 
 The same scenario, seeds and controllers always give the same batch,
 number for number: a seed fixes every die and the controllers decide without
@@ -153,7 +159,7 @@ to look for the outliers in: the longest battle, the one lost.
 
 **Open** on a row starts that battle in Play, on the **content of the batch**
 (the one it was run on), with the recorded commands as history, both teams manual
-and the cursor at the start. The header says **Batch <scenario>, seed 7**. From
+and the cursor at the start. The header says **`Batch <scenario>, seed 7`**. From
 there you can step through it, read its log, go back and try another command,
 and save it as a [replay](replays.md).
 

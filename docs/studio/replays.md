@@ -148,7 +148,7 @@ scenario, or open the replay to look at it on its own content.
 recorded commands as the history and the cursor at the start, and switches to
 Play. Both teams are manual, because the commands are already written: Step
 plays them one at a time, the log explains each one, and the marks let you go to
-any of them. The header says **Replay <name>**. If the project has changed since
+any of them. The header says `Replay <name>`. If the project has changed since
 the replay was recorded, Play offers the usual **Restart on the new content**
 and **Replay with changes**.
 
