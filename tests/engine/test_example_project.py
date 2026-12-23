@@ -1,19 +1,14 @@
 from src.engine.battle import Battle
-from src.engine.content.loading import DEFAULT_ROOTS, load_catalog
+from src.engine.content.loading import DEFAULT_ROOTS, ROOT, load_catalog
 from src.engine.content.units import ResolvedUnit, ResourceSpec, resolve_unit
 from src.engine.controller import play_out
 from src.engine.defs.stats import Stats
 
 SCENARIOS = {
-    "two_vs_two",
-    "incendiario",
-    "break_bar",
-    "wiegraf",
-    "duel",
-    "lampmaster",
-    "e33_advanced",
-    "fft_story",
+    path.stem
+    for path in (ROOT / "examples" / "sampler" / "content" / "scenarios").glob("*.json")
 }
+"""The scenarios of the example project: one for each file of its folder."""
 
 
 def test_the_example_project_loads_without_problems():

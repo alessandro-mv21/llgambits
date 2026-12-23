@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from src.engine.content.loading import DEFAULT_ROOTS, load_catalog
 from src.engine.events import LOG_ONLY
 from tests.studio.helpers import (
     attack,
@@ -161,7 +162,8 @@ def test_stats_breakdown_route(client: TestClient) -> None:
     folder = open_sampler(client)
     battle = start(client, folder, scenario="incendiario")
     stats = call(client, folder, "GET", f"/{battle['id']}/units/boss/stats").json()
-    assert [s["name"] for s in stats] == [
+    names = [s["name"] for s in stats]
+    assert names[:10] == [
         "max_hp",
         "attack",
         "defence",
@@ -172,8 +174,9 @@ def test_stats_breakdown_route(client: TestClient) -> None:
         "crit_chance",
         "outgoing_damage",
         "incoming_damage",
-        "resistance.fire",
     ]
+    elements = load_catalog(DEFAULT_ROOTS).elements
+    assert sorted(names[10:]) == sorted(f"resistance.{e}" for e in elements)
     by_name = {s["name"]: s for s in stats}
     boss = next(u for u in battle["state"]["units"] if u["id"] == "boss")
     assert by_name["max_hp"]["value"] == boss["max_hp"] == 100

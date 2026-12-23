@@ -9,9 +9,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from src.engine.content.loading import ROOT
 from src.studio import project as project_module
 from src.studio.config import Settings
 from src.studio.project import Project, ProjectFile
+
+EXAMPLE_CONTENT = ROOT / "examples" / "sampler" / "content"
 
 
 def open_sampler(client: TestClient) -> Path:
@@ -57,7 +60,8 @@ def test_the_library_lists_every_file_with_its_problems(client: TestClient) -> N
         "units",
         "scenarios",
     ]
-    assert summary["counts"]["skills"] == 20 and summary["counts"]["zones"] == 0
+    on_disk = len(list((EXAMPLE_CONTENT / "skills").glob("*.json")))
+    assert summary["counts"]["skills"] == on_disk and summary["counts"]["zones"] == 0
 
     entries = client.get("/api/library").json()
     assert len(entries) == sum(summary["counts"].values())
@@ -227,15 +231,16 @@ def test_a_file_changed_added_or_deleted_on_disk_bumps_the_revision(
     assert revision() == 2 and revision() == 2
     assert library(client)[("skills", "fireball")]["name"] == "Big Fireball"
 
-    added = folder / "content" / "elements" / "ice.json"
-    added.write_text(json.dumps({"format": 2, "id": "ice", "name": "Ice"}))
+    elements = client.get("/api/project").json()["counts"]["elements"]
+    added = folder / "content" / "elements" / "testium.json"
+    added.write_text(json.dumps({"format": 2, "id": "testium", "name": "Testium"}))
     assert revision() == 3
-    assert ("elements", "ice") in library(client)
-    assert client.get("/api/project").json()["counts"]["elements"] == 2
+    assert ("elements", "testium") in library(client)
+    assert client.get("/api/project").json()["counts"]["elements"] == elements + 1
 
     added.unlink()
     assert revision() == 4
-    assert ("elements", "ice") not in library(client)
+    assert ("elements", "testium") not in library(client)
 
     (folder / "project.json").write_text('{"format": 1, "name": "Renamed"}')
     assert revision() == 5
@@ -382,16 +387,16 @@ def test_a_symlinked_kind_folder_is_followed_like_the_loader_does(
     folder = open_sampler(client)
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    (elsewhere / "ice.json").write_text(
-        json.dumps({"format": 2, "id": "ice", "name": "Ice"})
+    (elsewhere / "testium.json").write_text(
+        json.dumps({"format": 2, "id": "testium", "name": "Testium"})
     )
     shutil.rmtree(folder / "content" / "elements")
     (folder / "content" / "elements").symlink_to(elsewhere)
-    assert ("elements", "ice") in library(client)
+    assert ("elements", "testium") in library(client)
     assert client.get("/api/project/revision").json()["revision"] == 2
 
-    (elsewhere / "ice.json").write_text(
-        json.dumps({"format": 2, "id": "ice", "name": "Frost"})
+    (elsewhere / "testium.json").write_text(
+        json.dumps({"format": 2, "id": "testium", "name": "Renamed"})
     )
     assert client.get("/api/project/revision").json()["revision"] == 3
 

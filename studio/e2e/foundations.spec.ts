@@ -1,11 +1,20 @@
-import { writeFileSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { openPicker } from "./helpers.js";
 
 // The folder the studio under test keeps its projects in (see
 // `playwright.config.ts`).
 const projectsDir = process.env.STUDIO_E2E_PROJECTS_DIR;
+
+/** How many files of a kind the example project holds in its content folder. */
+function exampleCount(kind: string): number {
+  const folder = fileURLToPath(
+    new URL(`../../examples/sampler/content/${kind}`, import.meta.url),
+  );
+  return readdirSync(folder).filter((name) => name.endsWith(".json")).length;
+}
 
 /** Writes invalid JSON into a file of a project, as another program would. */
 function breakFile(relative: string): void {
@@ -22,8 +31,12 @@ test("a designer opens the example and follows a problem", async ({ page }) => {
   await copyForm.getByRole("button", { name: "Copy", exact: true }).click();
 
   const tree = page.getByRole("tree", { name: "Library" });
-  await expect(tree).toContainText(/Scenarios\s*8/);
-  await expect(tree).toContainText(/Statuses\s*11/);
+  await expect(tree).toContainText(
+    new RegExp(`Scenarios\\s*${exampleCount("scenarios")}\\b`),
+  );
+  await expect(tree).toContainText(
+    new RegExp(`Statuses\\s*${exampleCount("statuses")}\\b`),
+  );
 
   // Single click selects: the Properties panel shows what it uses.
   const properties = page.getByRole("complementary", { name: "Properties" });

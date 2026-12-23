@@ -3,6 +3,6 @@
   "id": "maelle",
   "name": "Maelle",
   "stats": {"max_hp": 80, "attack": 20, "defence": 4, "speed": 110, "dodge_chance": 50},
-  "skills": ["attack", "heavy_blow"],
+  "skills": ["attack", "breaking_blow"],
   "passives": ["riposte"]
 }

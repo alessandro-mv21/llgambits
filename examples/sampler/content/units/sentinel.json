@@ -5,5 +5,5 @@
   "stats": {"max_hp": 240, "attack": 26, "defence": 4, "speed": 90},
   "skills": ["attack", "sweep"],
   "passives": ["barrier", "rottura"],
-  "resources": {"break": {"start": 4}}
+  "resources": {"break": {}}
 }

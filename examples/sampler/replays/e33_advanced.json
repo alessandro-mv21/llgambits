@@ -336,6 +336,46 @@
       },
       {
         "format": 2,
+        "id": "breaking_blow",
+        "name": "Breaking Blow",
+        "description": "A hit that fills the break bar of its target by 5, but only once the target has no Shield.",
+        "costs": [
+          {
+            "resource": "ap",
+            "amount": 2
+          }
+        ],
+        "max_distance": 0,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 100
+            },
+            "sides": [
+              "enemy"
+            ]
+          },
+          {
+            "effect": {
+              "resource": "break",
+              "amount": 5,
+              "type": "gain_resource"
+            },
+            "if": {
+              "not": {
+                "has_status": "shield",
+                "of": "other"
+              }
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
         "id": "counter",
         "name": "Counter",
         "description": "The strike of Riposte; no one chooses it.",
@@ -421,40 +461,6 @@
               "type": "gain_resource"
             },
             "to": "user"
-          }
-        ]
-      },
-      {
-        "format": 2,
-        "id": "heavy_blow",
-        "name": "Heavy Blow",
-        "description": "A hit that also fills the break gauge of its target by 3.",
-        "costs": [
-          {
-            "resource": "ap",
-            "amount": 2
-          }
-        ],
-        "max_distance": 1,
-        "effects": [
-          {
-            "effect": {
-              "type": "damage",
-              "power": 100
-            },
-            "sides": [
-              "enemy"
-            ]
-          },
-          {
-            "effect": {
-              "resource": "break",
-              "amount": 3,
-              "type": "gain_resource"
-            },
-            "sides": [
-              "enemy"
-            ]
           }
         ]
       },
@@ -578,7 +584,7 @@
         },
         "skills": [
           "attack",
-          "heavy_blow"
+          "breaking_blow"
         ],
         "passives": [
           "riposte"
@@ -603,9 +609,7 @@
           "rottura"
         ],
         "resources": {
-          "break": {
-            "start": 4
-          }
+          "break": {}
         }
       },
       {
@@ -637,11 +641,11 @@
       "command": {
         "type": "skill",
         "unit": "maelle",
-        "skill": "heavy_blow",
+        "skill": "breaking_blow",
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "c64bbc80bc0e"
+      "fingerprint": "b3e4ea3bf7a7"
     },
     {
       "command": {
@@ -691,11 +695,11 @@
       "command": {
         "type": "skill",
         "unit": "maelle",
-        "skill": "heavy_blow",
+        "skill": "attack",
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "c850e0f4261f"
+      "fingerprint": "055a7b2f04e9"
     },
     {
       "command": {
@@ -703,17 +707,35 @@
         "unit": "maelle",
         "facing": null
       },
-      "fingerprint": "f4e41e54fa36"
+      "fingerprint": "ce8b48a4c8ba"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "sentinel",
+        "skill": "attack",
+        "aim": null,
+        "target": "maelle"
+      },
+      "fingerprint": "a5417aa9200f"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "sentinel",
+        "facing": null
+      },
+      "fingerprint": "49b6383792ca"
     },
     {
       "command": {
         "type": "skill",
         "unit": "maelle",
-        "skill": "attack",
+        "skill": "breaking_blow",
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "fba3cec735ee"
+      "fingerprint": "60abe6e7e8cb"
     },
     {
       "command": {
@@ -731,7 +753,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "cbe5ac2a248d"
+      "fingerprint": "6584538b87fa"
     },
     {
       "command": {
@@ -749,7 +771,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "1d18cd97cb5a"
+      "fingerprint": "0d331278869b"
     },
     {
       "command": {
@@ -763,11 +785,11 @@
       "command": {
         "type": "skill",
         "unit": "maelle",
-        "skill": "attack",
+        "skill": "breaking_blow",
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "b16ada78b98e"
+      "fingerprint": "11e0f6fd62d2"
     },
     {
       "command": {
@@ -785,7 +807,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "3c6633673708"
+      "fingerprint": "29bc2c856740"
     },
     {
       "command": {
@@ -803,7 +825,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "dd9356619102"
+      "fingerprint": "4840619c28ea"
     },
     {
       "command": {
@@ -811,25 +833,7 @@
         "unit": "lune",
         "facing": null
       },
-      "fingerprint": "5d076d46b8c7"
-    },
-    {
-      "command": {
-        "type": "skill",
-        "unit": "sentinel",
-        "skill": "attack",
-        "aim": null,
-        "target": "maelle"
-      },
-      "fingerprint": "9aeecd69c4fc"
-    },
-    {
-      "command": {
-        "type": "end_turn",
-        "unit": "sentinel",
-        "facing": null
-      },
-      "fingerprint": "0ec83590afe0"
+      "fingerprint": "2de7b94ea91e"
     },
     {
       "command": {
@@ -857,7 +861,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "c75b0af796c4"
+      "fingerprint": "d9d85fa5607f"
     },
     {
       "command": {
@@ -875,7 +879,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "7961b7221a60"
+      "fingerprint": "35392b8f32aa"
     },
     {
       "command": {
@@ -901,7 +905,7 @@
         "unit": "lune",
         "facing": null
       },
-      "fingerprint": "a1c9a46e82ba"
+      "fingerprint": "d3ebaf1fecd4"
     },
     {
       "command": {
@@ -929,7 +933,7 @@
         "aim": null,
         "target": null
       },
-      "fingerprint": "d7479ed99351"
+      "fingerprint": "1ba28971d63e"
     }
   ],
   "outcome": {

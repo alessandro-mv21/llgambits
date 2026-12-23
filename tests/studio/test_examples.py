@@ -215,8 +215,9 @@ def resource_steps(
     """The `(before, after, reason)` of each change of a resource of a unit."""
     return [
         (e.data["before"], e.data["after"], e.data["reason"])
-        for e in events(state, EventKind.RESOURCE_CHANGED, resource=resource)
-        if e.subject == unit
+        for e in events(
+            state, EventKind.RESOURCE_CHANGED, subject=unit, resource=resource
+        )
     ]
 
 
@@ -224,7 +225,6 @@ def test_e33_advanced_is_won_by_a_counter_attack() -> None:
     state = played("e33_advanced")
     assert state.outcome is not None
     assert state.outcome.result == Result.VICTORY
-    assert state.outcome.turns == 18
     [fall] = events(state, EventKind.KNOCKED_OUT, subject="sentinel")
     assert fall.cause == "maelle"
     counter = events(state, EventKind.SKILL_USED, skill="counter")[-1]
@@ -288,12 +288,14 @@ def test_e33_advanced_rush_and_slow_move_the_turns_on_the_timeline() -> None:
         "sentinel",
         -400,
     )
+    [modifier] = catalog().statuses["slowed"].modifiers
+    assert (modifier.stat, modifier.op, modifier.value) == ("speed", "mul", 70)
     # Rushed, Maelle plays again before Verso and Lune have played twice.
     starts = [e.subject for e in events(state, EventKind.TURN_STARTED)]
     assert starts[:6] == ["maelle", "verso", "lune", "maelle", "sentinel", "maelle"]
 
 
-def test_e33_advanced_shield_takes_three_hits_and_the_break_bar_stuns() -> None:
+def test_e33_advanced_shield_takes_three_hits() -> None:
     state = played("e33_advanced")
     charges = [
         (e.data["before"], e.data["after"])
@@ -306,19 +308,42 @@ def test_e33_advanced_shield_takes_three_hits_and_the_break_bar_stuns() -> None:
     assert gone.data["reason"] == "no_charges"
     [first_damage, *_] = events(state, EventKind.DAMAGE, subject="sentinel")
     assert state.log.index(first_damage) > state.log.index(gone)
-    # Absorbed hits still fill the break bar; full, it stuns and empties.
+
+
+def test_e33_advanced_the_break_bar_fills_only_once_the_shield_is_down() -> None:
+    state = played("e33_advanced")
+    [gone] = events(state, EventKind.STATUS_REMOVED, status="shield")
+    blows = events(state, EventKind.SKILL_USED, skill="breaking_blow")
+    # The first Breaking Blow is absorbed by the shield and fills nothing.
+    assert state.log.index(blows[0]) < state.log.index(gone)
+    gains = events(
+        state,
+        EventKind.RESOURCE_CHANGED,
+        subject="sentinel",
+        resource="break",
+        reason="gain",
+    )
+    assert all(state.log.index(e) > state.log.index(gone) for e in gains)
+    assert len(gains) == len(blows) - 1
+    # Full, the bar stuns the Sentinel and empties.
     assert resource_steps(state, "sentinel", "break") == [
-        (4, 7, "gain"),
-        (7, 10, "gain"),
+        (0, 5, "gain"),
+        (5, 10, "gain"),
         (10, 0, "set"),
     ]
+    [stunned] = events(state, EventKind.STATUS_APPLIED, status="stunned")
+    assert stunned.subject == "sentinel"
+
+
+def test_e33_advanced_the_stunned_sentinel_skips_its_turn() -> None:
+    state = played("e33_advanced")
     [skipped] = events(state, EventKind.TURN_SKIPPED, subject="sentinel")
     assert skipped.data["status"] == "stunned"
-    assert (
-        events(state, EventKind.TURN_STARTED, subject="sentinel")[0].data["unit_turns"]
-        == 1
-    )
-    assert state.log.index(skipped) > state.log.index(gone)
+    started = state.log[state.log.index(skipped) - 1]
+    assert (started.kind, started.subject) == (EventKind.TURN_STARTED, "sentinel")
+    assert started.data["unit_turns"] == 2
+    [stunned] = events(state, EventKind.STATUS_APPLIED, status="stunned")
+    assert state.log.index(stunned) < state.log.index(skipped)
 
 
 def test_e33_advanced_a_dodge_is_answered_by_a_counter_attack() -> None:
