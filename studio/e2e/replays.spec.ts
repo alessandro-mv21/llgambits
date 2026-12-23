@@ -76,14 +76,18 @@ test("a designer saves a battle as a replay, checks it before and after an edit,
   // Keep playing goes on from there, on the current content.
   await changes.getByRole("button", { name: "Keep playing" }).click();
   await expect(changes).toBeHidden();
-  await expect(page.getByText(/Replay with changes/).first()).toBeVisible();
+  await expect(
+    page.locator("header").getByText(/· Replay with changes$/),
+  ).toBeVisible();
   await expect(
     page.getByText("The content changed since this battle started"),
   ).toBeHidden();
 
   // Opening the replay makes it the battle, from the content it holds.
   await page.getByRole("button", { name: "Open two_vs_two_1" }).click();
-  await expect(page.getByText(/Replay two_vs_two_1/)).toBeVisible();
+  await expect(
+    page.locator("header").getByText(/· Replay two_vs_two_1$/),
+  ).toBeVisible();
   await expect(
     page.getByText("The content changed since this battle started"),
   ).toBeVisible();
