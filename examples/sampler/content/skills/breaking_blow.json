@@ -2,15 +2,15 @@
   "format": 2,
   "id": "breaking_blow",
   "name": "Breaking Blow",
-  "description": "A hit that fills the break bar of its target by 5, but only once the target has no Shield.",
+  "description": "A hit that fills the break bar of its target by 5, but only if the target has no Shield when the blow lands.",
   "costs": [{"resource": "ap", "amount": 2}],
   "max_distance": 0,
   "effects": [
-    {"effect": {"type": "damage", "power": 100}, "sides": ["enemy"]},
     {
       "effect": {"type": "gain_resource", "resource": "break", "amount": 5},
       "if": {"not": {"has_status": "shield", "of": "other"}},
       "sides": ["enemy"]
-    }
+    },
+    {"effect": {"type": "damage", "power": 100}, "sides": ["enemy"]}
   ]
 }

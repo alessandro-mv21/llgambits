@@ -338,7 +338,7 @@
         "format": 2,
         "id": "breaking_blow",
         "name": "Breaking Blow",
-        "description": "A hit that fills the break bar of its target by 5, but only once the target has no Shield.",
+        "description": "A hit that fills the break bar of its target by 5, but only if the target has no Shield when the blow lands.",
         "costs": [
           {
             "resource": "ap",
@@ -347,15 +347,6 @@
         ],
         "max_distance": 0,
         "effects": [
-          {
-            "effect": {
-              "type": "damage",
-              "power": 100
-            },
-            "sides": [
-              "enemy"
-            ]
-          },
           {
             "effect": {
               "resource": "break",
@@ -367,6 +358,15 @@
                 "has_status": "shield",
                 "of": "other"
               }
+            },
+            "sides": [
+              "enemy"
+            ]
+          },
+          {
+            "effect": {
+              "type": "damage",
+              "power": 100
             },
             "sides": [
               "enemy"
@@ -645,7 +645,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "b3e4ea3bf7a7"
+      "fingerprint": "7e7dcf6cee31"
     },
     {
       "command": {
@@ -735,7 +735,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "60abe6e7e8cb"
+      "fingerprint": "98ada2aac4f1"
     },
     {
       "command": {
@@ -789,7 +789,7 @@
         "aim": null,
         "target": "sentinel"
       },
-      "fingerprint": "11e0f6fd62d2"
+      "fingerprint": "0791c8af4ce7"
     },
     {
       "command": {

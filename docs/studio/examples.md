@@ -101,7 +101,7 @@ Maelle, Verso and Lune against the Sentinel, a boss, with no board.
 | Characters' own resources | Lune gains a fire or an ice stain with Ember and Frost and spends one of each on Stain Burst. Verso's rank grows with the hits he deals, falls with the hits he takes, adds 15 damage per rank and gives an extra turn at rank 3 |
 | Turn order | Rush speeds Maelle up and moves her turn forward; Frost slows the Sentinel and delays its turn; the extra turn of Verso ([timeline.md](../engine/timeline.md)) |
 | Shield with charges | The Sentinel starts with a Shield of 3 charges that cancels each hit and loses one; the first damage comes after it is gone ([hits.md](../engine/hits.md)) |
-| Break | Breaking Blow fills the Sentinel's break bar by 5, but only once it has no Shield (a condition on the skill's effect); at 10 the passive Rottura stuns it, empties the bar, and its turn is skipped |
+| Break | Breaking Blow fills the Sentinel's break bar by 5, but only if it has no Shield when the blow lands: the gain comes first in the skill and its condition reads the Shield before the damage takes a charge, so the blow that strips the last charge fills nothing ([resources-and-statuses.md](../engine/resources-and-statuses.md)). At 10 the passive Rottura stuns it, empties the bar, and its turn is skipped |
 | Dodge and counter | Maelle's dodge chance is 50: evaded attacks are answered by a counter, and the last one finishes the Sentinel while its sweep still lands on the others |
 
 The replay is seed 9, 33 commands, victory on turn 18.

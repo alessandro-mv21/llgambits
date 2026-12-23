@@ -338,6 +338,33 @@ def test_e33_advanced_the_break_bar_fills_only_once_the_shield_is_down() -> None
     assert stunned.subject == "sentinel"
 
 
+def test_e33_advanced_a_blow_that_strips_the_last_charge_fills_nothing() -> None:
+    # Maelle throws three Breaking Blows at the Shield of three charges, the
+    # other units doing nothing. The break gain is read before the damage,
+    # while the Shield is still up, so the blow that takes the last charge is
+    # absorbed like the others and the bar stays empty.
+    battle = Battle.create(catalog(), "e33_advanced", 9)
+    battle.start()
+    thrown = 0
+    while thrown < 3:
+        assert battle.state.turn is not None
+        unit = battle.state.turn.unit
+        if unit == "maelle":
+            battle.execute(
+                SkillCommand(unit="maelle", skill="breaking_blow", target="sentinel")
+            )
+            thrown += 1
+        battle.execute(EndTurnCommand(unit=unit))
+    state = battle.state
+    assert [
+        (e.data["before"], e.data["after"])
+        for e in events(state, EventKind.CHARGES_CHANGED, subject="sentinel")
+    ] == [(3, 2), (2, 1), (1, 0)]
+    assert len(events(state, EventKind.HIT_ABSORBED, subject="sentinel")) == 3
+    assert len(events(state, EventKind.STATUS_REMOVED, status="shield")) == 1
+    assert resource_steps(state, "sentinel", "break") == []
+
+
 def test_e33_advanced_the_stunned_sentinel_skips_its_turn() -> None:
     state = played("e33_advanced")
     [skipped] = events(state, EventKind.TURN_SKIPPED, subject="sentinel")

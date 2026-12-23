@@ -98,6 +98,17 @@ proprietà *break*, a barra piena. Anche questo si scrive con i mattoni di
 oggi, senza *Rottura*: la skill che rompe ha un effetto condizionato, *se* il
 break del bersaglio è al massimo → Stordito per 1 turno e break a 0.
 
+Una versione che tiene conto dello scudo: in E33 il break non si riempie
+finché il bersaglio ha uno scudo. *Breaking Blow* (esempio `e33_advanced`)
+ha il guadagno di break *prima* del danno, con la condizione *se* il
+bersaglio non ha lo stato Scudo. Il fatto che l'ordine conti è una trappola:
+la condizione `if` di un effetto si legge quando quell'effetto si applica,
+cioè dopo gli effetti che lo precedono e dopo le reazioni che questi hanno
+scatenato. Con il guadagno *dopo* il danno, il colpo che porta via l'ultima
+carica dello scudo (reazione a `hit_incoming`, che toglie la carica e, a zero,
+lo stato) troverebbe lo scudo già sparito e riempirebbe la barra: un colpo
+assorbito conterebbe come uno andato a segno.
+
 ## Stati
 
 Restano quelli di oggi, cioè uno per tipo su ogni unità, con modificatori,
