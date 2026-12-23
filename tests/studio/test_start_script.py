@@ -21,6 +21,18 @@ echo "$@" > "$(dirname "$0")/../server-ran"
 """
 
 
+BUILD_INPUTS = [
+    "index.html",
+    "package.json",
+    "package-lock.json",
+    "vite.config.ts",
+    "svelte.config.js",
+    "tsconfig.json",
+    "tsconfig.app.json",
+]
+"""The files at the top of `studio/` that a build reads, besides `src/`."""
+
+
 def shift(path: Path, seconds: int) -> None:
     """Moves the modification time of `path` by `seconds`."""
     stamp = path.stat().st_mtime + seconds
@@ -43,13 +55,11 @@ def repo(tmp_path: Path) -> Path:
     (studio / "src").mkdir(parents=True)
     (studio / "dist").mkdir()
     (studio / "src" / "main.ts").write_text("")
-    (studio / "index.html").write_text("")
-    (studio / "package-lock.json").write_text("{}")
-    for source in (
-        studio / "src" / "main.ts",
-        studio / "index.html",
-        studio / "package-lock.json",
-    ):
+    sources = [studio / "src" / "main.ts"]
+    for name in BUILD_INPUTS:
+        (studio / name).write_text("{}")
+        sources.append(studio / name)
+    for source in sources:
         shift(source, -20)
     (studio / "dist" / "index.html").write_text("")
     return tmp_path
@@ -73,7 +83,7 @@ def test_fresh_build_is_kept(repo: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "source", ["studio/src/main.ts", "studio/index.html", "studio/package-lock.json"]
+    "source", ["studio/src/main.ts", *(f"studio/{name}" for name in BUILD_INPUTS)]
 )
 def test_start_script_rebuilds_an_old_build(repo: Path, source: str) -> None:
     shift(repo / source, 40)
