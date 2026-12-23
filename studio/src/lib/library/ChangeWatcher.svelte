@@ -11,7 +11,6 @@
     type TabsState,
   } from "../state/tabs.svelte";
   import IconButton from "../ui/IconButton.svelte";
-  import Notice from "../ui/Notice.svelte";
   import { Poller } from "./watch";
 
   interface Props {
@@ -57,10 +56,20 @@
       .join(" "),
   );
 
-  /** Hides the note about changes; the one about lost contact stays. */
+  /** The note's box, to see whether the focus is in it. */
+  let box: HTMLElement | undefined = $state();
+
+  /**
+   * Hides the note about changes; the one about lost contact stays. When the
+   * focus sits on the note's button, which goes away with it, the focus moves
+   * to the first button of the top bar the note is in.
+   */
   function dismiss(): void {
+    const focused = box?.contains(document.activeElement) ?? false;
+    const bar = box?.closest("header");
     reloaded = false;
     closed = [];
+    if (focused) bar?.querySelector("button")?.focus();
   }
 
   // The note about changes goes away on its own.
@@ -178,29 +187,47 @@
 </script>
 
 <!--
-  Always in the page, so that a screen reader announces what it gets. It sits
-  in the flow, under the top bar: floating over a corner, it covered the
-  controls of whatever lay there.
+  The text is a live region that is in the page before it has anything to
+  say, so that a screen reader announces what it gets. The note lives in the
+  top bar's free space, on one line: it takes no room of its own.
 -->
-<div class="watch" role="status">
-  {#if message !== ""}
-    <Notice tone={lost ? "danger" : "info"} inline announce={false}>
-      <p>{message}</p>
-      {#if changes !== ""}
-        <IconButton icon={X} label="Dismiss" onclick={dismiss} />
-      {/if}
-    </Notice>
+<div class="watch" bind:this={box}>
+  <p
+    class="text"
+    class:lost
+    role="status"
+    title={message === "" ? undefined : message}
+  >
+    {message}
+  </p>
+  {#if changes !== ""}
+    <IconButton
+      icon={X}
+      label="Dismiss"
+      onmousedown={(event) => event.preventDefault()}
+      onclick={dismiss}
+    />
   {/if}
 </div>
 
 <style>
-  .watch:not(:empty) {
-    padding: var(--space-1) var(--space-3);
-    border-bottom: var(--rule-width) solid var(--rule);
+  .watch {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
   }
-  .watch :global(.notice) {
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    padding-block: var(--space-1);
+  .text {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lost {
+    color: var(--danger);
   }
 </style>

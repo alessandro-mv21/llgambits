@@ -377,14 +377,16 @@
     onpalette={() => (paletteOpen = true)}
     onhelp={() => (helpOpen = true)}
     onclose={() => void leaveProject()}
-  />
-
-  <ChangeWatcher
-    {tabs}
-    onclosed={(hadFocus) => {
-      if (hadFocus) void refocus();
-    }}
-  />
+  >
+    {#snippet note()}
+      <ChangeWatcher
+        {tabs}
+        onclosed={(hadFocus) => {
+          if (hadFocus) void refocus();
+        }}
+      />
+    {/snippet}
+  </TopBar>
 
   {#if mode === "play"}
     {#await import("../play/PlayScreen.svelte")}
@@ -638,7 +640,7 @@
   .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     height: 100vh;
   }
   .centre {

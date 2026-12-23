@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { openExampleCopy } from "./helpers.js";
@@ -30,8 +30,12 @@ const CONTROLS = "button, a[href], input, select, [role='radio']";
  * Checks the page as it stands: it does not scroll sideways, and every button,
  * link or field of the regions is inside the window, is not cut off by a box
  * that clips it, and is the thing found under the middle of it, so that
- * nothing lies over it. While a dialog is open only its own controls are
- * hit-tested: the rest of the page is meant to be out of reach.
+ * nothing lies over it. A control whose middle is out of view inside a column
+ * that scrolls is skipped on purpose: the column is meant to be scrolled to
+ * reach it, so only the controls that must always be in view (the playback
+ * bar, the top bar) are held to the window. While a dialog is open only its
+ * own controls are hit-tested: the rest of the page is meant to be out of
+ * reach.
  *
  * Returns how many controls each region had, by its selector, so that a
  * region that no screen shows is noticed.
@@ -160,6 +164,37 @@ function writeCrowdedScenario(directory: string): void {
   });
 }
 
+/**
+ * Rewrites a file of the project and waits for the note that the studio puts
+ * in the top bar when it has loaded the change, so that what is checked next
+ * is checked with the note up. The note lasts 8 seconds; call this right
+ * before looking at a screen. The studio looks at the project every 2 seconds.
+ */
+async function noteUp(
+  page: Page,
+  directory: string,
+  count: number,
+): Promise<void> {
+  const path = join(directory, "content/passives/crowded.json");
+  const passive = JSON.parse(readFileSync(path, "utf8")) as { name: string };
+  passive.name = `Crowded ${count}`;
+  // Written aside, out of the folders the studio watches, and moved into
+  // place, so that it sees one change and not a half-written file.
+  const aside = join(directory, "crowded.tmp");
+  writeFileSync(aside, JSON.stringify(passive, null, 2));
+  // The note of an earlier change may still be up: the library that is
+  // fetched again tells that this change has been loaded.
+  const reloaded = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/library",
+    { timeout: 15_000 },
+  );
+  renameSync(aside, path);
+  await reloaded;
+  await expect(
+    page.getByRole("status").filter({ hasText: "Files changed on disk" }),
+  ).toBeVisible({ timeout: 15_000 });
+}
+
 /** Runs a short batch on Close quarters in the Batch tab and waits for its results. */
 async function runBatch(page: Page): Promise<void> {
   await page
@@ -176,17 +211,14 @@ for (const size of SIZES) {
     const directory = await openExampleCopy(page, `layout${size.width}`);
     writeCrowdedScenario(directory);
     const seen = new Set<string>();
+    let changes = 0;
     const fits = async (screen: string) => {
+      await noteUp(page, directory, ++changes);
       const counts = await expectFits(page, screen);
       for (const [region, count] of Object.entries(counts)) {
         if (count > 0) seen.add(region);
       }
     };
-    // The note that a file changed on disk is up while the screens are
-    // checked: it must cover no control.
-    await expect(
-      page.getByRole("status").filter({ hasText: "Files changed on disk" }),
-    ).toBeVisible();
     await fits("design-library");
 
     await page.getByRole("treeitem", { name: "Fireball" }).dblclick();
@@ -249,14 +281,6 @@ for (const size of SIZES) {
       .getByRole("dialog", { name: "Save replay" })
       .getByRole("button", { name: "Save", exact: true })
       .click();
-    // Its confirmation is read and put away: with the notice about the
-    // changed content and the one about the disk, the playback bar would sit
-    // under a scrolling column in a window 768 px high.
-    await page
-      .getByRole("status")
-      .filter({ hasText: "Saved replay" })
-      .getByRole("button", { name: "Dismiss" })
-      .click();
     await page.getByRole("tab", { name: "Replays" }).click();
     await page.getByRole("button", { name: "Check all" }).click();
     await expect(
@@ -297,30 +321,84 @@ for (const size of SIZES) {
   });
 }
 
-test("the bottom panel opens tall enough for the batch form", async ({
+for (const size of SIZES) {
+  test(`the bottom panel opens tall enough for the batch form in ${size.width} px, note up`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const directory = await openExampleCopy(page, `bottomheight${size.width}`);
+    writeCrowdedScenario(directory);
+    const before = await page.locator("body header").first().boundingBox();
+    await noteUp(page, directory, 1);
+    await page.getByRole("tab", { name: "Batch" }).click();
+    const panel = page.getByRole("tabpanel", { name: "Batch" });
+    const run = page.getByRole("button", { name: "Run batch" });
+    await expect(run).toBeVisible();
+    // Not scrolled away: the form's last line is inside the panel's box.
+    const note = panel.getByText(/Results are only as good/);
+    const panelBox = await panel.boundingBox();
+    const noteBox = await note.boundingBox();
+    const runBox = await run.boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(noteBox).not.toBeNull();
+    expect(runBox).not.toBeNull();
+    const panelBottom = panelBox!.y + panelBox!.height;
+    expect(runBox!.y + runBox!.height).toBeLessThanOrEqual(panelBottom);
+    expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(panelBottom);
+    // The editor keeps at least half of the window, and the note, which is
+    // in the top bar, took none of it.
+    const centre = await page.locator(".split .area.centre").boundingBox();
+    expect(centre!.height).toBeGreaterThanOrEqual(size.height / 2);
+    const after = await page.locator("body header").first().boundingBox();
+    expect(after!.height).toBe(before!.height);
+  });
+}
+
+test("the playback bar stays in view under a stack of notices", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await openExampleCopy(page, "bottomheight");
-  await page.getByRole("tab", { name: "Batch" }).click();
-  const panel = page.getByRole("tabpanel", { name: "Batch" });
-  const run = page.getByRole("button", { name: "Run batch" });
-  await expect(run).toBeVisible();
-  // Not scrolled away: the form's last line is inside the panel's box.
-  const note = panel.getByText(/Results are only as good/);
-  const panelBox = await panel.boundingBox();
-  const noteBox = await note.boundingBox();
-  const runBox = await run.boundingBox();
-  expect(panelBox).not.toBeNull();
-  expect(noteBox).not.toBeNull();
-  expect(runBox).not.toBeNull();
-  expect(runBox!.y + runBox!.height).toBeLessThanOrEqual(
-    panelBox!.y + panelBox!.height,
+  await page.setViewportSize({ width: 1024, height: 680 });
+  const directory = await openExampleCopy(page, "notices");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("radio", { name: "Close quarters" }).check();
+  await page.getByLabel("Player").selectOption("basic");
+  await page.getByLabel("Opponent").selectOption("basic");
+  await page.getByRole("button", { name: "Start battle" }).click();
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await page.getByRole("button", { name: "Save replay" }).click();
+  await page
+    .getByRole("dialog", { name: "Save replay" })
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  // The skill changes under the battle: its notice and the note are up too.
+  const attack = {
+    format: 2,
+    id: "attack",
+    name: "Attack",
+    max_distance: 1,
+    effects: [{ effect: { type: "damage", power: 300 }, sides: ["enemy"] }],
+  };
+  writeFileSync(
+    join(directory, "content/skills/attack.json"),
+    JSON.stringify(attack, null, 2),
   );
-  expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(
-    panelBox!.y + panelBox!.height,
-  );
-  // The editor keeps at least half of the window.
-  const centre = await page.locator(".split .area.centre").boundingBox();
-  expect(centre!.height).toBeGreaterThanOrEqual(768 / 2);
+  await expect(page.getByText(/Saved replay/)).toBeVisible();
+  await expect(page.getByText(/content changed since/)).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Files changed on disk" }),
+  ).toBeVisible();
+  // Whatever the column above does, every control of the bar is whole in the
+  // window and over the bottom panel.
+  const bottom = await page
+    .getByRole("region", { name: "Log, replays and batch" })
+    .boundingBox();
+  const controls = page
+    .getByRole("region", { name: "Playback" })
+    .locator("button, input");
+  expect(await controls.count()).toBeGreaterThan(0);
+  for (const control of await controls.all()) {
+    const box = await control.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(bottom!.y);
+  }
 });

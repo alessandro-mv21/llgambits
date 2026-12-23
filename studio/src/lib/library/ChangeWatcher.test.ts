@@ -150,6 +150,20 @@ describe("ChangeWatcher", () => {
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
   });
 
+  it("keeps the focus in the top bar when the note's button goes away", async () => {
+    get.mockRejectedValue(new Error("offline"));
+    openProject();
+    const bar = document.createElement("header");
+    bar.innerHTML = "<button>Name</button>";
+    document.body.append(bar);
+    render(ChangeWatcher, { target: bar, props: { tabs: tabsOf("gone") } });
+    const dismiss = await screen.findByRole("button", { name: "Dismiss" });
+    dismiss.focus();
+    await fireEvent.click(dismiss);
+    expect(document.activeElement).toBe(bar.querySelector("button"));
+    bar.remove();
+  });
+
   it("starts over when the server has another project open", async () => {
     openProject("/p", 1);
     serve({ summary: summary("/other", 5), library: [entry("x")] });

@@ -9,6 +9,7 @@
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
+  import type { Snippet } from "svelte";
   import { isMac } from "../platform";
   import { ACCENTS, type AccentName } from "../palette";
   import { accent, theme } from "../state/theme.svelte";
@@ -26,6 +27,8 @@
     /** Opens the list of shortcuts. */
     onhelp: () => void;
     onclose: () => void;
+    /** Fills the free space between the mode switch and the buttons. */
+    note?: Snippet;
   }
 
   let {
@@ -36,6 +39,7 @@
     onpalette,
     onhelp,
     onclose,
+    note,
   }: Props = $props();
 
   const names = Object.keys(ACCENTS) as AccentName[];
@@ -85,7 +89,7 @@
       Play
     </Button>
   </div>
-  <div class="spacer"></div>
+  <div class="spacer">{@render note?.()}</div>
   <Button variant="quiet" onclick={onpalette}>
     <Search size={16} aria-hidden="true" />
     Commands
@@ -206,7 +210,8 @@
     outline-offset: 2px;
   }
   .spacer {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .mode :global([aria-pressed="true"]),
   .theme :global([aria-pressed="true"]) {

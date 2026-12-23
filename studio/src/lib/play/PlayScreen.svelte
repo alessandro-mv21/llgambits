@@ -230,104 +230,110 @@
 
 <div class="play">
   <div class="main">
-    {#if battle.error}
-      <ErrorNotice
-        error={battle.error}
-        ondismiss={() => battle.dismissError()}
-      />
-    {/if}
-    {#if saved !== null}
-      <Notice tone="positive" inline>
-        <p>Saved replay {saved}</p>
-        <Button onclick={() => (saved = null)}>Dismiss</Button>
-      </Notice>
-    {/if}
-    {#if view?.stale}
-      <StaleNotice
-        onrestart={() => void battle.restart()}
-        onchanges={() => onchanges({ battle: view.id })}
-      />
-    {/if}
-    {#if view && battle.lost}
-      <SessionLost
-        what="battle"
-        ondesign={backToDesign}
-        onagain={() => void battle.restart()}
-      />
-    {:else if view}
-      <header>
-        <p>
-          <strong>{scenarioName}</strong>
-          · Seed {view.seed} · Player: {view.controllers.player} · Opponent: {view
-            .controllers.opponent}{#if view.origin}
-            · {view.origin}{/if}
-        </p>
-        <Button variant="quiet" onclick={() => battle.forget()}>
-          New battle
-        </Button>
-      </header>
-      <TurnStrip {view} units={drawn} {teamColours} />
-      <div class="stage">
-        {#if dialogue.length > 0 && read !== dialogueKey}
-          <DialoguePanel
-            lines={dialogue}
-            delay={dialogueDelay}
-            ondismiss={() => (read = dialogueKey)}
-          />
-        {/if}
-        {#if view.state.board}
-          <BattleBoard
-            board={view.state.board}
-            zones={view.state.zones}
-            units={drawn}
-            {teamColours}
-            {highlights}
-            moved={animator.moved}
-            flashes={animator.flashes}
-            floats={animator.floats}
-            {cursor}
-            oncell={pickCell}
-            onhover={(cell) => (pointerCell = cell)}
-            oncursor={(cell) => {
-              pointerCell = null;
-              cursor = cell;
-            }}
-          />
-        {:else}
-          <UnitList
-            units={drawn}
-            {teamColours}
-            {aims}
-            selected={shown?.kind === "unit" ? shown.unit : null}
-            onpick={pickUnit}
-            onhover={(unit) => (hoverUnit = unit)}
-            flashes={animator.flashes}
-            floats={animator.floats}
-          />
-        {/if}
-      </div>
-      <section class="commands" aria-label="Commands">
-        {#if view.state.outcome}
-          <BattleSummary
-            outcome={view.state.outcome}
-            objectives={view.state.objectives}
-            onrestart={() => void battle.restart()}
-            onsave={() => (saving = true)}
-            onchanges={() => onchanges({ battle: view.id })}
-          />
-        {:else if commands && turnUnit}
-          <CommandBar
-            {commands}
-            unit={turnUnit}
-            grid={view.state.board !== null}
-            {choice}
-            onchoose={(next) => (choice = next)}
-            oncommand={run}
-          />
-        {:else}
-          <p class="waiting">A controller commands the unit in turn.</p>
-        {/if}
-      </section>
+    <div class="scroll">
+      {#if battle.error}
+        <ErrorNotice
+          error={battle.error}
+          ondismiss={() => battle.dismissError()}
+        />
+      {/if}
+      {#if saved !== null}
+        <Notice tone="positive" inline>
+          <p>Saved replay {saved}</p>
+          <Button onclick={() => (saved = null)}>Dismiss</Button>
+        </Notice>
+      {/if}
+      {#if view?.stale}
+        <StaleNotice
+          onrestart={() => void battle.restart()}
+          onchanges={() => onchanges({ battle: view.id })}
+        />
+      {/if}
+      {#if view && battle.lost}
+        <SessionLost
+          what="battle"
+          ondesign={backToDesign}
+          onagain={() => void battle.restart()}
+        />
+      {:else if view}
+        <header>
+          <p>
+            <strong>{scenarioName}</strong>
+            · Seed {view.seed} · Player: {view.controllers.player} · Opponent: {view
+              .controllers.opponent}{#if view.origin}
+              · {view.origin}{/if}
+          </p>
+          <Button variant="quiet" onclick={() => battle.forget()}>
+            New battle
+          </Button>
+        </header>
+        <TurnStrip {view} units={drawn} {teamColours} />
+        <div class="stage">
+          {#if dialogue.length > 0 && read !== dialogueKey}
+            <DialoguePanel
+              lines={dialogue}
+              delay={dialogueDelay}
+              ondismiss={() => (read = dialogueKey)}
+            />
+          {/if}
+          {#if view.state.board}
+            <BattleBoard
+              board={view.state.board}
+              zones={view.state.zones}
+              units={drawn}
+              {teamColours}
+              {highlights}
+              moved={animator.moved}
+              flashes={animator.flashes}
+              floats={animator.floats}
+              {cursor}
+              oncell={pickCell}
+              onhover={(cell) => (pointerCell = cell)}
+              oncursor={(cell) => {
+                pointerCell = null;
+                cursor = cell;
+              }}
+            />
+          {:else}
+            <UnitList
+              units={drawn}
+              {teamColours}
+              {aims}
+              selected={shown?.kind === "unit" ? shown.unit : null}
+              onpick={pickUnit}
+              onhover={(unit) => (hoverUnit = unit)}
+              flashes={animator.flashes}
+              floats={animator.floats}
+            />
+          {/if}
+        </div>
+        <section class="commands" aria-label="Commands">
+          {#if view.state.outcome}
+            <BattleSummary
+              outcome={view.state.outcome}
+              objectives={view.state.objectives}
+              onrestart={() => void battle.restart()}
+              onsave={() => (saving = true)}
+              onchanges={() => onchanges({ battle: view.id })}
+            />
+          {:else if commands && turnUnit}
+            <CommandBar
+              {commands}
+              unit={turnUnit}
+              grid={view.state.board !== null}
+              {choice}
+              onchoose={(next) => (choice = next)}
+              oncommand={run}
+            />
+          {:else}
+            <p class="waiting">A controller commands the unit in turn.</p>
+          {/if}
+        </section>
+      {:else}
+        <PlaySetup />
+      {/if}
+    </div>
+    {#if view && !battle.lost}
       <section class="transport" aria-label="Playback">
         <PlayControls
           running={battle.running}
@@ -348,8 +354,6 @@
           onrun={() => void battle.run()}
         />
       </section>
-    {:else}
-      <PlaySetup />
     {/if}
   </div>
   {#if view && !battle.lost}
@@ -414,6 +418,7 @@
     height: 100%;
     min-height: 0;
   }
+  /* The playback bar keeps its own row under the column that scrolls. */
   .main {
     display: flex;
     flex-direction: column;
@@ -421,7 +426,13 @@
     grid-row: 1;
     min-width: 0;
     min-height: 0;
-    overflow: auto;
+  }
+  .scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
   }
   header {
     display: flex;
@@ -443,6 +454,7 @@
   }
   .transport {
     display: flex;
+    flex: none;
     align-items: flex-end;
     border-top: var(--rule-width) solid var(--rule);
   }
