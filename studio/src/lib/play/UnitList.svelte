@@ -173,7 +173,8 @@
     grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
     gap: var(--space-4);
     align-content: start;
-    padding: var(--space-3);
+    height: 100%;
+    padding: var(--space-2) var(--space-3);
     overflow: auto;
   }
   h3 {
@@ -193,7 +194,7 @@
   section > ul > li {
     display: flex;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3);
     background: var(--surface);
     border: var(--rule-width) solid var(--border);
     border-radius: var(--radius-md);

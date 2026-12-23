@@ -10,65 +10,154 @@ const SIZES = [
 ];
 
 /**
- * Checks the page as it stands: it does not scroll sideways, and no button,
- * link or field of the top bar, of an editor's header, of the command bar, of
- * the playback bar and of the bottom panel is cut off by the window or by a box that clips it.
+ * The regions whose controls must all be reachable: the top bar, an editor's
+ * header, the command bar, the playback bar, the bottom panel and any open
+ * dialog.
  */
-async function expectFits(page: Page, screen: string): Promise<void> {
-  const problems = await page.evaluate(() => {
-    const found: string[] = [];
-    const root = document.documentElement;
-    if (root.scrollWidth > window.innerWidth) {
-      found.push(
-        `the page is ${root.scrollWidth} px wide in a window of ${window.innerWidth}`,
-      );
-    }
-    const regions = [
-      "body header",
-      ".head",
-      "[role='toolbar']",
-      "section[aria-label='Playback']",
-      "[role='tabpanel']",
-    ];
-    for (const region of Array.from(
-      document.querySelectorAll(regions.join(", ")),
-    )) {
-      const controls = Array.from(
-        region.querySelectorAll(
-          "button, a[href], input, select, [role='radio']",
-        ),
-      );
-      for (const control of controls) {
-        const box = control.getBoundingClientRect();
-        if (box.width === 0 || box.height === 0) continue;
-        const name =
-          control.getAttribute("aria-label") ??
-          control.textContent?.trim().slice(0, 30) ??
-          control.tagName;
-        if (box.left < -0.5 || box.right > window.innerWidth + 0.5) {
-          found.push(`"${name}" lies outside the window`);
-          continue;
-        }
-        for (
-          let parent = control.parentElement;
-          parent !== null && parent !== document.body;
-          parent = parent.parentElement
-        ) {
-          const style = getComputedStyle(parent);
-          if (style.overflowX === "visible") continue;
-          const clip = parent.getBoundingClientRect();
-          if (box.left < clip.left - 0.5 || box.right > clip.right + 0.5) {
-            found.push(
-              `"${name}" is cut off by <${parent.tagName.toLowerCase()}>`,
-            );
-            break;
+const REGIONS = [
+  "body header",
+  ".head",
+  "[role='toolbar']",
+  "section[aria-label='Playback']",
+  "[role='tabpanel']",
+  "dialog[open], [role='dialog']",
+];
+
+/** The controls a region is made of. */
+const CONTROLS = "button, a[href], input, select, [role='radio']";
+
+/**
+ * Checks the page as it stands: it does not scroll sideways, and every button,
+ * link or field of the regions is inside the window, is not cut off by a box
+ * that clips it, and is the thing found under the middle of it, so that
+ * nothing lies over it. While a dialog is open only its own controls are
+ * hit-tested: the rest of the page is meant to be out of reach.
+ *
+ * Returns how many controls each region had, by its selector, so that a
+ * region that no screen shows is noticed.
+ */
+async function expectFits(
+  page: Page,
+  screen: string,
+): Promise<Record<string, number>> {
+  const { problems, counts } = await page.evaluate(
+    ({ regions, controlsSelector }) => {
+      const found: string[] = [];
+      const counts: Record<string, number> = {};
+      const root = document.documentElement;
+      if (root.scrollWidth > window.innerWidth) {
+        found.push(
+          `the page is ${root.scrollWidth} px wide in a window of ${window.innerWidth}`,
+        );
+      }
+      const modal = document.querySelector("dialog[open]");
+      for (const selector of regions) {
+        counts[selector] = 0;
+        for (const region of Array.from(document.querySelectorAll(selector))) {
+          const controls = Array.from(
+            region.querySelectorAll(controlsSelector),
+          );
+          for (const control of controls) {
+            const box = control.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) continue;
+            counts[selector]++;
+            const name =
+              control.getAttribute("aria-label") ??
+              control.textContent?.trim().slice(0, 30) ??
+              control.tagName;
+            if (box.left < -0.5 || box.right > window.innerWidth + 0.5) {
+              found.push(`"${name}" lies outside the window`);
+              continue;
+            }
+            const centre = {
+              x: box.left + box.width / 2,
+              y: box.top + box.height / 2,
+            };
+            let scrolledAway = false;
+            let cutOff = false;
+            for (
+              let parent = control.parentElement;
+              parent !== null && parent !== document.body;
+              parent = parent.parentElement
+            ) {
+              const style = getComputedStyle(parent);
+              const clip = parent.getBoundingClientRect();
+              if (
+                style.overflowX !== "visible" &&
+                (box.left < clip.left - 0.5 || box.right > clip.right + 0.5)
+              ) {
+                found.push(
+                  `"${name}" is cut off by <${parent.tagName.toLowerCase()}>`,
+                );
+                cutOff = true;
+                break;
+              }
+              if (
+                style.overflowY !== "visible" &&
+                (centre.y < clip.top || centre.y > clip.bottom)
+              ) {
+                scrolledAway = true;
+              }
+            }
+            if (cutOff || scrolledAway) continue;
+            if (modal !== null && !modal.contains(control)) continue;
+            const top = document.elementFromPoint(centre.x, centre.y);
+            if (top === null || !(control === top || control.contains(top))) {
+              const over = top
+                ? `<${top.tagName.toLowerCase()}> "${top.textContent?.trim().slice(0, 40)}"`
+                : "nothing";
+              found.push(`"${name}" is covered by ${over}`);
+            }
           }
         }
       }
-    }
-    return found;
-  });
+      return { problems: found, counts };
+    },
+    { regions: REGIONS, controlsSelector: CONTROLS },
+  );
   expect(problems, screen).toEqual([]);
+  return counts;
+}
+
+/**
+ * A scenario whose heroes each carry three statuses from the start, written
+ * into the project: the cards of the Play screen are at their tallest.
+ */
+function writeCrowdedScenario(directory: string): void {
+  const write = (path: string, document: object) =>
+    writeFileSync(join(directory, path), JSON.stringify(document, null, 2));
+  write("content/passives/crowded.json", {
+    format: 2,
+    id: "crowded",
+    name: "Crowded",
+    reactions: [
+      {
+        trigger: { event: "battle_started" },
+        effects: ["rush", "guard", "focus"].map((status) => ({
+          effect: { type: "apply_status", status, turns: null },
+          to: "bearer",
+        })),
+      },
+    ],
+  });
+  const hero = (id: string, name: string) => ({
+    id,
+    unit: "fighter",
+    name,
+    team: "player",
+    passives: ["crowded"],
+  });
+  write("content/scenarios/crowded.json", {
+    format: 2,
+    id: "crowded",
+    name: "Crowded cards",
+    units: [
+      hero("ada", "Ada"),
+      hero("bruno", "Bruno"),
+      hero("carla", "Carla"),
+      { id: "boss", unit: "fighter", name: "Boss", team: "opponent" },
+    ],
+  });
 }
 
 /** Runs a short batch on Close quarters in the Batch tab and waits for its results. */
@@ -85,23 +174,36 @@ for (const size of SIZES) {
   test(`the studio fits a window of ${size.width} px`, async ({ page }) => {
     await page.setViewportSize(size);
     const directory = await openExampleCopy(page, `layout${size.width}`);
-    await expectFits(page, "design-library");
+    writeCrowdedScenario(directory);
+    const seen = new Set<string>();
+    const fits = async (screen: string) => {
+      // The note that a file changed on disk floats over the corner of the
+      // page for a few seconds; it is not what is being looked for.
+      await expect(
+        page.getByRole("status").filter({ hasText: "Files changed on disk" }),
+      ).toHaveCount(0, { timeout: 15_000 });
+      const counts = await expectFits(page, screen);
+      for (const [region, count] of Object.entries(counts)) {
+        if (count > 0) seen.add(region);
+      }
+    };
+    await fits("design-library");
 
     await page.getByRole("treeitem", { name: "Fireball" }).dblclick();
     await expect(
       page.getByRole("heading", { level: 2, name: "Fireball" }),
     ).toBeVisible();
-    await expectFits(page, "design-skill");
+    await fits("design-skill");
 
     await page.getByRole("treeitem", { name: "Close quarters" }).dblclick();
     await expect(page.getByRole("grid", { name: "Board" })).toBeVisible();
-    await expectFits(page, "design-scenario");
+    await fits("design-scenario");
 
     await page.getByRole("button", { name: /^Project settings/ }).click();
     await expect(
       page.getByRole("dialog", { name: "Project settings" }),
     ).toBeVisible();
-    await expectFits(page, "settings");
+    await fits("settings");
     await page.keyboard.press("Escape");
 
     // A battle with a skill chosen, saved as a replay and run as a batch, so
@@ -109,14 +211,27 @@ for (const size of SIZES) {
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await page.getByRole("radio", { name: "Close quarters" }).check();
     await page.getByLabel("Opponent").selectOption("manual");
-    await expectFits(page, "play-setup");
+    await fits("play-setup");
     await page.getByRole("button", { name: "Start battle" }).click();
     await page.getByRole("toolbar", { name: "Unit commands" }).waitFor();
     await page.keyboard.press("1");
     await expect(
       page.getByRole("grid", { name: "Board" }).locator("[data-kind='reach']"),
     ).not.toHaveCount(0);
-    await expectFits(page, "play-battle");
+    await fits("play-battle");
+
+    // Three heroes with three statuses each: the tallest cards.
+    await page.getByRole("button", { name: "New battle" }).click();
+    await page.getByRole("radio", { name: "Crowded cards" }).check();
+    await page.getByLabel("Opponent").selectOption("manual");
+    await page.getByRole("button", { name: "Start battle" }).click();
+    await page.getByRole("toolbar", { name: "Unit commands" }).waitFor();
+    const statuses = page
+      .getByRole("list", { name: "Player", exact: true })
+      .getByRole("list", { name: "Statuses" });
+    await expect(statuses).toHaveCount(3);
+    await expect(statuses.first().getByRole("listitem")).toHaveCount(3);
+    await fits("play-crowded");
 
     // Another battle, played by controllers, saved as a replay and checked
     // before and after the skill it uses changes under the studio.
@@ -139,7 +254,7 @@ for (const size of SIZES) {
     await expect(
       page.getByRole("cell", { name: "Same" }).first(),
     ).toBeVisible();
-    await expectFits(page, "play-replays");
+    await fits("play-replays");
 
     const attack = {
       format: 2,
@@ -157,16 +272,19 @@ for (const size of SIZES) {
     await expect(
       page.getByRole("row", { name: /Diverges/ }).first(),
     ).toBeVisible();
-    await expectFits(page, "play-replays-diverged");
+    await fits("play-replays-diverged");
 
     await page.getByRole("tab", { name: "Batch" }).click();
     await runBatch(page);
-    await expectFits(page, "play-batch");
+    await fits("play-batch");
 
     await page.getByRole("button", { name: "Design", exact: true }).click();
     await expect(page.getByRole("tree", { name: "Library" })).toBeVisible();
     await page.getByRole("tab", { name: "Batch" }).click();
     await expect(page.getByText(/Mean .* turns per battle/)).toBeVisible();
-    await expectFits(page, "design-batch");
+    await fits("design-batch");
+
+    // No region of the list was empty on every screen.
+    expect(REGIONS.filter((region) => !seen.has(region))).toEqual([]);
   });
 }
