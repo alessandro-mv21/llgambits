@@ -36,7 +36,7 @@
     {
       "id": "lamp_sun",
       "unit": "lamp",
-      "name": "Sun lamp",
+      "name": "Sunlamp",
       "team": "opponent",
       "position": [7, 0],
       "facing": "left"
@@ -44,7 +44,7 @@
     {
       "id": "lamp_moon",
       "unit": "lamp",
-      "name": "Moon lamp",
+      "name": "Moonlamp",
       "team": "opponent",
       "position": [7, 1],
       "facing": "left"
@@ -52,7 +52,7 @@
     {
       "id": "lamp_star",
       "unit": "lamp",
-      "name": "Star lamp",
+      "name": "Starlamp",
       "team": "opponent",
       "position": [7, 2],
       "facing": "left"

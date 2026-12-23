@@ -50,9 +50,7 @@ them. What each battle does not do is named, in three kinds:
 
 ### `lampmaster`, a boss with a lamp puzzle (grid)
 
-<picture>
-  <img alt="The Play screen on the Lampmaster replay, the three lamps down and the boss's blade canceled" src="images/lampmaster-light.png">
-</picture>
+![The Play screen on the Lampmaster replay, the three lamps down and the boss's blade canceled](images/lampmaster-light.png)
 
 Three heroes (Cannone, Ultima spiaggia, Incendiario) against the Lampmaster, on
 an 8 x 3 board with three lamps. The boss charges Sword of Light, an attack on
@@ -63,11 +61,11 @@ the blade, and in the wrong order they light again.
 |---|---|
 | Charged skill and interruption | Sword of Light is a charge (3 AP, area `all`); the order of lamps cancels it ([timeline.md](../engine/timeline.md)) |
 | A puzzle written in the direction | A variable counts the lamps felled in order; a wrong lamp resets it, speaks and relights every lamp ([direction.md](../engine/direction.md)) |
-| Passives as reactions | Cannone: Glass Cannon, Immaculate, Augmented Attack. Ultima spiaggia: Energising Pain (AP back when hurt) and Defensive Mode (spends 1 AP to cut a hit by 30%). Incendiario: Burning Mark, Healing Fire, Energising Turn ([hits.md](../engine/hits.md)) |
+| Pictos (passives) | Cannone: Glass Cannon, Immaculate, Augmented Attack. Ultima spiaggia: Energising Pain (AP back when hurt) and Defensive Mode (spends 1 AP to cut a hit by 30%). Incendiario: Burning Mark, Healing Fire, Energising Turn ([hits.md](../engine/hits.md)) |
 | Boss phase | Under 50% HP, once: a line of dialogue and the Fury status |
 | Free action | Free Aim, a skill that costs 1 AP and no turn, fells the lamps from range |
 
-The replay (seed 3, 30 commands, victory on turn 13) fells the star lamp first
+The replay (seed 3, 30 commands, victory on turn 13) fells the Starlamp first
 (wrong: the lamps relight), then the lamps in order, cancels the blade, marks
 and burns the boss, and ends with the boss phase and Defensive Mode at work.
 
@@ -78,8 +76,18 @@ How it is written, since it shows what the engine asks of such a design:
   revived to relight.
 - The order is a step counter driven by six reactions, one "right" and one
   "wrong" per lamp, using `not` and `=` because conditions have no `!=`.
-- The relight block is repeated four times because a direction reaction has a
-  single recipient per effect.
+- The relight block is written four times: once for the charge starting and
+  once for each of the three wrong lamps, four triggers that share no list of
+  effects. Inside each block there are three revives, one per lamp, because an
+  effect has a single recipient.
+- The puzzle relies on every listener's condition being read before any effect
+  that fired runs: when the sun lamp falls, the "right" and the "wrong" reaction
+  of the same lamp see the counter as it was, not as the other one changed it
+  ([events-and-reactions.md](../engine/events-and-reactions.md), the drain loop).
+
+Left out: the order of the lamps drawn by the dice ("a random value" effect,
+[coverage.md](../engine/coverage.md), *Fuori perimetro*); the order is written
+in the scenario, sun, moon, star.
 
 Not shown: At Death's Door is on Ultima spiaggia, but the replay never takes
 her under 10% HP, so it does not fire (a choice of the replay's length).
@@ -90,15 +98,13 @@ charge is running.
 
 ### `e33_advanced`, break, shield and rank (no grid)
 
-<picture>
-  <img alt="The Play screen on the e33_advanced replay, the Sentinel's attack evaded and countered" src="images/e33_advanced-light.png">
-</picture>
+![The Play screen on the e33_advanced replay, the Sentinel's attack evaded and countered](images/e33_advanced-light.png)
 
 Maelle, Verso and Lune against the Sentinel, a boss, with no board.
 
 | Mechanic | How it shows |
 |---|---|
-| Characters' own resources | Lune gains a fire or an ice stain with Ember and Frost and spends one of each on Stain Burst. Verso's rank grows with the hits he deals, falls with the hits he takes, adds 15 damage per rank and gives an extra turn at rank 3 |
+| Characters' own resources | Lune gains a fire or an ice stain with Ember and Frost and spends one of each on Stain Burst. Verso's rank grows with the hits he deals, falls with the hits he takes, adds 15% damage per rank (`outgoing_damage`, base 100) and gives an extra turn at rank 3 |
 | Turn order | Rush speeds Maelle up and moves her turn forward; Frost slows the Sentinel and delays its turn; the extra turn of Verso ([timeline.md](../engine/timeline.md)) |
 | Shield with charges | The Sentinel starts with a Shield of 3 charges that cancels each hit and loses one; the first damage comes after it is gone ([hits.md](../engine/hits.md)) |
 | Break | Breaking Blow fills the Sentinel's break bar by 5, but only if it has no Shield when the blow lands: the gain comes first in the skill and its condition reads the Shield before the damage takes a charge, so the blow that strips the last charge fills nothing ([resources-and-statuses.md](../engine/resources-and-statuses.md)). At 10 the passive Rottura stuns it, empties the bar, and its turn is skipped |
@@ -117,9 +123,7 @@ four; Frost is physical (no ice element).
 
 ### `fft_story`, height, facing and a boss with a story (grid with height)
 
-<picture>
-  <img alt="The Play screen on the fft_story replay, Thunder just cast and Ramza on the plateau" src="images/fft_story-light.png">
-</picture>
+![The Play screen on the fft_story replay, Thunder just cast and Ramza on the plateau](images/fft_story-light.png)
 
 Ramza and Rafa against Wiegraf on a hill: an 8 x 5 board with a plateau of
 level 4, ramps of 1 to 2 levels, and two squires waiting in the reserve.
@@ -148,9 +152,7 @@ it).
 
 ### `undertale_froggit`, a battle won without damage (no grid)
 
-<picture>
-  <img alt="The Play screen on the undertale_froggit replay, just after Compliment, with a line of the narrator" src="images/undertale_froggit-light.png">
-</picture>
+![The Play screen on the undertale_froggit replay, just after Compliment, with a line of the narrator](images/undertale_froggit-light.png)
 
 Frisk against Froggit. Frisk can Attack, Compliment or Spare. Froggit has a
 `mood` resource from 0 to 3; Compliment raises it by 1, and Spare makes Froggit
