@@ -169,7 +169,8 @@ its name.
   rules you care about (a reaction, a charge, a zone), keep them in version
   control, and press **Check all** after every change to the rules: a column
   **Own content** that is not all **Same** says which battle, and at which
-  command, the change touched.
+  command, the change touched. The example project ships four such replays, one
+  for each reference battle ([the examples](examples.md)).
 - **What did this edit do?** Save a battle, edit the content, press **Check all**
   and **Replay with changes**: the first command whose events differ is where
   your edit starts to matter.

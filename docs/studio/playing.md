@@ -171,28 +171,11 @@ the header `Batch <scenario>, seed N`. See [Batch simulation](batch.md).
 
 ## Keyboard shortcuts
 
-Press `?` anywhere outside a text field for the same list inside the studio,
-`Esc` closes it. The shortcuts of Play:
-
-| Keys | What they do |
-|---|---|
-| `?` | Show this list of shortcuts |
-| `Ctrl+K` or `Cmd+K` | Open or close the command palette |
-| `Esc` | Close a dialog, the palette or this list |
-| `M` | Choose Move, on a battle with a board |
-| `1-9` | Choose the skill of that number on the bar |
-| `E` | End the turn of the unit in turn |
-| `Esc` | Drop the choice made on the bar |
-| `Arrows` | Choose the facing, when the turn ends |
-| `Enter` | Keep the current facing; go on from a line of dialogue |
-| `Space` | Carry out the next command (Step) |
-| `Z` or `Backspace` | Go back one command |
-| `Any key` or `Click` | Cut short the animation going |
-
-The shortcuts of Design are in [The workspace](workspace.md); all of them,
-Play's included, are in the `?` list. The list is one data file of the studio
-(`studio/src/lib/workspace/shortcuts.ts`), which the overlay shows and a test
-keeps in step with this page.
+Play has its own keys: `M` for Move, `1-9` for the skills on the bar, `E` to end
+the turn, `Space` to step, `Z` to go back, the arrows for the facing. They, and
+every other shortcut of the studio, are listed in [Keyboard
+shortcuts](shortcuts.md#playing-a-battle); `?` shows the same list in the
+studio.
 
 ## Registering a controller
 

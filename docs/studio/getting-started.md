@@ -7,24 +7,33 @@
 - **Node 22 or newer**, only to build the interface. Once `studio/dist/`
   exists, running the studio needs Python alone.
 
-## Build the interface
+## Start the studio
 
 From the repository root:
 
 ```sh
-npm --prefix studio ci
-npm --prefix studio run build
+scripts/studio.sh
 ```
 
-This writes the interface to `studio/dist/`. Repeat the build after the
-interface changes. If you start the server before building, its root page
-tells you to build first.
+The script builds the interface when `studio/dist/` is missing or older than
+the interface's sources (after a `git pull`, for instance), then starts the
+server. The first run installs the npm packages, so it is slower than the next
+ones. It takes the server's options (below), and
+`scripts/studio.sh --check-build` only does the build step.
 
-## Run the studio
+The same by hand:
 
 ```sh
-uv run python -m src.studio
+npm --prefix studio ci
+npm --prefix studio run build      # writes the interface to studio/dist/
+uv run python -m src.studio        # starts the server
 ```
+
+Repeat the build after the interface changes: `uv run python -m src.studio`
+never rebuilds. If you start it before building, its root page tells you to
+build first.
+
+## The server and its options
 
 The server listens on <http://127.0.0.1:8765> and opens the browser. Stop it
 with Ctrl+C. Options:
@@ -54,12 +63,33 @@ preflight request, and the server does not answer preflights.
 The server runs one open project at a time. A second browser tab on the same
 server shows the same project.
 
-The same in two scripts, runnable from any folder:
+If the port is taken, the server says so in one line and exits; choose
+another with `--port` ([Troubleshooting](troubleshooting.md#port-already-in-use)).
+
+`scripts/studio-frontend.sh build` and `scripts/studio-backend.sh` are the two
+halves of `scripts/studio.sh`, runnable from any folder.
+
+## With Docker
+
+The repository's `Dockerfile` builds the interface and the server into one
+image, so a machine needs only Docker. Create the folder for the projects
+first, or Docker creates it owned by root:
 
 ```sh
-scripts/studio-frontend.sh build   # installs the npm packages if needed, then builds
-scripts/studio-backend.sh          # starts the server; takes the options above
+mkdir projects
+docker build -t llgambits-studio .
+docker run --rm -p 8765:8765 --user "$(id -u):$(id -g)" \
+  -v "$PWD/projects:/projects" llgambits-studio
 ```
+
+Then open <http://localhost:8765>. The projects folder of the container is
+`/projects`, which the `-v` option ties to `projects/` on the host; `--user`
+makes the files the studio writes there belong to you instead of root. To reach
+the studio under another name, pass `--allow-host NAME` after the image name.
+`-p 8765:8765` publishes the port on every network interface of the host; the
+studio has no login, so use `-p 127.0.0.1:8765:8765` to keep it on this
+computer. Troubleshooting has [the usual Docker
+problems](troubleshooting.md#docker).
 
 ## Projects
 
@@ -92,9 +122,10 @@ The first screen, the project picker, offers:
   [project settings](presentation.md#project-settings) change).
 - **Copy the example**: copies `examples/sampler/` into the projects folder
   under the name you give, and opens the copy. The example is a finished
-  project with an element, resources, statuses, passives, skills and four
-  scenarios; it is the quickest way to look around. Changing the copy never
-  changes the original.
+  project with nine scenarios (five small ones, each showing one mechanic, and
+  four reference battles with saved replays: [the examples](examples.md)); it is
+  the quickest way to look around. Changing the copy never changes the
+  original.
 - **Open a folder**: any folder that is a project, wherever it is.
 
 The projects folder is also where the studio keeps the list of recent

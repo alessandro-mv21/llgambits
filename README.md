@@ -29,12 +29,11 @@ Senza `--content` la CLI legge `examples/sampler/content`. Le altre opzioni (`--
 
 ### Running the studio
 
-The studio is a local web server (`src/studio/`) that exposes the engine through an HTTP API and serves the built interface.
+The studio is a local web server (`src/studio/`) that exposes the engine through an HTTP API and serves the built interface. Needs Node 22 or newer to build the interface.
 
 ```sh
-uv run python -m src.studio    # http://127.0.0.1:8765/, opens the browser
-uv run python -m src.studio --host H --port P --projects-dir DIR --no-browser
-npm --prefix studio ci && npm --prefix studio run build   # builds the interface
+scripts/studio.sh    # builds the interface if it is missing or old, then starts the server: http://127.0.0.1:8765/
+mkdir -p projects && docker build -t llgambits-studio . && docker run --rm -p 8765:8765 --user "$(id -u):$(id -g)" -v "$PWD/projects:/projects" llgambits-studio
 ```
 
-Without a build the server still starts and `/` says how to build. Projects live in `--projects-dir` (default `~/llgambits-projects`, created if missing). `uv run python -m src.studio.openapi` prints the OpenAPI description.
+`scripts/studio.sh` takes the server's options (`--host`, `--port`, `--projects-dir`, `--allow-host`, `--no-browser`); `uv run python -m src.studio` starts the server alone and `npm --prefix studio ci && npm --prefix studio run build` builds the interface. Projects live in `--projects-dir` (default `~/llgambits-projects`, created if missing). The [studio guide](docs/studio/README.md) covers the rest, [troubleshooting](docs/studio/troubleshooting.md) the usual problems; `uv run python -m src.studio.openapi` prints the OpenAPI description.

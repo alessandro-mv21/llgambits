@@ -147,39 +147,15 @@ accent applies, so the accent works the same in every theme mode.
 
 ## Keyboard
 
-Press `?` outside a text field, or the question mark button of the top bar,
-for this list inside the studio (Play's keys are in
-[Playing a battle](playing.md#keyboard-shortcuts)).
+Every shortcut of the studio, those of Design included, is in [Keyboard
+shortcuts](shortcuts.md); `?` outside a text field, or the question mark button
+of the top bar, shows the same list in the studio. A middle click on a tab
+closes it, and a double click on a divider hides or shows the area.
 
-| Keys | Does |
-|---|---|
-| ? | Opens the list of shortcuts; Esc closes it |
-| Ctrl+K (Cmd+K on macOS) | Opens and closes the command palette: type to find an action or a definition by name or id, Up and Down to choose, Enter to run, Esc to close |
-| Alt+W (Option+W on macOS) | Closes the active tab. Ignored while you are typing in a field |
-| Delete | On a focused tab, closes it. Focus then moves to the next tab. On a focused definition of the library, deletes it (after a confirmation) |
-| F2 | On a focused definition of the library, renames it |
-| Shift+F10, Menu | On a focused definition or kind of the library, opens its menu |
-| Ctrl+Z (Cmd+Z on macOS) | In an editor, undoes the last change, also while typing in a field |
-| Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z on macOS) | In an editor, does an undone change again |
-| Alt+Up, Alt+Down (Option on macOS) | On a focused entry of an editor, moves it up or down |
-| Left, Right, Home, End | On a focused tab, move between tabs |
-| Middle click | On a tab, closes it |
-| Left, Right, Up, Down | On a focused divider, resize by 16 pixels |
-| Enter, double click | On a divider, collapse or restore the area |
-| Left, Right, Up, Down | On a focused accent square, choose the previous or next accent |
-
-The board of a scenario ([Editing a scenario](scenario-editor.md)) has the keys
-below. Ctrl+Z and Ctrl+Y work there as in every editor, which means that the
-focus must be inside the editor (on the board, a field or a button of the tab):
-after a click on the library or the empty page they do nothing.
-
-| Keys | Does |
-|---|---|
-| Arrow keys | Move the cursor from cell to cell; the first one puts it on 0, 0 |
-| 0 to 9 | Choose the elevation to paint, and the Elevation tool. Ignored while typing in a field |
-| Enter, Space | On the cursor's cell: with the Select tool, pick up the unit there, or drop the one carried; with a painting tool, paint the cell. Held down while moving with the arrows, paint a stroke |
-| Shift+Left, Right, Up, Down | Turn the selected unit that way |
-| T | Switch the selected unit's team |
-| Esc | Put down a unit that is picked up; otherwise go back to the Select tool. It also gives up the drag of a unit in progress. During a stroke it ends the stroke, which keeps the cells it has painted, and goes back to the Select tool |
+The keys of the scenario board are described in [Editing a
+scenario](scenario-editor.md). Ctrl+Z and Ctrl+Y work there as in every editor,
+which means that the focus must be inside the editor (on the board, a field or
+a button of the tab): after a click on the library or the empty page they do
+nothing.
 
 Ctrl+W is not used: the browser keeps it.

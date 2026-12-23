@@ -121,7 +121,7 @@ right after typing keeps the last change.
 If a save fails (the disk is full, the file is read-only), the status says
 **Not saved** and why, with **Try again**; the next change tries again too.
 Like every request, a save is accepted only for the host names the server
-answers to (see [Getting started](getting-started.md#run-the-studio)).
+answers to (see [Getting started](getting-started.md#the-server-and-its-options)).
 
 Edits that no save is going to write (a save that keeps failing, or a file
 that changed on disk and waits for your choice, see [When the file changes on disk](#when-the-file-changes-on-disk)) would be
@@ -165,7 +165,7 @@ open editor:
 
 All of these are in the library: the **+** on a kind's heading (**New skill**,
 for instance), the **Actions** button of a definition, a right click on it, or
-the [command palette](workspace.md#keyboard). The editor's header has
+the [command palette](shortcuts.md). The editor's header has
 **Rename** too.
 
 - **New**: the dialog asks for a name and shows the id it will have, made from
