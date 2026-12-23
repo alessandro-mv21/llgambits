@@ -3,9 +3,11 @@
 .venv
 .ruff_cache
 .pytest_cache
-__pycache__
-*.pyc
-node_modules
+docs
+tests
+**/__pycache__
+**/*.pyc
+**/node_modules
 studio/dist
 studio/test-results
 studio/playwright-report

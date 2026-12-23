@@ -21,6 +21,12 @@ echo "$@" > "$(dirname "$0")/../server-ran"
 """
 
 
+def shift(path: Path, seconds: int) -> None:
+    """Moves the modification time of `path` by `seconds`."""
+    stamp = path.stat().st_mtime + seconds
+    os.utime(path, (stamp, stamp))
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """A repository with the real `studio.sh`, stubs for the build and the server."""
@@ -49,13 +55,8 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def shift(path: Path, seconds: int) -> None:
-    """Moves the modification time of `path` by `seconds`."""
-    stamp = path.stat().st_mtime + seconds
-    os.utime(path, (stamp, stamp))
-
-
 def run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Runs the `studio.sh` of `repo` with `args` and captures its output."""
     return subprocess.run(
         ["bash", str(repo / "scripts" / "studio.sh"), *args],
         capture_output=True,
@@ -86,6 +87,7 @@ def test_start_script_rebuilds_an_old_build(repo: Path, source: str) -> None:
 def test_missing_build_is_built(repo: Path) -> None:
     (repo / "studio" / "dist" / "index.html").unlink()
     result = run(repo, "--check-build")
+    assert result.returncode == 0
     assert "Building the interface" in result.stdout
     assert (repo / "studio" / "dist" / "index.html").exists()
 

@@ -16,7 +16,7 @@ built="$root/studio/dist/index.html"
 needs_build() {
   [[ ! -f "$built" ]] ||
     [[ -n "$(find "$root/studio/src" "$root/studio/index.html" "$root/studio/package-lock.json" \
-      -newer "$built" -print -quit)" ]]
+      -newer "$built" -print -quit 2>/dev/null)" ]]
 }
 
 if needs_build; then
