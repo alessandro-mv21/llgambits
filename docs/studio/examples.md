@@ -171,9 +171,10 @@ of the direction document's first example: Spare too early (the narrator says
 so, Froggit stays), Compliment, Spare (Froggit leaves).
 
 The replay has a single Froggit. Two of them in one battle are a test, not a
-replay (`tests/studio/test_examples.py`): Compliment on one gives one answer and
-raises only that one's mood, and Spare on the other one, still at mood 0, is
-refused by that one alone.
+replay (`tests/studio/test_examples.py`): with both at mood 0, Spare on one is
+refused by that one's passive alone, though the other's condition would hold;
+then Compliment on the other is answered by the other's passive alone and raises
+only its mood.
 
 Not shown: Froggit killed instead of spared; the `frisk_down` defeat firing.
 Out of scope by agreement: the minigame of dodging bullets.

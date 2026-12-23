@@ -347,6 +347,11 @@ def test_invalid_effects_are_rejected(data, fragment):
         (TriggerDef, {"event": "hit_dealt", "role": "any"}, "role"),
         (TriggerDef, {"event": "damage", "outcome": "landed"}, "outcome"),
         (TriggerDef, {"event": "damage", "recipient": {"unit": "a"}}, "recipient"),
+        (
+            TriggerDef,
+            {"event": "skill_used", "recipient": {"relation": []}},
+            "at least 1",
+        ),
         (TriggerDef, {"event": "hit_concluded", "outcome": "dodged"}, "outcome"),
     ],
 )

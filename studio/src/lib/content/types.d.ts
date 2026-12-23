@@ -516,9 +516,9 @@ export interface ActorFilter {
    */
   team?: Team | null;
   /**
-   * It is one of these things to the bearer.
+   * It is one of these things to the bearer; at least one.
    */
-  relation?: Relation[] | null;
+  relation?: [Relation, ...Relation[]] | null;
 }
 /**
  * One effect of a reaction, with the unit it acts on.

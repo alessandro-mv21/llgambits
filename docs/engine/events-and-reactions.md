@@ -520,15 +520,31 @@ Un trigger è un tipo di evento, oppure **qualsiasi evento**, con:
 
 **I destinatari di una skill.** Solo *skill usata* ha un filtro `recipient`,
 dello stesso tipo di quelli su causa e soggetto (unità, squadra, relazione col
-portatore): vale se **almeno uno** dei destinatari lo soddisfa, con tutti i campi
-dati che valgono per lo stesso destinatario. `relation: ["self"]` dice «io sono tra
-i destinatari», quindi una passiva può rispondere a una skill usata sul suo
-portatore, chiunque sia, senza nominarne l'id: due unità con la stessa passiva
-rispondono ognuna per sé. Una relazione ha bisogno di un portatore con un «io»
-(per la regia e per le zone senza creatore non vale mai), e una skill senza
-destinatari non soddisfa nessun filtro `recipient`. Il filtro guarda i
-destinatari fissati dall'annuncio, non il campo `target` dei dati dell'evento,
-che è l'unità indicata dal comando.
+portatore): vale se **almeno uno** dei destinatari lo soddisfa, e tutti i campi
+del filtro devono valere per lo stesso destinatario. I destinatari sono solo
+unità, quelli fissati dall'annuncio: le celle coperte da un'area non contano, e
+una skill con mira libera su una cella vuota non ha destinatari, quindi nessun
+filtro `recipient` la soddisfa. Il filtro non guarda il campo `target` dei dati
+dell'evento, che è l'unità indicata dal comando.
+`relation: ["self"]` dice «io sono tra i destinatari»: una passiva risponde a
+una skill usata sul suo portatore, chiunque sia, senza nominarne l'id, e due
+unità con la stessa passiva rispondono ognuna per sé. Una relazione ha bisogno
+di un portatore con un «io» (per la regia, e per le zone senza creatore, non
+vale mai).
+
+Esempio: A (giocatore) usa una skill ad area che colpisce B (avversario) e C
+(giocatore); D (giocatore) ed E (avversario) guardano da fuori. Ogni portatore
+ha una passiva con il trigger `skill_used` e
+`recipient: {"team": "opponent", "relation": ["enemy"]}`:
+
+1. **A** scatta: B è un avversario ed è nemico di A.
+2. **C** scatta: B è un avversario ed è nemico di C (essere anche destinatario
+   non cambia nulla).
+3. **D** scatta: la skill non lo tocca, ma B soddisfa il filtro per lui.
+4. **B** non scatta: è un avversario, ma per se stesso è «io», non un nemico; e
+   l'altro destinatario, C, non è della squadra avversaria.
+5. **E** non scatta: B è un avversario, ma per E è un alleato; C è un nemico di
+   E, ma è della squadra del giocatore.
 
 **Colpi e danni.** *Colpo inflitto* e *colpo subito* sono il *danno* di un
 colpo, con il portatore come fonte o come bersaglio; *danno subito* è

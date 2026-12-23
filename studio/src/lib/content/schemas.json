@@ -132,6 +132,7 @@
                   "items": {
                     "$ref": "#/$defs/Relation"
                   },
+                  "minItems": 1,
                   "type": "array"
                 },
                 {
@@ -139,7 +140,7 @@
                 }
               ],
               "default": null,
-              "description": "It is one of these things to the bearer.",
+              "description": "It is one of these things to the bearer; at least one.",
               "title": "Relation"
             }
           },
@@ -2355,6 +2356,7 @@
                   "items": {
                     "$ref": "#/$defs/Relation"
                   },
+                  "minItems": 1,
                   "type": "array"
                 },
                 {
@@ -2362,7 +2364,7 @@
                 }
               ],
               "default": null,
-              "description": "It is one of these things to the bearer.",
+              "description": "It is one of these things to the bearer; at least one.",
               "title": "Relation"
             }
           },
@@ -6439,6 +6441,7 @@
                   "items": {
                     "$ref": "#/$defs/Relation"
                   },
+                  "minItems": 1,
                   "type": "array"
                 },
                 {
@@ -6446,7 +6449,7 @@
                 }
               ],
               "default": null,
-              "description": "It is one of these things to the bearer.",
+              "description": "It is one of these things to the bearer; at least one.",
               "title": "Relation"
             }
           },
@@ -8725,6 +8728,7 @@
                   "items": {
                     "$ref": "#/$defs/Relation"
                   },
+                  "minItems": 1,
                   "type": "array"
                 },
                 {
@@ -8732,7 +8736,7 @@
                 }
               ],
               "default": null,
-              "description": "It is one of these things to the bearer.",
+              "description": "It is one of these things to the bearer; at least one.",
               "title": "Relation"
             }
           },

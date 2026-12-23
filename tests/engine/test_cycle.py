@@ -80,12 +80,12 @@ def talker(id, trigger, text, **fields):
     }
 
 
-def battle(*passives, owned=None, ids="cab", content=None, **fields):
+def battle(*passives, owned=None, ids="cab", opponents="b", content=None, **fields):
     owned = owned or {}
     units = [
         unit(
             u,
-            team="opponent" if u == "b" else "player",
+            team="opponent" if u in opponents else "player",
             at=(x, 0),
             passives=owned.get(u, []),
         )
@@ -1091,6 +1091,23 @@ def test_a_bearer_hears_a_skill_used_on_it_and_not_one_used_on_others():
     elsewhere = replace(SKILL_USED, data={**SKILL_USED.data, "recipients": ["b"]})
     assert fires(trigger, elsewhere, "b")
     assert not fires(trigger, elsewhere, "c")
+
+
+def test_a_recipient_filter_holds_for_one_recipient_as_a_whole():
+    # a (player) hits b (opponent) and c (player); d and e look on, e for the opponents.
+    trigger = {
+        "event": "skill_used",
+        "recipient": {"team": "opponent", "relation": ["enemy"]},
+    }
+    owners = {unit: ["p"] for unit in "abcde"}
+    fight = battle(talker("p", trigger, "x"), owned=owners, ids="abcde", opponents="be")
+    fight.state.applied = 1
+    heard = {
+        l.key.split("/")[0]
+        for l in listeners(fight.state, SKILL_USED)
+        if l.key.endswith("/passive/p/0") and triggered(fight.state, l, SKILL_USED)
+    }
+    assert heard == {"a", "c", "d"}
 
 
 def test_a_skill_with_no_recipients_matches_no_recipient_filter():

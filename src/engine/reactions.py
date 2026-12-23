@@ -230,10 +230,11 @@ def _plays(state: BattleState, listener: Listener, event: Event, role: str) -> b
 def _actor_matches(
     state: BattleState, listener: Listener, actor: str | None, wanted: ActorFilter
 ) -> bool:
-    """Tells whether the cause, the subject or a recipient of an event is what a filter asks.
+    """Tells whether an actor of an event is what a filter asks.
 
-    A filter does not match an event that has no such actor, nor a relation to
-    a bearer that has no "I".
+    The actor is the cause, the subject or one recipient of a skill. A filter
+    does not match an event that has no such actor, nor a relation to a bearer
+    that has no "I".
     """
     if actor is None:
         return False

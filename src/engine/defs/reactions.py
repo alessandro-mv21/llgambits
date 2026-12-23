@@ -135,10 +135,10 @@ A field is listed when the event carries what it filters: `role`, `cause` and
 `subject` when the event has a cause or a subject; `skill` for the events of a
 hit (`damage` among them, when it comes from one) and those that name a skill;
 `status`, `resource` and `reason` for the events whose data has them;
-`recipient` only for `skill_used` and `outcome` only for `hit_concluded`. `hit_dealt` and
-`hit_taken` have no `role`, since the name says it. `any` lists every field that
-some event can match, except `recipient` and `outcome`, which only their own
-event accepts.
+`recipient` only for `skill_used` and `outcome` only for `hit_concluded`.
+`hit_dealt` and `hit_taken` have no `role`, since the name says it. `any` lists
+every field that some event can match, except `recipient` and `outcome`, which
+only their own event accepts.
 
 The validators of `TriggerDef` check the rules that are errors (`role` with
 `hit_dealt`, `recipient` and `outcome` with another event); this table is for
@@ -200,12 +200,12 @@ class ActorFilter(Def):
     Attributes:
         unit: It is the unit with this id.
         team: It fights for this team.
-        relation: It is one of these things to the bearer.
+        relation: It is one of these things to the bearer; at least one.
     """
 
     unit: Id | None = None
     team: Team | None = None
-    relation: list[Relation] | None = None
+    relation: list[Relation] | None = Field(default=None, min_length=1)
 
 
 class TriggerDef(Def):
