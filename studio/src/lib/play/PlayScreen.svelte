@@ -7,6 +7,7 @@
   import { unitModels } from "../presentation/rows";
   import { displayName, project } from "../state/project.svelte";
   import Button from "../ui/Button.svelte";
+  import LoadFailed from "../ui/LoadFailed.svelte";
   import Notice from "../ui/Notice.svelte";
   import BottomPanel from "../workspace/BottomPanel.svelte";
   import ErrorNotice from "../workspace/ErrorNotice.svelte";
@@ -360,11 +361,15 @@
             {#key savedCount}
               {#await import("../replays/ReplaysPanel.svelte") then panel}
                 <panel.default {onchanges} />
+              {:catch}
+                <LoadFailed what="The Replays panel" />
               {/await}
             {/key}
           {:else if id === "batch"}
             {#await import("../batch/BatchPanel.svelte") then panel}
               <panel.default />
+            {:catch}
+              <LoadFailed what="The Batch panel" />
             {/await}
           {/if}
         {/snippet}

@@ -527,6 +527,22 @@ describe("PlayScreen log and playback", () => {
     expect(await screen.findByText(/No replays yet/)).toBeTruthy();
   });
 
+  it("says so when the code of a tab cannot be loaded", async () => {
+    vi.doMock("../batch/BatchPanel.svelte", () => {
+      throw new Error("chunk gone");
+    });
+    try {
+      await begin(played());
+      render(PlayScreen, { onchanges: vi.fn() });
+      await fireEvent.click(screen.getByRole("tab", { name: "Batch" }));
+      expect(
+        await screen.findByText(/The Batch panel could not be loaded/),
+      ).toBeTruthy();
+    } finally {
+      vi.doUnmock("../batch/BatchPanel.svelte");
+    }
+  });
+
   it("steps on Space and pauses a battle that plays itself", async () => {
     await begin(played());
     render(PlayScreen, { onchanges: vi.fn() });

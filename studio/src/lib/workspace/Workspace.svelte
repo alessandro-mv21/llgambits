@@ -42,6 +42,7 @@
   } from "../state/tabs.svelte";
   import { theme } from "../state/theme.svelte";
   import Kbd from "../ui/Kbd.svelte";
+  import LoadFailed from "../ui/LoadFailed.svelte";
   import { dialogIsOpen, isEditable } from "../ui/keys";
   import Panel from "../ui/Panel.svelte";
   import BottomPanel from "./BottomPanel.svelte";
@@ -383,6 +384,8 @@
       <p class="empty">Loading…</p>
     {:then play}
       <play.default onchanges={(source) => (changesOf = source)} />
+    {:catch}
+      <LoadFailed what="The Play screen" />
     {/await}
   {:else}
     <SplitPane {layout}>
@@ -505,10 +508,14 @@
                   onchanges={(source) => (changesOf = source)}
                   onplay={() => (mode = "play")}
                 />
+              {:catch}
+                <LoadFailed what="The Replays panel" />
               {/await}
             {:else if id === "batch"}
               {#await import("../batch/BatchPanel.svelte") then panel}
                 <panel.default onplay={() => (mode = "play")} />
+              {:catch}
+                <LoadFailed what="The Batch panel" />
               {/await}
             {:else if id === "problems"}
               <ProblemsPanel
@@ -531,6 +538,8 @@
         onplay={() => (mode = "play")}
         onclose={() => (changesOf = null)}
       />
+    {:catch}
+      <LoadFailed what="The changes view" />
     {/await}
   {/if}
 
@@ -605,12 +614,16 @@
   {#if settingsOpen}
     {#await import("./ProjectSettings.svelte") then settings}
       <settings.default onclose={() => (settingsOpen = false)} />
+    {:catch}
+      <LoadFailed what="The project settings" />
     {/await}
   {/if}
 
   {#if creditsOpen}
     {#await import("../presentation/CreditsDialog.svelte") then credits}
       <credits.default onclose={() => (creditsOpen = false)} />
+    {:catch}
+      <LoadFailed what="The credits" />
     {/await}
   {/if}
 

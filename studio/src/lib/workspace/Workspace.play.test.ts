@@ -86,6 +86,30 @@ const openPlay = async () => {
 };
 
 describe("the Play mode of the workspace", () => {
+  it("says so when a part of the studio cannot be loaded", async () => {
+    vi.doMock("../play/PlayScreen.svelte", () => {
+      throw new Error("chunk gone");
+    });
+    vi.doMock("../batch/BatchPanel.svelte", () => {
+      throw new Error("chunk gone");
+    });
+    try {
+      render(Workspace, { summary });
+      await fireEvent.click(screen.getByRole("tab", { name: "Batch" }));
+      expect(
+        await screen.findByText(/The Batch panel could not be loaded/),
+      ).toBeTruthy();
+      await press("Play");
+      expect(
+        await screen.findByText(/The Play screen could not be loaded/),
+      ).toBeTruthy();
+      expect(screen.queryByText("Loading…")).toBeNull();
+    } finally {
+      vi.doUnmock("../play/PlayScreen.svelte");
+      vi.doUnmock("../batch/BatchPanel.svelte");
+    }
+  });
+
   it("swaps the editing panels for the setup of a battle, and back", async () => {
     render(Workspace, { summary });
     expect(screen.getByRole("tree", { name: "Library" })).toBeTruthy();
