@@ -229,9 +229,18 @@ bersaglio esce, risparmiato).
 | Frisk: Risparmia su Froggit | Skill usata → R2 no (umore 1). Froggit esce (unità uscita, risparmiata). Fine catena: obiettivo "nessun nemico in campo" → vittoria |
 
 Nessuna riga di codice specifica di Undertale: sono una risorsa, tre skill,
-tre reazioni e due obiettivi. R1 e R2 possono stare anche in una passiva del
-modello di Froggit (trigger: skill usata, io tra i destinatari; chi parla: il
-narratore): con due Froggit nello stesso scenario, ognuno risponde per sé.
+tre reazioni e due obiettivi. R1 e R2 stanno nella regia dello scenario, non
+in una passiva del modello di Froggit, perché oggi una passiva non può
+esprimere «io tra i destinatari» della skill: il `target` del trigger
+`skill_used` è l'id letterale di un'unità (quindi la passiva varrebbe per un
+solo Froggit, non per chiunque ne porti il modello), gli `ActorFilter` valgono
+solo per causa e soggetto dell'evento, non c'è una condizione sui destinatari
+e `effect_skipped` (l'uscita di Risparmia saltata), a cui R2 potrebbe
+agganciarsi per «rispondere a me», è un evento solo di registro: non si
+può reagire. Con una passiva sul modello, due Froggit
+nello stesso scenario risponderebbero ognuno per sé; per ora la regia scrive
+l'id di Froggit. Una condizione «il bearer è tra i destinatari» è il pezzo che
+manca.
 
 ## Esempio 2: FF Tactics, schema di una battaglia di storia
 
