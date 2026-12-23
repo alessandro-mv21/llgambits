@@ -4,7 +4,15 @@ from src.engine.content.units import ResolvedUnit, ResourceSpec, resolve_unit
 from src.engine.controller import play_out
 from src.engine.defs.stats import Stats
 
-SCENARIOS = {"two_vs_two", "incendiario", "break_bar", "wiegraf", "duel", "lampmaster"}
+SCENARIOS = {
+    "two_vs_two",
+    "incendiario",
+    "break_bar",
+    "wiegraf",
+    "duel",
+    "lampmaster",
+    "e33_advanced",
+}
 
 
 def test_the_example_project_loads_without_problems():

@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "id": "slowed",
+  "name": "Slow",
+  "description": "Speed is lowered by 30%.",
+  "modifiers": [{"stat": "speed", "op": "mul", "value": 70}]
+}

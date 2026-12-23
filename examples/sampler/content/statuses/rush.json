@@ -1,0 +1,7 @@
+{
+  "format": 2,
+  "id": "rush",
+  "name": "Rush",
+  "description": "Speed is raised by 50%.",
+  "modifiers": [{"stat": "speed", "op": "mul", "value": 150}]
+}

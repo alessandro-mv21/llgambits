@@ -1,0 +1,943 @@
+{
+  "format": 2,
+  "seed": 9,
+  "content": {
+    "scenario": {
+      "format": 2,
+      "id": "e33_advanced",
+      "name": "The Sentinel (E33 advanced)",
+      "units": [
+        {
+          "id": "maelle",
+          "unit": "maelle",
+          "team": "player"
+        },
+        {
+          "id": "verso",
+          "unit": "verso",
+          "team": "player"
+        },
+        {
+          "id": "lune",
+          "unit": "lune",
+          "team": "player"
+        },
+        {
+          "id": "sentinel",
+          "unit": "sentinel",
+          "team": "opponent",
+          "boss": true
+        }
+      ]
+    },
+    "elements": [
+      {
+        "format": 2,
+        "id": "fire",
+        "name": "Fire"
+      }
+    ],
+    "resources": [
+      {
+        "format": 2,
+        "id": "ap",
+        "name": "AP",
+        "description": "Action points: skills spend them, every unit gets 1 back each turn.",
+        "max": 10,
+        "start": 3,
+        "per_turn": 1,
+        "all_units": true
+      },
+      {
+        "format": 2,
+        "id": "break",
+        "name": "Break",
+        "description": "Break gauge of a boss: full, it stuns the boss.",
+        "max": 10,
+        "start": 0,
+        "per_turn": 0
+      },
+      {
+        "format": 2,
+        "id": "fire_stain",
+        "name": "Fire stain",
+        "description": "Lune's fire stains: Ember gains one, Stain Burst spends one.",
+        "max": 3,
+        "start": 0,
+        "per_turn": 0
+      },
+      {
+        "format": 2,
+        "id": "ice_stain",
+        "name": "Ice stain",
+        "description": "Lune's ice stains: Frost gains one, Stain Burst spends one.",
+        "max": 3,
+        "start": 0,
+        "per_turn": 0
+      },
+      {
+        "format": 2,
+        "id": "rank",
+        "name": "Rank",
+        "description": "Verso's rank: each hit he lands raises it, each hit he takes lowers it.",
+        "max": 3,
+        "start": 0,
+        "per_turn": 0
+      }
+    ],
+    "statuses": [
+      {
+        "format": 2,
+        "id": "rush",
+        "name": "Rush",
+        "description": "Speed is raised by 50%.",
+        "modifiers": [
+          {
+            "stat": "speed",
+            "op": "mul",
+            "value": 150
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "shield",
+        "name": "Shield",
+        "description": "Cancels the next hits against the bearer, one charge each.",
+        "reactions": [
+          {
+            "trigger": {
+              "event": "hit_incoming",
+              "role": "subject"
+            },
+            "effects": [
+              {
+                "effect": {
+                  "type": "cancel_hit"
+                }
+              },
+              {
+                "effect": {
+                  "type": "remove_charges",
+                  "status": "shield",
+                  "amount": 1
+                },
+                "to": "bearer"
+              }
+            ]
+          }
+        ],
+        "charges": 3
+      },
+      {
+        "format": 2,
+        "id": "slowed",
+        "name": "Slow",
+        "description": "Speed is lowered by 30%.",
+        "modifiers": [
+          {
+            "stat": "speed",
+            "op": "mul",
+            "value": 70
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "stunned",
+        "name": "Stunned",
+        "description": "Whoever has it loses its turns.",
+        "skips_turn": true
+      }
+    ],
+    "passives": [
+      {
+        "format": 2,
+        "id": "barrier",
+        "name": "Barrier",
+        "description": "The bearer starts the battle with a Shield of 3 charges.",
+        "reactions": [
+          {
+            "trigger": {
+              "event": "battle_started"
+            },
+            "effects": [
+              {
+                "effect": {
+                  "type": "apply_status",
+                  "status": "shield",
+                  "turns": null,
+                  "charges": 3
+                },
+                "to": "bearer"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "perfection",
+        "name": "Perfection",
+        "description": "Every rank adds 15% to the damage dealt. Landing a hit gains a rank, taking one loses a rank; reaching the top rank gives an extra turn.",
+        "modifiers": [
+          {
+            "stat": "outgoing_damage",
+            "op": "add",
+            "value": 15,
+            "per": {
+              "quantity": "resource",
+              "resource": "rank",
+              "of": "bearer"
+            }
+          }
+        ],
+        "reactions": [
+          {
+            "trigger": {
+              "event": "hit_dealt"
+            },
+            "effects": [
+              {
+                "effect": {
+                  "resource": "rank",
+                  "amount": 1,
+                  "type": "gain_resource"
+                },
+                "to": "bearer"
+              }
+            ]
+          },
+          {
+            "trigger": {
+              "event": "hit_taken"
+            },
+            "effects": [
+              {
+                "effect": {
+                  "resource": "rank",
+                  "amount": 1,
+                  "type": "lose_resource"
+                },
+                "to": "bearer"
+              }
+            ]
+          },
+          {
+            "trigger": {
+              "event": "resource_changed",
+              "role": "subject",
+              "resource": "rank"
+            },
+            "condition": {
+              "compare": {
+                "quantity": "resource",
+                "resource": "rank",
+                "of": "bearer"
+              },
+              "op": ">=",
+              "value": 3
+            },
+            "effects": [
+              {
+                "effect": {
+                  "type": "extra_turn"
+                },
+                "to": "bearer"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "riposte",
+        "name": "Riposte",
+        "description": "When the bearer dodges a hit, it strikes back at whoever threw it.",
+        "reactions": [
+          {
+            "trigger": {
+              "event": "hit_evaded",
+              "role": "subject"
+            },
+            "effects": [
+              {
+                "effect": {
+                  "type": "use_skill",
+                  "skill": "counter"
+                },
+                "to": "cause"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "rottura",
+        "name": "Rottura",
+        "description": "When the break gauge of the bearer is full, it is stunned for 1 turn and the gauge empties.",
+        "reactions": [
+          {
+            "trigger": {
+              "event": "resource_changed",
+              "role": "subject",
+              "resource": "break"
+            },
+            "condition": {
+              "compare": {
+                "quantity": "resource",
+                "resource": "break",
+                "of": "bearer",
+                "percent": true
+              },
+              "op": ">=",
+              "value": 100
+            },
+            "effects": [
+              {
+                "effect": {
+                  "type": "apply_status",
+                  "status": "stunned",
+                  "turns": 1
+                },
+                "to": "bearer"
+              },
+              {
+                "effect": {
+                  "type": "set_resource",
+                  "resource": "break",
+                  "value": 0
+                },
+                "to": "bearer"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "format": 2,
+        "id": "attack",
+        "name": "Attack",
+        "max_distance": 1,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 100
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "counter",
+        "name": "Counter",
+        "description": "The strike of Riposte; no one chooses it.",
+        "max_distance": 0,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 120
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "ember",
+        "name": "Ember",
+        "description": "A fire spell that leaves a fire stain on Lune.",
+        "max_distance": 0,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 90,
+              "element": "fire"
+            },
+            "sides": [
+              "enemy"
+            ]
+          },
+          {
+            "effect": {
+              "resource": "fire_stain",
+              "amount": 1,
+              "type": "gain_resource"
+            },
+            "to": "user"
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "frost",
+        "name": "Frost",
+        "description": "A cold strike that slows its target and pushes its next turn back; it leaves an ice stain on Lune.",
+        "max_distance": 0,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 70
+            },
+            "sides": [
+              "enemy"
+            ]
+          },
+          {
+            "effect": {
+              "type": "apply_status",
+              "status": "slowed",
+              "turns": 2
+            },
+            "sides": [
+              "enemy"
+            ]
+          },
+          {
+            "effect": {
+              "percent": 40,
+              "type": "delay_turn"
+            },
+            "sides": [
+              "enemy"
+            ]
+          },
+          {
+            "effect": {
+              "resource": "ice_stain",
+              "amount": 1,
+              "type": "gain_resource"
+            },
+            "to": "user"
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "heavy_blow",
+        "name": "Heavy Blow",
+        "description": "A hit that also fills the break gauge of its target by 3.",
+        "costs": [
+          {
+            "resource": "ap",
+            "amount": 2
+          }
+        ],
+        "max_distance": 1,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 100
+            },
+            "sides": [
+              "enemy"
+            ]
+          },
+          {
+            "effect": {
+              "resource": "break",
+              "amount": 3,
+              "type": "gain_resource"
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "rush",
+        "name": "Rush",
+        "description": "Speeds up an ally and brings its next turn forward.",
+        "costs": [
+          {
+            "resource": "ap",
+            "amount": 2
+          }
+        ],
+        "max_distance": 0,
+        "effects": [
+          {
+            "effect": {
+              "type": "apply_status",
+              "status": "rush",
+              "turns": 3
+            },
+            "sides": [
+              "ally"
+            ]
+          },
+          {
+            "effect": {
+              "percent": 30,
+              "type": "advance_turn"
+            },
+            "sides": [
+              "ally"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "stain_burst",
+        "name": "Stain Burst",
+        "description": "Spends a fire stain and an ice stain for a heavy blow of fire.",
+        "costs": [
+          {
+            "resource": "fire_stain",
+            "amount": 1
+          },
+          {
+            "resource": "ice_stain",
+            "amount": 1
+          }
+        ],
+        "max_distance": 0,
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 260,
+              "element": "fire"
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      },
+      {
+        "format": 2,
+        "id": "sweep",
+        "name": "Sweep",
+        "description": "A blow that reaches the whole party.",
+        "max_distance": 0,
+        "area": {
+          "shape": "all"
+        },
+        "effects": [
+          {
+            "effect": {
+              "type": "damage",
+              "power": 55
+            },
+            "sides": [
+              "enemy"
+            ]
+          }
+        ]
+      }
+    ],
+    "zones": [],
+    "units": [
+      {
+        "format": 2,
+        "id": "lune",
+        "name": "Lune",
+        "stats": {
+          "max_hp": 70,
+          "attack": 16,
+          "defence": 3,
+          "speed": 95
+        },
+        "skills": [
+          "ember",
+          "frost",
+          "stain_burst"
+        ],
+        "resources": {
+          "fire_stain": {},
+          "ice_stain": {}
+        }
+      },
+      {
+        "format": 2,
+        "id": "maelle",
+        "name": "Maelle",
+        "stats": {
+          "max_hp": 80,
+          "attack": 20,
+          "defence": 4,
+          "speed": 110,
+          "dodge_chance": 50
+        },
+        "skills": [
+          "attack",
+          "heavy_blow"
+        ],
+        "passives": [
+          "riposte"
+        ]
+      },
+      {
+        "format": 2,
+        "id": "sentinel",
+        "name": "Sentinel",
+        "stats": {
+          "max_hp": 240,
+          "attack": 26,
+          "defence": 4,
+          "speed": 90
+        },
+        "skills": [
+          "attack",
+          "sweep"
+        ],
+        "passives": [
+          "barrier",
+          "rottura"
+        ],
+        "resources": {
+          "break": {
+            "start": 4
+          }
+        }
+      },
+      {
+        "format": 2,
+        "id": "verso",
+        "name": "Verso",
+        "stats": {
+          "max_hp": 90,
+          "attack": 22,
+          "defence": 5,
+          "speed": 100
+        },
+        "skills": [
+          "attack",
+          "rush"
+        ],
+        "passives": [
+          "perfection"
+        ],
+        "resources": {
+          "rank": {}
+        }
+      }
+    ]
+  },
+  "start_fingerprint": "65d1b539d083",
+  "commands": [
+    {
+      "command": {
+        "type": "skill",
+        "unit": "maelle",
+        "skill": "heavy_blow",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "c64bbc80bc0e"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "maelle",
+        "facing": null
+      },
+      "fingerprint": "4303a8a20312"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "verso",
+        "skill": "rush",
+        "aim": null,
+        "target": "maelle"
+      },
+      "fingerprint": "3efb06cac806"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "verso",
+        "facing": null
+      },
+      "fingerprint": "03c94e849332"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "lune",
+        "skill": "frost",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "68ca6c518158"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "lune",
+        "facing": null
+      },
+      "fingerprint": "ea4232c6bd24"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "maelle",
+        "skill": "heavy_blow",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "c850e0f4261f"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "maelle",
+        "facing": null
+      },
+      "fingerprint": "f4e41e54fa36"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "maelle",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "fba3cec735ee"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "maelle",
+        "facing": null
+      },
+      "fingerprint": "6cc03ffdcd09"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "verso",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "cbe5ac2a248d"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "verso",
+        "facing": null
+      },
+      "fingerprint": "4467a2be15cb"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "lune",
+        "skill": "ember",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "1d18cd97cb5a"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "lune",
+        "facing": null
+      },
+      "fingerprint": "606b69de9202"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "maelle",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "b16ada78b98e"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "maelle",
+        "facing": null
+      },
+      "fingerprint": "5226c439b9b4"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "verso",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "3c6633673708"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "verso",
+        "facing": null
+      },
+      "fingerprint": "c2e2172c0a69"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "lune",
+        "skill": "stain_burst",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "dd9356619102"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "lune",
+        "facing": null
+      },
+      "fingerprint": "5d076d46b8c7"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "sentinel",
+        "skill": "attack",
+        "aim": null,
+        "target": "maelle"
+      },
+      "fingerprint": "9aeecd69c4fc"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "sentinel",
+        "facing": null
+      },
+      "fingerprint": "0ec83590afe0"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "maelle",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "c349472816f6"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "maelle",
+        "facing": null
+      },
+      "fingerprint": "86b8f27217df"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "verso",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "c75b0af796c4"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "verso",
+        "facing": null
+      },
+      "fingerprint": "a8047eaf9f79"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "verso",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "7961b7221a60"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "verso",
+        "facing": null
+      },
+      "fingerprint": "01a424dce45d"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "lune",
+        "skill": "ember",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "b8b4c902c296"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "lune",
+        "facing": null
+      },
+      "fingerprint": "a1c9a46e82ba"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "maelle",
+        "skill": "attack",
+        "aim": null,
+        "target": "sentinel"
+      },
+      "fingerprint": "e5ad57beb5b6"
+    },
+    {
+      "command": {
+        "type": "end_turn",
+        "unit": "maelle",
+        "facing": null
+      },
+      "fingerprint": "fb129043d9ea"
+    },
+    {
+      "command": {
+        "type": "skill",
+        "unit": "sentinel",
+        "skill": "sweep",
+        "aim": null,
+        "target": null
+      },
+      "fingerprint": "d7479ed99351"
+    }
+  ],
+  "outcome": {
+    "result": "victory",
+    "reason": "objective",
+    "turns": 18,
+    "objectives": [
+      "opponents_out"
+    ]
+  }
+}

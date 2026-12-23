@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "ember",
+  "name": "Ember",
+  "description": "A fire spell that leaves a fire stain on Lune.",
+  "max_distance": 0,
+  "effects": [
+    {"effect": {"type": "damage", "power": 90, "element": "fire"}, "sides": ["enemy"]},
+    {
+      "effect": {"type": "gain_resource", "resource": "fire_stain", "amount": 1},
+      "to": "user"
+    }
+  ]
+}

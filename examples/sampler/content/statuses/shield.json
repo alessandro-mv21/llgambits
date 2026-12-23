@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "shield",
+  "name": "Shield",
+  "description": "Cancels the next hits against the bearer, one charge each.",
+  "reactions": [
+    {
+      "trigger": {"event": "hit_incoming", "role": "subject"},
+      "effects": [
+        {"effect": {"type": "cancel_hit"}},
+        {
+          "effect": {"type": "remove_charges", "status": "shield", "amount": 1},
+          "to": "bearer"
+        }
+      ]
+    }
+  ],
+  "charges": 3
+}

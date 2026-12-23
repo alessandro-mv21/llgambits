@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "barrier",
+  "name": "Barrier",
+  "description": "The bearer starts the battle with a Shield of 3 charges.",
+  "reactions": [
+    {
+      "trigger": {"event": "battle_started"},
+      "effects": [
+        {
+          "effect": {
+            "type": "apply_status",
+            "status": "shield",
+            "turns": null,
+            "charges": 3
+          },
+          "to": "bearer"
+        }
+      ]
+    }
+  ]
+}

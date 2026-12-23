@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "verso",
+  "name": "Verso",
+  "stats": {"max_hp": 90, "attack": 22, "defence": 5, "speed": 100},
+  "skills": ["attack", "rush"],
+  "passives": ["perfection"],
+  "resources": {"rank": {}}
+}

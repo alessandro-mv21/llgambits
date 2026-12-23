@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "id": "riposte",
+  "name": "Riposte",
+  "description": "When the bearer dodges a hit, it strikes back at whoever threw it.",
+  "reactions": [
+    {
+      "trigger": {"event": "hit_evaded", "role": "subject"},
+      "effects": [{"effect": {"type": "use_skill", "skill": "counter"}, "to": "cause"}]
+    }
+  ]
+}

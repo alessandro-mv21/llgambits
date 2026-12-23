@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "fire_stain",
+  "name": "Fire stain",
+  "description": "Lune's fire stains: Ember gains one, Stain Burst spends one.",
+  "max": 3,
+  "start": 0,
+  "per_turn": 0
+}

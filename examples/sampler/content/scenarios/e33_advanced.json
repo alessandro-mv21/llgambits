@@ -1,0 +1,11 @@
+{
+  "format": 2,
+  "id": "e33_advanced",
+  "name": "The Sentinel (E33 advanced)",
+  "units": [
+    {"id": "maelle", "unit": "maelle", "team": "player"},
+    {"id": "verso", "unit": "verso", "team": "player"},
+    {"id": "lune", "unit": "lune", "team": "player"},
+    {"id": "sentinel", "unit": "sentinel", "team": "opponent", "boss": true}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "sweep",
+  "name": "Sweep",
+  "description": "A blow that reaches the whole party.",
+  "max_distance": 0,
+  "area": {"shape": "all"},
+  "effects": [{"effect": {"type": "damage", "power": 55}, "sides": ["enemy"]}]
+}

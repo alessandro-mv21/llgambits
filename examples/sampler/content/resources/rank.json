@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "rank",
+  "name": "Rank",
+  "description": "Verso's rank: each hit he lands raises it, each hit he takes lowers it.",
+  "max": 3,
+  "start": 0,
+  "per_turn": 0
+}

@@ -1,0 +1,8 @@
+{
+  "format": 2,
+  "id": "lune",
+  "name": "Lune",
+  "stats": {"max_hp": 70, "attack": 16, "defence": 3, "speed": 95},
+  "skills": ["ember", "frost", "stain_burst"],
+  "resources": {"fire_stain": {}, "ice_stain": {}}
+}

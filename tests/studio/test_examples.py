@@ -24,7 +24,7 @@ from tests.studio.test_batches import batches, started, wait_finished
 
 REPLAYS = ROOT / "examples" / "sampler" / "replays"
 
-REFERENCE = ["lampmaster"]
+REFERENCE = ["lampmaster", "e33_advanced"]
 """The reference battles: each is a scenario of the example project with a
 shipped replay of the same name."""
 
@@ -48,12 +48,25 @@ def played(name: str) -> BattleState:
     return battle.state
 
 
-def events(state: BattleState, kind: EventKind, **data: object) -> list[Event]:
-    """The events of a kind in the log whose data has all of the given values."""
+def events(
+    state: BattleState,
+    kind: EventKind,
+    *,
+    subject: str | None = None,
+    cause: str | None = None,
+    **data: object,
+) -> list[Event]:
+    """The events of a kind in the log that match the given subject, cause and data.
+
+    A filter that is not given does not count; every `data` value has to match.
+    """
     return [
         event
         for event in state.log
-        if event.kind == kind and all(event.data.get(k) == v for k, v in data.items())
+        if event.kind == kind
+        and (subject is None or event.subject == subject)
+        and (cause is None or event.cause == cause)
+        and all(event.data.get(k) == v for k, v in data.items())
     ]
 
 
@@ -193,3 +206,130 @@ def test_lampmaster_boss_changes_phase_under_half_of_its_hp() -> None:
     ]
     assert before[-1].data["hp"] < 150 // 2
     assert before[-2].data["hp"] >= 150 // 2
+
+
+def resource_steps(
+    state: BattleState, unit: str, resource: str
+) -> list[tuple[object, object, object]]:
+    """The `(before, after, reason)` of each change of a resource of a unit."""
+    return [
+        (e.data["before"], e.data["after"], e.data["reason"])
+        for e in events(state, EventKind.RESOURCE_CHANGED, resource=resource)
+        if e.subject == unit
+    ]
+
+
+def test_e33_advanced_is_won_by_a_counter_attack() -> None:
+    state = played("e33_advanced")
+    assert state.outcome is not None
+    assert state.outcome.result == Result.VICTORY
+    assert state.outcome.turns == 18
+    [fall] = events(state, EventKind.KNOCKED_OUT, subject="sentinel")
+    assert fall.cause == "maelle"
+    counter = events(state, EventKind.SKILL_USED, skill="counter")[-1]
+    assert state.log.index(counter) < state.log.index(fall)
+
+
+def test_e33_advanced_lune_gains_stains_and_spends_both_in_one_spell() -> None:
+    state = played("e33_advanced")
+    assert resource_steps(state, "lune", "ice_stain") == [
+        (0, 1, "gain"),
+        (1, 0, "cost"),
+    ]
+    assert resource_steps(state, "lune", "fire_stain") == [
+        (0, 1, "gain"),
+        (1, 0, "cost"),
+        (0, 1, "gain"),
+    ]
+    [burst] = events(state, EventKind.SKILL_USED, skill="stain_burst")
+    costs = [
+        e
+        for e in state.log[: state.log.index(burst)]
+        if e.kind == EventKind.RESOURCE_CHANGED and e.data["reason"] == "cost"
+    ]
+    assert {e.data["resource"] for e in costs[-2:]} == {"fire_stain", "ice_stain"}
+
+
+def test_e33_advanced_verso_rank_grows_with_hits_and_falls_with_one() -> None:
+    state = played("e33_advanced")
+    assert resource_steps(state, "verso", "rank") == [
+        (0, 1, "gain"),
+        (1, 2, "gain"),
+        (2, 3, "gain"),
+        (3, 2, "loss"),
+    ]
+    dealt = [e.data["amount"] for e in events(state, EventKind.DAMAGE, cause="verso")]
+    assert dealt[0] < dealt[2]  # the same attack hits harder at rank 2
+
+
+def test_e33_advanced_rank_three_gives_verso_an_extra_turn() -> None:
+    state = played("e33_advanced")
+    [gift] = events(state, EventKind.EXTRA_TURN, subject="verso")
+    nexts = [
+        e
+        for e in state.log[state.log.index(gift) :]
+        if e.kind == EventKind.TURN_STARTED
+    ]
+    assert (nexts[0].subject, nexts[0].data["extra"]) == ("verso", True)
+
+
+def test_e33_advanced_rush_and_slow_move_the_turns_on_the_timeline() -> None:
+    state = played("e33_advanced")
+    [rush] = events(state, EventKind.STATUS_APPLIED, status="rush")
+    [advance] = events(state, EventKind.READINESS_CHANGED, subject="maelle")
+    assert (rush.subject, advance.data["after"] - advance.data["before"]) == (
+        "maelle",
+        300,
+    )
+    [slow] = events(state, EventKind.STATUS_APPLIED, status="slowed")
+    [delay] = events(state, EventKind.READINESS_CHANGED, subject="sentinel")
+    assert (slow.subject, delay.data["after"] - delay.data["before"]) == (
+        "sentinel",
+        -400,
+    )
+    # Rushed, Maelle plays again before Verso and Lune have played twice.
+    starts = [e.subject for e in events(state, EventKind.TURN_STARTED)]
+    assert starts[:6] == ["maelle", "verso", "lune", "maelle", "sentinel", "maelle"]
+
+
+def test_e33_advanced_shield_takes_three_hits_and_the_break_bar_stuns() -> None:
+    state = played("e33_advanced")
+    charges = [
+        (e.data["before"], e.data["after"])
+        for e in events(state, EventKind.CHARGES_CHANGED, subject="sentinel")
+    ]
+    assert charges == [(3, 2), (2, 1), (1, 0)]
+    absorbed = events(state, EventKind.HIT_ABSORBED, subject="sentinel")
+    assert [e.cause for e in absorbed] == ["maelle", "lune", "maelle"]
+    [gone] = events(state, EventKind.STATUS_REMOVED, status="shield")
+    assert gone.data["reason"] == "no_charges"
+    [first_damage, *_] = events(state, EventKind.DAMAGE, subject="sentinel")
+    assert state.log.index(first_damage) > state.log.index(gone)
+    # Absorbed hits still fill the break bar; full, it stuns and empties.
+    assert resource_steps(state, "sentinel", "break") == [
+        (4, 7, "gain"),
+        (7, 10, "gain"),
+        (10, 0, "set"),
+    ]
+    [skipped] = events(state, EventKind.TURN_SKIPPED, subject="sentinel")
+    assert skipped.data["status"] == "stunned"
+    assert (
+        events(state, EventKind.TURN_STARTED, subject="sentinel")[0].data["unit_turns"]
+        == 1
+    )
+    assert state.log.index(skipped) > state.log.index(gone)
+
+
+def test_e33_advanced_a_dodge_is_answered_by_a_counter_attack() -> None:
+    state = played("e33_advanced")
+    dodges = events(state, EventKind.HIT_EVADED, subject="maelle")
+    assert len(dodges) == 2
+    for dodge in dodges:
+        after = state.log[state.log.index(dodge) + 1 :]
+        counter = next(e for e in after if e.kind == EventKind.SKILL_USED)
+        assert (counter.cause, counter.data["skill"]) == ("maelle", "counter")
+        assert counter.data["target"] == "sentinel"
+        assert counter.data["from_reaction"] is True
+    # The sweep that Maelle dodged still lands on the rest of the party.
+    landed = events(state, EventKind.HIT_CONCLUDED, outcome="landed", cause="sentinel")
+    assert {e.subject for e in landed} >= {"verso", "lune"}

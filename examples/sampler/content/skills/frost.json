@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "frost",
+  "name": "Frost",
+  "description": "A cold strike that slows its target and pushes its next turn back; it leaves an ice stain on Lune.",
+  "max_distance": 0,
+  "effects": [
+    {"effect": {"type": "damage", "power": 70}, "sides": ["enemy"]},
+    {
+      "effect": {"type": "apply_status", "status": "slowed", "turns": 2},
+      "sides": ["enemy"]
+    },
+    {"effect": {"type": "delay_turn", "percent": 40}, "sides": ["enemy"]},
+    {
+      "effect": {"type": "gain_resource", "resource": "ice_stain", "amount": 1},
+      "to": "user"
+    }
+  ]
+}

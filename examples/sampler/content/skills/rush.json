@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "rush",
+  "name": "Rush",
+  "description": "Speeds up an ally and brings its next turn forward.",
+  "costs": [{"resource": "ap", "amount": 2}],
+  "max_distance": 0,
+  "effects": [
+    {
+      "effect": {"type": "apply_status", "status": "rush", "turns": 3},
+      "sides": ["ally"]
+    },
+    {"effect": {"type": "advance_turn", "percent": 30}, "sides": ["ally"]}
+  ]
+}

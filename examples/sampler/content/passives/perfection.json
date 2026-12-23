@@ -1,0 +1,43 @@
+{
+  "format": 2,
+  "id": "perfection",
+  "name": "Perfection",
+  "description": "Every rank adds 15% to the damage dealt. Landing a hit gains a rank, taking one loses a rank; reaching the top rank gives an extra turn.",
+  "modifiers": [
+    {
+      "stat": "outgoing_damage",
+      "op": "add",
+      "value": 15,
+      "per": {"quantity": "resource", "resource": "rank", "of": "bearer"}
+    }
+  ],
+  "reactions": [
+    {
+      "trigger": {"event": "hit_dealt"},
+      "effects": [
+        {
+          "effect": {"type": "gain_resource", "resource": "rank", "amount": 1},
+          "to": "bearer"
+        }
+      ]
+    },
+    {
+      "trigger": {"event": "hit_taken"},
+      "effects": [
+        {
+          "effect": {"type": "lose_resource", "resource": "rank", "amount": 1},
+          "to": "bearer"
+        }
+      ]
+    },
+    {
+      "trigger": {"event": "resource_changed", "role": "subject", "resource": "rank"},
+      "condition": {
+        "compare": {"quantity": "resource", "resource": "rank", "of": "bearer"},
+        "op": ">=",
+        "value": 3
+      },
+      "effects": [{"effect": {"type": "extra_turn"}, "to": "bearer"}]
+    }
+  ]
+}

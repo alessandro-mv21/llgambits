@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "id": "ice_stain",
+  "name": "Ice stain",
+  "description": "Lune's ice stains: Frost gains one, Stain Burst spends one.",
+  "max": 3,
+  "start": 0,
+  "per_turn": 0
+}

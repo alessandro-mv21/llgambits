@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "stain_burst",
+  "name": "Stain Burst",
+  "description": "Spends a fire stain and an ice stain for a heavy blow of fire.",
+  "costs": [
+    {"resource": "fire_stain", "amount": 1},
+    {"resource": "ice_stain", "amount": 1}
+  ],
+  "max_distance": 0,
+  "effects": [
+    {"effect": {"type": "damage", "power": 260, "element": "fire"}, "sides": ["enemy"]}
+  ]
+}
