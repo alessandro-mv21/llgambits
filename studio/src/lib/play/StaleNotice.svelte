@@ -12,7 +12,7 @@
   let { onrestart, onchanges }: Props = $props();
 </script>
 
-<Notice>
+<Notice inline>
   <p>The content changed since this battle started</p>
   <Button onclick={onrestart}>Restart on the new content</Button>
   <Button onclick={onchanges}>Replay with changes</Button>

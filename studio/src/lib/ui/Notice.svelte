@@ -3,14 +3,20 @@
 
   interface Props {
     tone?: "info" | "danger" | "positive";
+    /** Lays the children in a row that wraps, for a message with its buttons. */
+    inline?: boolean;
     children: Snippet;
   }
 
-  let { tone = "info", children }: Props = $props();
+  let { tone = "info", inline = false, children }: Props = $props();
 </script>
 
 <!-- Errors interrupt the reader; the other tones wait politely. -->
-<div class="notice {tone}" role={tone === "danger" ? "alert" : "status"}>
+<div
+  class="notice {tone}"
+  class:inline
+  role={tone === "danger" ? "alert" : "status"}
+>
   {@render children()}
 </div>
 
@@ -22,6 +28,15 @@
     border: var(--rule-width) solid var(--border);
     border-left-width: 3px;
     border-radius: var(--radius-sm);
+  }
+  .inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+  }
+  .inline :global(p) {
+    margin: 0;
   }
   .info {
     border-left-color: var(--info);

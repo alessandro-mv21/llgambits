@@ -237,7 +237,7 @@
       />
     {/if}
     {#if saved !== null}
-      <Notice tone="positive">
+      <Notice tone="positive" inline>
         <p>Saved replay {saved}</p>
         <Button onclick={() => (saved = null)}>Dismiss</Button>
       </Notice>
@@ -435,10 +435,11 @@
   header p {
     margin: 0;
   }
+  /* Notices above it make the column scroll before they squeeze the board. */
   .stage {
     position: relative;
     flex: 1;
-    min-height: 0;
+    min-height: 10rem;
   }
   .transport {
     display: flex;
