@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { openExampleCopy } from "./helpers.js";
+import { cellAt, drag, openExampleCopy } from "./helpers.js";
 
 const CLOSE_QUARTERS = "content/scenarios/two_vs_two.json";
 
@@ -54,36 +54,6 @@ function lookedUp(directory: string): unknown {
 async function openDefinition(page: Page, name: string): Promise<void> {
   await page.getByRole("treeitem", { name }).dblclick();
   await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
-}
-
-/** The cell of the board, which is one `gridcell` named by its coordinates. */
-const cellAt = (page: Page, x: number, y: number) =>
-  page.getByRole("gridcell", { name: new RegExp(`^${x}, ${y}(,|$)`) });
-
-/** The middle of a cell on the screen, once the board has been scrolled into view. */
-async function middleOf(page: Page, x: number, y: number) {
-  const box = await cellAt(page, x, y).boundingBox();
-  if (box === null) throw new Error(`The cell ${x}, ${y} is not on the screen`);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-/**
- * Presses on a cell, moves the pointer over the cells on the way to another,
- * and lets go: a paint stroke, or a unit dragged to its new cell. A cell given
- * twice is a click.
- */
-async function drag(
-  page: Page,
-  from: [number, number],
-  to: [number, number],
-): Promise<void> {
-  await page.getByRole("grid", { name: "Board" }).scrollIntoViewIfNeeded();
-  const start = await middleOf(page, ...from);
-  const end = await middleOf(page, ...to);
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(end.x, end.y, { steps: 10 });
-  await page.mouse.up();
 }
 
 /** Chooses a tool of the board by its button. */
