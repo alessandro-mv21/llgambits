@@ -60,6 +60,8 @@ test("a designer's journey from an empty project to a batch", async ({
     .getByRole("region", { name: "Units" })
     .getByRole("button", { name: "Add unit" })
     .click();
+  // The unit just added has no model yet: that is a problem, until it has one.
+  await expect(problems(1)).toBeVisible();
   await properties.getByLabel("Id", { exact: true }).fill("enemy");
   await properties.getByLabel("Unit", { exact: true }).selectOption("soldier");
   await properties.getByLabel("Team", { exact: true }).selectOption("opponent");
@@ -76,13 +78,20 @@ test("a designer's journey from an empty project to a batch", async ({
     page.getByText("Soldier is a unit of the player team, at (1, 1)."),
   ).toBeVisible();
   await expect(problems(0)).toBeVisible();
-  const scenario = JSON.parse(
-    readFileSync(join(directory, "content/scenarios/skirmish.json"), "utf8"),
-  );
-  expect(scenario.units).toMatchObject([
-    { id: "unit", team: "player", position: [1, 1] },
-    { id: "enemy", team: "opponent", position: [2, 1] },
-  ]);
+  await expect
+    .poll(
+      () =>
+        JSON.parse(
+          readFileSync(
+            join(directory, "content/scenarios/skirmish.json"),
+            "utf8",
+          ),
+        ).units,
+    )
+    .toMatchObject([
+      { id: "unit", team: "player", position: [1, 1] },
+      { id: "enemy", team: "opponent", position: [2, 1] },
+    ]);
 
   // Play by hand against `basic`: preview Slash, use it, take it back.
   await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -154,11 +163,17 @@ test("a designer's journey from an empty project to a batch", async ({
   await page.getByRole("button", { name: "Check all" }).click();
   await expect(row.getByRole("cell", { name: "Same" })).toHaveCount(1);
   await expect(row).toContainText(/Diverges at command \d+ \(events differ\)/);
+  const diverges = /Diverges at command (\d+)/.exec(
+    (await row.textContent()) ?? "",
+  )![1];
 
   // Replay with changes shows the first command that goes differently, and
   // Keep playing goes on from there on the current content.
   await row.getByRole("button", { name: "Replay with changes" }).click();
   const changes = page.getByRole("dialog", { name: "Replay with changes" });
+  await expect(
+    changes.getByRole("heading", { level: 3, name: `Command ${diverges}` }),
+  ).toBeVisible();
   await expect(
     changes.getByRole("list", { name: "Recorded content" }),
   ).toBeVisible();
