@@ -1,6 +1,9 @@
 """Command line of the studio: `uv run python -m src.studio`."""
 
 import argparse
+import errno
+import socket
+import sys
 import threading
 import time
 import webbrowser
@@ -65,9 +68,41 @@ def _open_browser_when_up(server: uvicorn.Server, url: str) -> None:
     webbrowser.open(url)
 
 
+def _exit_if_port_in_use(host: str, port: int) -> None:
+    """Exits with status 1 and a one-line message when `host:port` is taken.
+
+    The check binds the address the way the server does and releases it at
+    once, so the message comes from here and not from the server's logs. Other
+    bind failures are left to the server to report.
+
+    Args:
+        host: Address the server is about to listen on.
+        port: TCP port the server is about to listen on.
+
+    Raises:
+        SystemExit: With status 1 when the port is already in use.
+    """
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    try:
+        socket.create_server((host, port), family=family).close()
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            return
+        print(
+            f"Port {port} is already in use: stop the program that holds it "
+            "or choose another port with --port.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from error
+
+
 def main(argv: Sequence[str] | None = None) -> None:
-    """Creates the projects folder, starts the server and opens the browser."""
+    """Creates the projects folder, starts the server and opens the browser.
+
+    Exits with status 1 and a one-line message when the port is in use.
+    """
     settings = parse_args(argv)
+    _exit_if_port_in_use(settings.host, settings.port)
     settings.projects_dir.mkdir(parents=True, exist_ok=True)
     server = uvicorn.Server(
         uvicorn.Config(create_app(settings), host=settings.host, port=settings.port)
