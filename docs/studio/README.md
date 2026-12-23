@@ -6,7 +6,8 @@ a local program: a Python server (`src/studio/`) serves a JSON API and the built
 interface (`studio/`) to your browser, and nothing leaves your computer.
 
 Start with [Getting started](getting-started.md) (`scripts/studio.sh`, or
-Docker), and **Copy the example** for a finished project to look around in. The
+Docker), and open **Sampler**, the example project the studio puts in the
+projects folder, to look around in. The
 pages below describe what exists today. The LLM comes in a later plan: nothing
 in the studio writes gambits or calls a model yet.
 

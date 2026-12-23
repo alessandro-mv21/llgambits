@@ -86,7 +86,8 @@ Then open <http://localhost:8765>. The studio has no login, so the
 `127.0.0.1:` in `-p` keeps it on this computer. The projects folder of the
 container is `/projects`, which the `-v` option ties to `projects/` on the
 host; `--user` makes the files the studio writes there belong to you instead of
-root.
+root. The image carries `examples/`, so the first start puts Sampler in that
+folder too.
 
 To open the studio to a network you trust, publish the port on every interface
 of the host with `-p 8765:8765`, and pass `--allow-host NAME` after the image
@@ -114,7 +115,13 @@ files is documented with the engine ([contents](../engine/content.md)).
 
 The first screen, the project picker, offers:
 
-- **Recent projects** and **projects in the projects folder**: Open.
+- **Recent projects** and **projects in the projects folder**: Open. The
+  projects folder holds **Sampler**, the example project: at every
+  start the studio copies `examples/sampler/` into the folder `sampler/` of the
+  projects folder when that folder is missing. The copy is yours to change,
+  and later starts leave it as it is; delete it to get a fresh one at the next
+  start (after an update that changes the file formats, an old copy may no
+  longer open: delete it the same way).
 - **New project**: an empty project in the projects folder. The folder is
   named after the project (`My project` becomes `my-project`; a name with no
   ASCII letter or digit, such as `日本`, gives `project`, and a taken folder
@@ -123,7 +130,8 @@ The first screen, the project picker, offers:
   `team_colours` (the colours of the two teams on the board, which the
   [project settings](presentation.md#project-settings) change).
 - **Copy the example**: copies `examples/sampler/` into the projects folder
-  under the name you give, and opens the copy. The example is a finished
+  under the name you give, and opens the copy: a second, fresh copy next to
+  Sampler. The example is a finished
   project with nine scenarios (five small ones, each showing one mechanic, and
   four reference battles with saved replays: [the examples](examples.md)); it is
   the quickest way to look around. Changing the copy never changes the

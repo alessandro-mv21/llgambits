@@ -6,8 +6,10 @@ purposes: a place to look around (every kind of content, written the way the
 engine reads it), a set of battles that exercise most of the engine's
 mechanics, and a regression suite (below).
 
-To use it, press **Copy the example** in the project picker
-([Getting started](getting-started.md#projects)): the copy, replays included, is
+The studio puts a copy of it, named Sampler, in the projects folder at its
+first start, and again whenever that copy is missing; **Copy the example** in
+the project picker makes another one
+([Getting started](getting-started.md#projects)). A copy, replays included, is
 yours to change and the original stays as it is.
 
 ## Playing and opening them

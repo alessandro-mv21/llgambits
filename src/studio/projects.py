@@ -24,6 +24,29 @@ RECENT_FILE = ".studio.json"
 MAX_RECENT = 10
 
 
+def seed_example(settings: Settings) -> None:
+    """Puts a copy of the example project in the projects directory if missing.
+
+    The copy is the folder `<projects_dir>/<name of the example's folder>`
+    (`sampler` for `examples/sampler`), with the example's own name. A folder
+    of that name that already exists is left as it is, changed or not, so the
+    user's edits survive every start; one the user deleted comes back at the
+    next start. Nothing happens when the example itself is missing.
+
+    Args:
+        settings: Where the example and the projects directory are.
+    """
+    example_dir = settings.example_dir
+    folder = settings.projects_dir / example_dir.name
+    if not example_dir.is_dir() or folder.exists():
+        return
+    try:
+        shutil.copytree(example_dir, folder)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
 def slugify(name: str) -> str:
     """Turns a project name into a folder name.
 

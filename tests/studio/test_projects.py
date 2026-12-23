@@ -1,6 +1,7 @@
 """Tests of the project routes: list, create, copy the example, open, recent."""
 
 import json
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from typing import get_args
@@ -12,6 +13,7 @@ from src.engine.catalog import KINDS
 from src.studio.app import create_app
 from src.studio.config import Settings
 from src.studio.project import Kind, ProjectFile
+from src.studio.projects import seed_example
 from tests.studio.helpers import local_client
 
 
@@ -283,3 +285,41 @@ def test_the_examples_project_json_is_what_the_server_writes(
 
 def test_the_kind_type_lists_the_engine_kinds() -> None:
     assert get_args(Kind) == tuple(KINDS)
+
+
+def _files(folder: Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(folder)): path.read_bytes()
+        for path in sorted(folder.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_the_example_is_seeded_into_a_projects_folder_without_it(
+    client: TestClient, settings: Settings
+) -> None:
+    seed_example(settings)
+    folder = settings.projects_dir / "sampler"
+    assert _files(folder) == _files(settings.example_dir)
+    projects = client.get("/api/projects").json()["projects"]
+    assert {"name": "Sampler", "path": str(folder)} in projects
+
+
+def test_a_seeded_example_keeps_the_users_edits(settings: Settings) -> None:
+    seed_example(settings)
+    project_file = settings.projects_dir / "sampler" / "project.json"
+    project_file.write_text(json.dumps({"format": 1, "name": "Mine"}))
+    seed_example(settings)
+    assert json.loads(project_file.read_text())["name"] == "Mine"
+
+
+def test_a_deleted_example_comes_back_and_a_missing_one_is_skipped(
+    settings: Settings, tmp_path: Path
+) -> None:
+    seed_example(settings)
+    shutil.rmtree(settings.projects_dir / "sampler")
+    seed_example(settings)
+    assert (settings.projects_dir / "sampler" / "project.json").is_file()
+    missing = replace(settings, example_dir=tmp_path / "none" / "sampler")
+    seed_example(missing)
+    assert not (missing.projects_dir / "none").exists()

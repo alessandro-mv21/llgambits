@@ -14,6 +14,7 @@ import uvicorn
 
 from src.studio.app import create_app
 from src.studio.config import Settings
+from src.studio.projects import seed_example
 
 
 def parse_args(argv: Sequence[str] | None = None) -> Settings:
@@ -97,13 +98,17 @@ def _exit_if_port_in_use(host: str, port: int) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Creates the projects folder, starts the server and opens the browser.
+    """Prepares the projects folder, starts the server and opens the browser.
+
+    The projects folder is created when missing and gets a copy of the example
+    project when it has none (`src.studio.projects.seed_example`).
 
     Exits with status 1 and a one-line message when the port is in use.
     """
     settings = parse_args(argv)
     _exit_if_port_in_use(settings.host, settings.port)
     settings.projects_dir.mkdir(parents=True, exist_ok=True)
+    seed_example(settings)
     server = uvicorn.Server(
         uvicorn.Config(create_app(settings), host=settings.host, port=settings.port)
     )
