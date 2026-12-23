@@ -1,4 +1,5 @@
 <script lang="ts">
+  import X from "@lucide/svelte/icons/x";
   import { onMount, untrack } from "svelte";
   import { api, ApiError, unwrap } from "../api/client";
   import { kindLabel } from "../kinds";
@@ -9,6 +10,8 @@
     tabKey,
     type TabsState,
   } from "../state/tabs.svelte";
+  import IconButton from "../ui/IconButton.svelte";
+  import Notice from "../ui/Notice.svelte";
   import { Poller } from "./watch";
 
   interface Props {
@@ -54,14 +57,17 @@
       .join(" "),
   );
 
+  /** Hides the note about changes; the one about lost contact stays. */
+  function dismiss(): void {
+    reloaded = false;
+    closed = [];
+  }
+
   // The note about changes goes away on its own.
   $effect(() => {
     void stamp;
     if (changes === "") return;
-    const timer = setTimeout(() => {
-      reloaded = false;
-      closed = [];
-    }, 8000);
+    const timer = setTimeout(dismiss, 8000);
     return () => clearTimeout(timer);
   });
 
@@ -171,26 +177,30 @@
   });
 </script>
 
-<!-- Always in the page, so that a screen reader announces what it gets. -->
-<p class="note" class:idle={message === ""} role="status">{message}</p>
+<!--
+  Always in the page, so that a screen reader announces what it gets. It sits
+  in the flow, under the top bar: floating over a corner, it covered the
+  controls of whatever lay there.
+-->
+<div class="watch" role="status">
+  {#if message !== ""}
+    <Notice tone={lost ? "danger" : "info"} inline announce={false}>
+      <p>{message}</p>
+      {#if changes !== ""}
+        <IconButton icon={X} label="Dismiss" onclick={dismiss} />
+      {/if}
+    </Notice>
+  {/if}
+</div>
 
 <style>
-  .note {
-    position: fixed;
-    right: var(--space-4);
-    bottom: var(--space-4);
-    z-index: 10;
-    max-width: 24rem;
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-sm);
-    color: var(--ink-muted);
-    background: var(--surface);
-    border: var(--rule-width) solid var(--border);
-    border-radius: var(--radius-md);
+  .watch:not(:empty) {
+    padding: var(--space-1) var(--space-3);
+    border-bottom: var(--rule-width) solid var(--rule);
   }
-  .idle {
-    opacity: 0;
-    pointer-events: none;
+  .watch :global(.notice) {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    padding-block: var(--space-1);
   }
 </style>

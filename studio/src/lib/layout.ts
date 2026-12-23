@@ -26,7 +26,7 @@ export interface Layout {
 export const DEFAULT_LAYOUT: Layout = {
   left: 260,
   right: 320,
-  bottom: 140,
+  bottom: 320,
   leftOpen: true,
   rightOpen: true,
   bottomOpen: true,

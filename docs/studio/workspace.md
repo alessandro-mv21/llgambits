@@ -100,7 +100,9 @@ follows. While its page is visible it asks the server every 2 seconds whether
 the project changed (`project.json`, or a `.json` file in a kind's folder:
 added, deleted or modified). When it did, the library, the problems and the
 open definitions are loaded again and a quiet note says "Files changed on disk:
-reloaded". Tabs of files that are gone are closed, and the note says which.
+reloaded". The note sits in its own row under the top bar, so it covers no
+control; it goes away after 8 seconds, or at once with its × button. Tabs of
+files that are gone are closed, and the note says which.
 When the page becomes visible again the studio checks at once.
 
 The check compares two things: the project's revision (a counter that grows

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { project } from "../state/project.svelte";
 import { PRESENTATION, tabKey, TabsState } from "../state/tabs.svelte";
@@ -136,6 +136,18 @@ describe("ChangeWatcher", () => {
       ),
     );
     expect(screen.getByRole("status").textContent).toContain("skill attack");
+  });
+
+  it("lets the note about changes be dismissed", async () => {
+    get.mockRejectedValue(new Error("offline"));
+    openProject();
+    render(ChangeWatcher, { tabs: tabsOf("gone") });
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain("skill gone"),
+    );
+    await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.getByRole("status").textContent?.trim()).toBe("");
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
   });
 
   it("starts over when the server has another project open", async () => {

@@ -379,6 +379,13 @@
     onclose={() => void leaveProject()}
   />
 
+  <ChangeWatcher
+    {tabs}
+    onclosed={(hadFocus) => {
+      if (hadFocus) void refocus();
+    }}
+  />
+
   {#if mode === "play"}
     {#await import("../play/PlayScreen.svelte")}
       <p class="empty">Loading…</p>
@@ -607,13 +614,6 @@
     {/if}
   {/if}
 
-  <ChangeWatcher
-    {tabs}
-    onclosed={(hadFocus) => {
-      if (hadFocus) void refocus();
-    }}
-  />
-
   {#if settingsOpen}
     {#await import("./ProjectSettings.svelte") then settings}
       <settings.default onclose={() => (settingsOpen = false)} />
@@ -638,7 +638,7 @@
   .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     height: 100vh;
   }
   .centre {

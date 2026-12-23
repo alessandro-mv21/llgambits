@@ -177,16 +177,16 @@ for (const size of SIZES) {
     writeCrowdedScenario(directory);
     const seen = new Set<string>();
     const fits = async (screen: string) => {
-      // The note that a file changed on disk floats over the corner of the
-      // page for a few seconds; it is not what is being looked for.
-      await expect(
-        page.getByRole("status").filter({ hasText: "Files changed on disk" }),
-      ).toHaveCount(0, { timeout: 15_000 });
       const counts = await expectFits(page, screen);
       for (const [region, count] of Object.entries(counts)) {
         if (count > 0) seen.add(region);
       }
     };
+    // The note that a file changed on disk is up while the screens are
+    // checked: it must cover no control.
+    await expect(
+      page.getByRole("status").filter({ hasText: "Files changed on disk" }),
+    ).toBeVisible();
     await fits("design-library");
 
     await page.getByRole("treeitem", { name: "Fireball" }).dblclick();
@@ -249,6 +249,14 @@ for (const size of SIZES) {
       .getByRole("dialog", { name: "Save replay" })
       .getByRole("button", { name: "Save", exact: true })
       .click();
+    // Its confirmation is read and put away: with the notice about the
+    // changed content and the one about the disk, the playback bar would sit
+    // under a scrolling column in a window 768 px high.
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Saved replay" })
+      .getByRole("button", { name: "Dismiss" })
+      .click();
     await page.getByRole("tab", { name: "Replays" }).click();
     await page.getByRole("button", { name: "Check all" }).click();
     await expect(
@@ -288,3 +296,31 @@ for (const size of SIZES) {
     expect(REGIONS.filter((region) => !seen.has(region))).toEqual([]);
   });
 }
+
+test("the bottom panel opens tall enough for the batch form", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openExampleCopy(page, "bottomheight");
+  await page.getByRole("tab", { name: "Batch" }).click();
+  const panel = page.getByRole("tabpanel", { name: "Batch" });
+  const run = page.getByRole("button", { name: "Run batch" });
+  await expect(run).toBeVisible();
+  // Not scrolled away: the form's last line is inside the panel's box.
+  const note = panel.getByText(/Results are only as good/);
+  const panelBox = await panel.boundingBox();
+  const noteBox = await note.boundingBox();
+  const runBox = await run.boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(noteBox).not.toBeNull();
+  expect(runBox).not.toBeNull();
+  expect(runBox!.y + runBox!.height).toBeLessThanOrEqual(
+    panelBox!.y + panelBox!.height,
+  );
+  expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(
+    panelBox!.y + panelBox!.height,
+  );
+  // The editor keeps at least half of the window.
+  const centre = await page.locator(".split .area.centre").boundingBox();
+  expect(centre!.height).toBeGreaterThanOrEqual(768 / 2);
+});
